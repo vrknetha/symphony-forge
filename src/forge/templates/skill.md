@@ -521,14 +521,12 @@ It adds `team` for the team's summary.
 
 ### Forge rounds on a machine you own
 
-Forge can run Codex, Claude Code and Antigravity builds, plan writing, cold reads and close reviews
-on a team-owned Linux machine over `ssh`. Use the same sign-in for each tool on that machine.
-Close checks the pinned Autoreview helper on the machine before it starts a review. If the helper
-is missing or has the wrong version, Forge gives the host install steps and uses the laptop.
-The laptop records the findings and checks whether the change can proceed. The owner still approves plans.
-After owner approval of `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`,
-follow the [SSH setup and shutdown steps](run-reference.md#ssh-build-setup).
-If SSH drops during a plan turn, run `forge read <story>`.
+Builds, plan writing, cold reads and reviews (Codex, Claude Code, Antigravity) can run over `ssh` on a
+team-owned Linux machine with the same sign-ins. If its pinned Autoreview helper is missing or outdated,
+Forge prints install steps and reviews locally. The laptop records findings; the owner approves plans.
+Set `boxes = "ssh"` in `forge.toml` (approved settings fix) or set `boxes` to `"ssh"` or `"off"` in
+`forge.local.toml` for one clone: [SSH setup](run-reference.md#ssh-build-setup). If SSH drops during a
+plan turn, run `forge read <story>`.
 
 ## The Forge pane
 
