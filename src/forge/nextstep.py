@@ -1084,7 +1084,7 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                 review.stop_question(path or top, item, state),
                 "Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, pr):
-        hint = ask_tool.worker_question_instruction(question)
+        hint = ask_tool.worker_question_instruction(question, target=item)
         return [f"The worker on {label} asked a question. Ask the human:", question, *([hint] if hint else []),
                 "Next: " + close.REFUSALS["question"][1].format(item=item)]
     if not path and status not in ("ready", "merged", "done", "conflict"):  # its checkout is on another machine

@@ -3,27 +3,32 @@
 Test-audit:
 1. Protects the contract that review/cold-read/sign-off/stuck stops and worker questions with
    options emit the active host's exact interactive question tool (plus Codex Default-mode typed
-   confirmation line), keep saved stuck/worker text host-independent, leave plain worker questions
-   unchanged, and sync AGENTS.md, SKILL.md, run-reference.md, and brief.md.
+   confirmation line), keep saved stuck/worker text host-independent, parse inline comma+or
+   choices cleanly, leave plain worker questions unchanged, and sync AGENTS.md, SKILL.md,
+   run-reference.md, and brief.md.
 2. Regressions: wrong or missing host tool name, baking host text into saved stuck/worker state so
-   another host renders the wrong tool, omitting native handback option formatting, breaking plain
-   worker questions, or missing guide instructions.
+   another host renders the wrong tool, omitting target-specific Codex typed confirmation on worker
+   options or native handback, combining the last two inline comma+or alternatives into one option,
+   breaking plain worker questions, or missing guide instructions.
 3. Closest existing tests: test_pending_owner_choices.py, test_stuck_worker_asks.py,
    test_steer_question.py, and test_short_guide.py. None tests host-specific question-tool routing
-   across Antigravity, Claude Code, Codex (Default + Plan Mode), and no-host environments, cross-host
-   stuck-stop rendering, or native handback option formatting.
+   across Antigravity, Claude Code, Codex (Default + Plan Mode), and no-host environments, real
+   cross-host stuck-stop creation and wait-notice rendering, inline comma+or option parsing, or
+   Claude/Codex native handback option formatting.
 4. Drives real forge CLI commands via subprocesses with no production test seams.
 """
 from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
-from test_tools_session_hold import Session
+from conftest import Repo
 from test_close import ROOT, STORY_DOC, env  # noqa: F401 -- pytest fixture
+from test_land import land  # noqa: F401 -- pytest fixture
 from test_setup import _fresh_client
 from test_story import new_story, setup as setup_story
+from test_stuck_worker_asks import _rounds
+from test_tools_session_hold import Session
 
 STORY = "FORGE-ASKTOOL-1"
 
@@ -66,9 +71,76 @@ def _assert_host_stop(text: str, host: str, *, target: str, prompt: str,
         assert f"`{typed}`" in text and f'request_user_input (id "{qid}")' in text, text
 
 
-def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, tmp_path, monkeypatch):
-    # 1. Review round-limit stop (normal task + split fix without Split) across all four host modes.
-    item, tree = env.start_approved_task(STORY_DOC)
+def _assert_host_worker_options(text: str, host: str, *, target: str, options: list[str]) -> None:
+    quoted = ", ".join(f'"{opt}"' for opt in options)
+    slug = re.sub(r"[^a-z0-9]+", "_", target.lower()).strip("_") or "stop"
+    qid = f"resolve_{slug}"
+    typed = f"resolve {target} <choice>"
+    if host == "antigravity":
+        assert f"Ask the owner with ask_question (single-choice) using options: {quoted}." in text, text
+        assert "AskUserQuestion" not in text and "request_user_input" not in text
+    elif host == "claude":
+        assert f"Ask the owner with AskUserQuestion (single-choice) using options: {quoted}." in text, text
+        assert "ask_question" not in text and "request_user_input" not in text
+    elif host == "codex":
+        assert (f"In Codex Default chat, ask the owner to reply with `{typed}` choosing one of: {quoted}; "
+                f'in Codex Plan Mode, use request_user_input (id "{qid}") with those options.') in text, text
+        assert "ask_question" not in text and "AskUserQuestion" not in text
+    else:
+        assert (f"Ask the owner with ask_question (Antigravity) or AskUserQuestion (Claude Code), "
+                f'or in Codex ask them to reply with `{typed}` in Default chat or use request_user_input (id "{qid}") '
+                f"in Plan Mode, using options: {quoted}.") in text, text
+
+
+def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh, tmp_path, monkeypatch):
+    # 1. Real two-round stuck-worker stop created under Claude, displayed under other hosts
+    #    through close, next, and wait notice (Plan check 8).
+    stuck_item = _rounds(land, "failing")
+    _set_host(monkeypatch, "claude")
+    claude_host = Session(land.repo, tmp_path / "claude-stuck", "claude-session")
+    try:
+        created = claude_host.forge("work", stuck_item)
+    finally:
+        claude_host.close()
+    assert created.returncode == 1, created.stdout + created.stderr
+    stuck_prompt = "How should Forge handle Readme greets new readers?"
+    stuck_opts = ["Switch to Codex", "Keep Claude for one more round", "Narrow", "Split"]
+    _assert_host_stop(created.stderr, "claude", target=stuck_item, prompt=stuck_prompt,
+                      options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
+
+    saved_stop = json.loads(
+        land.repo.git("show", f"fix/{stuck_item}:.factory/fixes/{stuck_item}.json")
+    )["stop"]
+    for forbidden in ("ask_question", "AskUserQuestion", "request_user_input", f"resolve {stuck_item}"):
+        assert forbidden not in saved_stop["question"]
+
+    for host in ("codex", "antigravity", "claude", "none"):
+        _set_host(monkeypatch, host)
+        closed = land.close(stuck_item)
+        assert closed.returncode == 1
+        _assert_host_stop(closed.stderr, host, target=stuck_item, prompt=stuck_prompt,
+                          options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
+        shown = land.repo.forge("next")
+        assert shown.returncode == 0, shown.stderr
+        _assert_host_stop(shown.stdout, host, target=stuck_item, prompt=stuck_prompt,
+                          options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
+
+    # Wait notice (stops._remote_wait_stop via forge next --wait) in peer clones renders the active host.
+    origin_url = land.repo.git("remote", "get-url", "origin")
+    for host in ("codex", "antigravity"):
+        peer_dir = tmp_path / f"peer-{host}"
+        land.repo.git("clone", "--no-local", "-q", origin_url, str(peer_dir))
+        peer = Repo(peer_dir, land.repo.bin)
+        _set_host(monkeypatch, host)
+        waited = peer.forge("next", "--wait")
+        assert waited.returncode == 0, waited.stdout + waited.stderr
+        assert f"{stuck_item} needs you:" in waited.stdout
+        _assert_host_stop(waited.stdout, host, target=stuck_item, prompt=stuck_prompt,
+                          options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
+
+    # 2. Review round-limit stop (normal task + split fix without Split) across all four host modes.
+    _set_host(monkeypatch, "codex")
+    item, tree = land.start_approved_task(STORY_DOC)
     state_path = tree / ".factory/stories/SHOP/tasks/T1.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state["stop"] = {"round": 2, "at": "2026-10-01T11:00:00+00:00", "wait_id": "task-stop"}
@@ -77,77 +149,46 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, 
     review_prompt = "How should Forge handle Save a basket (part of Shoppers can save a basket)?"
     for host in HOST_ENVS:
         _set_host(monkeypatch, host)
-        closed = env.close(item)
+        closed = land.close(item)
         assert closed.returncode == 1
         _assert_host_stop(closed.stderr, host, target=item, prompt=review_prompt,
                           options=["One more round", "Split", "Accept"], codex_choices="more|split|accept")
-        shown = env.repo.forge("next")
+        shown = land.repo.forge("next")
         assert shown.returncode == 0, shown.stderr
         _assert_host_stop(shown.stdout, host, target=item, prompt=review_prompt,
                           options=["One more round", "Split", "Accept"], codex_choices="more|split|accept")
 
-    split_item, split_tree = env.start(
+    split_item, _ = land.start(
         "split-gap", "fix/split-gap", ".factory/fixes/split-gap.json",
         {"kind": "fix", "why": "Repair split gap", "done_when": "The gap is closed",
          "split_fix": True, "stop": {"round": 2, "at": "2026-10-01T11:00:00+00:00"}},
         {"gap.txt": "gap\n"})
     _set_host(monkeypatch, "codex")
-    split_closed = env.close(split_item)
+    split_closed = land.close(split_item)
     assert split_closed.returncode == 1
     _assert_host_stop(split_closed.stderr, "codex", target=split_item,
                       prompt="How should Forge handle Repair split gap?",
                       options=["One more round", "Accept"], codex_choices="more|accept")
     assert '"Split"' not in split_closed.stderr
 
-    # 2. Stuck-worker stop saved host-independently under one host, displayed under another (note 8).
-    raw_stuck = (
-        "Readme greets new readers is stuck. It should deliver: The readme opens with a greeting\n"
-        "Two rounds in a row left close's tests failing.\n"
-        "The worker tried: Worker round.\n"
-        "Choose one: switch this item to Codex; keep Claude for one more round; or narrow or split it."
-    )
-    _set_host(monkeypatch, "claude")
-    stuck_item, stuck_tree = env.start(
-        "stuck-host", "fix/stuck-host", ".factory/fixes/stuck-host.json",
-        {"kind": "fix", "why": "Readme greets new readers", "done_when": "The readme opens with a greeting",
-         "tool": "claude", "stop": {"question": raw_stuck, "tool": "claude"}},
-        {"stuck.txt": "stuck\n"})
-    saved_stop = json.loads((stuck_tree / ".factory/fixes/stuck-host.json").read_text(encoding="utf-8"))["stop"]
-    for forbidden in ("ask_question", "AskUserQuestion", "request_user_input", "resolve stuck-host"):
-        assert forbidden not in saved_stop["question"]
-
-    stuck_opts = ["Switch to Codex", "Keep Claude for one more round", "Narrow", "Split"]
-    for host in ("antigravity", "codex", "claude", "none"):
-        _set_host(monkeypatch, host)
-        closed = env.close(stuck_item)
-        assert closed.returncode == 1
-        _assert_host_stop(closed.stderr, host, target=stuck_item,
-                          prompt="How should Forge handle Readme greets new readers?",
-                          options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
-        shown = env.repo.forge("next")
-        assert shown.returncode == 0, shown.stderr
-        _assert_host_stop(shown.stdout, host, target=stuck_item,
-                          prompt="How should Forge handle Readme greets new readers?",
-                          options=stuck_opts, codex_choices="switch|same|narrow|split", switch_note=True)
-
     # A predicted_files size stop is not a stuck-worker choice and must not get stuck options.
-    size_item, _ = env.start(
+    land.start(
         "size-stop", "fix/size-stop", ".factory/fixes/size-stop.json",
         {"kind": "fix", "why": "Big edit", "done_when": "Big edit lands",
          "stop": {"question": "Allow changing 9 code files?", "predicted_files": 9}},
         {"big.txt": "big\n"})
     _set_host(monkeypatch, "antigravity")
-    size_next = env.repo.forge("next").stdout
+    size_next = land.repo.forge("next").stdout
     assert "Allow changing 9 code files?" in size_next
     assert "Switch to" not in size_next.split("Allow changing 9 code files?", 1)[1].split("Next:", 1)[0]
 
     # 3. Cold-read round-limit stop + client sign-off stop.
-    setup_story(env.repo)
-    story_tree = new_story(env.repo, "READS")
+    setup_story(land.repo)
+    story_tree = new_story(land.repo, "READS")
     spec = story_tree / "docs/specs/billing.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     spec.write_text("# Billing emails\n\n## Why\nSend bills.\n\n## Behaviour\nBills arrive.\n", encoding="utf-8")
-    spec_hash = env.repo.git("hash-object", "--", "docs/specs/billing.md", cwd=story_tree)
+    spec_hash = land.repo.git("hash-object", "--", "docs/specs/billing.md", cwd=story_tree)
     (story_tree / "docs/specs/billing.read.md").write_text(
         f"---\nreader: codex\nread_at: 2026-10-09T11:00:00+00:00\nread_hash: {spec_hash}\n"
         "round: 2\npassed: no\n---\n\n"
@@ -155,7 +196,7 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, 
         "## Round 2\n\n2. Missing retry.\n   Gain 4, Work 1, Harm 4\n",
         encoding="utf-8",
     )
-    signoff_path = env.repo.path / ".factory/client-signoff.json"
+    signoff_path = land.repo.path / ".factory/client-signoff.json"
     signoff_path.parent.mkdir(parents=True, exist_ok=True)
     signoff_path.write_text(json.dumps({
         "stop": True,
@@ -164,12 +205,12 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, 
     }), encoding="utf-8")
     for host in ("antigravity", "claude", "codex", "none"):
         _set_host(monkeypatch, host)
-        read_refused = env.repo.forge("read", "billing", cwd=story_tree)
+        read_refused = land.repo.forge("read", "billing", cwd=story_tree)
         assert read_refused.returncode == 1
         _assert_host_stop(read_refused.stderr, host, target="billing",
                           prompt="How should Forge handle Billing emails?",
                           options=["One more round", "Split", "Accept"], codex_choices="more|split|accept")
-        shown = env.repo.forge("next")
+        shown = land.repo.forge("next")
         assert shown.returncode == 0, shown.stderr
         _assert_host_stop(shown.stdout, host, target="billing",
                           prompt="How should Forge handle Billing emails?",
@@ -178,67 +219,74 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, 
                           prompt="How should Forge handle Client sign-off?",
                           options=["One more round", "Split", "Accept"], codex_choices="more|split|accept")
 
-    # 4. Worker questions with options vs plain questions, including native handback (note 7).
-    plain_item, _ = env.start(
+    # 4. Worker questions: plain unchanged, bulleted + inline comma+or choices across all hosts,
+    #    and native handback under both Claude and Codex (Plan check 7).
+    plain_item, _ = land.start(
         "plain-q", "fix/plain-q", ".factory/fixes/plain-q.json",
         {"kind": "fix", "why": "Plain question", "done_when": "Plain question answered"},
         {"plain.txt": "plain\n"})
-    plain_record = env.repo.path / ".git/forge/threads/fix/plain-q.json"
+    plain_record = land.repo.path / ".git/forge/threads/fix/plain-q.json"
     plain_record.parent.mkdir(parents=True, exist_ok=True)
     plain_q = "Question: May I use the existing parser?"
     plain_record.write_text(json.dumps({"question": plain_q}), encoding="utf-8")
     _set_host(monkeypatch, "claude")
-    plain_close = env.close(plain_item)
+    plain_close = land.close(plain_item)
     assert plain_close.stderr == (
         f"The worker is waiting for an answer:\n{plain_q}\n"
         'Next: forge work plain-q --note "<answer>"\n'
     )
 
-    opt_item, _ = env.start(
+    opt_item, _ = land.start(
         "opt-q", "fix/opt-q", ".factory/fixes/opt-q.json",
         {"kind": "fix", "why": "Option question", "done_when": "Option question answered"},
         {"opt.txt": "opt\n"})
-    opt_q = "Question: Which cache backend should this fix use?\n- Redis\n- Postgres"
-    opt_record = env.repo.path / ".git/forge/threads/fix/opt-q.json"
+    opt_q = "Question: Which export format should this fix use?\nChoices: CSV, JSON or XML"
+    opt_record = land.repo.path / ".git/forge/threads/fix/opt-q.json"
     opt_record.write_text(json.dumps({"question": opt_q}), encoding="utf-8")
-    for host, marker in (
-        ("antigravity", 'Ask the owner with ask_question (single-choice) using options: "Redis", "Postgres".'),
-        ("claude", 'Ask the owner with AskUserQuestion (single-choice) using options: "Redis", "Postgres".'),
-        ("codex", 'In Codex Default chat, ask the owner in ordinary chat to choose one of: "Redis", "Postgres"; '
-                  'in Codex Plan Mode, use request_user_input with those options.'),
-        ("none", 'Ask the owner with ask_question (Antigravity), AskUserQuestion (Claude Code), '
-                 'or in Codex ask in Default chat or use request_user_input in Plan Mode, '
-                 'using options: "Redis", "Postgres".'),
-    ):
+    for host in HOST_ENVS:
         _set_host(monkeypatch, host)
-        closed = env.close(opt_item)
+        closed = land.close(opt_item)
         assert closed.returncode == 1
-        assert marker in closed.stderr, closed.stderr
-        shown = env.repo.forge("next")
-        assert shown.returncode == 0 and marker in shown.stdout, shown.stdout
+        _assert_host_worker_options(closed.stderr, host, target=opt_item, options=["CSV", "JSON", "XML"])
+        assert '"JSON or XML"' not in closed.stderr
+        shown = land.repo.forge("next")
+        assert shown.returncode == 0
+        _assert_host_worker_options(shown.stdout, host, target=opt_item, options=["CSV", "JSON", "XML"])
 
-    # Native handback prints the formatted host instruction without mutating the saved raw question.
-    native_item, native_tree = env.start(
-        "native-opt", "fix/native-opt", ".factory/fixes/native-opt.json",
-        {"kind": "fix", "why": "Native option handback", "done_when": "Native handback formats options"},
-        {"native.txt": "native\n"})
-    _set_host(monkeypatch, "claude")
-    host = Session(env.repo, tmp_path / "native-host", "claude-session")
-    try:
-        given = host.forge("work", native_item, "--tool", "claude", cwd=native_tree)
-        assert given.returncode == 0, given.stdout + given.stderr
-        round_num = re.search(rf"forge handback {native_item} --round (\d+) --subagent", given.stdout)[1]
-        handback_q = "Question: Which format should the export use?\n- CSV\n- JSON"
-        handed = host.forge("handback", native_item, "--round", round_num, "--subagent", "w1",
-                            input=f"Report: Need one choice.\n\n{handback_q}", cwd=native_tree)
-        assert handed.returncode == 0, handed.stdout + handed.stderr
-        assert 'Ask the owner with AskUserQuestion (single-choice) using options: "CSV", "JSON".' in handed.stdout
-        raw_saved = json.loads(
-            (env.repo.path / ".git/forge/threads/fix/native-opt.json").read_text(encoding="utf-8")
-        )["question"]
-        assert raw_saved == handback_q
-    finally:
-        host.close()
+    # Native handback prints formatted host instruction under both Claude and Codex without mutating raw text.
+    for host_name, session_bin, tool_arg, slug in (
+        ("claude", "claude-session", "claude", "native-claude"),
+        ("codex", "codex-session", "codex", "native-codex"),
+    ):
+        native_item, native_tree = land.start(
+            slug, f"fix/{slug}", f".factory/fixes/{slug}.json",
+            {"kind": "fix", "why": f"Native {host_name} handback", "done_when": "Native handback formats options"},
+            {f"{slug}.txt": f"{slug}\n"})
+        if host_name == "codex":
+            toml = native_tree / "forge.toml"
+            land.commit(native_tree, "forge.toml", toml.read_text(encoding="utf-8") + 'codex_fast = "needed"\n')
+            codex_home = tmp_path / "codex-home"
+            codex_home.mkdir()
+            (codex_home / "config.toml").write_text(
+                f'[projects.{json.dumps(str(land.repo.path))}]\ntrust_level = "trusted"\n', encoding="utf-8")
+            monkeypatch.setenv("CODEX_HOME", str(codex_home))
+        _set_host(monkeypatch, host_name)
+        session = Session(land.repo, tmp_path / f"native-{host_name}", session_bin)
+        try:
+            given = session.forge("work", native_item, "--tool", tool_arg, cwd=native_tree)
+            assert given.returncode == 0, given.stdout + given.stderr
+            round_num = re.search(rf"forge handback {native_item} --round (\d+) --subagent", given.stdout)[1]
+            handback_q = "Question: Which format should the export use?\n- CSV\n- JSON\n- XML"
+            handed = session.forge("handback", native_item, "--round", round_num, "--subagent", "w1",
+                                   input=f"Report: Need one choice.\n\n{handback_q}", cwd=native_tree)
+            assert handed.returncode == 0, handed.stdout + handed.stderr
+            _assert_host_worker_options(handed.stdout, host_name, target=native_item, options=["CSV", "JSON", "XML"])
+            raw_saved = json.loads(
+                (land.repo.path / f".git/forge/threads/fix/{native_item}.json").read_text(encoding="utf-8")
+            )["question"]
+            assert raw_saved == handback_q
+        finally:
+            session.close()
 
     # 5. Synced guides in this repo and freshly initialized client repo.
     _set_host(monkeypatch, "codex")
@@ -252,10 +300,13 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(env, gh, 
         for token in ("ask_question", "AskUserQuestion", "request_user_input",
                       "resolve <target> <choice>", "--resolve", "forge-slack"):
             assert token in text, (path, token)
+    run_ref = (ROOT / ".codex/skills/forge/run-reference.md").read_text(encoding="utf-8")
+    worker_section = " ".join(run_ref.split("When a worker question lists options", 1)[1].split("The answer", 1)[0].split())
+    assert "`resolve <target> <choice>`" in worker_section
     brief_tpl = (ROOT / "src/forge/templates/brief.md").read_text(encoding="utf-8")
     assert "`- <option>`" in brief_tpl and "question tool" in brief_tpl
 
-    client, made = _fresh_client(env.repo, gh, tmp_path / "fresh-client")
+    client, made = _fresh_client(land.repo, gh, tmp_path / "fresh-client")
     assert made.returncode == 0, made.stdout + made.stderr
     for rel in ("AGENTS.md", ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
                 ".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):

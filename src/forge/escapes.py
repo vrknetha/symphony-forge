@@ -212,7 +212,7 @@ def amend_next(top: Path, item: str, state: dict[str, Any], *, unbuilt: bool) ->
         else:
             return ["Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
     if question := owner_choices.worker_question(top, item, close.branch_pr(top, state)):
-        return [ask_tool.format_worker_question(question), "Next: " + close.REFUSALS["question"][1].format(item=item)]
+        return [ask_tool.format_worker_question(question, target=item), "Next: " + close.REFUSALS["question"][1].format(item=item)]
     command = "work" if unbuilt else "close"
     return [f"Next: forge {command} {item}"]
 

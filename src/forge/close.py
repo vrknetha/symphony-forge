@@ -216,7 +216,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             != repo.git("rev-parse", "HEAD", cwd=top)):
         share_wait(top, item, state, push=True)
     if question:
-        repo.refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question), choices=owner_choices.review_choices(state, stuck=True))
+        repo.refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item), choices=owner_choices.review_choices(state, stuck=True))
     if cfg["test_place"] == "ci" and not cfg["checks"]:
         repo.refuse(REFUSALS["no_checks"])
     branch, default = state["branch"], repo.default_branch(top)

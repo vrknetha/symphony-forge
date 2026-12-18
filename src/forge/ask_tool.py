@@ -130,40 +130,53 @@ def question_options(text: str) -> list[str]:
         elif match := _INLINE_OPTIONS.match(line):
             body = match.group(1).strip().rstrip(".?")
             if any(sep in body for sep in ("|", ";", ",")):
-                parts = re.split(r"\s*[|;,]\s*", body)
+                raw_parts = [part.strip() for part in re.split(r"\s*[|;,]\s*", body) if part.strip()]
+                parts: list[str] = []
+                for idx, part in enumerate(raw_parts):
+                    if idx == len(raw_parts) - 1:
+                        if re.match(r"^or\s+", part, flags=re.I):
+                            parts.append(re.sub(r"^or\s+", "", part, flags=re.I).strip())
+                        else:
+                            parts.extend(piece.strip() for piece in re.split(r"\s+or\s+", part, flags=re.I)
+                                         if piece.strip())
+                    else:
+                        parts.append(part)
             else:
-                parts = re.split(r"\s+or\s+", body, flags=re.I)
-            for part in parts:
-                cleaned = re.sub(r"^(?:or)\s+", "", part.strip(), flags=re.I).strip()
+                parts = [piece.strip() for piece in re.split(r"\s+or\s+", body, flags=re.I) if piece.strip()]
+            for cleaned in parts:
                 if cleaned:
                     found.append(cleaned)
     deduped = list(dict.fromkeys(found))
     return deduped if len(deduped) >= 2 else []
 
 
-def worker_question_instruction(text: str) -> str:
+def worker_question_instruction(text: str, *, target: str = "") -> str:
     """Return the active host's single-choice instruction for a worker question with options, or ''."""
     options = question_options(text)
     if not options:
         return ""
     host = active_host()
     quoted = _quoted(options)
+    shown_target = target or "<target>"
+    qid = resolve_id(target)
+    typed = f"resolve {shown_target} <choice>"
     if host == "antigravity":
         return f"Ask the owner with {ANTIGRAVITY_TOOL} (single-choice) using options: {quoted}."
     if host == "claude":
         return f"Ask the owner with {CLAUDE_TOOL} (single-choice) using options: {quoted}."
     if host == "codex":
-        return (f"In Codex Default chat, ask the owner in ordinary chat to choose one of: {quoted}; "
-                f"in Codex Plan Mode, use {CODEX_TOOL} with those options.")
-    return (f"Ask the owner with {ANTIGRAVITY_TOOL} (Antigravity), {CLAUDE_TOOL} (Claude Code), "
-            f"or in Codex ask in Default chat or use {CODEX_TOOL} in Plan Mode, using options: {quoted}.")
+        return (f"In Codex Default chat, ask the owner to reply with `{typed}` choosing one of: {quoted}; "
+                f'in Codex Plan Mode, use {CODEX_TOOL} (id "{qid}") with those options.')
+    return (f"Ask the owner with {ANTIGRAVITY_TOOL} (Antigravity) or {CLAUDE_TOOL} (Claude Code), "
+            f'or in Codex ask them to reply with `{typed}` in Default chat or use {CODEX_TOOL} (id "{qid}") '
+            f"in Plan Mode, using options: {quoted}.")
 
 
-def format_worker_question(text: str) -> str:
+def format_worker_question(text: str, *, target: str = "") -> str:
     """Append the active host's single-choice instruction when a worker question lists 2+ options."""
     if not text:
         return text
-    instruction = worker_question_instruction(text)
+    instruction = worker_question_instruction(text, target=target)
     return f"{text}\n{instruction}" if instruction else text
 
 

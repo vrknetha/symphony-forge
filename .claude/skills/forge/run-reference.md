@@ -578,7 +578,8 @@ If a worker ends with a `Question:` paragraph, answer with `forge work <item> --
 round completes, another work round without a note and `forge close <item>` both refuse, and
 `forge next` shows the question with that answer step. When a worker question lists options,
 ask the owner with the host's question tool (`ask_question` in Antigravity, `AskUserQuestion`
-in Claude Code, or `request_user_input` in Codex Plan Mode; ordinary chat in Codex Default mode). The
+in Claude Code, or `request_user_input` in Codex Plan Mode), or in Codex Default chat ask them to
+reply with `resolve <target> <choice>` without switching modes. The
 answer returns to the same conversation when it can resume; a fresh brief carries both the
 question and answer. Workers change files outside Scope that the change needs and name them in
 the handoff, so answer a Scope question only when the change isn't needed. If the answer needs a

@@ -357,7 +357,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
             _save_tool(top, item, state, tool)
         if build_only:
             if question := codex.record(top, item).get("question"):
-                repo.refuse(worker.REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question))
+                repo.refuse(worker.REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
             if needs_build(top, item, repo.read_state(item, top) or state):
                 raise repo.Refused("The build round did not finish. The worker left no committed work.",
                                    f"forge work {item}")

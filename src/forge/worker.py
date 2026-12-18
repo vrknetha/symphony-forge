@@ -249,7 +249,7 @@ def _work(args: argparse.Namespace) -> bool:
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
                          or codex.record(top, item).get("question")):
-        refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question))
+        refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
     claude_frontend = design and tool == "claude"
     # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
     later = (claude_frontend or (not is_native and (on_codex or design))) and bool(
@@ -343,7 +343,7 @@ def _work(args: argparse.Namespace) -> bool:
                  "Forge has no record of which worker its last round ran on")
         question = saved.get("question")
         if question and note is None:
-            refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question))
+            refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
         if previous and last != family:  # a failed start leaves nothing of the other to resume
             codex._record(codex._item_file(top, item, ".json", kind), conversation=None,
                           start=None, head=None, claude=None, antigravity=None)
@@ -586,7 +586,7 @@ def _work(args: argparse.Namespace) -> bool:
                               if outcome == "completed" and not asked else None,
                               question=asked or None, question_id=identity)
                 if asked:
-                    print(f"{ask_tool.format_worker_question(asked)}\nNext: forge work {item} --note \"<answer>\"")
+                    print(f"{ask_tool.format_worker_question(asked, target=item)}\nNext: forge work {item} --note \"<answer>\"")
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:

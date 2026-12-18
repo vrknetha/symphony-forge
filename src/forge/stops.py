@@ -712,7 +712,7 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
             step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(
                 item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
         elif wait["reason"] == "worker question":
-            reason = ask_tool.format_worker_question(reason)
+            reason = ask_tool.format_worker_question(reason, target=item)
             step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
@@ -928,7 +928,7 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
 
     question = codex.record(top, item).get("question")
     if isinstance(question, str) and question.strip():
-        return ask_tool.format_worker_question(question.strip())
+        return ask_tool.format_worker_question(question.strip(), target=item)
     tree = _worktree(top, item)
     state = repo.read_state(item, tree) or {}
     stop = state.get("stop") or {}
