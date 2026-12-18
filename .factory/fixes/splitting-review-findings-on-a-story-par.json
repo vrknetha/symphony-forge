@@ -137,7 +137,7 @@
     },
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "scope": [
     "src/forge/close.py",
     "src/forge/task.py",
@@ -169,13 +169,18 @@
     {
       "at": "2026-12-18T18:01:54.930654+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:01:59.419746+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "64769569ce63e11f1315c96536d6c9cd947cdcc4",
+    "close": "68bf23d5-ea1b-4a94-a03e-f3b660a04917",
+    "head": "4cbe39575c342e44a8d4fe579f9d53f3328374aa",
     "keys": {},
-    "round": null
+    "round": 3
   },
   "touch_tracking": true,
   "why": "Splitting review findings on a story part always creates a separate follow-up task and PR even when an eligible unstarted downstream task already depends on it and overlaps in scope, and planner guidance does not steer small overlapping edits into one part, causing unnecessary extra PRs and CI runs.",
