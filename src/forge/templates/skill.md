@@ -495,37 +495,25 @@ install Git hooks and keep those edits. `forge sync` can overwrite them.
 
 ## Waiting or stopped runs
 
-Keep one coordinator chat active for the same work. When the hook reports more than half of the
-context window, suggest a handoff at a quiet moment after a merge or while CI runs. The owner
-may continue in the same chat.
-Before starting a round that needs `forge handback`, leave enough
-context to finish it. Before you switch chats, finish any such rounds, including
-native plan reads and builds, and run their printed `forge handback` commands in
-the original chat. Give the next chat the current item, any work still running and
-the next step. In Claude Code, delete any session timers before `/clear`. They
-survive the clear.
+Keep one coordinator chat active; when the hook reports >50% context, suggest a handoff at a
+quiet moment (the owner may stay). Finish active `forge handback` rounds (native reads and
+builds) in the same chat before switching, and give the next chat the item, running work and
+next step. In Claude Code, delete session timers before `/clear`.
 
-Forge records step-end events in its run history. The events do not start a chat
-turn. Read the completion notice or the result of `forge next --wait` before deciding
-what needs attention. Use plain `forge next` when you need the full list.
-Never use repeating flow-check timers (`CronCreate` or `/loop`).
+Step-end events do not start a chat turn. Read completion notices or `forge next --wait` first
+(plain `forge next` for the full list). Never use repeating flow-check timers (`CronCreate` or `/loop`).
 
 When a run is waiting or stopped, read the [run reference](run-reference.md) for
 machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
 
-Ask owner decisions (review or cold-read round limits, stuck workers, client sign-off,
-and worker questions with options) with the host's interactive question tool: `ask_question`
-in Antigravity, `AskUserQuestion` in Claude Code, or `request_user_input` in Codex Plan Mode.
-In Codex Default chat, ask in ordinary chat for the owner to type `resolve <target> <choice>`
-(or `resolve <target> switch <claude|codex|antigravity>` to pick another builder) without
-switching modes. Forge verifies the recorded exchange before accepting `--resolve`; owners
-can also run the printed `--resolve` command in their own terminal or reply through `forge-slack`.
+Ask owner decisions with the host question tool (`ask_question` in Antigravity, `AskUserQuestion`
+in Claude Code, `request_user_input` in Codex Plan Mode) or `resolve <target> <choice>` in Codex
+Default chat; `--resolve` verifies it (or terminal/`forge-slack`).
 
-`forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
-`--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
-It adds `team` for the team's summary.
+`forge board` opens a live auto-refreshing page on 127.0.0.1 (`--out <path>` writes JSON;
+`forge board --json` prints JSON with `team`).
 
 ### Forge rounds on a machine you own
 

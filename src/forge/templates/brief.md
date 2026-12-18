@@ -41,8 +41,7 @@ If today's tests pass when the code fails, the finding keeps its score.
 Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
 It blocks at any score, even in rare cases and light reviews.
 
-If Forge starts your build on a Linux machine, follow this round's test instructions and commit your proof in the
-supplied checkout there. Forge returns those commits and proof to the laptop.
+On a remote Linux build, follow this round's test instructions and commit your proof there; Forge returns it to the laptop.
 
 $story_files
 
@@ -55,11 +54,10 @@ $delegation
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
-- Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
-  covered by the task (including its Done-when details) names `forge.toml`.
-  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
-  passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial adoption keeps its new settings until its first pull request merges.
+- Close refuses `forge.toml` changes unless the item's Done-when (or its details) names `forge.toml`
+  (leaving the change intact; fixes use `forge fix amend`; version-pin-only edits pass). During an open
+  merge, restore uses and may commit the incoming side unchanged. Initial adoption keeps its settings
+  until its first PR merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -95,9 +93,8 @@ $delegation
   existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - End your final message with any choice you need. Start each paragraph with `Question:` on
-  its own line. Ask one plain question under 300 characters with no other commands. When the
-  question has choices, list each option on its own `- <option>` line so Forge can prompt the
-  coordinator to ask with the host's question tool. On Codex,
+  its own line. Ask one plain question under 300 characters with no other commands. List choices
+  on `- <option>` lines for the host question tool. On Codex,
   Claude and Antigravity, Forge records it and stops work and close until the coordinator answers with
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.
