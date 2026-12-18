@@ -107,7 +107,8 @@ In a project channel, each listener accepts `<@USER_ID>` and its own app's `<@BO
 ## SSH build setup
 
 To enable builds on a team-owned Linux machine, get the owner's agreement, then set `boxes = "ssh"`
-in a settings fix whose `--done` names `forge.toml`.
+in a settings fix whose `--done` names `forge.toml`. To opt in or out for one clone only, set
+`boxes = "ssh"` or `boxes = "off"` in that clone's git-ignored `forge.local.toml`.
 
 Each developer runs `forge lanes --box setup --host <name>` once; later setups omit `--host`.
 Setup checks ssh, git, the pinned Forge version and each tool's readiness. It installs the Codex
@@ -122,8 +123,9 @@ and uses the same tool on the laptop. If the connection drops after the build ma
 run `forge work <item>` to check the round and recover its commits before the next round, even
 after setting `boxes = "off"`.
 
-To turn builds off, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, then
-each developer runs `forge lanes --box off`. The command lists uncommitted changes, ignored files,
+To turn builds off for the team, a settings fix whose `--done` names `forge.toml` sets `boxes = "off"`, then
+each developer runs `forge lanes --box off`. To turn builds off for one clone only, set `boxes = "off"`
+in `forge.local.toml`, then run `forge lanes --box off`. The command lists uncommitted changes, ignored files,
 stashes and commits not yet back. Show the list and offer `forge work <item>` for missing commits.
 Run `forge lanes --box off --yes` only after the developer agrees; this deletes the folder.
 
