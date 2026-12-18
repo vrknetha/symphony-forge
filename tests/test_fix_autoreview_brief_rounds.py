@@ -24,7 +24,7 @@ def test_1_previous_findings_and_dismissal_reasons_reach_next_review(env):
     prompt = env.prompt()
     assert "Report every blocking gap you see in this round" in prompt
     assert "1. P1 Greeting is missing" in prompt
-    assert "Evidence for: Greeting is missing" in prompt
+    assert "- Greeting is missing (app.py): dismissed because app.py:1 the greeting is here" in prompt
     assert "dismissed because app.py:1 the greeting is here" in prompt
     assert "2. P2 Simpler: remove the extra step" in prompt
 
