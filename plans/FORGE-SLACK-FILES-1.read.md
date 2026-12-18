@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-18T11:32:13.187708+00:00
-seconds: 143.354
-read_hash: 085b76381e5dad8c0190f7feefbe2df61c1aa315
-round: 1
-passed: no
-doc_seen: 085b76381e5dad8c0190f7feefbe2df61c1aa315
+read_at: 2026-12-18T11:49:18.638244+00:00
+seconds: 44.229
+read_hash: e8b2eefc15e5d885923ebfab21aaa22d89d345e3
+round: 2
+passed: yes
+doc_seen: e8b2eefc15e5d885923ebfab21aaa22d89d345e3
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: dbcac42465e76659520f45fa16a0c5b4cc28145f
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a288ea-6157-70d1-a167-52ea39de8355
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-18T11:29:49.713045+00:00
-run_ended_at: 2026-12-18T11:32:13.054932+00:00
+run_started_at: 2026-12-18T11:48:34.259668+00:00
+run_ended_at: 2026-12-18T11:49:18.478397+00:00
 ---
 # Cold read notes
 
@@ -95,3 +95,20 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Functional. `src/forge/slack_inbox.py:19,574–579,1031–1038` retains up to 64 messages per session across restarts. The 50 MiB cleanup limit at `plans/FORGE-SLACK-FILES-1.md:57` can evict the earliest files after just 13 messages carrying 4 MiB each. The receipt still reports `downloaded`. Define what a coordinator sees when a queued attachment has expired and prove that behavior.
    Adds work: Report unavailable attachments when queued receipts are consumed; F 1 x H 2 = 2; 2 x C = 4
    Gain 2, Work 3, Harm 3
+
+## Round 2
+
+11. Disputed keep 2: Failed delivery can restore private attachments under a replacement checkout.
+   Raise: Security. The ownership check at `plans/FORGE-SLACK-FILES-1.md:65` covers initial delivery. `src/forge/slack_inbox.py:728–753` removes pending receipts, attempts Codex delivery outside the lock, then restores failed receipts without checking ownership again. Lines 593–596 save them under the current checkout. A reassignment during the 30-second Codex call can expose the previous project's files. Apply the ownership check when restoring failed deliveries and prove that reassignment prevents restoration.
+   Case: normal use - A Codex delivery fails while a shared-channel session moves to another project.
+   Adds work: Check ownership before restoring failed receipts and test reassignment; F 1 x H 3 = 3; 2 x C = 4
+   Gain 5, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+12. Advisory: The captionless bot rule can reject another coordinator with the same session name.
+   Raise: Functional. `plans/FORGE-SLACK-FILES-1.md:81` describes `tracked == sender_session` alone as an echo. `src/forge/slack_transport.py:587,651` also requires the sender to be the local owner. `tests/test_slack_ux2.py:2152–2153` shows two people using `main`. Preserve the owner check and prove that a teammate's attributed `main` reply reaches the local `main` session.
+   Gain 3, Work 2, Harm 3
+
+13. Advisory: Trap: Platform-specific file flags: item 2.
+   Raise: Plan gap. `plans/FORGE-SLACK-FILES-1.md:60` specifies both `O_NOFOLLOW` and `O_BINARY` in the write flags. `O_BINARY` is absent on this POSIX host, and `O_NOFOLLOW` is unavailable on Windows. Follow the conditional flag handling already used at `src/forge/slack_platform.py:596–598` so the proposed binary writer works on both platforms.
+   Gain 3, Work 1, Harm 3
