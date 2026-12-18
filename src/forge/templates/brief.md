@@ -54,10 +54,10 @@ $delegation
 - Edit files only inside this checkout.
 - $file_ownership
 - $settings
-- Close refuses `forge.toml` changes unless the item's Done-when (or its details) names `forge.toml`
-  (leaving the change intact; fixes use `forge fix amend`; version-pin-only edits pass). During an open
-  merge, restore uses and may commit the incoming side unchanged. Initial adoption keeps its settings
-  until its first PR merges.
+- Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
+  covered by the task (including its Done-when details) names `forge.toml`.
+  Fixes use `forge fix amend`; version-pin-only edits pass. During an open merge, restore uses and
+  may commit the incoming side unchanged. Initial adoption keeps its settings until its first PR merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.

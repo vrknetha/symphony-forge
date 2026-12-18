@@ -513,7 +513,7 @@ in Claude Code, `request_user_input` in Codex Plan Mode) or `resolve <target> <c
 Default chat; `--resolve` verifies it (or terminal/`forge-slack`).
 
 `forge board` opens a live auto-refreshing page on 127.0.0.1 (`--out <path>` writes JSON;
-`forge board --json` prints JSON with `team`).
+`forge board --json` prints JSON). It adds `team` for the team's summary.
 
 ### Forge rounds on a machine you own
 
