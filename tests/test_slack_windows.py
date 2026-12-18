@@ -163,6 +163,20 @@ assert slack_platform.check_windows_sddl(
 assert slack_platform.check_windows_sddl(
     f"O:BAD:P(A;;FA;;;{sid})(A;;FA;;;BA)", sid, False
 ) is not None
+# Built-in local Administrator (RID -500) is rendered as SDDL alias LA by Windows.
+admin_500 = "S-1-5-21-111-222-333-500"
+assert slack_platform.check_windows_sddl(
+    "O:LAD:P(A;OICI;FA;;;LA)", admin_500, False
+) is None
+assert slack_platform.check_windows_sddl(
+    "O:BAD:P(A;OICI;FA;;;LA)", admin_500, True
+) is None
+assert slack_platform.check_windows_sddl(
+    f"O:{sid}D:P(A;;FA;;;{sid})(A;;FA;;;LA)", sid, False
+) is not None
+assert slack_platform.check_windows_sddl(
+    f"O:LAD:P(A;;FA;;;{sid})", sid, True
+) is not None
 
 bad_cases = [
     f"O:{sid}D:P(A;;FA;;;{sid})(A;;FR;;;WD)",
@@ -692,3 +706,491 @@ def test_5_guided_setup_hidden_tokens_and_checkout_reuse(slack_env):
     assert verify.returncode == 0, verify.stderr
     loaded = json.loads(verify.stdout)
     assert loaded == {"app": _APP_TOKEN_2, "bot": _BOT_TOKEN_2}
+
+
+def test_6_authenticated_loopback_inbox_security_and_shutdown(slack_env):
+    """Loopback inbox proves auth, 64 KiB cap, 16-slot limit, waiting, multi-message streaming, and clean shutdown."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="fsw6-") as short_dir:
+        cfg_dir = slack_env["config_dir"] if os.name == "nt" else Path(short_dir) / "cfg"
+        code = r"""
+import json
+import os
+from pathlib import Path
+import socket
+import struct
+from threading import Event, Thread
+import time
+from forge import slack_inbox, slack_platform
+
+MAX_AUTH_BYTES = 64 * 1024
+PREAUTH_LIMIT = 16
+
+cfg_dir = Path(os.environ["FORGE_TEST_CFG"])
+repo = os.environ["FORGE_TEST_REPO"]
+cfg_dir.mkdir(parents=True, exist_ok=True)
+if os.name == "nt":
+    slack_platform.restrict_private_path(cfg_dir, is_dir=True)
+else:
+    cfg_dir.chmod(0o700)
+
+default_path = slack_inbox.inbox(cfg_dir, "UWIN001")
+expected_suffix = ".endpoint" if os.name == "nt" else ".sock"
+assert default_path.suffix == expected_suffix, default_path
+
+# On Windows this exercises the real inbox/open_inbox/wait_one/open_channel/query_status/request_shutdown
+# entry points over loopback TCP. On POSIX we verify the same loopback transport directly, plus wait_one
+# and multi-message open_channel over the native POSIX inbox below.
+endpoint_path = default_path if os.name == "nt" else default_path.with_suffix(".endpoint")
+open_fn = slack_inbox.open_inbox if os.name == "nt" else slack_platform.open_loopback_inbox
+connect_fn = slack_platform.connect_inbox if os.name == "nt" else slack_platform.connect_loopback_inbox
+
+def _rpc(payload):
+    conn = connect_fn(endpoint_path, payload, timeout=2.0)
+    try:
+        with conn.makefile("rb") as stream:
+            line = stream.readline()
+        return json.loads(line) if line else None
+    finally:
+        conn.close()
+
+def _raw_send_expect_closed(port, raw_bytes):
+    with socket.create_connection(("127.0.0.1", port), timeout=2.0) as raw:
+        raw.settimeout(2.0)
+        try:
+            raw.sendall(raw_bytes)
+        except OSError:
+            pass
+        try:
+            return raw.recv(4096)
+        except ConnectionError:
+            return b""
+
+def _padded_auth_status(token, total_bytes):
+    base = json.dumps({"action": "status", "token": token, "pad": ""}).encode("utf-8") + b"\n"
+    pad_len = total_bytes - len(base)
+    assert pad_len >= 0
+    line = json.dumps({"action": "status", "token": token, "pad": "x" * pad_len}).encode("utf-8") + b"\n"
+    assert len(line) == total_bytes
+    return line
+
+local = slack_inbox.LocalInbox(
+    cfg_dir,
+    "UWIN001",
+    {"CWIN001": ["main", "ui"]},
+    session_checkouts={("CWIN001", "main"): repo, ("CWIN001", "ui"): repo},
+)
+local.set_connected(True)
+stop = Event()
+
+with open_fn(endpoint_path) as server:
+    assert endpoint_path.is_file()
+    assert slack_inbox.is_lock_held(endpoint_path) is True
+    port, token = slack_platform.read_loopback_endpoint(endpoint_path)
+    assert 1 <= port <= 65535 and len(token) == 64
+
+    serve_thread = Thread(target=local.serve, args=(server, stop), daemon=True)
+    serve_thread.start()
+    try:
+        # 1. Authenticated status succeeds.
+        status = slack_inbox.query_status(endpoint_path) if os.name == "nt" else _rpc({"action": "status"})
+        assert status and status["ok"] is True and status["connected"] is True
+
+        # 2. Missing, wrong, non-ASCII tokens, deeply nested JSON, and RST disconnects
+        #    are rejected quietly without stopping the listener or emitting tracebacks.
+        for bad_bytes in (
+            json.dumps({"action": "status"}).encode("utf-8") + b"\n",
+            json.dumps({"action": "status", "token": "0" * 64}).encode("utf-8") + b"\n",
+            json.dumps({"action": "shutdown", "token": "wrong"}).encode("utf-8") + b"\n",
+            json.dumps({"action": "status", "token": "é" * 32}, ensure_ascii=False).encode("utf-8") + b"\n",
+            (b"[" * 2000) + (b"]" * 2000) + b"\n",
+        ):
+            assert _raw_send_expect_closed(port, bad_bytes) == b"", bad_bytes[:64]
+
+        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as rst_sock:
+            rst_sock.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        assert not stop.is_set()
+
+        # 3. 64 KiB boundary proof using VALID authenticated requests:
+        #    exactly 64 KiB succeeds; 64 KiB + 1 byte is closed with no reply.
+        at_limit = _padded_auth_status(token, MAX_AUTH_BYTES)
+        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as ok_sock:
+            ok_sock.settimeout(2.0)
+            ok_sock.sendall(at_limit)
+            with ok_sock.makefile("rb") as ok_stream:
+                at_limit_reply = json.loads(ok_stream.readline())
+        assert at_limit_reply.get("ok") is True
+
+        over_limit = _padded_auth_status(token, MAX_AUTH_BYTES + 1)
+        assert _raw_send_expect_closed(port, over_limit) == b""
+        assert (_rpc({"action": "status"}) or {}).get("ok") is True
+
+        # 4. Waiting client round-trip (real slack_inbox.wait_one on Windows).
+        if os.name == "nt":
+            armed = Event()
+            wait_result = {}
+            def _run_wait():
+                wait_result["value"] = slack_inbox.wait_one(
+                    endpoint_path, "CWIN001", "ui", checkout=repo,
+                    on_armed=lambda _d: armed.set(),
+                )
+            wt = Thread(target=_run_wait, daemon=True)
+            wt.start()
+            assert armed.wait(timeout=5.0), "wait_one did not arm in time"
+            outcome, _ = local.deliver("CWIN001", "ui", {"ts": "1.0", "text": "wake once"})
+            assert outcome == "delivered"
+            wt.join(timeout=5.0)
+            assert not wt.is_alive()
+            assert wait_result["value"] == ({"ts": "1.0", "text": "wake once"}, 0)
+
+        # 5. Persistent channel streaming (two successive messages) while saturating
+        #    all 16 pre-auth slots and proving authenticated excess requests are rejected.
+        def _exercise_channel_and_preauth(chan_stream):
+            outcome1, _ = local.deliver("CWIN001", "main", {"ts": "2.0", "text": "first stream"})
+            assert outcome1 == "delivered"
+            msg1 = json.loads(chan_stream.readline())
+            assert msg1["message"]["text"] == "first stream"
+
+            held = []
+            try:
+                for _ in range(PREAUTH_LIMIT):
+                    held.append(socket.create_connection(("127.0.0.1", port), timeout=2.0))
+
+                # Wait until all 16 silent sockets occupy the pre-auth slots, proven by an
+                # otherwise-valid AUTHENTICATED status request being rejected with no reply.
+                auth_status_line = json.dumps({"action": "status", "token": token}).encode("utf-8") + b"\n"
+                rejected = False
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if _raw_send_expect_closed(port, auth_status_line) == b"":
+                        rejected = True
+                        break
+                    time.sleep(0.02)
+                assert rejected, "authenticated request was not rejected when 16 pre-auth slots were saturated"
+                # Confirm a second authenticated request is also rejected while slots remain full.
+                assert _raw_send_expect_closed(port, auth_status_line) == b""
+
+                # Existing subscribed channel stays alive and receives a SECOND message.
+                outcome2, _ = local.deliver("CWIN001", "main", {"ts": "2.1", "text": "second stream"})
+                assert outcome2 == "delivered"
+                msg2 = json.loads(chan_stream.readline())
+                assert msg2["message"]["text"] == "second stream"
+            finally:
+                for sock in held:
+                    try:
+                        sock.close()
+                    except OSError:
+                        pass
+
+        if os.name == "nt":
+            with slack_inbox.open_channel(endpoint_path, "CWIN001", "main", checkout=repo) as (chan_stream, dropped):
+                assert dropped == 0
+                _exercise_channel_and_preauth(chan_stream)
+        else:
+            chan_conn = connect_fn(
+                endpoint_path,
+                {"action": "channel", "channel": "CWIN001", "session": "main", "checkout": repo},
+                timeout=2.0,
+            )
+            chan_stream = chan_conn.makefile("rb")
+            try:
+                ack = json.loads(chan_stream.readline())
+                assert ack.get("ok") is True
+                _exercise_channel_and_preauth(chan_stream)
+            finally:
+                chan_stream.close()
+                chan_conn.close()
+
+        # After held silent sockets close, authenticated requests recover cleanly.
+        deadline = time.monotonic() + 5.0
+        recovered = None
+        while time.monotonic() < deadline:
+            try:
+                recovered = _rpc({"action": "status"})
+                if recovered and recovered.get("ok"):
+                    break
+            except (OSError, TimeoutError):
+                time.sleep(0.05)
+        assert recovered and recovered.get("ok") is True
+
+        # 6. Authenticated shutdown stops serve() cleanly.
+        if os.name == "nt":
+            assert slack_inbox.request_shutdown(endpoint_path) is True
+        else:
+            shut = _rpc({"action": "shutdown"})
+            assert shut and shut.get("ok") is True
+        serve_thread.join(timeout=5.0)
+        assert not serve_thread.is_alive()
+        assert stop.is_set()
+    finally:
+        stop.set()
+        serve_thread.join(timeout=5.0)
+
+assert not endpoint_path.exists()
+assert slack_inbox.is_lock_held(endpoint_path) is False
+
+# On POSIX, also verify wait_one and persistent 2-message open_channel through native open_inbox.
+if os.name != "nt":
+    stop2 = Event()
+    with slack_inbox.open_inbox(default_path) as server2:
+        t2 = Thread(target=local.serve, args=(server2, stop2), daemon=True)
+        t2.start()
+        try:
+            armed = Event()
+            wait_result = {}
+            def _run_wait_posix():
+                wait_result["value"] = slack_inbox.wait_one(
+                    default_path, "CWIN001", "ui", checkout=repo,
+                    on_armed=lambda _d: armed.set(),
+                )
+            wt = Thread(target=_run_wait_posix, daemon=True)
+            wt.start()
+            assert armed.wait(timeout=5.0)
+            assert local.deliver("CWIN001", "ui", {"ts": "3.0", "text": "posix wake"})[0] == "delivered"
+            wt.join(timeout=5.0)
+            assert wait_result["value"] == ({"ts": "3.0", "text": "posix wake"}, 0)
+
+            with slack_inbox.open_channel(default_path, "CWIN001", "main", checkout=repo) as (cs, dropped):
+                assert dropped == 0
+                assert local.deliver("CWIN001", "main", {"ts": "3.1", "text": "posix 1"})[0] == "delivered"
+                assert json.loads(cs.readline())["message"]["text"] == "posix 1"
+                assert local.deliver("CWIN001", "main", {"ts": "3.2", "text": "posix 2"})[0] == "delivered"
+                assert json.loads(cs.readline())["message"]["text"] == "posix 2"
+            assert slack_inbox.request_shutdown(default_path) is True
+            t2.join(timeout=5.0)
+            assert not t2.is_alive()
+        finally:
+            stop2.set()
+            t2.join(timeout=5.0)
+
+print("ok")
+"""
+        env = {
+            **slack_env["env"],
+            "FORGE_TEST_CFG": str(cfg_dir),
+            "FORGE_TEST_REPO": str(slack_env["repo"]),
+        }
+        result = _run_python(code, env=env)
+        assert result.returncode == 0, result.stderr
+        assert result.stderr == "", f"unexpected worker diagnostics on stderr: {result.stderr!r}"
+        assert result.stdout.strip() == "ok"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows PATH/PATHEXT codex discovery exclusion requires Windows")
+def test_7_windows_codex_discovery_excludes_checkout(slack_env):
+    """Windows deliver_codex isolates shim cwd/PATH and excludes checkout A/B roots and nested tools."""
+    checkout_b = slack_env["repo"]
+    nested_b = checkout_b / "node_modules" / ".bin"
+    nested_b.mkdir(parents=True)
+    checkout_a = _init_repo(slack_env["tmp"] / "ListenerCheckoutA")
+    sub_a = checkout_a / "sub"
+    sub_a.mkdir()
+    nested_a = checkout_a / "node_modules" / ".bin"
+    nested_a.mkdir(parents=True)
+    bin_dir = slack_env["tmp"] / "installed_codex_bin"
+    bin_dir.mkdir()
+    node_dir = slack_env["tmp"] / "installed_node_bin"
+    node_dir.mkdir()
+
+    decoy_marker = slack_env["tmp"] / "codex_decoy_ran.txt"
+    good_log = slack_env["tmp"] / "codex_installed_ran.txt"
+    decoy_script = f'@echo off\r\necho %~f0 >> "{decoy_marker}"\r\nexit /b 1\r\n'
+    for decoy_dir in (checkout_a, sub_a, nested_a, checkout_b, nested_b):
+        (decoy_dir / "codex.cmd").write_text(decoy_script, encoding="utf-8")
+        (decoy_dir / "codex-node.cmd").write_text(decoy_script, encoding="utf-8")
+
+    # Installed codex.cmd mimics npm's Windows shim: resolves its interpreter by name via PATH.
+    (bin_dir / "codex.cmd").write_text(
+        "@echo off\r\ncall codex-node %*\r\nexit /b %ERRORLEVEL%\r\n",
+        encoding="utf-8",
+    )
+    (node_dir / "codex-node.cmd").write_text(
+        f'@echo off\r\necho CD=%CD% ARGS=%* >> "{good_log}"\r\necho resumed ok\r\nexit /b 0\r\n',
+        encoding="utf-8",
+    )
+    base_env = {
+        **slack_env["env"],
+        "PATHEXT": ".COM;.EXE;.BAT;.CMD",
+        "FORGE_TEST_CFG": str(slack_env["config_dir"]),
+        "FORGE_TEST_REPO": str(checkout_b),
+    }
+    code = """
+import os
+from pathlib import Path
+from forge import slack_inbox, slack_platform
+
+cfg_dir = Path(os.environ["FORGE_TEST_CFG"])
+repo = os.environ["FORGE_TEST_REPO"]
+cfg_dir.mkdir(parents=True, exist_ok=True)
+slack_platform.restrict_private_path(cfg_dir, is_dir=True)
+
+status = slack_inbox.deliver_codex(
+    cfg_dir,
+    "main",
+    "11111111-1111-4111-8111-111111111111",
+    {"ts": "1.0", "text": "hello windows"},
+    repo,
+)
+assert status == "delivered", status
+print("ok")
+"""
+    # 1. Listener started inside Checkout A (subdir) delivering to Checkout B excludes A/B roots and nested tools
+    #    for both codex.cmd discovery and the shim's unqualified codex-node interpreter lookup.
+    env_cross = {
+        **base_env,
+        "PATH": (
+            f".;{checkout_a};{sub_a};{nested_a};{checkout_b};{nested_b};"
+            f"{bin_dir};{node_dir};{os.environ.get('PATH', '')}"
+        ),
+    }
+    res_cross = _run_python(code, env=env_cross, cwd=sub_a)
+    assert res_cross.returncode == 0, res_cross.stderr
+    assert res_cross.stdout.strip() == "ok"
+
+    # 2. Listener started directly inside Checkout B isolates shim cwd/PATH so codex-node resolves installed node_dir.
+    env_same = {
+        **base_env,
+        "PATH": f".;{checkout_b};{nested_b};{bin_dir};{node_dir};{os.environ.get('PATH', '')}",
+    }
+    res_same = _run_python(code, env=env_same, cwd=checkout_b)
+    assert res_same.returncode == 0, res_same.stderr
+    assert res_same.stdout.strip() == "ok"
+
+    assert not decoy_marker.exists(), (
+        f"untrusted decoy executed: {decoy_marker.read_text(encoding='utf-8') if decoy_marker.exists() else ''}"
+    )
+    assert good_log.is_file(), "installed PATH codex shim + interpreter did not run"
+    lines = [ln for ln in good_log.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    assert len(lines) == 2
+    for ln in lines:
+        assert "11111111-1111-4111-8111-111111111111" in ln
+        assert f"-C {checkout_b}" in ln or f'-C "{checkout_b}"' in ln
+        cd_part = ln.split(" ARGS=", 1)[0].removeprefix("CD=").lower()
+        assert str(checkout_a).lower() not in cd_part and str(checkout_b).lower() not in cd_part, ln
+
+
+def test_8_checkout_identity_bind_reload_and_restart(slack_env):
+    """Initial bind, live reload, and restart preserve bindings and queues across distinct equivalent spellings."""
+    import tempfile
+
+    other_repo = _init_repo(slack_env["tmp"] / "OtherRepo")
+    # macOS limits AF_UNIX socket paths to 104 bytes; use a short temp dir on POSIX.
+    with tempfile.TemporaryDirectory(prefix="fsw8-") as short_dir:
+        cfg_dir = slack_env["config_dir"] if os.name == "nt" else Path(short_dir) / "cfg"
+        code = r"""
+import json
+import os
+from pathlib import Path
+from threading import Event, Thread
+from forge import slack_inbox, slack_platform
+
+cfg_dir = Path(os.environ["FORGE_TEST_CFG"])
+repo = Path(os.environ["FORGE_TEST_REPO"])
+other = Path(os.environ["FORGE_TEST_OTHER"])
+cfg_dir.mkdir(parents=True, exist_ok=True)
+if os.name == "nt":
+    slack_platform.restrict_private_path(cfg_dir, is_dir=True)
+else:
+    cfg_dir.chmod(0o700)
+
+spelling_initial = str(repo)
+spelling_bind = repo.as_posix().lower() if os.name == "nt" else str(repo)
+spelling_restart = str(repo).upper() if os.name == "nt" else str(repo)
+if os.name == "nt":
+    assert len({spelling_initial, spelling_bind, spelling_restart}) == 3, (
+        spelling_initial, spelling_bind, spelling_restart,
+    )
+
+thread_id = "22222222-2222-4222-8222-222222222222"
+allowed = {"CWIN001": ["main", "ui"]}
+checkouts_initial = {("CWIN001", "main"): spelling_initial, ("CWIN001", "ui"): spelling_initial}
+inbox_path = slack_inbox.inbox(cfg_dir, "UWIN001")
+
+local = slack_inbox.LocalInbox(cfg_dir, "UWIN001", allowed, session_checkouts=checkouts_initial)
+stop = Event()
+with slack_inbox.open_inbox(inbox_path) as server:
+    serve_thread = Thread(target=local.serve, args=(server, stop), daemon=True)
+    serve_thread.start()
+    try:
+        # 1. Initial bind succeeds with spelling_bind (!= spelling_initial on Windows).
+        reply = slack_inbox.bind_codex(inbox_path, "CWIN001", "main", thread_id, spelling_bind)
+        assert reply.get("ok") is True and reply.get("thread") == thread_id
+
+        # 2. Binding from a genuinely different checkout is rejected with CheckoutMismatchError.
+        try:
+            slack_inbox.bind_codex(inbox_path, "CWIN001", "ui", thread_id, str(other))
+            raise AssertionError("expected CheckoutMismatchError for different checkout")
+        except slack_inbox.CheckoutMismatchError:
+            pass
+
+        # 3. Buffer a pending message on ui under spelling_initial.
+        outcome1, _ = local.deliver("CWIN001", "ui", {"ts": "2.0", "text": "keep across reload"}, buffer_unarmed=True)
+        assert outcome1 == "unregistered_buffered"
+
+        # 4. Live reload switches configured checkouts to spelling_bind (!= spelling_initial on Windows);
+        #    both the Codex binding and the queued message survive.
+        local.update_routing(allowed, {("CWIN001", "main"): spelling_bind, ("CWIN001", "ui"): spelling_bind})
+        snap = local.status_snapshot()
+        by_name = {s["session"]: s for s in snap["sessions"]}
+        assert by_name["main"]["mode"] == "codex" and by_name["main"]["thread"] == thread_id
+        assert by_name["ui"]["queued"] == 1
+        assert [m["text"] for m in local.pending_receipts()] == ["keep across reload"]
+
+        # Buffer a second message under spelling_bind so pending-*.json records spelling_bind.
+        outcome2, _ = local.deliver("CWIN001", "ui", {"ts": "2.1", "text": "keep across restart"}, buffer_unarmed=True)
+        assert outcome2 == "unregistered_buffered"
+
+        assert slack_inbox.request_shutdown(inbox_path) is True
+        serve_thread.join(timeout=5.0)
+        assert not serve_thread.is_alive()
+    finally:
+        stop.set()
+        serve_thread.join(timeout=5.0)
+
+# Confirm persisted checkout spellings on disk differ from spelling_restart on Windows.
+saved_bindings = json.loads(slack_inbox.bindings_file(cfg_dir, "UWIN001").read_text(encoding="utf-8"))
+saved_pending = json.loads(slack_inbox.pending_file(cfg_dir, "UWIN001").read_text(encoding="utf-8"))
+assert saved_bindings["CWIN001"]["main"]["checkout"] == spelling_bind
+assert saved_pending["CWIN001"]["ui"]["checkout"] == spelling_bind
+if os.name == "nt":
+    assert saved_bindings["CWIN001"]["main"]["checkout"] != spelling_restart
+    assert saved_pending["CWIN001"]["ui"]["checkout"] != spelling_restart
+
+# 5. Restarting LocalInbox under spelling_restart (!= saved spelling_bind on Windows)
+#    independently restores both the persisted Codex binding and queued messages.
+restarted = slack_inbox.LocalInbox(
+    cfg_dir,
+    "UWIN001",
+    allowed,
+    session_checkouts={("CWIN001", "main"): spelling_restart, ("CWIN001", "ui"): spelling_restart},
+)
+snap2 = restarted.status_snapshot()
+by_name2 = {s["session"]: s for s in snap2["sessions"]}
+assert by_name2["main"]["mode"] == "codex" and by_name2["main"]["thread"] == thread_id
+assert by_name2["ui"]["queued"] == 2
+assert [m["text"] for m in restarted.pending_receipts()] == ["keep across reload", "keep across restart"]
+
+# 6. Restarting with a genuinely different checkout drops both binding and queue.
+moved = slack_inbox.LocalInbox(
+    cfg_dir,
+    "UWIN001",
+    allowed,
+    session_checkouts={("CWIN001", "main"): str(other), ("CWIN001", "ui"): str(other)},
+)
+snap3 = moved.status_snapshot()
+by_name3 = {s["session"]: s for s in snap3["sessions"]}
+assert by_name3["main"]["mode"] == "unarmed"
+assert by_name3["ui"]["queued"] == 0
+assert moved.pending_receipts() == []
+print("ok")
+"""
+        env = {
+            **slack_env["env"],
+            "FORGE_TEST_CFG": str(cfg_dir),
+            "FORGE_TEST_REPO": str(slack_env["repo"]),
+            "FORGE_TEST_OTHER": str(other_repo),
+        }
+        result = _run_python(code, env=env)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.strip() == "ok"
