@@ -1,15 +1,89 @@
 ---
-reader:
-read_at:
-seconds:
-read_hash:
-round:
-passed:
-doc_seen:
-spec_seen:
-notes_seen:
+reader: codex (gpt-6.3-astra)
+read_at: 2026-12-18T11:32:13.187708+00:00
+seconds: 143.354
+read_hash: 085b76381e5dad8c0190f7feefbe2df61c1aa315
+round: 1
+passed: no
+doc_seen: 085b76381e5dad8c0190f7feefbe2df61c1aa315
+spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a288ea-6157-70d1-a167-52ea39de8355
 session:
 loop_choice:
 loop_reason:
+read_bar: narrow
+run_started_at: 2026-12-18T11:29:49.713045+00:00
+run_ended_at: 2026-12-18T11:32:13.054932+00:00
 ---
+# Cold read notes
+
+Written by `forge read`. Under every blocking finding, write one disposition line, amend the
+doc, then run `forge read <doc>` again until a round has no blocking notes. Notes marked
+`Advisory:` are recorded without requiring a disposition or another round:
+
+- `Disposition: cut` when the edit only removes or narrows plan text;
+- `Disposition: defer` when the item moved to the spec's Out of scope;
+- `Disposition: keep <one-line reason>` otherwise.
+
+If a repair would add a table, column, flow, sign-in or question, defer it or ask the owner.
+
+A finding inside What counts is cut or deferred. Keep one only when it falls outside that boundary
+or is factually wrong or not worth the change, and give as the reason the Leave out line, the
+missing Raise line, the cited fact that disproves it, why it is not worth the change, or the
+human's `Decided:` line.
+
+Only a genuine trade-off goes to the human, as a question with options.
+
+## Round 1
+
+1. Blocking: Not done: item 2 — Claude Code cannot receive the proposed attachment metadata unchanged.
+   Raise: Functional. `src/forge/slack.py:666–669` copies every receipt field except `text` into `meta`. The [Claude Code channel contract](https://code.claude.com/docs/en/channels-reference#notification-format) requires string values. The attachment array specified at `plans/FORGE-SLACK-FILES-1.md:61` violates that contract. A test inspecting raw notification JSON would pass despite the incompatibility. Include `slack.py` in Scope, encode attachments as a JSON string for Claude, and verify that the string decodes to the original metadata.
+   Case: normal use - A Claude coordinator receives a Markdown attachment through `forge-slack channel`.
+   Gain 5, Work 2, Harm 3
+
+2. Blocking: Attachment downloads can deliver private files to a different project after a routing change.
+   Raise: Security. `src/forge/slack_transport.py:446–457,731–769` selects recipients before downloading. Lines 303–306 and 1082–1083 allow routing to change during the download. `src/forge/slack_inbox.py:1013–1038` then delivers or buffers by channel and session name using the current registration. A replacement checkout can receive a file authorized for the previous checkout. Require delivery to remain bound to the authorized checkout and prove refusal when ownership changes during a download.
+   Case: normal use - A project changes ownership of a shared channel session while an attachment is downloading.
+   Adds work: Verify checkout ownership at delivery and test reassignment during download; F 1 x H 3 = 3; 2 x C = 4
+   Gain 5, Work 3, Harm 4
+
+3. Blocking: Unproven: item 2: Slack Connect attachments arrive without download metadata.
+   Raise: Plan gap. `plans/FORGE-SLACK-FILES-1.md:39,47,54` makes `files.info` optional and proves only its failure. [Slack documents](https://docs.slack.dev/apis/slack-connect/#check_file_info) that shared-channel uploads can arrive with only an ID and `file_access: check_file_info`, even when subsequently shared locally. `src/forge/slack_transport.py:823–828` passes the event directly to processing. Classification before lookup would discard supported files. Require lookup before classification for these entries and prove a successful download.
+   Case: normal use - A teammate shares a Markdown file originally uploaded in a Slack Connect channel.
+   Gain 4, Work 2, Harm 3
+
+4. Blocking: Trap: Windows text writes change downloaded files and can exceed the size limit: item 2.
+   Raise: Data loss. `plans/FORGE-SLACK-FILES-1.md:55–57` requires `write_private_text`. `src/forge/slack_platform.py:613–617` opens a text stream with default [newline translation](https://docs.python.org/3.11/library/functions.html#open). On Windows, existing CRLF endings become CRCRLF and LF files grow. Require private atomic writes that preserve the validated bytes and prove byte equality with a CRLF attachment.
+   Case: normal use - A Windows coordinator downloads a CSV or patch created on Windows.
+   Gain 4, Work 3, Harm 4
+
+5. Blocking: The first task can save Slack login pages as successful downloads.
+   Raise: Plan gap. `plans/FORGE-SLACK-FILES-1.md:37–43,54–61,84–85` places login-page and missing-permission detection in the second task. The first task independently enables downloads and accepts UTF-8 HTML. The current manifest at `src/forge/templates/slack-app-manifest.json:15–22` lacks `files:read`. Move response validation and its refusal tests into the downloader task so its first merge handles existing apps safely.
+   Case: normal use - An existing app receives a sign-in page when downloading a text attachment.
+   Gain 4, Work 2, Harm 3
+
+6. Blocking: The empty-file receipt requirements contradict each other.
+   Raise: Plan gap. `plans/FORGE-SLACK-FILES-1.md:42–47,60–61` requires a receipt-level `attachment_tip` for missing or empty `files`, unchanged receipts without `files`, and attachment-level `missing_scope` metadata in the empty-list test. `src/forge/slack_transport.py:757–765` has no attachment entry to annotate in that case. Specify `file_share` as the exception, with only `attachment_tip` when no file object exists, and align the test.
+   Case: normal use - An older Slack app receives a tracked file share without a `files` array.
+   Gain 4, Work 1, Harm 3
+
+7. Blocking: The coordinator setup change omits a required guide update.
+   Raise: Gate. `AGENTS.md:52` requires changed coordinator steps to update `skill.md` or `brief.md`. `plans/FORGE-SLACK-FILES-1.md:45,85` changes Slack permissions and reinstall instructions while excluding both files. `src/forge/templates/skill.md:118` already contains the Slack setup entry. Update that entry and its synced copies within the byte limit enforced at `tests/test_slack_ux2.py:746–747`.
+   Case: normal use - A coordinator upgrades an existing Slack app to enable downloads.
+   Gain 4, Work 2, Harm 2
+
+8. Blocking: Split: SCOPE-THREADS → Slack permissions and rollout + captionless thread routing.
+   Raise: Plan gap. `plans/FORGE-SLACK-FILES-1.md:33–49,71–78,85` combines two independently demonstrable outcomes. Manifest installation and permission guidance can be verified independently of the routing changes at `src/forge/slack_transport.py:477–479,530–532`. Give each outcome its own task and proof, with ordering where production files overlap.
+   Case: normal use - A builder must deliver and review setup changes together with separate human and bot routing changes.
+   Gain 4, Work 2, Harm 2
+
+9. Advisory: Unproven: item 4: Captionless replies from listed bots.
+   Raise: Test. `src/forge/slack_transport.py:530–532` independently rejects bot messages with no text lines. The proposed human-only proof at `plans/FORGE-SLACK-FILES-1.md:78` passes if that rejection remains. Existing bot coverage at `tests/test_slack_ux2.py:2330–2353` uses nonempty text. Prove that a listed bot's captionless reply reaches the tracked session while an unattributed own-bot reply triggers no download.
+   Gain 3, Work 2, Harm 3
+
+10. Advisory: Unproven: item 2: Attachment expiry can leave queued receipts pointing to missing files.
+   Raise: Functional. `src/forge/slack_inbox.py:19,574–579,1031–1038` retains up to 64 messages per session across restarts. The 50 MiB cleanup limit at `plans/FORGE-SLACK-FILES-1.md:57` can evict the earliest files after just 13 messages carrying 4 MiB each. The receipt still reports `downloaded`. Define what a coordinator sees when a queued attachment has expired and prove that behavior.
+   Adds work: Report unavailable attachments when queued receipts are consumed; F 1 x H 2 = 2; 2 x C = 4
+   Gain 2, Work 3, Harm 3
