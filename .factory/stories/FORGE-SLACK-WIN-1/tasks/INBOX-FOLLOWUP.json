@@ -2,8 +2,57 @@
   "accounting_since": "2026-12-18T13:20:50.247801+00:00",
   "branch": "task/FORGE-SLACK-WIN-1-INBOX-FOLLOWUP",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "connect_loopback_inbox() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 925,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "A restarting listener can make a stale endpoint appear authenticated",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "33ca7aaec210cb5ae47449b281d591c9d9f2d78b34f163f73b3b0fbf66a7a8f1",
+    "changed": "94ee2e4c3ce0df80b33b1992ad6bcceda4a8c2734774663b64fda416f3a8377f",
+    "commit": "09180747aa765a6277d025807733d8de09edae55",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security\nCase: normal use - restarting the Windows listener after a crash while another local process occupies its former port.\nThe new listener acquires the lock before removing the stale endpoint at line 848. While deletion is pending, including during a Windows permission retry, both client lock checks can succeed and both endpoint reads can return the same stale port and token. The client then sends its request to the impersonator and can accept a forged response. SO_EXCLUSIVEADDRUSE only protects the newly bound socket. Require proof that the connected peer owns the endpoint secret before disclosing the authenticated request, or distinguish listener readiness from startup lock ownership. Extend the regression test at tests/test_slack_windows.py:955 to cover a stale endpoint while the startup lock is held. Both existing cases leave the lock unheld.",
+        "file": "src/forge/slack_platform.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 925,
+        "priority": "P1",
+        "title": "A restarting listener can make a stale endpoint appear authenticated",
+        "work": 3
+      }
+    ],
+    "id": "5dbbc5e5-4ceb-41dc-862a-4ae851aed044",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "6c6e8475d7ec634dfdbe230eedc46fcee8826452b701f228a5f0cbb17757f857",
+      "product": "8b9365a92956e353bd94f4750ea47820731b8f1b0657d23e21d63defe9a16fdd",
+      "proof": "0a2503da1fbb198c24ea1d3cc2fe45f370239cd79418bba8d95463316c1d37a7",
+      "requirements": "baed639d8f52db7691ca4460ae70863a43ce1f1291668c6b0aa375b4a1b1e491",
+      "review_level": "P1",
+      "tests_workflows": "8d0733d7750dc840bfc561cb62d44a6607db527a028e981010c674cc7398856f"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-18T12:40:05.350328+00:00",
@@ -29,6 +78,10 @@
       "at": "2026-12-18T13:21:19.681570+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:28:30.073405+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
