@@ -14,13 +14,26 @@
     "origin": "close-stalls-stacked-work-and-wastes-ci",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T17:37:27.945436+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T17:38:35.175539+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4a41148b5ff9cd699d744a5a17b20350cbbe2c20",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Stacked child PR whose own parent was merged to main still needs to merge main in close so test_stack_close.py::test_4_parts_follow_their_merged_parent passes"
+  "why": "Stacked child PR whose own parent was merged to main still needs to merge main in close so test_stack_close.py::test_4_parts_follow_their_merged_parent passes",
+  "worker": "antigravity"
 }
