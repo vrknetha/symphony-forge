@@ -1,0 +1,25 @@
+{
+  "accounting_since": "2026-12-18T17:09:20.547024+00:00",
+  "base": "9db4fa12842225e918d5a2194d11cf9e6ac78256",
+  "branch": "fix/developers-cannot-opt-into-or-out-of-an",
+  "done_when": "Setting boxes to ssh or off in forge.local.toml is accepted and overrides forge.toml for that clone, with updated refusal messages, reference and skill docs, and tests.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/box.py",
+    "src/forge/state/settings.py",
+    "tests/test_host_setup.py",
+    "tests/test_personal_worker_choice.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T17:09:20.533728+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Developers cannot opt into or out of an SSH build box on their own machine without opening a pull request against shared forge.toml because forge.local.toml currently rejects the boxes key."
+}
