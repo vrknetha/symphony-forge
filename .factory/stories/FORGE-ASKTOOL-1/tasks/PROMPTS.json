@@ -54,31 +54,82 @@
       "security": false,
       "title": "Follow-up: Interactive stuck prompts cannot offer the alternative switch builder",
       "work": 2
+    },
+    {
+      "area": "question_options() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 133,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Inline worker choices split commas inside pipe-separated option labels",
+      "work": 2
+    },
+    {
+      "area": "test_1_stop_messages_and_synced_guides_name_the_host_question_tool() in tests/test_ask_tool.py",
+      "file": "tests/test_ask_tool.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 285,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b4da4f63c346cd5d38c4feeb51b39a53470c06eb80edc11bc501399b87ac299a",
-    "changed": "09620db072924450a602e3c4de23e77a6944dbddd423b7a8d9e4ad12bbf1c961",
-    "commit": "396ce08cb28e46da75bde6ea743f33a324cac17e",
+    "branch_diff": "a189e48ff100c1d611735583118861aca4347f5ef2a976af6646a546cd20f368",
+    "changed": "08b6d0bd3fa3bb429eec93c12780fc32188ec852d2974e1e7fed333f9d7a41a9",
+    "commit": "8f83bc3ed047d3b0cedd3e0f3d640270e035d40e",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "39615bda-3fa1-43cf-b27d-7419ad46e6fa",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5,
+      "2": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. `question_options` splits on every comma, semicolon and pipe simultaneously. For `Choices: CSV (name, email) | JSON`, it produces three labels, `CSV (name`, `email)` and `JSON`. Every host then offers two fragments instead of the actual CSV choice. Preserve commas inside labels when the list uses an explicit pipe separator and cover this through a worker question.\nCase: normal use - A worker offers export formats and describes the CSV columns in its option label.",
+        "file": "src/forge/ask_tool.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 133,
+        "priority": "P1",
+        "title": "Inline worker choices split commas inside pipe-separated option labels",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate. The standard says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The native handback proof reads the private thread JSON and asserts its `question` field directly. Lines 111\u2013115 similarly inspect the committed stuck-stop record. Moving either record or changing its representation would fail the test even if every displayed question remained correct. Retain the existing cross-host stuck-stop assertions and redisplay the native question through `forge next` under another host, checking that the original question survives with only the active host's instruction.\nCase: normal use - A storage refactor preserves the CLI behaviour but breaks the required prompt test.",
+        "file": "tests/test_ask_tool.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 285,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "work": 2
+      }
+    ],
+    "id": "6226eb6c-d965-42a3-9443-db80ae3d7f15",
+    "last_finding_number": 6,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "c58f472e0aa7c42f5b774855b51dac434f004344324b36e5addf2cbab6f8a53b",
-      "proof": "e23b33be27bbcd1a826ed47f1fb4948fa70144eccfbc186023e55b4b30bb5edd",
+      "cited": "b5d21b087b182bc68dc1fc7d14323def7aa4c3251065e25a14660240f48de294",
+      "product": "82e4e70d5a15fe74a66b01c0f878e270890017c2cf177da5721b5410567e2b27",
+      "proof": "5418188ce82ad1b74409c47919ef510d4bc3baebdd8b6707a479e0399947974f",
       "requirements": "4c28ac95ba9cd12d1ec70f39b716ae19d75b26427293d87d20c254a93b3e5edc",
       "review_level": "P1",
-      "tests_workflows": "c96c0dfc6fb7e95bcdff99a4631500eeebfaf0e6627e656cf7cca47b69562c44"
+      "tests_workflows": "103106e8d0d3e198140c76696a49d802ac7c0b0fcf76ca9522204143173f3861"
     },
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T13:14:11.362955+00:00",
@@ -127,6 +178,10 @@
       "at": "2026-12-18T14:46:58.710359+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T16:07:39.172140+00:00",
+      "step": "review"
     }
   ],
   "stop": {

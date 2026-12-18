@@ -43,6 +43,17 @@
       "item": "FORGE-ASKTOOL-1/PROMPTS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tInline worker choices split commas inside pipe-separated option labels",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 133,
+      "text": "Inline worker choices split commas inside pipe-separated option labels",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
