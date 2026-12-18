@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-18T18:03:00.474878+00:00
-seconds: 216.471
-read_hash: b1048882bc8c0f6c2fea163ed47f9e039f4c42f2
-round: 1
-passed: no
-doc_seen: b1048882bc8c0f6c2fea163ed47f9e039f4c42f2
+read_at: 2026-12-18T18:14:03.121038+00:00
+seconds: 66.166
+read_hash: 7ef0d3d544615e6fd259d031d6baada1c708ca46
+round: 2
+passed: yes
+doc_seen: 7ef0d3d544615e6fd259d031d6baada1c708ca46
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 334a4620d4c7da049d9af127d3fadad909801521
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a28a4f-0be2-7081-b3b7-4915649c1b7f
 session:
 loop_choice:
 loop_reason:
 read_bar: narrow
-run_started_at: 2026-12-18T17:59:23.841025+00:00
-run_ended_at: 2026-12-18T18:03:00.300416+00:00
+run_started_at: 2026-12-18T18:12:56.804798+00:00
+run_ended_at: 2026-12-18T18:14:02.960653+00:00
 ---
 # Cold read notes
 
@@ -90,3 +90,25 @@ Only a genuine trade-off goes to the human, as a question with options.
    Raise: Functional. `src/forge/runner_batch.py:136-156` rebuilds held batches in saved member order, regardless of the new candidate sort. `src/forge/runner.py:967-968` submits the first saved member. Apply current priorities when preparing a fresh shared check while preserving the order of an already checked combination.
    Case: normal use - The owner changes priority after a failed shared check and retries the batch.
    Gain 3, Work 2, Harm 3
+
+## Round 2
+
+10. Advisory: The new ordering helper receives unstarted tasks that have no local checkout.
+    Raise: Plan gap. `plans/FORGE-THROUGHPUT-1.md:33-36` replaces the ordering of `[*local, *to_start]` at `src/forge/runner.py:942` but requires `local[item][1]` for age. Unstarted tasks enter `to_start` at `runner.py:827` and acquire their checkout only at `runner.py:982-1016`. Applying the proposed sort to every item can raise `KeyError` and prevent builds from starting. Apply merge ordering only to ready items and preserve the existing order for other work.
+    Case: normal use - An approved task can start while another pull request is ready to merge.
+    Gain 4, Work 2, Harm 3
+
+11. Advisory: A ready pull request that cannot proceed can hold up independent merges.
+    Raise: Functional. `plans/FORGE-THROUGHPUT-1.md:37` defers every lower-priority ready item before the runner checks whether the selected item can proceed. `src/forge/runner.py:1040-1055` can subsequently skip it because of a lock, active work or a CI conflict. `src/forge/git/github.py:684-686` specifically rejects changes overlapping work waiting for CI. Select the highest-priority admissible item while retaining priority for an already running merge.
+    Case: normal use - The first ready change overlaps a change waiting for CI, while another ready change is independent.
+    Gain 3, Work 3, Harm 3
+
+12. Advisory: The proposed CI test requires selector outputs that the selector cannot produce.
+    Raise: Test. `plans/FORGE-THROUGHPUT-1.md:49` requires actual selector outputs for non-documentation reuse with a missing or unknown conclusion. `src/forge/templates/review-tests.py:256-265,334-349` returns `reuse=false` for those conclusions. Test the real selector's fallback to running tests separately from the generated gate's rejection of deliberately malformed reuse inputs.
+    Case: normal use - The builder implements the specified missing-conclusion test against the unchanged selector.
+    Gain 3, Work 2, Harm 2
+
+13. Advisory: The new full-rerun recovery step is missing from the shipped guidance.
+    Raise: Gate. `plans/FORGE-THROUGHPUT-1.md:44-45` introduces a developer recovery step requiring all jobs to rerun, while line 79 says no steps change. `AGENTS.md:52` requires matching guidance for changed builder or coordinator steps. `src/forge/templates/skill.md:844-854` contains the existing CI guidance and lacks this distinction. Include the inherited-failure recovery instruction there.
+    Case: normal use - A developer needs to recover from a failed result inherited by a record-only commit.
+    Gain 3, Work 2, Harm 2
