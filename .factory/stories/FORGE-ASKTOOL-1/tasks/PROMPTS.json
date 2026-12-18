@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-18T13:14:11.380443+00:00",
+  "branch": "task/FORGE-ASKTOOL-1-PROMPTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T13:14:11.362955+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
