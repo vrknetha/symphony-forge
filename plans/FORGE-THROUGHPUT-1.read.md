@@ -1,15 +1,84 @@
 ---
-reader:
-read_at:
-seconds:
-read_hash:
-round:
-passed:
-doc_seen:
-spec_seen:
-notes_seen:
+reader: codex (gpt-6.3-astra)
+read_at: 2026-12-18T18:03:00.474878+00:00
+seconds: 216.471
+read_hash: b1048882bc8c0f6c2fea163ed47f9e039f4c42f2
+round: 1
+passed: no
+doc_seen: b1048882bc8c0f6c2fea163ed47f9e039f4c42f2
+spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a28a4f-0be2-7081-b3b7-4915649c1b7f
 session:
 loop_choice:
 loop_reason:
+read_bar: narrow
+run_started_at: 2026-12-18T17:59:23.841025+00:00
+run_ended_at: 2026-12-18T18:03:00.300416+00:00
 ---
+# Cold read notes
+
+Written by `forge read`. Under every blocking finding, write one disposition line, amend the
+doc, then run `forge read <doc>` again until a round has no blocking notes. Notes marked
+`Advisory:` are recorded without requiring a disposition or another round:
+
+- `Disposition: cut` when the edit only removes or narrows plan text;
+- `Disposition: defer` when the item moved to the spec's Out of scope;
+- `Disposition: keep <one-line reason>` otherwise.
+
+If a repair would add a table, column, flow, sign-in or question, defer it or ask the owner.
+
+A finding inside What counts is cut or deferred. Keep one only when it falls outside that boundary
+or is factually wrong or not worth the change, and give as the reason the Leave out line, the
+missing Raise line, the cited fact that disproves it, why it is not worth the change, or the
+human's `Decided:` line.
+
+Only a genuine trade-off goes to the human, as a question with options.
+
+## Round 1
+
+1. Blocking: Not done: item 1 reverses an owner's explicit move after another item.
+   Raise: Functional. `src/forge/workqueue.py:239-245` marks only the moved item. Moving A after B saves `B *A`. The starred-first rule in `plans/FORGE-THROUGHPUT-1.md:34` puts A before B again. Preserve the requested relative order and prove it through the actual move command.
+   Case: normal use - The owner moves a ready pull request behind another ready pull request.
+   Gain 5, Work 2, Harm 3
+
+2. Blocking: Not done: item 1 orders worker launches without guaranteeing merge order.
+   Raise: Functional. `src/forge/runner.py:972-1096` launches independent land processes for ready items outside a batch. `src/forge/merge.py:389-421` serializes direct merges only when each process reaches submission. GitHub queue submissions have no such lock. Replacing the sort at `runner.py:972` lets a lower-priority process finish its checks and submit first. Enforce priority at admission and test the observed submission order.
+   Case: normal use - Two ready pull requests have different check durations in a repository without shared batch checks.
+   Gain 5, Work 3, Harm 3
+
+3. Blocking: Item 1 counts children that cannot start after their prerequisite merges.
+   Raise: Plan gap. `plans/FORGE-THROUGHPUT-1.md:35` counts unstarted parts with one remaining prerequisite. `src/forge/workqueue.py:533-546` also excludes owner holds and plan waits. A parent with three paused children would outrank one that releases two runnable children. Reuse the eligibility information already obtained at `src/forge/runner.py:821-827` and exclude those waits.
+   Case: normal use - The owner pauses an approved story while another story has work waiting on a merge.
+   Gain 4, Work 2, Harm 3
+
+4. Blocking: Item 2 gives contradictory rules for documentation-only pull requests.
+   Raise: Plan gap. `src/forge/templates/review-tests.py:334-351` emits `docs-only=true`, `reuse=true`, and an empty parent conclusion together. `plans/FORGE-THROUGHPUT-1.md:41-43` requires that combination to pass and to fail. Give documentation-only skips an explicit exception and require a successful parent conclusion for all other reuse. Test the actual selector outputs against the generated gate.
+   Case: normal use - A documentation-only pull request has no required tests.
+   Gain 5, Work 2, Harm 3
+
+5. Blocking: Unproven: item 2 cannot promise that rerunning failed jobs executes the matrix.
+   Raise: Plan gap. `src/forge/land.py:816` uses `gh run rerun --failed`. [GitHub reruns failed jobs and their dependents](https://docs.github.com/en/rest/actions/workflow-runs#re-run-failed-jobs-from-a-workflow-run). After a reused failure, only the result job failed. The successful selector and skipped matrix are upstream. The attempt check at `src/forge/templates/review-tests.py:206-208` therefore never executes. The proposed selector test would pass while this retry repeats the inherited failure. Distinguish full reruns from failed-job reruns and pin the recovery behavior.
+   Case: normal use - A developer reruns failed jobs after a record-only commit inherits a failed result.
+   Gain 4, Work 2, Harm 3
+
+6. Blocking: Item 2 incorrectly defines when a single-group workflow can collapse.
+   Raise: Plan gap. `plans/FORGE-THROUGHPUT-1.md:43` uses group counts alone. `src/forge/prcheck.py:838-859` also requires the same runner and no database tests. Removing those conditions would bypass database selection or allocate a separate test runner before documentation detection. Retain both exceptions.
+   Case: normal use - A client configures one test group and a separate test machine or database tests.
+   Gain 4, Work 1, Harm 3
+
+7. Blocking: Trap: the proposed workflow change breaks existing verification: item 4.
+   Raise: Gate. `tests/test_fix_gate_on_split_checks.py:124-129` compares the generated jobs with `.github/workflows/forge.yml:57-59,138-150`, which the task omits. Also, `tests/workflow_expression.py:11-18` cannot evaluate the new reuse output referenced by the condition exercised at `tests/test_pr_group_cancellation.py:25-28`. Include the synchronized workflow and expression helper in CI-REUSE, preserving both checks.
+   Case: normal use - The builder changes the template and runs the existing workflow tests.
+   Gain 4, Work 2, Harm 2
+
+8. Blocking: Unproven: item 3 misses the common unchanged-base round with new task commits.
+   Raise: Test. `src/forge/box_ssh_rounds.py:379` fetches both HEAD and the default-branch ref. When the remote already has the current base, the incremental bundle omits that ref. Resolving `base_tip` locally as specified at `plans/FORGE-THROUGHPUT-1.md:45` does not fix the remote fetch. Tests with an older remote base and an empty delta can both pass while every unchanged-base build retries with a full bundle. Prove a successful incremental-only transfer with an unchanged base and a newer task HEAD.
+   Case: normal use - A second build round starts before another pull request merges.
+   Gain 4, Work 2, Harm 2
+
+9. Advisory: A retried batch retains its old priority order.
+   Raise: Functional. `src/forge/runner_batch.py:136-156` rebuilds held batches in saved member order, regardless of the new candidate sort. `src/forge/runner.py:967-968` submits the first saved member. Apply current priorities when preparing a fresh shared check while preserving the order of an already checked combination.
+   Case: normal use - The owner changes priority after a failed shared check and retries the batch.
+   Gain 3, Work 2, Harm 3
