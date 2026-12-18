@@ -1,0 +1,77 @@
+{
+  "accounting_since": "2026-12-18T23:05:45.430640+00:00",
+  "branch": "task/FORGE-ASKTOOL-1-CAPTURE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T13:13:51.035209+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T14:05:52.436346+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "aa46d8f4-994f-4182-83d7-abd96d58c156"
+    },
+    {
+      "at": "2026-12-18T13:14:17.004627+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "cdae44d2-6fc4-4b4d-8e82-3efedc1467e2"
+    },
+    {
+      "at": "2026-12-18T13:20:26.736587+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/THREAD-SHARE",
+      "ended_at": "2026-12-18T13:30:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "16492be0-20c3-4d5b-a829-be4a6917f784"
+    },
+    {
+      "at": "2026-12-18T13:39:52.966094+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/LIFECYCLE",
+      "ended_at": "2026-12-18T14:05:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3e08bab0-8bdc-47d9-bc4a-36e16732fd6b"
+    },
+    {
+      "at": "2026-12-18T17:52:40.167419+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T18:19:45.805269+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bb84f050-ef3c-470a-972d-eff0a1d83efd"
+    },
+    {
+      "at": "2026-12-18T19:02:09.729080+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T19:11:36.637060+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0fa20b19-7180-4c51-bf8e-afc23c6a9a9c"
+    },
+    {
+      "at": "2026-12-18T20:27:08.822585+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T21:15:39.493962+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a8d19d96-4ddf-40e0-b5d4-42a7aa1b48e5"
+    },
+    {
+      "at": "2026-12-18T22:35:18.644817+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T23:05:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2b8622e9-4133-441d-9bb9-29e7b0006885"
+    },
+    {
+      "at": "2026-12-18T23:05:45.412667+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
