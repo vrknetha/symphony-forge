@@ -1,0 +1,27 @@
+{
+  "accounting_since": "2026-12-18T17:52:24.169591+00:00",
+  "base": "896dc49c7f4be04e8e23297f179e5bc629505545",
+  "branch": "fix/client-repos-waste-tokens-and-first-revi",
+  "done_when": "New and upgraded client repos receive the pre-commit negative-test check within the brief byte budget, repair-review prompts render each open finding body once while preserving reopen and settled identity evidence, and fresh and continued cold reads omit repeated plan notes and dispositions while keeping replacement and remote-reader prompts intact.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "scope": [
+    "src/forge/review.py",
+    "src/forge/review_history.py",
+    "src/forge/story.py",
+    "tests/test_repair_review_focuses_on_open_blockers.py",
+    "tests/test_short_brief.py",
+    "tests/test_story.py"
+  ],
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T17:52:24.153795+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Client repos waste tokens and first-review repair rounds because builder briefs lack a pre-commit negative-test check, repair-review prompts repeat open and settled finding bodies, and fresh and continued cold reads repeat plan notes and dispositions."
+}
