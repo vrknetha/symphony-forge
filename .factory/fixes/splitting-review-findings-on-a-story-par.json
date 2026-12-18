@@ -138,7 +138,7 @@
       "gain": 4,
       "harm": 4,
       "line": 290,
-      "outcome": "open",
+      "outcome": "fixed in round 8",
       "reason": "",
       "round": 7,
       "security": false,
@@ -174,59 +174,36 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "70e065b60a72fc093158aca9fa92f6cb99c3591cef7fa0b3e89dacd946bf73f8",
-    "changed": "58d81fa8b5b6c13b27fcc222d8a6fcb9397aa75d75dc7374386d582e1c0a55a9",
-    "commit": "a7e711ecb55b01146d868904b1ac5fc60242a652",
+    "branch_diff": "88bc96a55dea1c3d1fb06efe42e83f56c2f52b05612fb581ad92728868cdb54d",
+    "changed": "beab91ba2caab0360bf2276367fef23ec8a3d5efba8da2db9faa6d775b707919",
+    "commit": "b880c0bd66f0c5bad6c0468fb38e6ae228d41fb1",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 10,
-      "2": 11,
-      "3": 12
+      "1": 11
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Not done\nCase: normal use - SHOP is still being planned with an empty Tasks table, while ALPHA has an unstarted task touching app.py.\nLine 290 excludes SHOP from open_stories before the single-story fallback at line 306. An unnamed fix touching app.py can consequently be committed and pushed into ALPHA even though two stories are open. Earlier reviews addressed ambiguity between stories with existing tasks. The remaining gap is that task-table population still determines story identity. Count open stories independently of their task rows, then check eligibility within the selected story.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A localized application has seven ASCII-named production files and `\u00dcberblick.tsx` under `src/pages/`. An overlapping fix adds one production file.\nLine 330 reads newline-delimited Git output. By default, [Git quotes non-ASCII paths](https://git-scm.com/docs/git-config#Documentation/git-config.txt-corequotePath), so the quoted path fails the directory or wildcard match. The expansion silently counts seven existing files and accepts nine combined files as eight. Use [git ls-tree -z](https://git-scm.com/docs/git-ls-tree) and split on NUL to preserve filenames. The new wildcard test uses only ASCII paths and misses this undercount.",
         "file": "src/forge/plan_scope.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 290,
-        "priority": "P1",
-        "title": "Not done: Establish story identity before excluding stories without task rows",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - An unstarted task covers src/*.py with six production files, and a fix touches one of those files plus four new production files.\nLine 323 unions literal scope strings with fix filenames. The code_files helper in owner_choices.py filters those strings without expanding directory or wildcard scopes. This example therefore reports six combined entries and accepts the fix even though the combined task covers ten files. Conversely, a wildcard and a matching filename can be counted twice. Resolve nonliteral scopes to distinct files before applying the eight-file limit, or decline automatic clubbing when the size cannot be established. Test 7 exercises wildcard matching but never checks a matching wildcard's combined size.",
-        "file": "src/forge/plan_scope.py",
-        "gain": 4,
+        "gain": 3,
         "harm": 3,
-        "line": 323,
+        "line": 330,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Count distinct production files covered by directory and wildcard scopes",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A small fix is clubbed into T2 while its prerequisite T1 is still being built.\nThe success message always directs the coordinator to run forge task start for the recipient. The selector checks whether T2 has started or merged, but never whether its After dependencies have landed. Tests 4 and 8 create precisely this situation, and test 4 explicitly expects the premature instruction. Give the start instruction only when the task is ready, or state that the fix will be handled when its dependencies are complete.\nAdds work: make the next-step message reflect outstanding dependencies; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/plan_scope.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 354,
-        "priority": "P1",
-        "title": "Avoid directing coordinators to start a task with outstanding dependencies",
         "work": 2
       }
     ],
-    "id": "01ef3591-7975-4583-8281-aaf96890a0dc",
+    "id": "e001b6ff-00c3-4b04-8402-ec11810b18ca",
     "last_finding_number": 12,
     "review_inputs": {
-      "cited": "88a96835031f18bede29e53371cdc9fedec9baa29cbb542180f175e140a60342",
-      "product": "fd11749ac38d752bb0ce58b53a3fda32c15b3e38a59b0d8a9b052f1bce02008f",
-      "proof": "77bbfb7a278d418503593e91e6830ba4c07f9a5ceb7a46c6e0930a9be1708b86",
+      "cited": "003195120ade3db9d8a7605e231513fb647382d4e9037614d10297e4e4e83ed4",
+      "product": "cc2db2e2458a5f08d7402fd4e2c498d504f726ab8691f2d1ac91d892970530ca",
+      "proof": "1bcbbd8367292dfbf3d363677a7c875c229caa74606c4974905d4af9f162969f",
       "requirements": "5a1a42d96dc49f332395a1f9db12b850840bea1dd3d5c291846e7e1499d9d4bf",
       "review_level": "P1",
-      "tests_workflows": "39b7c3ab2db38b6fea9e836eb63188140d4aba090c13495c77cad3fd18a4d10a"
+      "tests_workflows": "d903e98bfc38a6381abed865572896a24329fe391babece05a81ce1b9fc4fff3"
     },
     "status": "blocked"
   },
@@ -238,7 +215,7 @@
     "tests/test_split_keeps_review_findings.py",
     "tests/test_story_task_split_creates_one_followup.py"
   ],
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T17:37:45.008997+00:00",
@@ -386,16 +363,21 @@
       "at": "2026-12-18T19:06:08.767853+00:00",
       "round": 11,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:12:05.346565+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T19:12:05.392241+00:00",
+      "round": 11,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-18T19:05:26.459773+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-18T19:12:05.392241+00:00",
     "file": "src/forge/plan_scope.py",
-    "reason": "Owner authorized recommended choice overnight: fix open-story counting before empty-task exclusion and expand/guard wildcard and directory scopes when checking the 8-file part limit",
-    "wait_id": "a2b53f24-5857-4e66-81ae-f720bdeb9733",
-    "worker_round": 10
+    "wait_id": "268483ac-87fa-42c2-a70a-4c37d8d55574"
   },
   "stuck": {
     "close": "0bddb4fd-b974-4fd0-af94-e2288f31076f",
