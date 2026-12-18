@@ -255,7 +255,7 @@ def _notes(record: dict[str, str], findings: str) -> str:
     return f"---\n{head}---\n{findings}"
 
 
-def read_question(doc: str, notes: str) -> str:
+def read_question(doc: str, notes: str, *, target: str = "") -> str:
     """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
     blocking notes."""
     from forge import review, task
@@ -277,7 +277,7 @@ def read_question(doc: str, notes: str) -> str:
                            "keep these problems as known and mark the read accepted; approving or "
                            "confirming the doc is still a separate step.",
                            "Done when" if "What changes for you" in found else
-                           "Behaviour and Acceptance criteria")
+                           "Behaviour and Acceptance criteria", target=target)
 
 
 def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
@@ -287,7 +287,7 @@ def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> l
     cd = f"cd {repo.quote(str(where))} && " if where else ""
     record, _ = _record(notes)
     stop, command = story.REFUSALS["read_loop"]
-    return [line.format(target=target, round=record["round"], question=read_question(doc, notes))
+    return [line.format(target=target, round=record["round"], question=read_question(doc, notes, target=target))
             for line in (stop, "Next: " + cd + command)]
 
 

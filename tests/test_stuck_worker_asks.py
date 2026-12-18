@@ -37,6 +37,11 @@ def question(stuck, tried="Worker round"):
     return ["Readme greets new readers is stuck. It should deliver: The readme opens with a greeting",
             f"Two rounds in a row left {stuck}.", f"The worker tried: {tried}.",
             "Choose one: switch this item to Codex; keep Claude for one more round; or narrow or split it.",
+            'In Codex Default chat, ask the owner to reply with `resolve tidy-readme <switch|same|narrow|split>` '
+            '(or `resolve tidy-readme switch <claude|codex|antigravity>` for another builder); '
+            'in Codex Plan Mode, use request_user_input (id "resolve_tidy_readme", '
+            'prompt "How should Forge handle Readme greets new readers?", '
+            'options: "Switch to Codex", "Keep Claude for one more round", "Narrow", "Split").',
             NEXT]
 
 
@@ -76,8 +81,8 @@ def test_1_two_rounds_leaving_the_same_failure_stop_with_a_question(land, case):
     assert stuck.returncode == 1, stuck.stdout + stuck.stderr
     assert ("The worker can't get past the same problem, so Forge stopped sending it back. "
             "Ask the human:\n") in stuck.stderr
-    assert stuck.stderr.splitlines()[-5:] == asked
-    assert env.close(item).stderr.splitlines()[-5:] == asked
+    assert stuck.stderr.splitlines()[-6:] == asked
+    assert env.close(item).stderr.splitlines()[-6:] == asked
     shown = env.repo.forge("next").stdout
     assert question(STUCK[case])[0] in shown and NEXT in shown
     refused = env.close(item, "--resolve", "accept", "--reason", "Accept it")

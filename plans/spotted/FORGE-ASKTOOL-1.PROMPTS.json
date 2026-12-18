@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tInline worker choices combine the final two alternatives into one option\tFORGE-ASKTOOL-1/PROMPTS",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 133,
+      "text": "Inline worker choices combine the final two alternatives into one option",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/story.py\tRemoving earlier notes from fresh cold-read prompts in e49af346a broke test_tools_native_reads.py because round-2 fresh readers no longer see undisposed Harm 3 notes from round 1.",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 332,
+      "text": "Removing earlier notes from fresh cold-read prompts in e49af346a broke test_tools_native_reads.py because round-2 fresh readers no longer see undisposed Harm 3 notes from round 1.",
+      "from": "worker",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tNot done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host\tFORGE-ASKTOOL-1/PROMPTS",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 113,
+      "text": "Not done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: The worker prompt proof explicitly accepts the missing Codex confirmation\tFORGE-ASKTOOL-1/PROMPTS",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 207,
+      "text": "Test: The worker prompt proof explicitly accepts the missing Codex confirmation",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_autoreview_brief_rounds.py\tRepair-review body deduplication in e49af346a removed the finding body this test still asserts, matching the main-branch fix in 5d61ea1d3.",
+      "kind": "bug",
+      "path": "tests/test_fix_autoreview_brief_rounds.py",
+      "line": 27,
+      "text": "Repair-review body deduplication in e49af346a removed the finding body this test still asserts, matching the main-branch fix in 5d61ea1d3.",
+      "from": "worker",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_leaninstr_build.py\tBrief phrasing tightened in e49af346a changed \"must fail on the code before the fix\" to \"must fail before the fix\", breaking this test on main.",
+      "kind": "bug",
+      "path": "tests/test_leaninstr_build.py",
+      "line": 42,
+      "text": "Brief phrasing tightened in e49af346a changed \"must fail on the code before the fix\" to \"must fail before the fix\", breaking this test on main.",
+      "from": "worker",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tFollow-up: Interactive stuck prompts cannot offer the alternative switch builder",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 107,
+      "text": "Follow-up: Interactive stuck prompts cannot offer the alternative switch builder",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tFollow-up: Worker options following a question on the same line are missed",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 42,
+      "text": "Follow-up: Worker options following a question on the same line are missed",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tFollow-up: Worker questions can exceed Claude's supported option count",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 165,
+      "text": "Follow-up: Worker questions can exceed Claude's supported option count",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tInline worker choices split commas inside pipe-separated option labels",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 133,
+      "text": "Inline worker choices split commas inside pipe-separated option labels",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

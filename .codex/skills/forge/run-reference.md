@@ -583,7 +583,10 @@ whether the worker needs a note or the finding should be dismissed with evidence
 
 If a worker ends with a `Question:` paragraph, answer with `forge work <item> --note "<answer>"`. Until the answering
 round completes, another work round without a note and `forge close <item>` both refuse, and
-`forge next` shows the question with that answer step. The
+`forge next` shows the question with that answer step. When a worker question lists options,
+ask the owner with the host's question tool (`ask_question` in Antigravity, `AskUserQuestion`
+in Claude Code, or `request_user_input` in Codex Plan Mode), or in Codex Default chat ask them to
+reply with `resolve <target> <choice>` without switching modes. The
 answer returns to the same conversation when it can resume; a fresh brief carries both the
 question and answer. Workers change files outside Scope that the change needs and name them in
 the handoff, so answer a Scope question only when the change isn't needed. If the answer needs a
@@ -790,8 +793,13 @@ Close copies that paragraph into the pull request and review. This request adds 
 
 The stop rule: the coordinator lists each round's findings and asks the owner, whatever the scores.
 The coordinator asks. The owner decides. The coordinator records the choice.
-When a cold read or review loop stops and you must ask, ask the human the question it printed, in
-its words, one item per question. It names the item and what it delivers, shows the open notes as one table ranked
+When a cold read, review loop, stuck worker, or client sign-off stops and you must ask, ask the human the question it printed, in
+its words, one item per question, using the host's interactive question tool (`ask_question` in
+Antigravity, `AskUserQuestion` in Claude Code, `request_user_input` in Codex Plan Mode), or in Codex
+Default chat ask the owner to type `resolve <target> <choice>` (or `resolve <target> switch <claude|codex|antigravity>`
+at a stuck stop) without switching modes. Forge verifies that recorded exchange before accepting
+`--resolve`; owners can also run the printed `--resolve` command directly in their own terminal or
+reply via `forge-slack`. It names the item and what it delivers, shows the open notes as one table ranked
 by score (number, the problem and who it hits, Gain, Work, Harm, and what is proposed), and says
 what each choice does; `forge next` prints it again for a stopped item. When a note
 has no scores, as one saved before scores, the question lists the notes as plain lines instead.
