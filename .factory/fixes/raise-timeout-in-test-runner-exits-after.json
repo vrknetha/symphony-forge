@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-18T00:51:37.964559+00:00",
+  "base": "4d6a79ef41e85277c1c602f7e6ce2d4113c5e87f",
+  "branch": "fix/raise-timeout-in-test-runner-exits-after",
+  "done_when": "tests/test_runner_exits_after_observer_and_tidy.py uses timeout=90 matching other runner exit tests so tidy_clears_pending_retry does not time out under _FORGE_MAP_TRACE during release full-suite runs",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T00:51:37.948702+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Raise timeout in test_runner_exits_after_observer_and_tidy so full traced release suite passes"
+}
