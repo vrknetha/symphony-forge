@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -364,10 +365,13 @@ def _answer_values(raw: object) -> list[Any] | None:
     return values if isinstance(values, list) else None
 
 
-def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
+def _question_key(question: dict[str, Any]) -> str:
     qid = _clean_text(question.get("id"))
-    qtext = _clean_text(question.get("question"))
-    key = qid if qid else qtext
+    return qid if qid else _clean_text(question.get("question"))
+
+
+def _single_answer(question: dict[str, Any], answers: dict[str, Any]) -> str:
+    key = _question_key(question)
     if not key or key not in answers:
         return ""
     values = _answer_values(answers[key])
@@ -389,13 +393,12 @@ def has_ordinary_answer(payload: dict[str, Any]) -> bool:
     answers = response.get("answers")
     if not isinstance(questions, list) or not isinstance(answers, dict):
         return False
+    key_counts = Counter(key for q in questions if isinstance(q, dict) and (key := _question_key(q)))
     for question in questions:
         if not isinstance(question, dict) or is_resolve_question(question):
             continue
-        qid = _clean_text(question.get("id"))
-        qtext = _clean_text(question.get("question"))
-        key = qid if qid else qtext
-        if not key or key not in answers:
+        key = _question_key(question)
+        if not key or key_counts.get(key, 0) != 1 or key not in answers:
             continue
         values = _answer_values(answers[key])
         if values and any((cleaned := _clean_text(v)) and cleaned != "User Skipped" for v in values):
@@ -432,12 +435,15 @@ def record_hook_exchange(top: Path, payload: dict[str, Any], *, item: str = "") 
     answers = response.get("answers")
     if not isinstance(questions, list) or not questions or not isinstance(answers, dict):
         return None
+    key_counts = Counter(key for q in questions if isinstance(q, dict) and (key := _question_key(q)))
     single = len(questions) == 1
     if single and len(answers) != 1:
         return None
     last: Path | None = None
     for idx, question in enumerate(questions):
         if not is_resolve_question(question):
+            continue
+        if key_counts.get(_question_key(question), 0) != 1:
             continue
         multi = question.get("multiSelect")
         is_multi = question.get("is_multi_select")

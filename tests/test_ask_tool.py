@@ -671,6 +671,68 @@ def test_2_hooks_and_slack_record_only_verified_owner_answers(land, tmp_path, mo
     touches += 1
     assert _task_touches(tree) == touches
 
+    # Mixed Codex call with duplicate question IDs rejects both ambiguous resolve questions
+    # while recording a non-ambiguous resolve question and preserving an ordinary touch.
+    before = set(_store_files(repo.path))
+    dup_codex = {
+        **codex_ok, "tool_use_id": "codex-dup-ids",
+        "tool_input": {"questions": [
+            {"id": "resolve_dup", "question": "How should Forge handle Stop A?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "resolve_dup", "question": "How should Forge handle Stop B?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "resolve_unique", "question": "How should Forge handle Stop C?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"id": "theme_dup_check", "question": "Which theme?", "options": [{"label": "Light"}, {"label": "Dark"}]},
+        ]},
+        "tool_response": {"status": "completed", "answers": {
+            "resolve_dup": {"answers": ["Accept"]},
+            "resolve_unique": {"answers": ["Split"]},
+            "theme_dup_check": {"answers": ["Dark"]},
+        }},
+    }
+    assert hook(repo, dup_codex).returncode == 0
+    _, dup_cx_rec = _read_single_new(before, repo.path)
+    assert dup_cx_rec["runtime"] == "codex" and dup_cx_rec["id"] == "resolve_unique" and dup_cx_rec["answer"] == "Split"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Mixed Claude call with duplicate question texts rejects both ambiguous resolve questions
+    # while recording a non-ambiguous resolve question and preserving an ordinary touch.
+    before = set(_store_files(repo.path))
+    dup_claude = {
+        **claude_ok, "tool_use_id": "claude-dup-texts",
+        "tool_input": {"questions": [
+            {"question": "How should Forge handle Save a basket?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"question": "How should Forge handle Save a basket?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"question": "How should Forge handle Checkout?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"question": "Which colour?", "options": [{"label": "Blue"}, {"label": "Red"}]},
+        ]},
+        "tool_response": {"status": "success", "answers": {
+            "How should Forge handle Save a basket?": "Split",
+            "How should Forge handle Checkout?": "Accept",
+            "Which colour?": "Blue",
+        }},
+    }
+    assert hook(repo, dup_claude).returncode == 0
+    _, dup_cl_rec = _read_single_new(before, repo.path)
+    assert dup_cl_rec["runtime"] == "claude" and dup_cl_rec["question"] == "How should Forge handle Checkout?" and dup_cl_rec["answer"] == "Accept"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Resolve and ordinary question sharing one key record neither a receipt nor a touch.
+    before = set(_store_files(repo.path))
+    shared_key_codex = {
+        **codex_ok, "tool_use_id": "codex-shared-key",
+        "tool_input": {"questions": [
+            {"id": "shared_key", "question": "How should Forge handle Stop D?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "shared_key", "question": "Accept terms?", "options": [{"label": "Accept"}, {"label": "Decline"}]},
+        ]},
+        "tool_response": {"status": "completed", "answers": {
+            "shared_key": {"answers": ["Accept"]},
+        }},
+    }
+    assert hook(repo, shared_key_codex).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert _task_touches(tree) == touches
+
     # 5. Bounded store pruning: >7 days old removed and capped at 200 entries on write.
     store = repo.path / ".git/forge/resolve-exchanges"
     stale_path = store / "stale-entry.json"
