@@ -9,7 +9,7 @@
       "gain": 3,
       "harm": 3,
       "line": 113,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 133,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -58,74 +58,40 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9cbaffb19360799dc5d57f6020a5108c9ea92b881b2d478d0fb3338ca60cbfe7",
-    "changed": "cf5b0289fea053b757116729a994e3db4202607a0c35bc0c15dd6ba404478ee9",
-    "commit": "d221271e810037293ff3c326c5a326e86de0491c",
+    "branch_diff": "b4651ca51f37fdfee665483d6de04fc7a55d2a2a877bcb27bd0fc87b56211b09",
+    "changed": "894e8011b503054041aa4bd1fc365513ffb0401e793a072d5f4c28fbf0803268",
+    "commit": "ef8be023d08bc2afb2f7568437788a46c086062e",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The cross-host test supplies `raw_stuck` directly in the initial stop record, then checks that the supplied text contains no host instructions. It never exercises `close.stuck_stop` creating that record. The existing stuck-worker test creates a real stop but redisplays it under the same host. Both tests could pass if creation persisted the first host's instruction and subsequent displays reused it. Create the stop through the existing two-round failure flow, switch hosts, and verify the displayed instruction through close, next and the wait notice.\nCase: normal use - Claude creates a stuck stop and Codex takes over the item.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The CLI assertions now cover the typed confirmation and native handback, but the guide proof remains incomplete. Line 304 splits on `The answer` before normalizing whitespace, while the actual worker paragraph ends with `The\\nanswer`. This fails to isolate the intended paragraph. The Claude and freshly generated references also receive only whole-file token checks, which the separate stop instructions satisfy even if the worker confirmation is missing. Check the worker paragraph independently in each generated reference.\nCase: normal use - A synced guide loses the Codex worker confirmation while retaining the review-stop confirmation, and the named proof still passes.",
         "file": "tests/test_ask_tool.py",
         "gain": 3,
         "harm": 3,
-        "line": 113,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The Codex and no-host expectations require only ordinary chat and the option labels. They pass with the typed confirmation missing today. The native handback case exercises only Claude, and the guide checks search for tokens anywhere in the files, so they also pass despite the disagreement between the worker prompt and the coordinator guides. Assert the target-specific typed instruction for a worker choice and cover its native handback through the CLI.\nCase: normal use - The named proof passes while a Codex owner receives no confirmation syntax for a worker decision.",
-        "file": "tests/test_ask_tool.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 207,
+        "line": 304,
         "priority": "P1",
         "title": "Test: The worker prompt proof explicitly accepts the missing Codex confirmation",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. Once an inline list contains a comma, the parser stops recognizing `or` as a separator. For example, `Choices: CSV, JSON or XML` produces only `CSV` and `JSON or XML`. All hosts then receive an option label that combines two distinct answers. Handle the final conjunction in comma-separated lists and exercise this through a worker question.\nCase: normal use - A worker offers three export formats in an ordinary English list and the owner cannot select JSON or XML individually.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 133,
-        "priority": "P1",
-        "title": "Inline worker choices combine the final two alternatives into one option",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nThe switch map always selects Claude or Codex, and the interactive prompt includes only that destination. Consequently, `Switch to Antigravity` exists in STUCK_OPTIONS but can never appear in the generated interactive choices. The planned ENFORCE success case for that selection would need to manufacture an option the coordinator was never instructed to offer. Align the interactive selection flow with that later verification case.\nAdds work: expose the alternative switch destination in the interactive flow; F 2 x H 2 = 4; 2 x C 2 = 4",
-        "file": "src/forge/ask_tool.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 107,
-        "priority": "P2",
-        "title": "Follow-up: Interactive stuck prompts cannot offer the alternative switch builder",
-        "work": 2
       }
     ],
-    "id": "34975c77-42a8-45aa-a605-09549e68c685",
+    "id": "7e490594-41b7-44fb-9047-8c5c4f95edeb",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "88ca09bd73aec932a9c99dff3329ee985f61db1c3665155557d7dbb694dae807",
-      "product": "2b70fe992973e5a45ae337c79fe64caf1816b90fda537d8491750fcb03d6a6b8",
-      "proof": "45a03aa0d9206add192a387a7f051e717317ee0ebed986042715015e16d5c8b2",
+      "cited": "27cacf81bdcb8aaace249608491d4217ace8b4542c1531735e280b3e1f9c7602",
+      "product": "c58f472e0aa7c42f5b774855b51dac434f004344324b36e5addf2cbab6f8a53b",
+      "proof": "c8a8095b7dd2dc35663ae4315837d1402c209cf589c1c175e9087c29f10b0d95",
       "requirements": "4c28ac95ba9cd12d1ec70f39b716ae19d75b26427293d87d20c254a93b3e5edc",
       "review_level": "P1",
-      "tests_workflows": "b77f85cbabf06c894dd6c3c4b1572c524a63aa27cb8782e6c2e7e16c587a0bb6"
+      "tests_workflows": "55fdff01ecc4e064e5a9e9800d1478603949cd0a4b58f0e57e69551143d00157"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T13:14:11.362955+00:00",
@@ -144,8 +110,22 @@
       "at": "2026-12-18T13:35:43.349281+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:56:06.871201+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:56:06.872855+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-18T13:56:06.872855+00:00",
+    "file": "tests/test_ask_tool.py",
+    "wait_id": "16ab670a-c300-4452-b7fa-f876bff01f2b"
+  },
   "stuck": {
     "close": "f3ed8d32-ee05-4f36-9495-a3702eb80aee",
     "head": "3e7645f5d521f1484f97bcdf4d3ed11777703c6e",
