@@ -24,19 +24,19 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e18b87aa50d87b3f857b0662d9325d9f28a036ab86df16a604bd4de01356c1df",
-    "changed": "48d99697e6278034d0d4d1092a203daed9923b890a29ef1a240f035e6749f37a",
-    "commit": "cb9e75b5cfd2493c39af252073def8a4dad46669",
+    "branch_diff": "0c5602c5f71f3058f96dddcd551a950cb5efce85f1f8b2f8fda9ed9a85c2da07",
+    "changed": "9429ef8f25261edd359b4e3da6e5ee3b5714bedffbd24c728e03dd817e1c0750",
+    "commit": "a5bf91c0a6a6a9ff9c98c66fc4acc0f33766d1ee",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {},
     "findings": [],
-    "id": "f0e9b9c6-e82f-405b-89f2-a1ec14a84b01",
+    "id": "e96dcc28-0c7a-4483-bb32-f2c027660b8b",
     "last_finding_number": 1,
     "review_inputs": {
       "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "45442d06ee5b3ad3e26a96db03e386c0d86566656f99c806d7013b120dd77973",
-      "proof": "bc40369dddde8c19aaec0f437341da5a18f033a0e51d9b356b906fdbe2a89403",
+      "product": "37b47e286ed0b2623f8c2268c36f91fcfb75fabcbe6b07f8845b3da3d8f6bbb2",
+      "proof": "f8b03b82d7f69699419cf1185436723fb1e2afe274fe200023a0522af1d1ef54",
       "requirements": "f36c86e974537253fed961df9f1ba935f32c41e061330eab34acadfce7492d17",
       "review_level": "P1",
       "tests_workflows": "972a5fefdc1f3287add9910e58b342c4eb7b1c10d1704f059dc3ca4ba72a1cd6"
@@ -50,7 +50,7 @@
     "tests/test_host_setup.py",
     "tests/test_personal_worker_choice.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T17:09:20.533728+00:00",
@@ -78,6 +78,10 @@
       "at": "2026-12-18T17:38:01.497738+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T17:46:41.081537+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
