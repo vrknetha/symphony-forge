@@ -132,31 +132,105 @@
       "security": false,
       "title": "Gate: persistent Windows cleanup failure has no regression test",
       "work": 2
+    },
+    {
+      "area": "deliver_codex() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 141,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": true,
+      "title": "Installed Codex command shims can still execute checkout-local programs",
+      "work": 2
+    },
+    {
+      "area": "_find_windows_executable._excluded() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 1003,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": true,
+      "title": "Disputed keep Windows Codex discovery: another project's nested tools remain eligible",
+      "work": 2
+    },
+    {
+      "area": "test_8_checkout_identity_bind_reload_and_restart() in tests/test_slack_windows.py",
+      "file": "tests/test_slack_windows.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 1121,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: independently exercise equivalent checkout spellings during live binding reload",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a901b18b75146f685669e46f2934a142a6f2db2f5e403e2e4b00d6b8fce1b7db",
-    "changed": "1571a4fa4e58080fe9d1f9e713adfd877e9517645227d5b9946198d078f5cb77",
-    "commit": "d7810ee5974e39abbafd6c0bcb6266554136499e",
+    "branch_diff": "79ba319ff80c233c5c256ca0283421e4c166be771ce74707391af0080562ff41",
+    "changed": "d8e98c2bb3cdf5817c5a8380fdb03b732868c2a8d1da69cc7ffecf37d98ef061",
+    "commit": "a6884f1bcb96d92bc1e7f7f833ee0c234d266754",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "e4684c8a-0b1b-4912-ba66-f59ca2f2e62c",
-    "last_finding_number": 10,
+    "finding_numbers": {
+      "1": 11,
+      "2": 12,
+      "3": 13
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - starting the Windows listener inside a checkout and delivering to an npm-installed Codex session.\nThe subprocess inherits the listener's working directory and unfiltered PATH. Even when discovery selects the installed codex.cmd, [npm's Windows shim](https://github.com/npm/cmd-shim/blob/main/lib/index.js#L95-L110) invokes Node by name when node.exe is absent beside the shim. [Windows command lookup](https://learn.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-needcurrentdirectoryforexepathw) normally searches the current directory first. A checkout-local Node executable can therefore run under the listener's account. This is distinct from the previously fixed selection of codex.cmd itself. Launch with a trusted working directory and filtered executable search path, retaining the explicit -C checkout argument. Extend the Windows delivery proof to exercise a shim that resolves its interpreter.\nAdds work: isolate command-shim executable lookup; F 2 x H 3 = 6; 2 x C 2 = 4",
+        "file": "src/forge/slack_inbox.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 141,
+        "priority": "P1",
+        "title": "Installed Codex command shims can still execute checkout-local programs",
+        "work": 2
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security\nCase: normal use - a listener started in checkout A serves a bound session in checkout B.\nThe new exclusion checks directory equality against the listener's current directory but checks descendants only against the delivery checkout. An absolute PATH entry for A's node_modules\\.bin therefore passes both checks when delivering to B. A Codex command supplied by A can run with the listener's privileges and receive B's delivery arguments. The previous repair and test cover descendants of the destination checkout and the exact listener directory separately. They leave this cross-project combination exposed. Exclude project-local descendants of the listener's checkout as well and exercise that combination in test_7.\nAdds work: exclude nested tools from the listener checkout; F 2 x H 3 = 6; 2 x C 1 = 2",
+        "file": "src/forge/slack_platform.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 1003,
+        "priority": "P1",
+        "title": "Disputed keep Windows Codex discovery: another project's nested tools remain eligible",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe initial bind supplies spelling_bind, and update_routing subsequently configures that identical spelling. A regression that compares the saved binding's checkout literally during live reload can still pass the Codex assertion. The distinct restart spelling independently covers restoration, but it does not exercise that live comparison. Reload with an equivalent spelling different from both the initial configuration and the supplied binding, then retain the observable binding and queue assertions.\nAdds work: vary the live reload spelling; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "tests/test_slack_windows.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 1121,
+        "priority": "P2",
+        "title": "Follow-up: independently exercise equivalent checkout spellings during live binding reload",
+        "work": 1
+      }
+    ],
+    "id": "f5fb2c1d-3ba0-4ca1-8266-ef1ede46f95d",
+    "last_finding_number": 13,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "78d4a4ac2d15f72c42d71a6c69ebdaf94f909559a4344283e7428dd092a0c09e",
-      "proof": "03ef761be588ab938ec9ec19a2385ef3b8a648374b571b9149efa20fff5368d3",
+      "cited": "b1df641b6c2d9406d447ce4f5f91bc04778dcfdd57858b2d3ba32f6a16b2ca24",
+      "product": "63d3a6e754158e844a15206285fcf5f682745b396f4b226dd9dc1f56ce82fc1b",
+      "proof": "f500df90596e16d8fac3c0cab3169d1d098ed1c6997a8ef7b9dc7f1a49fe00e7",
       "requirements": "fae6ce5d3dda2a464c103f2a014a27c2858e13d72d522c3a0ed383340e2b2620",
       "review_level": "P1",
-      "tests_workflows": "a8a0fa8650031c53b99bc461993306e5536e9f79cac0446eaf3c5ad52354b421"
+      "tests_workflows": "c8928cd944903dc2460d6c4f5c7e1a537af84eb35918cf36f8cc9788f0df53f3"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T09:46:44.475453+00:00",
@@ -213,16 +287,21 @@
       "at": "2026-12-18T12:15:21.454234+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T12:21:06.099097+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T12:21:06.100251+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-17T18:20:33.816040+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "tests/test_slack_windows.py",
-    "reason": "One more round: fix PATH ordering in test_7_windows_codex_discovery_excludes_checkout",
-    "wait_id": "68551133-b283-4107-89ec-8cb8e4d5269e",
-    "worker_round": 2
+    "at": "2026-12-18T12:21:06.100251+00:00",
+    "file": "src/forge/slack_inbox.py",
+    "wait_id": "8ff526fd-e3e7-479b-be4a-fc0de7579e64"
   },
   "stuck": {
     "close": "6eb2fc82-6748-4fcb-89df-69272e9f1e15",

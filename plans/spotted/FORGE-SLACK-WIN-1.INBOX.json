@@ -12,11 +12,33 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/slack_inbox.py\tInstalled Codex command shims can still execute checkout-local programs\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 141,
+      "text": "Installed Codex command shims can still execute checkout-local programs",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/slack_inbox.py\tMalformed unauthenticated requests can repeatedly emit worker tracebacks\tFORGE-SLACK-WIN-1/INBOX",
       "kind": "bug",
       "path": "src/forge/slack_inbox.py",
       "line": 754,
       "text": "Malformed unauthenticated requests can repeatedly emit worker tracebacks",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tDisputed keep Windows Codex discovery: another project's nested tools remain eligible\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 1003,
+      "text": "Disputed keep Windows Codex discovery: another project's nested tools remain eligible",
       "from": "blocking",
       "item": "FORGE-SLACK-WIN-1/INBOX",
       "status": "open",
@@ -105,6 +127,17 @@
       "path": "src/forge/slack_platform.py",
       "line": 758,
       "text": "Gate: persistent Windows cleanup failure has no regression test",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_windows.py\tFollow-up: independently exercise equivalent checkout spellings during live binding reload",
+      "kind": "edge",
+      "path": "tests/test_slack_windows.py",
+      "line": 1121,
+      "text": "Follow-up: independently exercise equivalent checkout spellings during live binding reload",
       "from": "review",
       "item": "FORGE-SLACK-WIN-1/INBOX",
       "status": "open",
