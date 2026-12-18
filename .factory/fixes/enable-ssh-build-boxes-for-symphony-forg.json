@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-18T16:44:28.430622+00:00",
+  "base": "0a743bc8e7697c13252ff1b8451b65ea953c1852",
+  "branch": "fix/enable-ssh-build-boxes-for-symphony-forg",
+  "done_when": "forge.toml sets boxes = \"ssh\" so developers who run forge lanes --box setup can offload rounds to a Linux box",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T16:44:28.410880+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Enable SSH build boxes for symphony-forge"
+}
