@@ -80,48 +80,49 @@
       "security": false,
       "title": "Standard: Tests check behaviour at the boundary the user touches",
       "work": 2
+    },
+    {
+      "area": "worker_question_instruction() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 165,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Follow-up: Worker questions can exceed Claude's supported option count",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a189e48ff100c1d611735583118861aca4347f5ef2a976af6646a546cd20f368",
-    "changed": "08b6d0bd3fa3bb429eec93c12780fc32188ec852d2974e1e7fed333f9d7a41a9",
-    "commit": "8f83bc3ed047d3b0cedd3e0f3d640270e035d40e",
+    "branch_diff": "e5b32dc6eb3cadbce0e37b267d91d41c93b4104da98c5ca6831fa30036874bf3",
+    "changed": "351ae8ee94f076c51c7f6461c950e851bbaeb9347c87ff1e269a9c7c51893fe5",
+    "commit": "5178249bcc6e8b1fa1ab6eed57f0a70b9dbd7e91",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 5,
-      "2": 6
+      "1": 7
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. `question_options` splits on every comma, semicolon and pipe simultaneously. For `Choices: CSV (name, email) | JSON`, it produces three labels, `CSV (name`, `email)` and `JSON`. Every host then offers two fragments instead of the actual CSV choice. Preserve commas inside labels when the list uses an explicit pipe separator and cover this through a worker question.\nCase: normal use - A worker offers export formats and describes the CSV columns in its option label.",
+        "body": "Gain 2, Work 2, Harm 2\nThe formatter forwards every extracted label to one `AskUserQuestion` call. A worker offering five export formats therefore produces an instruction outside the [Claude question-tool contract](https://code.claude.com/docs/en/agent-sdk/user-input), which specifies two to four choices per question. The updated worker brief permits such a list. Guide workers to keep choices within the supported limit and provide a usable route for longer lists without dropping alternatives.\nAdds work: handle worker lists exceeding the host option limit; F 1 x H 2 = 2; 2 x C 2 = 4",
         "file": "src/forge/ask_tool.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 133,
-        "priority": "P1",
-        "title": "Inline worker choices split commas inside pipe-separated option labels",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate. The standard says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The native handback proof reads the private thread JSON and asserts its `question` field directly. Lines 111\u2013115 similarly inspect the committed stuck-stop record. Moving either record or changing its representation would fail the test even if every displayed question remained correct. Retain the existing cross-host stuck-stop assertions and redisplay the native question through `forge next` under another host, checking that the original question survives with only the active host's instruction.\nCase: normal use - A storage refactor preserves the CLI behaviour but breaks the required prompt test.",
-        "file": "tests/test_ask_tool.py",
-        "gain": 3,
+        "gain": 2,
         "harm": 2,
-        "line": 285,
-        "priority": "P1",
-        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "line": 165,
+        "priority": "P2",
+        "title": "Follow-up: Worker questions can exceed Claude's supported option count",
         "work": 2
       }
     ],
-    "id": "6226eb6c-d965-42a3-9443-db80ae3d7f15",
-    "last_finding_number": 6,
+    "id": "12ed01cc-425e-45b1-973f-8ecba0f12a80",
+    "last_finding_number": 7,
     "review_inputs": {
-      "cited": "b5d21b087b182bc68dc1fc7d14323def7aa4c3251065e25a14660240f48de294",
-      "product": "82e4e70d5a15fe74a66b01c0f878e270890017c2cf177da5721b5410567e2b27",
-      "proof": "5418188ce82ad1b74409c47919ef510d4bc3baebdd8b6707a479e0399947974f",
+      "cited": "5238e0903c4232f113978d8ffefdfcdca63005b708f238fc8e2348da2b927a37",
+      "product": "f5859d834e87cb289092d5d92b3f28d259299df7dd56592c4e7cafad9e9686fa",
+      "proof": "787706fa0c2989b12460d44069e96e267e379849b85a997244d859dcf6c8fc44",
       "requirements": "4c28ac95ba9cd12d1ec70f39b716ae19d75b26427293d87d20c254a93b3e5edc",
       "review_level": "P1",
       "tests_workflows": "103106e8d0d3e198140c76696a49d802ac7c0b0fcf76ca9522204143173f3861"
@@ -129,7 +130,7 @@
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T13:14:11.362955+00:00",
@@ -187,6 +188,10 @@
       "at": "2026-12-18T16:44:39.896663+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T16:52:36.830674+00:00",
+      "step": "review"
     }
   ],
   "stop": {
