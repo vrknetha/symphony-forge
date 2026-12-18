@@ -176,3 +176,151 @@ def test_4_small_fix_clubs_into_overlapping_unstarted_story_task(intake, monkeyp
     else:
         assert len(new_fix_branches) == 1, f"expected separate fix branch when combined size exceeds 8: {new_fix_branches}"
         assert published == plan_before
+
+
+def _start_second_story(repo, top, key, scope_text, *, doc_extra=""):
+    from pathlib import Path
+    import subprocess
+
+    doc = (STORY_DOC.replace("`show.py`", scope_text).replace("SHOP", key).rstrip()
+           + doc_extra
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    branch = f"story/{key}"
+    wt = Path(top).parent / f"{Path(top).name}-story-{key}"
+    repo.git("worktree", "add", "-q", "-b", branch, str(wt), "origin/main", cwd=top)
+    (wt / "plans").mkdir(parents=True, exist_ok=True)
+    (wt / f"plans/{key}.md").write_text(doc, encoding="utf-8")
+    state_path = wt / f".factory/stories/{key}/story.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps({"status": "approved", "key": key}), encoding="utf-8")
+    repo.git("add", f"plans/{key}.md", f".factory/stories/{key}/story.json", cwd=wt)
+    repo.git("commit", "-q", "-m", f"Add {key} story plan", cwd=wt)
+    subprocess.run(["git", "push", "-q", "-u", "origin", branch], cwd=wt, check=True)
+    # Mark T1 started so only T2 is unstarted.
+    t1_branch = f"task/{key}-T1"
+    t1_wt = Path(top).parent / f"{Path(top).name}-task-{key}-T1"
+    repo.git("worktree", "add", "-q", "-b", t1_branch, str(t1_wt), f"origin/{branch}", cwd=top)
+    t1_state = t1_wt / f".factory/stories/{key}/tasks/T1.json"
+    t1_state.parent.mkdir(parents=True, exist_ok=True)
+    t1_state.write_text(json.dumps({"branch": t1_branch, "status": "fixing"}), encoding="utf-8")
+    repo.git("add", f".factory/stories/{key}/tasks/T1.json", cwd=t1_wt)
+    repo.git("commit", "-q", "-m", f"Start {key}/T1", cwd=t1_wt)
+
+
+@pytest.mark.parametrize("case", ["named story header", "story key in idea", "ambiguous without story"])
+def test_5_clubbing_respects_intended_story_across_multiple_active_stories(intake, monkeypatch, tmp_path, case):
+    repo, top, _, _, _, land_env = intake
+    _signed_off(intake)
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    doc = (STORY_DOC.replace("`show.py`", "`app.py`").rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE", raising=False)
+        planning.delenv("CLAUDE_SESSION_ID", raising=False)
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        land_env.start_approved_task(doc)
+    _start_second_story(repo, top, "ALPHA", "`app.py`")
+
+    alpha_before = repo.git("show", "origin/story/ALPHA:plans/ALPHA.md", cwd=top)
+    shop_before = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+
+    idea = "Tighten basket validation for SHOP" if case == "story key in idea" else "Tighten basket validation"
+    reply = _fix("Tighten basket validation") + "\nFile: app.py"
+    if case == "named story header":
+        reply += "\nStory: SHOP"
+    result = _back(intake, _offer(intake, idea), reply)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    alpha_after = repo.git("show", "origin/story/ALPHA:plans/ALPHA.md", cwd=top)
+    shop_after = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
+
+    assert alpha_after == alpha_before
+    if case == "ambiguous without story":
+        assert len(new_fix_branches) == 1, new_fix_branches
+        assert shop_after == shop_before
+    else:
+        assert new_fix_branches == [], new_fix_branches
+        assert "Clubbed this small fix into unstarted task SHOP/T2" in result.stdout
+        assert "Clubbed small fix for T2: Tighten basket validation" in _detail_entries(shop_after)[2]
+
+
+def test_6_clubbing_tracks_previously_clubbed_files_across_successive_fixes(intake, monkeypatch, tmp_path):
+    repo, top, _, _, _, land_env = intake
+    _signed_off(intake)
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    doc = (STORY_DOC.replace("`show.py`", "`app.py`, `b.py`, `c.py`, `d.py`, `e.py`").rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE", raising=False)
+        planning.delenv("CLAUDE_SESSION_ID", raising=False)
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        land_env.start_approved_task(doc)
+
+    # First fix brings T2 from 5 to 8 code files (fits).
+    first = _back(
+        intake, _offer(intake, "First basket fix"),
+        _fix("First basket fix") + "".join(f"\nFile: {p}" for p in ("app.py", "f.py", "g.py", "h.py")),
+    )
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert "SHOP/T2 below For the builders (8/8 code files combined)." in first.stdout
+
+    # Second fix adds i.py -> effective combined size is 9/8 (> 8), so it must start a separate fix branch.
+    branches_before_second = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    second = _back(
+        intake, _offer(intake, "Second basket fix"),
+        _fix("Second basket fix") + "\nFile: app.py\nFile: i.py",
+    )
+    assert second.returncode == 0, second.stdout + second.stderr
+    branches_after_second = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after_second - branches_before_second) if b.startswith("fix/")]
+    assert len(new_fix_branches) == 1, new_fix_branches
+    published_after_second = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    assert "Second basket fix" not in published_after_second
+
+    # Third fix touches only f.py (added by the first clubbed fix, not in original Scope) -> still 8/8, clubs into T2.
+    third = _back(
+        intake, _offer(intake, "Third basket fix"),
+        _fix("Third basket fix") + "\nFile: f.py",
+    )
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert "SHOP/T2 below For the builders (8/8 code files combined)." in third.stdout
+    published_after_third = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    assert "Third basket fix" in _detail_entries(published_after_third)[2]
+
+
+@pytest.mark.parametrize("case", ["test file", "doc file"])
+def test_7_clubbing_matches_overlapping_test_and_doc_files(intake, monkeypatch, tmp_path, case):
+    repo, top, _, _, _, land_env = intake
+    _signed_off(intake)
+    repo.path = top
+    repo.git("config", "core.hooksPath", (tmp_path / "setup-hooks").as_posix(), cwd=top)
+    t2_scope = "`app.py`" if case == "test file" else "`app.py`, `docs/guide.md`"
+    target_file = "tests/test_show.py" if case == "test file" else "docs/guide.md"
+    doc = (STORY_DOC.replace("`show.py`", t2_scope).rstrip()
+           + "\n\n## For the builders\n\n### Done-when details\n\n1. Save the basket.\n2. Show the saved basket.\n")
+    with monkeypatch.context() as planning:
+        planning.delenv("CLAUDECODE", raising=False)
+        planning.delenv("CLAUDE_SESSION_ID", raising=False)
+        planning.setenv("CODEX_THREAD_ID", "fixture-plan-author")
+        land_env.start_approved_task(doc)
+
+    branches_before = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    result = _back(
+        intake, _offer(intake, f"Update {target_file}"),
+        _fix(f"Update {target_file}") + f"\nFile: {target_file}",
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    branches_after = set(repo.git("branch", "--format=%(refname:short)", cwd=top).splitlines())
+    new_fix_branches = [b for b in (branches_after - branches_before) if b.startswith("fix/")]
+    assert new_fix_branches == [], new_fix_branches
+    assert "SHOP/T2 below For the builders (1/8 code files combined)." in result.stdout
+    published = repo.git("show", "origin/story/SHOP:plans/SHOP.md", cwd=top)
+    entries = _detail_entries(published)
+    assert f"Update {target_file}" not in entries[1]
+    assert f"Update {target_file}" in entries[2]
+    assert f"files: {target_file}" in entries[2]

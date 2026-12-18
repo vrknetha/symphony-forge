@@ -223,12 +223,37 @@ def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, s
     return min(candidates)[2] if candidates else ""
 
 
-def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str]) -> str:
+def _scope_match(a: str, b: str) -> bool:
+    """Prefix overlap including test and documentation paths."""
+    from forge.task import COORDINATOR_GUIDES
+
+    if a == b and a in COORDINATOR_GUIDES:
+        return False
+    left, right = (re.split(r"[*?[]", entry, maxsplit=1)[0] for entry in (a, b))
+    return bool(left and right) and (left.startswith(right) or right.startswith(left))
+
+
+def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
+    """A task's Scope cell plus files from any small fixes already clubbed into it."""
+    found = list(scope)
+    prefix = f"Clubbed small fix for {tid}:"
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(prefix) and (match := re.search(r"\(files:\s*([^)]+)\)\s*$", stripped)):
+            found.extend(path.strip().replace("\\", "/") for path in match[1].split(",") if path.strip())
+    return sorted(dict.fromkeys(found))
+
+
+def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
+                             story_key: str = "", idea: str = "") -> str:
     """Club a small fix into an overlapping unstarted story task below For the builders when combined size fits."""
     from forge import githooks, machine, owner_choices, story, task
 
-    fix_code = owner_choices.code_files(top, files)
-    if not fix_code or len(fix_code) > githooks.LIMIT:
+    unique_files = sorted({path.replace("\\", "/") for path in files if path.strip()})
+    if not unique_files:
+        return ""
+    fix_code = owner_choices.code_files(top, unique_files)
+    if len(fix_code) > githooks.LIMIT:
         return ""
     main = story.landed_ref(top)
     refs = repo.git("for-each-ref", "--format=%(refname)", "refs/heads/story/",
@@ -237,9 +262,22 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str]) -
     for entry in repo.git("ls-tree", "--name-only", main, "--", "plans/", cwd=top).splitlines():
         if entry.startswith("plans/") and entry.endswith(".md"):
             keys.add(entry.removeprefix("plans/").removesuffix(".md"))
+    active_keys = sorted(k for k in keys if story.KEY.fullmatch(k))
+    if story_key:
+        if not story.KEY.fullmatch(story_key) or story_key not in active_keys:
+            return ""
+        candidate_keys = [story_key]
+    else:
+        haystack = f"{idea} {why} {done}"
+        named = [k for k in active_keys
+                 if re.search(rf"(?<![A-Z0-9-]){re.escape(k)}(?![A-Z0-9-])", haystack)]
+        if len(named) > 1:
+            return ""
+        candidate_keys = named or active_keys
+
     started = machine.started_parts(top, main, None)
-    unique_files = sorted({path.replace("\\", "/") for path in files})
-    for key in sorted(k for k in keys if story.KEY.fullmatch(k)):
+    matches: list[tuple[str, str, str, str, dict[str, str], list[str], list[str]]] = []
+    for key in candidate_keys:
         rel = f"plans/{key}.md"
         source = story.plan_ref(top, key)
         if story.state_of(top, key, source).get("status") in ("done", "dropped"):
@@ -255,40 +293,52 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str]) -
             if item in started or task._merged(main, item, top):
                 continue
             scope = task.cell_list(entry.get("Scope", ""))
-            if not scope or not any(task._overlap(a, b) for a in scope for b in fix_code):
+            effective = _effective_scope(raw, tid, scope)
+            tests = task.cell_list(entry.get("Tests", ""))
+            match_scope = sorted(dict.fromkeys([*effective, *tests]))
+            if not match_scope or not any(_scope_match(a, b) for a in match_scope for b in unique_files):
                 continue
-            combined = sorted(set(owner_choices.code_files(top, scope)) | set(fix_code))
-            if len(combined) > PART_FILE_LIMIT:
-                continue
-            folder = story.stories_here(top).get(key)
-            if folder is not None and repo.git("status", "--porcelain", cwd=folder):
-                break
-            branch = f"story/{key}"
-            if folder is None:
-                if repo.git("branch", "--list", branch, cwd=top):
-                    main_dir = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
-                    folder = main_dir.parent / f"{main_dir.name}-story-{key}"
-                    repo.git("worktree", "add", "-q", str(folder), branch, cwd=top)
-                else:
-                    folder = story.add_worktree(top, branch, source)
-            if repo.git("status", "--porcelain", cwd=folder):
-                break
-            if repo.run("git", "merge", "-q", "--ff-only", source, cwd=folder).returncode:
-                break
-            path = folder / rel
-            text = path.read_text(encoding="utf-8")
-            line = (f"Clubbed small fix for {tid}: {' '.join(why.split())} — "
-                    f"Done when: {' '.join(done.split())} (files: {', '.join(unique_files)})")
-            updated, changed = add_details(text, [(entry.get("Covers", "") or "1", line)])
-            if changed:
-                story.parse(updated, folder, key=key)
-                path.write_text(updated, encoding="utf-8", newline="\n")
-                repo.commit_state(f"Club small fix into {item}", rel, top=folder)
-                if repo.run("git", "remote", "get-url", "origin", cwd=folder).returncode == 0:
-                    repo.git("push", "-q", "-u", "origin", branch, cwd=folder)
-            return (f"Clubbed this small fix into unstarted task {item} below For the builders "
-                    f"({len(combined)}/{PART_FILE_LIMIT} code files combined).\n"
-                    f"Next: forge task start {item}")
+            combined = sorted(set(owner_choices.code_files(top, effective)) | set(fix_code))
+            matches.append((key, tid, source, rel, entry, effective, combined))
+
+    if not matches:
+        return ""
+    matched_stories = {match[0] for match in matches}
+    if not story_key and len(matched_stories) > 1:
+        return ""
+    for key, tid, source, rel, entry, _, combined in matches:
+        if len(combined) > PART_FILE_LIMIT:
+            continue
+        item = f"{key}/{tid}"
+        folder = story.stories_here(top).get(key)
+        if folder is not None and repo.git("status", "--porcelain", cwd=folder):
+            return ""
+        branch = f"story/{key}"
+        if folder is None:
+            if repo.git("branch", "--list", branch, cwd=top):
+                main_dir = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+                folder = main_dir.parent / f"{main_dir.name}-story-{key}"
+                repo.git("worktree", "add", "-q", str(folder), branch, cwd=top)
+            else:
+                folder = story.add_worktree(top, branch, source)
+        if repo.git("status", "--porcelain", cwd=folder):
+            return ""
+        if repo.run("git", "merge", "-q", "--ff-only", source, cwd=folder).returncode:
+            return ""
+        path = folder / rel
+        text = path.read_text(encoding="utf-8")
+        line = (f"Clubbed small fix for {tid}: {' '.join(why.split())} — "
+                f"Done when: {' '.join(done.split())} (files: {', '.join(unique_files)})")
+        updated, changed = add_details(text, [(entry.get("Covers", "") or "1", line)])
+        if changed:
+            story.parse(updated, folder, key=key)
+            path.write_text(updated, encoding="utf-8", newline="\n")
+            repo.commit_state(f"Club small fix into {item}", rel, top=folder)
+            if repo.run("git", "remote", "get-url", "origin", cwd=folder).returncode == 0:
+                repo.git("push", "-q", "-u", "origin", branch, cwd=folder)
+        return (f"Clubbed this small fix into unstarted task {item} below For the builders "
+                f"({len(combined)}/{PART_FILE_LIMIT} code files combined).\n"
+                f"Next: forge task start {item}")
     return ""
 
 

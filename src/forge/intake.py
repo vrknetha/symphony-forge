@@ -130,7 +130,8 @@ def _prompt(top: Path, idea: str, prototype: bool) -> str:
                "If one repair needs more than five code files, keep Lane: fix and list them all; "
                "Forge asks for the size allowance before work starts. "
                "Also list scoped test files as File: lines so close can check for their work. "
-               "They do not count toward the five-code-file limit.\n")
+               "They do not count toward the five-code-file limit. "
+               "If the fix is for an existing story, also include Story: <KEY>.\n")
     if not prototype:
         prompt += ("\nFor a big idea or a change to how people use the product, reply:\n"
                    "Lane: plan\nReason: <one plain sentence>\nKey: <new story key>\n"
@@ -178,7 +179,7 @@ def _reply(said: str, prototype: bool) -> dict[str, list[str]] | None:
     lane = fields["Lane"][0]
     required = {"fix": {"Why", "Done", "Kind"}, "plan": {"Key", "Title", "Change", "Problem", "Done"},
                 "discovery": {"Question"}, "later": set()}.get(lane)
-    if required is None or set(fields) - ({"File"} if lane == "fix" else set()) != required | {"Lane", "Reason"}:
+    if required is None or set(fields) - ({"File", "Story"} if lane == "fix" else set()) != required | {"Lane", "Reason"}:
         return None
     if any(len(values) != 1 for key, values in fields.items()
            if not (lane == "plan" and key in ("Change", "Done") or lane == "fix" and key == "File")):
@@ -187,6 +188,10 @@ def _reply(said: str, prototype: bool) -> dict[str, list[str]] | None:
         return None
     if lane == "fix" and fields["Kind"][0] not in ("backend", "ui", "mechanical"):
         return None
+    if lane == "fix" and "Story" in fields:
+        from forge import story
+        if not story.KEY.fullmatch(fields["Story"][0]):
+            return None
     if lane == "plan":
         from forge import story
         if prototype or not story.KEY.fullmatch(fields["Key"][0]) or len(fields["Done"]) > 6:
@@ -231,7 +236,11 @@ def act(top: Path, fields: dict[str, list[str]], idea: str) -> None:
         from forge import plan_scope
 
         files = fields.get("File", [])
-        if clubbed := plan_scope.club_into_unstarted_task(top, fields["Why"][0], fields["Done"][0], files):
+        story_key = fields.get("Story", [""])[0]
+        if clubbed := plan_scope.club_into_unstarted_task(
+            top, fields["Why"][0], fields["Done"][0], files,
+            story_key=story_key, idea=idea,
+        ):
             print(clubbed)
             return
         task.fix_start(argparse.Namespace(why=fields["Why"][0], done=fields["Done"][0],
