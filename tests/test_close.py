@@ -303,8 +303,127 @@ class Forge:
             self.commit(where, path, text, f"Work\n\nProof list:\n{proof}")
         return f"SHOP/{task}", where
 
-    def close(self, item: str, *extra: str):
+    def close(self, item: str, *extra: str, verify: bool = True):
+        if verify:
+            _answer_close_resolve(self.repo, item, extra)
         return self.repo.forge("close", item, *extra)
+
+
+_ANSWER_COUNTER = 0
+_SWITCH_DEFAULT = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
+
+
+def _item_state(repo, item: str) -> tuple[dict, Path]:
+    if "/" in item:
+        story_key, task_id = item.split("/", 1)
+        rel = Path(".factory/stories") / story_key / "tasks" / f"{task_id}.json"
+    else:
+        rel = Path(".factory/fixes") / f"{item}.json"
+    roots = [repo.path]
+    listed = repo.git("worktree", "list", "--porcelain")
+    for line in listed.splitlines():
+        if line.startswith("worktree "):
+            roots.append(Path(line[9:].strip()))
+    for root in roots:
+        path = root / rel
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding="utf-8")), root
+            except (OSError, ValueError):
+                continue
+    return {}, repo.path
+
+
+def answer_stop(
+    repo,
+    target: str,
+    choice: str,
+    *,
+    kind: str = "review",
+    can_split: bool = True,
+    stop_tool: str = "claude",
+    tool: str = "",
+    cwd: Path | None = None,
+    event_id: str | None = None,
+    session_id: str | None = None,
+    question: str = "",
+    qid: str = "",
+) -> None:
+    """Record a host question-tool exchange through the real forge hook approval CLI."""
+    global _ANSWER_COUNTER
+    _ANSWER_COUNTER += 1
+    ev = event_id or f"test-resolve-{_ANSWER_COUNTER}"
+    slug = re.sub(r"[^a-z0-9]+", "_", target.lower()).strip("_") or "stop"
+    q_id = qid or f"resolve_{slug}"
+    q_text = question or f"How should Forge handle {target}?"
+    if kind == "stuck":
+        current = (stop_tool or "claude").lower()
+        other = (tool or _SWITCH_DEFAULT.get(current, "claude")).lower()
+        if other == current:
+            other = _SWITCH_DEFAULT.get(current, "claude")
+        options = [f"Switch to {other.title()}", f"Keep {current.title()} for one more round", "Narrow",
+                   *(["Split"] if can_split else [])]
+        answer = {"switch": f"Switch to {other.title()}",
+                  "same": f"Keep {current.title()} for one more round",
+                  "narrow": "Narrow", "split": "Split"}.get(choice, "")
+    else:
+        options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
+        answer = {"more": "One more round", "split": "Split", "accept": "Accept"}.get(choice, "")
+    if not answer:
+        return
+    work_dir = cwd or repo.path
+    if os.environ.get("CODEX_THREAD_ID"):
+        sess = session_id or os.environ["CODEX_THREAD_ID"]
+        payload = {
+            "hook_event_name": "PostToolUse",
+            "cwd": work_dir.as_posix(),
+            "session_id": sess,
+            "turn_id": f"turn-{ev}",
+            "tool_use_id": ev,
+            "tool_name": "request_user_input",
+            "tool_input": {"questions": [{"id": q_id, "question": q_text,
+                                          "options": [{"label": opt} for opt in options]}]},
+            "tool_response": {"status": "completed", "answers": {q_id: {"answers": [answer]}}},
+        }
+    elif os.environ.get("CLAUDECODE"):
+        sess = session_id or os.environ.get("CLAUDE_CODE_SESSION_ID") or "claude-test-session"
+        payload = {
+            "hook_event_name": "PostToolUse",
+            "cwd": work_dir.as_posix(),
+            "session_id": sess,
+            "tool_use_id": ev,
+            "tool_name": "AskUserQuestion",
+            "tool_input": {"questions": [{"question": q_text,
+                                          "options": [{"label": opt} for opt in options],
+                                          "multiSelect": False}]},
+            "tool_response": {"status": "success", "answers": {q_text: answer}},
+        }
+    else:
+        return
+    res = repo.forge("hook", "approval", input=json.dumps(payload), cwd=work_dir)
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def _answer_close_resolve(repo, item: str, extra: tuple[str, ...]) -> None:
+    if "--resolve" not in extra or "--reason" not in extra:
+        return
+    idx = extra.index("--resolve")
+    ridx = extra.index("--reason")
+    if idx + 1 >= len(extra) or ridx + 1 >= len(extra) or not extra[ridx + 1].strip():
+        return
+    choice = extra[idx + 1]
+    tool = extra[extra.index("--tool") + 1] if "--tool" in extra and extra.index("--tool") + 1 < len(extra) else ""
+    state, tree = _item_state(repo, item)
+    stop = state.get("stop")
+    if not isinstance(stop, dict) or (stop.get("choice") and stop.get("by") != "default"):
+        return
+    stuck = "question" in stop and not stop.get("predicted_files")
+    can_split = not (state.get("split_fix") or state.get("kind") == "fix" and state.get("from_split"))
+    if state.get("split_fix"):
+        can_split = False
+    answer_stop(repo, item, choice, kind="stuck" if stuck else "review",
+                can_split=can_split, stop_tool=stop.get("tool", "claude"),
+                tool=tool, cwd=tree)
 
 
 def body(call: list[str]) -> str:

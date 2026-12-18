@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -274,8 +275,12 @@ def _parse_at(value: object, fallback: float) -> float:
     return fallback
 
 
+def _now_ts() -> float:
+    return _parse_at(repo.now(), datetime.now(timezone.utc).timestamp())
+
+
 def _prune_store(store: Path) -> None:
-    cutoff = datetime.now(timezone.utc).timestamp() - _MAX_AGE_SECONDS
+    cutoff = _now_ts() - _MAX_AGE_SECONDS
     entries: list[tuple[float, str, Path]] = []
     for path in store.glob("*.json"):
         try:
@@ -301,7 +306,7 @@ def _prune_store(store: Path) -> None:
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
-    now_ts = datetime.now(timezone.utc).timestamp()
+    now_ts = _now_ts()
     if _parse_at(record.get("at"), now_ts) < now_ts - _MAX_AGE_SECONDS:
         return None
     try:
@@ -595,12 +600,359 @@ def record_slack_message(top: Path, receipt: dict[str, Any]) -> Path | None:
     return _write_exchange(top, marker("slack", channel or "slack", event_id), record)
 
 
-# --- Pinned ENFORCE contract stubs -----------------------------------------------------
+# --- ENFORCE resolve verification --------------------------------------------------------
 
 
-def verify_resolve(top: Path, target: str, choice: str, **kwargs: Any) -> dict[str, Any] | None:
-    """Verify a resolve choice against recorded host/Slack receipts (implemented in ENFORCE)."""
-    return None
+def _target_matches(candidate: str, target: str) -> bool:
+    cand, tgt = _clean_text(candidate), _clean_text(target)
+    if not cand or not tgt:
+        return False
+    if tgt == "client-signoff" or tgt.startswith(("docs/", "plans/")):
+        return cand == tgt
+    if "/" in tgt or (tgt.isupper() and tgt.replace("-", "").replace("_", "").isalnum()):
+        return cand.lower() == tgt.lower()
+    return cand == tgt
+
+
+def _valid_option_sets(kind: str, *, can_split: bool, stop_tool: str = "") -> frozenset[frozenset[str]]:
+    if kind in ("review", "read", "signoff"):
+        return frozenset({frozenset({"One more round", "Split", "Accept"} if can_split else {"One more round", "Accept"})})
+    current = (stop_tool or "claude").lower()
+    extra = ("Split",) if can_split else ()
+    return frozenset(
+        frozenset({f"Switch to {other.title()}", f"Keep {current.title()} for one more round", "Narrow", *extra})
+        for other in _BUILDERS
+        if other != current
+    )
+
+
+def _valid_choices(kind: str, *, can_split: bool) -> set[str]:
+    if kind in ("review", "read", "signoff"):
+        return {"more", "split", "accept"} if can_split else {"more", "accept"}
+    return {"switch", "same", "narrow", "split"} if can_split else {"switch", "same", "narrow"}
+
+
+def _active_session(host: str) -> str:
+    if host == "antigravity":
+        return _clean_text(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+    if host == "codex":
+        return _clean_text(os.environ.get("CODEX_THREAD_ID"))
+    if host == "claude":
+        return _clean_text(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    return ""
+
+
+def _terminal_fallback() -> bool:
+    blocked = ("ANTIGRAVITY_CONVERSATION_ID", "CLAUDECODE", "CODEX_THREAD_ID", "FORGE_WORKER", "FORGE_RUNNER")
+    return (not any(os.environ.get(name) for name in blocked)
+            and sys.stdin.isatty() and sys.stdout.isatty())
+
+
+def _is_fresh(rec_at: object, stop_at: str | None) -> bool:
+    if not stop_at:
+        return True
+    stop_ts = _parse_at(stop_at, -1.0)
+    if stop_ts < 0:
+        return True
+    rec_ts = _parse_at(rec_at, -1.0)
+    return rec_ts >= stop_ts
+
+
+def _read_title(path: Path, body: str, fallback: str) -> str:
+    from forge import review
+    heading = re.search(r"^# (.+)$", body, re.M)
+    return review.plain(heading[1]) if heading else fallback
+
+
+def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    from forge import owner_choices, read_notes, review, story
+
+    try:
+        trees = sorted(set(story.worktrees(top).values()) | {top})
+    except (repo.Refused, OSError):
+        trees = [top]
+    seen: dict[tuple[str, str], dict[str, Any]] = {}
+    for tree in trees:
+        cfg = repo.config(tree) if (tree / "forge.toml").is_file() else repo.DEFAULTS
+        for state_file in (*sorted((tree / ".factory" / "fixes").glob("*.json")),
+                           *sorted((tree / ".factory" / "stories").glob("*/tasks/*.json"))):
+            try:
+                state = json.loads(state_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            stop = state.get("stop")
+            if not isinstance(stop, dict) or (stop.get("choice") and stop.get("by") != "default"):
+                continue
+            if "question" in stop:
+                if stop.get("predicted_files"):
+                    continue
+                skind = "stuck"
+            else:
+                skind = "review"
+            if state_file.parent.name == "fixes":
+                sitem = state_file.stem
+                stitle = review.plain(state.get("why", "")) or sitem
+            else:
+                skey = state_file.parent.parent.name
+                sitem = f"{skey}/{state_file.stem}"
+                stitle = review.plain(state.get("title", "") or state.get("why", "")) or ""
+                if not stitle:
+                    from forge import close
+                    try:
+                        stitle = close._title(tree, sitem, state)[0]
+                    except Exception:
+                        stitle = sitem
+            key = (sitem, skind)
+            entry = {
+                "target": sitem,
+                "kind": skind,
+                "title": stitle,
+                "can_split": not owner_choices.split_fix(state),
+                "stop_tool": _clean_text(stop.get("tool")).lower(),
+                "stop_at": stop.get("at"),
+            }
+            if key not in seen or (entry["stop_at"] or "") > (seen[key]["stop_at"] or ""):
+                seen[key] = entry
+        for folder in ("specs", "decisions", "stories"):
+            for notes in sorted((tree / "docs" / folder).glob("*.read.md")):
+                doc = notes.with_name(notes.name.removesuffix(".read.md") + ".md")
+                if not doc.is_file():
+                    continue
+                try:
+                    record, findings = story._record(notes.read_text(encoding="utf-8"))
+                    if not read_notes.legacy_stop(record, findings, cfg["cold_read_rounds"]):
+                        continue
+                    _, body = story._record(doc.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                sitem = doc.stem
+                key = (sitem, "read")
+                entry = {
+                    "target": sitem,
+                    "kind": "read",
+                    "title": _read_title(doc, body, sitem),
+                    "can_split": True,
+                    "stop_tool": "",
+                    "stop_at": record.get("read_at"),
+                }
+                if key not in seen or (entry["stop_at"] or "") > (seen[key]["stop_at"] or ""):
+                    seen[key] = entry
+        signoff_file = tree / ".factory" / "client-signoff.json"
+        if signoff_file.is_file():
+            try:
+                saved = json.loads(signoff_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                saved = {}
+            if isinstance(saved, dict) and saved.get("stop"):
+                key = ("client-signoff", "signoff")
+                wait_at = (saved.get("owner_wait") or {}).get("at")
+                entry = {
+                    "target": "client-signoff",
+                    "kind": "signoff",
+                    "title": "Client sign-off",
+                    "can_split": True,
+                    "stop_tool": "",
+                    "stop_at": wait_at,
+                }
+                if key not in seen or (entry["stop_at"] or "") > (seen[key]["stop_at"] or ""):
+                    seen[key] = entry
+    if fallback_stop:
+        key = (fallback_stop["target"], fallback_stop["kind"])
+        if key not in seen:
+            seen[key] = fallback_stop
+    return list(seen.values())
+
+
+def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[dict[str, Any]],
+                           *, bound: bool = False) -> bool:
+    if not question:
+        return True
+    q_low = question.lower()
+    tgt = stop["target"]
+    title = _clean_text(stop.get("title"))
+    if tgt.lower() in q_low or (title and title.lower() in q_low):
+        return True
+    if "how should forge handle " in q_low:
+        for other in pending:
+            if other["target"] == tgt:
+                continue
+            otitle = _clean_text(other.get("title"))
+            if other["target"].lower() in q_low or (otitle and otitle.lower() in q_low):
+                return False
+        if bound:
+            return True
+        if title:
+            return False
+    return True
+
+
+def _tool_record_matches_stop(rec: dict[str, Any], stop: dict[str, Any], pending: list[dict[str, Any]]) -> bool:
+    if not _is_fresh(rec.get("at"), stop.get("stop_at")):
+        return False
+    options = frozenset(rec.get("options") or ())
+    if options not in _valid_option_sets(stop["kind"], can_split=stop["can_split"], stop_tool=stop["stop_tool"]):
+        return False
+    rec_item = _clean_text(rec.get("item"))
+    if rec_item and not _target_matches(rec_item, stop["target"]):
+        return False
+    rec_id = _clean_text(rec.get("id"))
+    if rec_id and rec_id.startswith("resolve_") and rec_id != resolve_id(stop["target"]):
+        return False
+    bound = bool(rec_item and _target_matches(rec_item, stop["target"])) or (
+        bool(rec_id) and rec_id == resolve_id(stop["target"]))
+    return _question_matches_stop(_clean_text(rec.get("question")), stop, pending, bound=bound)
+
+
+def _typed_or_slack_matches_stop(rec: dict[str, Any], stop: dict[str, Any]) -> bool:
+    if not _is_fresh(rec.get("at"), stop.get("stop_at")):
+        return False
+    rec_target = _clean_text(rec.get("target"))
+    if not rec_target or not _target_matches(rec_target, stop["target"]):
+        return False
+    rec_item = _clean_text(rec.get("item"))
+    if rec_item and not _target_matches(rec_item, stop["target"]):
+        return False
+    return _clean_text(rec.get("choice")).lower() in _valid_choices(stop["kind"], can_split=stop["can_split"])
+
+
+def _answer_to_choice(kind: str, answer: str) -> tuple[str, str]:
+    """Return (choice, switch_dest) for a tool answer label."""
+    if kind in ("review", "read", "signoff"):
+        return REVIEW_OPTIONS.get(answer, ""), ""
+    mapped = STUCK_OPTIONS.get(answer, "")
+    if mapped == "switch" and answer.lower().startswith("switch to "):
+        return "switch", answer[len("Switch to "):].strip().lower()
+    return mapped, ""
+
+
+def _refusal_message(target: str, kind: str, reason: str, *, can_split: bool, stop_tool: str = "", title: str = "") -> tuple[str, str]:
+    if kind == "stuck":
+        current = (stop_tool or "claude").lower()
+        other = SWITCH_WORKER.get(current, "claude")
+        options = [f"Switch to {other.title()}", f"Keep {current.title()} for one more round", "Narrow",
+                   *(["Split"] if can_split else [])]
+        codex_choices = "switch|same|narrow|split" if can_split else "switch|same|narrow"
+        prompt = f"How should Forge handle {title}?" if title else "How should Forge handle this stuck item?"
+        route = _stop_instruction(prompt, options, target=target, codex_choices=codex_choices, switch_note=True)
+        cmd = f'forge close {target} --resolve <{codex_choices}> --reason "<human\'s choice>"'
+    else:
+        options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
+        codex_choices = "more|split|accept" if can_split else "more|accept"
+        prompt = f"How should Forge handle {title}?" if title else "How should Forge handle this stop?"
+        route = _stop_instruction(prompt, options, target=target, codex_choices=codex_choices)
+        if kind == "read":
+            cmd = f'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'
+        elif kind == "signoff":
+            cmd = 'forge decision accept client-signoff --by "<name>" --resolve <accept|more|split> --reason "<human\'s choice>"'
+        else:
+            cmd = f'forge close {target} --resolve <{codex_choices}> --reason "<human\'s choice>"'
+    return (
+        f"Cannot verify owner's resolve choice for {target}: {reason}\n"
+        f"{route}\n"
+        "Or have the owner run the command directly in their own interactive terminal or reply via forge-slack.",
+        cmd,
+    )
+
+
+def verify_resolve(
+    top: Path,
+    target: str,
+    choice: str,
+    *,
+    kind: str = "review",
+    stop_at: str | None = None,
+    can_split: bool = True,
+    stop_tool: str = "",
+    tool: str = "",
+    title: str = "",
+) -> dict[str, Any] | None:
+    """Verify a resolve choice against host question-tool, Codex typed, terminal, or Slack proof."""
+    if _terminal_fallback():
+        return None
+    host = active_host()
+    is_worker = os.environ.get("FORGE_WORKER") == "1" or os.environ.get("FORGE_RUNNER") == "1"
+    session = _active_session(host) if host else ""
+    dest = (tool or SWITCH_WORKER.get((stop_tool or "claude").lower(), "claude")).lower() if kind == "stuck" else ""
+    current_stop = {
+        "target": target,
+        "kind": kind,
+        "title": title,
+        "can_split": can_split,
+        "stop_tool": (stop_tool or "").lower(),
+        "stop_at": stop_at,
+    }
+    pending = _pending_stops(top, fallback_stop=current_stop)
+    store = _store_dir(top)
+    candidates: list[tuple[float, str, Path, dict[str, Any]]] = []
+    ambiguous = False
+    conflict_note = ""
+    if store.is_dir():
+        for path in sorted(store.glob("*.json")):
+            try:
+                rec = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(rec, dict) or rec.get("consumed"):
+                continue
+            runtime = _clean_text(rec.get("runtime"))
+            source = _clean_text(rec.get("source"))
+            if source == "tool":
+                if is_worker or not host or runtime != host:
+                    continue
+                if session and _clean_text(rec.get("session")) != session:
+                    continue
+                if host in ("antigravity", "codex") and not session:
+                    continue
+                matched = [s for s in pending if _tool_record_matches_stop(rec, s, pending)]
+            elif source == "typed":
+                if is_worker or host != "codex" or runtime != "codex" or not session:
+                    continue
+                if _clean_text(rec.get("session")) != session:
+                    continue
+                matched = [s for s in pending if _typed_or_slack_matches_stop(rec, s)]
+            elif source == "slack" or runtime == "slack":
+                matched = [s for s in pending if _typed_or_slack_matches_stop(rec, s)]
+            else:
+                continue
+            if len(matched) > 1 and any(s["target"] == target and s["kind"] == kind for s in matched):
+                ambiguous = True
+                continue
+            if len(matched) != 1 or matched[0]["target"] != target or matched[0]["kind"] != kind:
+                if (source == "tool" and not conflict_note and _is_fresh(rec.get("at"), stop_at)
+                        and frozenset(rec.get("options") or ()) in _valid_option_sets(kind, can_split=can_split, stop_tool=stop_tool)):
+                    conflict_note = "a recorded answer had a conflicting identifier for this stop."
+                continue
+            candidates.append((_parse_at(rec.get("at"), 0.0), path.name, path, rec))
+    if not candidates:
+        if ambiguous:
+            msg = "the recorded answer matches more than one open stop; identify this stop explicitly."
+        elif conflict_note:
+            msg = conflict_note
+        else:
+            msg = "no fresh, unconsumed owner answer matches this stop."
+        repo.refuse(_refusal_message(target, kind, msg, can_split=can_split, stop_tool=stop_tool, title=title))
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    _, _, path, latest = candidates[0]
+    source = _clean_text(latest.get("source"))
+    runtime = _clean_text(latest.get("runtime"))
+    if source == "tool":
+        got_choice, got_dest = _answer_to_choice(kind, _clean_text(latest.get("answer")))
+    else:
+        got_choice = _clean_text(latest.get("choice")).lower()
+        got_dest = (_clean_text(latest.get("tool")) or SWITCH_WORKER.get((stop_tool or "claude").lower(), "claude")).lower() if got_choice == "switch" else ""
+    if got_choice != choice:
+        repo.refuse(_refusal_message(
+            target, kind,
+            f"the owner's latest recorded answer is '{got_choice or latest.get('answer')}', not '{choice}'.",
+            can_split=can_split, stop_tool=stop_tool, title=title,
+        ))
+    if kind == "stuck" and choice == "switch" and got_dest != dest:
+        repo.refuse(_refusal_message(
+            target, kind,
+            f"the owner's latest recorded switch destination is '{got_dest}', not '{dest}'.",
+            can_split=can_split, stop_tool=stop_tool, title=title,
+        ))
+    return {"path": path, "source": source, "runtime": runtime}
 
 
 def consume_resolve(top: Path, receipt: dict[str, Any] | Path | None, **kwargs: Any) -> None:

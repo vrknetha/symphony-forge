@@ -200,6 +200,8 @@ class Reader:
         return (self.native if self.coordinator == self.app else self.repo.forge)("read", "SHOP")
 
     def resolve(self, choice: str, reason: str):
+        from test_close import answer_stop
+        answer_stop(self.repo, "SHOP", choice, kind="read")
         return (self.native if self.coordinator == self.app else self.repo.forge)(
             "read", "SHOP", "--resolve", choice, "--reason", reason)
 

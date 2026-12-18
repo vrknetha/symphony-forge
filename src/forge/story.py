@@ -176,7 +176,7 @@ def read(args: Any) -> int:
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, records, roles  # records imports story
+    from forge import antigravity, ask_tool, box_rounds, records, review, roles  # records imports story
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
@@ -196,6 +196,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if choice or reason is not None:
         if not choice or not reason or not reason.strip() or not read_notes.legacy_stop(record, findings, limit):
             repo.refuse(REFUSALS["bad_choice"], target=target)
+        resolve_token = ask_tool.verify_resolve(top, target, choice, kind="read", stop_at=record.get("read_at"), title=review.plain(m[1]) if (m := re.search(r"^# (.+)$", _text(doc), re.M)) else target)
         if is_story:
             plan_scope.say(_text(doc), top)
         folder = design.check(top, _text(doc)) if choice == "accept" and is_story else None
@@ -221,6 +222,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             owner_touches.capture(top, target, state, action)
             changed.append(repo.write_state(target, state, top))
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
+        ask_tool.consume_resolve(top, resolve_token)
         if is_story:
             from forge import stops
 

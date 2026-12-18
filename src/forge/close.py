@@ -122,6 +122,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
             repo.refuse(nextstep.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
         if not continued:
+            resolve_token = ask_tool.verify_resolve(top, item, choice, kind="stuck" if stuck else "review", stop_at=state["stop"].get("at"), can_split=not owner_choices.split_fix(state), stop_tool=state["stop"].get("tool", ""), tool=getattr(args, "tool", "") or "", title=_title(top, item, state)[0])
             plan_updated, follow_up_task = False, ""
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}
@@ -180,9 +181,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             state["stop"].update(choice=choice, reason=reason.strip())
             state["status"] = "waiting for checks" if choice == "accept" else "fixing"
             from forge import owner_touches
-            owner_touches.capture(top, item, state,
-                                  f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
+            owner_touches.capture(top, item, state, f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
             _save(top, item, state, f"Record the human's review loop choice: {choice}")
+            ask_tool.consume_resolve(top, resolve_token)
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
             if choice != "accept" and checks.push_after_checks(top, repo.current_branch(top), wait=False):
@@ -740,8 +741,7 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     question = (f"{title} is stuck. It should deliver: {delivers}\n{what}\n"
                 f"The worker tried: {'; '.join(dict.fromkeys(tried)) or 'no new commits'}.\n"
                 f"Choose one: {'; '.join(choices)}.")
-    state.update(stop={"question": question, "tool": tool},
-                 status="hotspot")
+    state.update(stop={"question": question, "tool": tool, "at": repo.now()}, status="hotspot")
     state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
     _save(top, item, state, f"{item} is stuck; Forge asks the owner")
     share_wait(top, item, state, push=True)

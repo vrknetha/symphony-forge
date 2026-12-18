@@ -38,6 +38,8 @@ def test_1_refusals_preserve_review_text(repo, tmp_path, monkeypatch, setup):
             assert "--resolve" in result.stderr
     error = 'Engine failed for {role}: {"error": "unavailable"} and {{literal}}'
     queue.write_text(json.dumps([{"say": error, "report": None, "exit": 3}]), encoding="utf-8")
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", "more", kind="signoff", cwd=fix)
     failed = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
                         "--resolve", "more", "--reason", "The owner requests another round", cwd=fix)
     assert failed.returncode == 1, failed.stdout + failed.stderr

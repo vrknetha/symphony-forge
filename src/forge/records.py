@@ -470,7 +470,7 @@ def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
 def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence: str,
                     *, unchanged: bool = False, sample_data: bool = False) -> str:
     """Keep sign-off rounds in the record across squash merges and reuse owner choices."""
-    from forge import close, review, score
+    from forge import ask_tool, close, review, score
 
     rel = ".factory/client-signoff.json"
     document = json.loads(_text(top / rel) or "{}")
@@ -493,6 +493,9 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
     if choice or reason is not None:
         if not saved.get("stop") or not choice or not reason or not reason.strip():
             repo.refuse(("Record the owner's choice only after sign-off stops, with a reason.", next_step))
+        resolve_token = ask_tool.verify_resolve(
+            top, "client-signoff", choice, kind="signoff",
+            stop_at=(saved.get("owner_wait") or {}).get("at"), title="Client sign-off")
         if choice != "more":
             item, state = review.branch_item(repo.current_branch(top), top)
             opened = score.open_findings(previous)
@@ -521,6 +524,7 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
         saved["rounds"] = history
         _write(top / rel, json.dumps(document, indent=2) + "\n")
         repo.commit_state("Record the owner's sign-off choice", rel, top=top)
+        ask_tool.consume_resolve(top, resolve_token)
     if saved.get("stop") and unchanged:
         repo.refuse((signoff_question(top, previous, sample_data=sample_data), next_step))
     if (unchanged and not score.open_findings(previous) and choice != "more"
