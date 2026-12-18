@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 30,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,37 +24,24 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c25514192b4b87d526e7f9198194d9a3208bec5e89de55263defd4411987757f",
-    "changed": "70ff5d51e9aabf762c0d2153e4101bd2e059a5ae2b6547d589b65f0a1c90b44f",
-    "commit": "c2290849f34773ad28773d30bdfda2562bf8807b",
+    "branch_diff": "e18b87aa50d87b3f857b0662d9325d9f28a036ab86df16a604bd4de01356c1df",
+    "changed": "48d99697e6278034d0d4d1092a203daed9923b890a29ef1a240f035e6749f37a",
+    "commit": "cb9e75b5cfd2493c39af252073def8a4dad46669",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A developer has two clones of the same repository and enables SSH in only one.\nThe test checks the second clone before writing the first clone's local SSH override on line 37. It would still pass if enabling SSH affected both clones, leaving the promised clone isolation untested. Move the local file write before the second clone's setup attempt so its refusal proves isolation while the override is active.",
-        "file": "tests/test_local_boxes_override.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 30,
-        "priority": "P1",
-        "title": "Test: Verify the SSH override is confined to one clone",
-        "work": 2
-      }
-    ],
-    "id": "a5181aab-993f-4b35-b0ad-0f101c160669",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f0e9b9c6-e82f-405b-89f2-a1ec14a84b01",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "865df002c4abc6f9d5a635e5498cfbc57be9b5692b12a4059cbdc77e40b80762",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "45442d06ee5b3ad3e26a96db03e386c0d86566656f99c806d7013b120dd77973",
-      "proof": "eafa34cc153d1b529c819f142e4501c6ae86b49c5baa2809d53935ff3f982f59",
+      "proof": "bc40369dddde8c19aaec0f437341da5a18f033a0e51d9b356b906fdbe2a89403",
       "requirements": "f36c86e974537253fed961df9f1ba935f32c41e061330eab34acadfce7492d17",
       "review_level": "P1",
-      "tests_workflows": "fa23d8dcf17b891d634d9e9ad0ac4fa0616cdb5cc25470e76dd2ca759455ce06"
+      "tests_workflows": "972a5fefdc1f3287add9910e58b342c4eb7b1c10d1704f059dc3ca4ba72a1cd6"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "scope": [
@@ -63,7 +50,7 @@
     "tests/test_host_setup.py",
     "tests/test_personal_worker_choice.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-18T17:09:20.533728+00:00",
@@ -82,6 +69,10 @@
       "at": "2026-12-18T17:16:41.081688+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T17:19:06.457043+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
