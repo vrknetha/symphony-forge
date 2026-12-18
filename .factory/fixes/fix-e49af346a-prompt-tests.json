@@ -36,7 +36,7 @@
     },
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -56,13 +56,18 @@
       "at": "2026-12-18T20:00:41.520214+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-18T20:10:03.632122+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "144c3e72-fc0b-4c79-8e6a-152483396854",
-    "head": "e378f2cef1673b1e1ab651d948fbf620606cee68",
+    "close": "2e9c875c-6049-461e-a993-ea105c03bcbc",
+    "head": "cc985391f2a7457b112523944ea17e3704d85c4b",
     "keys": {},
-    "round": 1
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Commit e49af346a broke four tests on main: fresh_prompt in src/forge/story.py drops undispositioned earlier findings for replacement cold readers (breaking both cases of test_tools_native_reads.py::test_5), and two existing prompt tests still assert pre-deduplication strings from review.py and brief.md.",
