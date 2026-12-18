@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-18T05:17:25.549828+00:00",
+  "branch": "task/FORGE-PROVIDER-1-INSTALL-FOLLOWUP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-14T11:24:27.689195+00:00",
+      "dependency": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "ended_at": "2026-12-17T06:10:10.392961+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1e188e95-7707-4636-9972-331676e20df9"
+    },
+    {
+      "at": "2026-12-18T02:20:01.845654+00:00",
+      "dependency": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "ended_at": "2026-12-18T05:05:25+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f68914e7-5ff1-449b-8be3-ad4af3eb8cab"
+    },
+    {
+      "at": "2026-12-18T05:17:25.536196+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
