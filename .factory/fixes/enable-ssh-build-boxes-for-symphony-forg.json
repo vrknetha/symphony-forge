@@ -3,6 +3,13 @@
   "base": "0a743bc8e7697c13252ff1b8451b65ea953c1852",
   "branch": "fix/enable-ssh-build-boxes-for-symphony-forg",
   "done_when": "forge.toml sets boxes = \"ssh\" so developers who run forge lanes --box setup can offload rounds to a Linux box",
+  "drop": {
+    "at": "2026-12-18T19:06:36.207385+00:00",
+    "because": "Superseded by PR #680 allowing boxes = ssh in gitignored forge.local.toml",
+    "by": "vrknetha <vrknetha@gmail.com> 1797620796 +0530",
+    "pull_request": 679,
+    "status": "waiting for checks"
+  },
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
   "human_touches": 0,
@@ -30,7 +37,7 @@
     "status": "clean"
   },
   "round": 3,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-18T16:44:28.410880+00:00",
@@ -62,6 +69,10 @@
     {
       "at": "2026-12-18T18:22:50.646709+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-18T19:06:36.207585+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
