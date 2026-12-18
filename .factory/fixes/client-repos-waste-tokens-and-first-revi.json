@@ -7,6 +7,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "round": 1,
   "scope": [
     "src/forge/review.py",
     "src/forge/review_history.py",
@@ -15,13 +16,25 @@
     "tests/test_short_brief.py",
     "tests/test_story.py"
   ],
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-18T17:52:24.153795+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-18T17:53:23.454307+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "0f7cb7049e96331a46d9a51e436d74d0bafed3f8",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Client repos waste tokens and first-review repair rounds because builder briefs lack a pre-commit negative-test check, repair-review prompts repeat open and settled finding bodies, and fresh and continued cold reads repeat plan notes and dispositions."
+  "why": "Client repos waste tokens and first-review repair rounds because builder briefs lack a pre-commit negative-test check, repair-review prompts repeat open and settled finding bodies, and fresh and continued cold reads repeat plan notes and dispositions.",
+  "worker": "antigravity"
 }
