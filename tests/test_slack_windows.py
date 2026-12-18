@@ -718,6 +718,7 @@ def test_6_authenticated_loopback_inbox_security_and_shutdown(slack_env):
 import json
 import os
 from pathlib import Path
+import select
 import socket
 import struct
 from threading import Event, Thread
@@ -789,6 +790,16 @@ with open_fn(endpoint_path) as server:
     assert slack_inbox.is_lock_held(endpoint_path) is True
     port, token = slack_platform.read_loopback_endpoint(endpoint_path)
     assert 1 <= port <= 65535 and len(token) == 64
+
+    # On Windows, SO_EXCLUSIVEADDRUSE must block another local socket from hijacking the live port.
+    if os.name == "nt":
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as hijack:
+            hijack.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                hijack.bind(("127.0.0.1", port))
+                raise AssertionError("SO_REUSEADDR hijacked active Windows loopback inbox port")
+            except OSError:
+                pass
 
     serve_thread = Thread(target=local.serve, args=(server, stop), daemon=True)
     serve_thread.start()
@@ -929,6 +940,66 @@ with open_fn(endpoint_path) as server:
 
 assert not endpoint_path.exists()
 assert slack_inbox.is_lock_held(endpoint_path) is False
+
+# 7. Stale .endpoint left behind after a crash must never connect to or leak the token to
+#    another local process bound to that loopback port: with an unlocked .lock, while a
+#    restarting listener holds the startup .lock before replacing .endpoint, or with no .lock.
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as impostor:
+    impostor.bind(("127.0.0.1", 0))
+    impostor.listen(4)
+    impostor_port = int(impostor.getsockname()[1])
+    stale_token = "a" * 64
+    stale_payload = json.dumps({"port": impostor_port, "token": stale_token}) + "\n"
+    slack_platform.write_private_text(endpoint_path, ".endpoint", stale_payload)
+
+    def _assert_stale_refused():
+        try:
+            connect_fn(endpoint_path, {"action": "status"}, timeout=2.0)
+            raise AssertionError("stale loopback endpoint connected without an active ready listener")
+        except ConnectionRefusedError:
+            pass
+        if os.name == "nt":
+            assert slack_inbox.query_status(endpoint_path) is None
+            assert slack_inbox.request_shutdown(endpoint_path) is False
+            try:
+                slack_inbox.wait_one(endpoint_path, "CWIN001", "main", checkout=repo)
+                raise AssertionError("wait_one connected to stale loopback endpoint")
+            except ValueError as err:
+                assert "forge-slack listen" in str(err), err
+        readable, _, _ = select.select([impostor], [], [], 0.05)
+        assert readable == [], "impostor socket received a connection from stale endpoint"
+
+    try:
+        lock_path = endpoint_path.with_suffix(".lock")
+        # 7a. Unlocked .lock after crash.
+        _assert_stale_refused()
+        # 7b. Startup .lock held by a restarting listener while stale .endpoint is still present.
+        with slack_platform.exclusive_lock(lock_path):
+            assert slack_inbox.is_lock_held(endpoint_path) is True
+            _assert_stale_refused()
+        # 7c. Missing .lock file.
+        lock_path.unlink(missing_ok=True)
+        _assert_stale_refused()
+        # 7d. Restarting listener cleanly replaces stale .endpoint and serves on a new port.
+        stop_restart = Event()
+        with open_fn(endpoint_path) as server_restart:
+            new_port, new_token = slack_platform.read_loopback_endpoint(endpoint_path)
+            assert new_port != impostor_port and new_token != stale_token
+            t_restart = Thread(target=local.serve, args=(server_restart, stop_restart), daemon=True)
+            t_restart.start()
+            try:
+                restarted_status = (
+                    slack_inbox.query_status(endpoint_path)
+                    if os.name == "nt"
+                    else _rpc({"action": "status"})
+                )
+                assert restarted_status and restarted_status.get("ok") is True
+                assert select.select([impostor], [], [], 0.05)[0] == []
+            finally:
+                stop_restart.set()
+                t_restart.join(timeout=5.0)
+    finally:
+        slack_platform.unlink_retry(endpoint_path)
 
 # On POSIX, also verify wait_one and persistent 2-message open_channel through native open_inbox.
 if os.name != "nt":

@@ -841,10 +841,14 @@ def read_inbox_request(
 @contextmanager
 def open_loopback_inbox(path: Path) -> Iterator[socket.socket]:
     """Open an authenticated 127.0.0.1 TCP inbox with an owner-only .endpoint file."""
+    ready_path = path.with_suffix(".ready")
     with exclusive_lock(path.with_suffix(".lock")), socket.socket(
         socket.AF_INET, socket.SOCK_STREAM,
     ) as server:
         reject_reparse_point(path)
+        unlink_retry(path)
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         server.bind(("127.0.0.1", 0))
         server.listen()
         port = int(server.getsockname()[1])
@@ -855,7 +859,8 @@ def open_loopback_inbox(path: Path) -> Iterator[socket.socket]:
         try:
             payload = json.dumps({"port": port, "token": token}) + "\n"
             write_private_text(path, ".endpoint", payload)
-            yield server
+            with exclusive_lock(ready_path):
+                yield server
         finally:
             with _INBOX_TOKENS_LOCK:
                 _INBOX_TOKENS.pop(key, None)
@@ -911,11 +916,16 @@ def connect_loopback_inbox(
     timeout: float = 2.0,
 ) -> socket.socket:
     """Connect to a loopback inbox endpoint and send an authenticated request line."""
+    ready_path = path.with_suffix(".ready")
+    if not is_lock_held(ready_path):
+        raise ConnectionRefusedError("Slack listener is not running.")
     port, token = read_loopback_endpoint(path)
     connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         connection.settimeout(timeout)
         connection.connect(("127.0.0.1", port))
+        if not is_lock_held(ready_path) or read_loopback_endpoint(path) != (port, token):
+            raise ConnectionRefusedError("Slack listener is not running.")
         wire = {**payload, "token": token}
         connection.sendall(json.dumps(wire).encode() + b"\n")
         return connection
