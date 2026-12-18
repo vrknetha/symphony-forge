@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tA restarting listener can make a stale endpoint appear authenticated\tFORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 925,
+      "text": "A restarting listener can make a stale endpoint appear authenticated",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

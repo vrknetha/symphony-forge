@@ -1,0 +1,60 @@
+{
+  "accounting_since": "2026-12-18T13:20:19.585310+00:00",
+  "branch": "task/FORGE-SLACK-FILES-1-THREAD-SHARE",
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "85c5f09a8f88a520ea8278d70d7338123ca5ca7b8e76460151ae5fb622078517",
+    "changed": "314543c1701a118aeb4a603849e15fdbf3ff5e49f46123df9375a3e28a1c0203",
+    "commit": "02a6911a165f4eabbd132408a8c3acca386e7bc9",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c2ce0ba0-221c-48e6-99a4-00a294c013c9",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0f193f25f2a339afe1d9a764de405d46c38ab6c86d5ed2835d21a86ec0c2a7e0",
+      "proof": "f53aa13465ececa104ca4de58873261154ea2e0552d1fd9173d0b5945908935f",
+      "requirements": "fb7102813cd845140694a54045064c6eef479347dda0605fb19e7c940a2bea21",
+      "review_level": "P1",
+      "tests_workflows": "9f3f0053e7b2137de7289d947bffe40ec1d6362258175d297a8d232131ac3c41"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T12:02:58.131824+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:16:01.803719+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "216605f4-12a5-49d0-9776-f43029f01802"
+    },
+    {
+      "at": "2026-12-18T13:20:19.568164+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T13:20:58.410904+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:27:07.867470+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "7cc04040621988776ff70f54748cf9433fec8523",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

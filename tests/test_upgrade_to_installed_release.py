@@ -362,13 +362,13 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert legacy_cfg.read_bytes() == legacy_bytes
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
 
-    # Upgraded repos accept non-secret [slack] in forge.toml across sync and forge-slack, and refuse tokens loudly.
+    # Upgraded repos accept non-secret [slack] (including name) in forge.toml across sync and forge-slack, and refuse invalid name/tokens loudly.
     upgraded_toml = client_upgrade.folder / "forge.toml"
     original_upgraded_toml = upgraded_toml.read_bytes()
     try:
         upgraded_toml.write_text(
             original_upgraded_toml.decode("utf-8")
-            + '\n[slack]\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + '\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
             + '[slack.bots]\nBUP = "U2"\n'
             + '[slack.people]\nsakshi = "U2"\n',
             encoding="utf-8",
@@ -379,6 +379,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
             encoding="utf-8", timeout=240,
         )
         assert synced_slack.returncode == 0, synced_slack.stdout + synced_slack.stderr
+        assert 'name = "Upgraded App"' in upgraded_toml.read_text(encoding="utf-8")
         assert 'channel = "CUPGRADED1"' in upgraded_toml.read_text(encoding="utf-8")
         if os.name == "posix":
             upgraded_xdg = tmp_path / f"upgraded-slack-{starter}"
@@ -803,7 +804,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
             assert "runs immediately on demand without joining the worker queue" in " ".join(guide.split())
             close_ref = " ".join(upgrade.repo.git("show", f"{folder}/close-reference.md").split())
-            assert "starts with `Test:` or `Simpler:` waits for the same choice at the review limit" in close_ref
+            assert "An open P1 `Test:` or `Simpler:` finding on a fix goes back to the worker after the first blocked review." in close_ref
             assert "or with `F x H < 2 x C`, becomes a follow-up in Known issues" in close_ref
             assert_unfinished_work_guide(guide)
             settings_ref = upgrade.repo.git("show", f"{folder}/settings-reference.md")
@@ -840,6 +841,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "never reply to incoming receipts whose `kind` is `fyi`, `claimed`, or `shipped`",
                 "3 turns", "--kind decision", "approval or merge gates",
                 "Shared repo `[slack]` defaults in `forge.toml`",
+                'name = "Ukti"', "app display name shown in Slack card footers",
                 "[slack.bots]", "[slack.people]", "Live config hot-reload",
             ):
                 assert token in run_ref, token
@@ -988,6 +990,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert "Adds work: <what>; F <f> x H <h> = <p>; 2 x C <cost> = <doubled>" in upgrade_review_prompt
     assert "Extra defensive edge cases not promised by the Done-when line are added work" in upgrade_review_prompt
     assert "P1 `Simpler:` under `Raise: Simplicity`" in upgrade_review_prompt
+    assert f"forge work {item}" in simpler_blocked.stderr
+    upgrade.env.commit(where, query, "SELECT id FROM catalog.product WHERE id > 2; -- forge-db-ignore: reconcile old orders\n")
+    upgrade.env.reviews(blocked(simpler_note))
+    stopped_review = installed_repo.forge("close", item)
+    assert stopped_review.returncode == 1, stopped_review.stdout + stopped_review.stderr
+    assert "One more round, split or accept?" in stopped_review.stderr
     more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
     assert more_round.returncode == 0, more_round.stdout + more_round.stderr
     builder_log = install_claude(upgrade.repo)

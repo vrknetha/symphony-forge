@@ -26,7 +26,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
+from forge import ask_tool, autoreview, docskip, machine, merge_review, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
     _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
@@ -389,20 +389,15 @@ def plain(title: str, body: str = "") -> str:
 
 
 def question(name: str, delivers: str, flagged: list[str], who: str, accept: str,
-                  parts: str = "Done when") -> str:
+                  parts: str = "Done when", *, can_split: bool = True, target: str = "") -> str:
     """Who decides a stopped read or review loop, then its question, ready to ask as written."""
-    return "\n".join([who, f"{name}: {delivers}" if delivers else name,
-                      *(["It still has these problems:", *flagged] if flagged else []),
-                      "One more round, split or accept?",
-                      f"- One more round: repair these cases in its {parts} and run one more round.",
-                      "- Split: move these cases into a new story or fix of their own; this one goes on "
-                      "without them.",
-                      f"- Accept: {accept}"])
+    return ask_tool.format_stop_question(name, delivers, flagged, who, accept, parts,
+                                         can_split=can_split, target=target)
 
 
 def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = "") -> str:
     """A stopped item's question for the human: what it is, its open serious findings, the choices."""
-    from forge import story as story_  # story imports review
+    from forge import owner_choices, story as story_  # story imports review
 
     name, delivers = plain(state.get("why") or item), plain(state.get("done_when", ""))
     if "/" in item:  # a task: its row in the story's plan, which its worktree holds
@@ -421,12 +416,13 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
               if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
     rows = [(display_number(result, n), plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
-    return question(name, delivers, score.table(rows), score.who(rows, (
-                        "Ask the human to choose one more round, split or accept the remaining findings, "
-                        "in these words:")),
+    can_split = not owner_choices.split_fix(state)
+    choices = "one more round, split or accept" if can_split else "one more round or accept"
+    who = score.who(rows, f"Ask the human to choose {choices} the remaining findings, in these words:")
+    return question(name, delivers, score.table(rows), who,
                                accept or f"the {len(rows)} findings listed become follow-ups in Known issues with "
                                "your reason. Close saves your choice and returns. The next close "
-                               "still requires passing checks before you can merge.")
+                               "still requires passing checks before you can merge.", can_split=can_split, target=item)
 
 
 # --- the instructions ------------------------------------------------------------------
@@ -446,11 +442,13 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     changed = [path for path in changed if not path.startswith(BOOKKEEPING)]
     history = _with_declines(top, base, _history(top, item, base, previous, state=state))
     settled = _settled(history)
+    conflict = merge_review.base(top, item, state, base, previous) if previous.get("commit") else None
+    repair = bool(previous.get("commit")) and not conflict
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
               "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
               "allowance": state.get("allow_large") or "No recorded allowance",
               "moving_parts": "New moving parts: none (a fix adds no new moving part)",
-              "previous": ("\n\n".join(_previous(result) for result in history) or "- none")
+              "previous": ("\n\n".join(_previous(result, include_body=not repair) for result in history) or "- none")
                           + "\n\nSettled findings:\n" + _bullets(
                               f"{title} ({file}): {reason}" for (file, title), reason in settled.items()),
               "rulings": _rulings(top, base, history),
@@ -527,8 +525,6 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     if "always_block" in settings:
         prompt += "\n\n" + blocks["always-block"].substitute(kinds=_bullets(settings["always_block"]))
     if previous.get("commit"):
-        from forge import merge_review
-        conflict = merge_review.base(top, item, state, base, previous)
         prompt += "\n\n" + blocks["conflict-review" if conflict else "repair-review"].substitute(
             reviewed=previous["commit"],
             findings=_previous(previous) if conflict else _open_blocking(_with_declines(top, base, [previous])[0]))

@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_files.py\tDirect Slack login responses can still be saved as HTML attachments\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "src/forge/slack_files.py",
+      "line": 449,
+      "text": "Direct Slack login responses can still be saved as HTML attachments",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_files.py\tReject truncated HTTP downloads before reporting them as successfully saved\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "src/forge/slack_files.py",
+      "line": 462,
+      "text": "Reject truncated HTTP downloads before reporting them as successfully saved",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_files.py\tThe message download budget excludes rejected files and failed writes\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "src/forge/slack_files.py",
+      "line": 601,
+      "text": "The message download budget excludes rejected files and failed writes",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_files.py\tGate: prove failed Codex deliveries cannot restore attachments under a replacement checkout\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "tests/test_slack_files.py",
+      "line": 664,
+      "text": "Gate: prove failed Codex deliveries cannot restore attachments under a replacement checkout",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_files.py\tTest: exercise the streaming size limits without a Content-Length header\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "tests/test_slack_files.py",
+      "line": 100,
+      "text": "Test: exercise the streaming size limits without a Content-Length header",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_files.py\tTest: prove non-ASCII UTF-8 survives attachment delivery\tFORGE-SLACK-FILES-1/ATTACHMENTS",
+      "kind": "bug",
+      "path": "tests/test_slack_files.py",
+      "line": 441,
+      "text": "Test: prove non-ASCII UTF-8 survives attachment delivery",
+      "from": "blocking",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_files.py\tFollow-up: verify retention through attachment processing",
+      "kind": "edge",
+      "path": "tests/test_slack_files.py",
+      "line": 752,
+      "text": "Follow-up: verify retention through attachment processing",
+      "from": "review",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_files.py\tGate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+      "kind": "edge",
+      "path": "tests/test_slack_files.py",
+      "line": 848,
+      "text": "Gate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+      "from": "review",
+      "item": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

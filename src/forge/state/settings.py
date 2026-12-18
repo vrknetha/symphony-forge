@@ -24,7 +24,7 @@ REFUSALS = {
     "slack": ("forge.toml's [slack] table is not usable: {problem}.",
               "ask your agent to fix forge.toml's [slack] table"),
     "bad_local": ("forge.local.toml is not usable: {problem}.", "ask your agent to fix forge.local.toml"),
-    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews and [models] tables, "
+    "local_key": ("forge.local.toml can't set {key}: it holds only tools, workers, reviews, boxes and [models] tables, "
                   "so settings the team shares stay in forge.toml.",
                   "move {key} to forge.toml in a fix, or take it out of forge.local.toml"),
     "pin": (
@@ -132,7 +132,7 @@ LOCAL = "forge.local.toml"
 
 def _with_local(cfg: dict[str, Any], path: Path) -> dict[str, Any]:
     """forge.toml's settings with this clone's forge.local.toml laid over them. The file sits in the
-    main checkout, so every worktree of the clone shares it, and sets only tools, workers, reviews and
+    main checkout, so every worktree of the clone shares it, and sets only tools, workers, reviews, boxes and
     [models] kinds. "local" holds what it set; "shared" is forge.toml alone, for committed files."""
     if not path.is_file():
         return cfg
@@ -141,7 +141,7 @@ def _with_local(cfg: dict[str, Any], path: Path) -> dict[str, Any]:
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         refuse(REFUSALS["bad_local"], problem=exc)
     for key in data:
-        if key not in ("tools", "workers", "reviews", "models"):
+        if key not in ("tools", "workers", "reviews", "boxes", "models"):
             refuse(REFUSALS["local_key"], key=key)
     problem = (_config_problem({"version": cfg["version"], **{k: v for k, v in data.items() if k != "models"}})
                or _models_problem(data.get("models", {})))
@@ -314,7 +314,7 @@ def _models_problem(table: Any) -> str:
 
 
 _SLACK_FORBIDDEN = frozenset({"app_token", "bot_token"})
-_SLACK_KEYS = frozenset({"channel", "alias", "bots", "people"})
+_SLACK_KEYS = frozenset({"channel", "alias", "name", "bots", "people"})
 _SLACK_USER_ID = re.compile(r"^[UW][A-Za-z0-9]+$")
 _SLACK_CHANNEL_ID = re.compile(r"^[CG][A-Za-z0-9]+$")
 
@@ -344,7 +344,7 @@ def _slack_problem(table: Any) -> str:
                 "keep Slack tokens in private 0600 ~/.config/forge/slack.toml")
     for key in table:
         if key not in _SLACK_KEYS:
-            return f"slack can't set {key}; allowed keys are channel, alias, bots and people"
+            return f"slack can't set {key}; allowed keys are channel, alias, name, bots and people"
     if "channel" in table:
         channel = table["channel"]
         if not isinstance(channel, str) or not _SLACK_CHANNEL_ID.fullmatch(channel):
@@ -353,6 +353,10 @@ def _slack_problem(table: Any) -> str:
         alias = table["alias"]
         if not isinstance(alias, str) or not alias or alias.split() != [alias] or ":" in alias:
             return "slack.alias must be a single word without ':'"
+    if "name" in table:
+        name = table["name"]
+        if not isinstance(name, str) or not name.strip() or "\n" in name or "\r" in name:
+            return "slack.name must be a non-empty single-line string"
     if "bots" in table:
         bots = table["bots"]
         if not isinstance(bots, dict):

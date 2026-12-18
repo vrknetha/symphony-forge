@@ -452,6 +452,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                           source="repo_retry", identity=problem)
             events.note_self_write(stops._path(top))
 
+    def fail_startable(top: Path, now: float, exc: Exception) -> None:
+        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+            raise exc
+        _log_append(top, f"[runner] startable failed: {exc}\n")
+        if not isinstance(exc, repo.Refused):
+            schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+
     def record_merge(top: Path, item: str) -> None:
         key = (top, item)
         stops.lift(top, item)
@@ -779,10 +786,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     try:
                         current, unstarted = work_queue.runner_current_parts(top)
                     except Exception as exc:
-                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                            raise
-                        _log_append(top, f"[runner] startable failed: {exc}\n")
-                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        fail_startable(top, now, exc)
                         continue
                     forge_dir = repo.forge_dir(top)
                     remote_scan = use_recovery and (wake or top not in recovered_repos or top in remote_scan_repos)
@@ -818,10 +822,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                             in_flight=in_flight, candidates=unstarted, record_waits=True)
                     except Exception as exc:
-                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                            raise
-                        _log_append(top, f"[runner] startable failed: {exc}\n")
-                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        fail_startable(top, now, exc)
                         continue
                     to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
                     elsewhere = eligibility.waiting_elsewhere
@@ -878,10 +879,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                                 in_flight=in_flight, candidates=unstarted, record_waits=True)
                         except Exception as exc:
-                            if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                                raise
-                            _log_append(top, f"[runner] startable failed: {exc}\n")
-                            schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                            fail_startable(top, now, exc)
                             continue
                         to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
                         elsewhere = eligibility.waiting_elsewhere
@@ -898,7 +896,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait, log=_log_append)
                         local_items, incomplete_starts = workqueue.split_incomplete_starts(top, local_items)
                         local_names = {item for item, *_ in local_items}
-                        pending_active |= pending_after
+                        pending_active = pending_after
                         if refreshed_plans is not None:
                             plans = refreshed_plans
                     start_retry = False

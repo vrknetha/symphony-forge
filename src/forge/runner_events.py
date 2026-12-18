@@ -686,13 +686,20 @@ class EventWaiter:
                     with contextlib.suppress(OSError):
                         os.close(fd)
                 self._stop_pipe = None
-        if self._observer is not None:
-            with contextlib.suppress(OSError, RuntimeError):
-                self._observer.unschedule_all()
-            with contextlib.suppress(OSError, RuntimeError):
-                self._observer.stop()
-            with contextlib.suppress(OSError, RuntimeError):
-                self._observer.join(timeout=5.0)
+        observer = self._observer
+        self._observer = None
+        if observer is not None:
+            def _stop_observer() -> None:
+                with contextlib.suppress(OSError, RuntimeError):
+                    observer.unschedule_all()
+                with contextlib.suppress(OSError, RuntimeError):
+                    observer.stop()
+                with contextlib.suppress(OSError, RuntimeError):
+                    observer.join(timeout=5.0)
+
+            stopper = threading.Thread(target=_stop_observer, name="forge-observer-close", daemon=True)
+            stopper.start()
+            stopper.join(timeout=5.0)
 
     def _handle_fs_event(self, dir_key: tuple[str, bool], raw_paths: list[str]) -> None:
         matched_tags: list[Any] = []
