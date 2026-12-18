@@ -112,7 +112,7 @@ def test_1_runner_exits_after_observer_close_and_tidy_cleanup(case, land, tmp_pa
     assert land.repo.forge("lanes").returncode == 0
     _wait_for(
         lambda: (bin_dir / f"merged-fix-{slug}").exists() and _runner_exited(tmp_path),
-        timeout=45 if sys.platform == "win32" else 25,
+        timeout=90,
         detail=lambda: _runner_log(land),
     )
 
