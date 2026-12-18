@@ -1152,7 +1152,7 @@ def query_status(path: Path) -> dict | None:
         return None
     try:
         return _rpc_once(path, {"action": "status"})
-    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+    except (FileNotFoundError, ConnectionError, TimeoutError):
         return None
 
 
@@ -1161,7 +1161,7 @@ def request_shutdown(path: Path) -> bool:
         return False
     try:
         return _rpc_once(path, {"action": "shutdown"}) is not None
-    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TimeoutError):
+    except (FileNotFoundError, ConnectionError, TimeoutError):
         return False
 
 

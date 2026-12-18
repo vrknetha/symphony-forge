@@ -764,7 +764,7 @@ def _raw_send_expect_closed(port, raw_bytes):
             pass
         try:
             return raw.recv(4096)
-        except (ConnectionResetError, BrokenPipeError):
+        except ConnectionError:
             return b""
 
 def _padded_auth_status(token, total_bytes):
