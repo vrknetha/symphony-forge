@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/task.py\t`_task_next` calls `repo.config(path)` without checking that `forge.toml` exists when `SSH_CONNECTION` is set, breaking `tests/test_task.py::test_13_approval_scope` in SSH environments.",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 301,
+      "text": "`_task_next` calls `repo.config(path)` without checking that `forge.toml` exists when `SSH_CONNECTION` is set, breaking `tests/test_task.py::test_13_approval_scope` in SSH environments.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
