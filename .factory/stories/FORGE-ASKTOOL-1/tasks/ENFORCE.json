@@ -244,7 +244,7 @@
     },
     "status": "blocked"
   },
-  "round": 7,
+  "round": 8,
   "status": "fixing",
   "steps": [
     {
@@ -389,6 +389,11 @@
       "choice": "more",
       "round": 7,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-19T01:38:03.999406+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -401,14 +406,13 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "053029f1-07a9-41f1-8f52-7c70b25118d7",
-    "head": "0b5d1337ff7b575b8d8bb09da4570e952ebc62a1",
+    "close": "c0dc2fdb-43d5-46e7-bf1b-1424e16d8c7d",
+    "head": "953afd8823239a77b62a870678408657b0d56bce",
     "keys": {
-      "the open P0 an older slack answer can override a newer correction from another coordinator session in src/forge/ask_tool.py": 1,
-      "the open P0 disputed keep 3: a bound question mentioning another fix by title becomes usable after that fix closes in src/forge/ask_tool.py": 1,
-      "the open P0 not done: 2. resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices in src/forge/ask_tool.py": 1
+      "the open P0 not done: 2. resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices in src/forge/ask_tool.py": 2,
+      "the open P0 not done: plan check 3: the host exchange does not uniquely identify the decision in src/forge/ask_tool.py": 1
     },
-    "round": 6
+    "round": 7
   },
   "touch_ids": [
     "263984a1bb34ebdcad1c9591",
