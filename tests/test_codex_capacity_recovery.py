@@ -15,9 +15,38 @@ import pytest
 from conftest import _install
 from test_close import CLEAN, env  # noqa: F401
 from test_codex_worker import ROOT, _codex_repo, _sent, sdk_data  # noqa: F401
-from test_round_usage_totals import has_usage, usage_attempts
 
 STORY = "codex-capacity-retry"
+TOKEN_FIELDS = (
+    "uncached_input_tokens",
+    "cache_read_tokens",
+    "cache_write_5m_tokens",
+    "cache_write_1h_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+)
+
+
+def _usage_attempts(repo, item):
+    path = repo.path / ".git/forge/events.jsonl"
+    merged = {}
+    for line in path.read_text("utf-8").splitlines() if path.is_file() else []:
+        row = json.loads(line)
+        if row.get("event") != "usage attempt" or row.get("item") != item:
+            continue
+        entry = merged.setdefault(row["attempt_id"], {})
+        for key, value in row.items():
+            if key == "billing":
+                if value != "unknown" or key not in entry:
+                    entry[key] = value
+            elif value is not None or key not in entry:
+                entry[key] = value
+    return list(merged.values())
+
+
+def _has_usage(receipt):
+    return any(type(receipt.get(field)) is int for field in TOKEN_FIELDS)
 
 
 @pytest.mark.parametrize("failures", [2, 99], ids=["recovers", "exhausted"])
@@ -81,17 +110,17 @@ def _work(repo, monkeypatch, sdk_data, failures):
     assert all(turn == turns[0] for turn in turns)
     assert done.stdout.count("Codex is at capacity") == (2 if failures == 2 else 3)
     assert _events(trace) == _expected(failures)
-    receipts = usage_attempts(repo, "BOARD/PAGE")
+    receipts = _usage_attempts(repo, "BOARD/PAGE")
     assert len(receipts) == (3 if failures == 2 else 4)
     assert [r["role"] for r in receipts] == ["primary", *(["retry"] * (len(receipts) - 1))]
     if failures == 2:
         assert [r["status"] for r in receipts] == ["failed", "failed", "completed"]
-        assert [has_usage(r) for r in receipts] == [False, False, True]
+        assert [_has_usage(r) for r in receipts] == [False, False, True]
         assert receipts[-1]["uncached_input_tokens"] == 200
         assert receipts[-1]["cache_read_tokens"] == 1000
     else:
         assert [r["status"] for r in receipts] == ["failed", "failed", "failed", "failed"]
-        assert all(not has_usage(r) for r in receipts)
+        assert all(not _has_usage(r) for r in receipts)
 
 
 def _close(env, failures):
