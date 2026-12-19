@@ -142,13 +142,19 @@ def order_ready(top: Path, items: Iterable[str], local: dict | None = None,
 def select(top: Path, default: str, local: dict, candidates: list[str],
            active: Batch | None, held: list[dict],
            *, eligibility: workqueue.EligibilityPlan | None = None,
-           merge_ready: set[str] | None = None) -> tuple[Batch | None, set[str]]:
+           merge_ready: set[str] | None = None,
+           running_ready: set[str] | None = None) -> tuple[Batch | None, set[str]]:
     """Return the next shared check or approved land, and ready names that must wait."""
     def _limit_ready(waiting: set[str]) -> set[str]:
         if not merge_ready:
             return waiting
-        ready = order_ready(top, merge_ready - waiting, local, eligibility)
-        return waiting | set(ready[1:]) if len(ready) > 1 else waiting
+        if active_ready := (running_ready or set()) & merge_ready:
+            return waiting | (merge_ready - active_ready)
+        eligible = order_ready(
+            top, [item for item in candidates if item in merge_ready and item not in waiting],
+            local, eligibility,
+        )
+        return waiting | (merge_ready - {eligible[0]}) if eligible else waiting
 
     reserved = {item for row in held for item in row["members"]}
     if active and (active.checking or active.landing):

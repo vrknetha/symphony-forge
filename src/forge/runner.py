@@ -941,14 +941,15 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
                     ordered = runner_batch.order_ready(top, [*local, *to_start], local, eligibility)
                     candidates = [item for item in ordered if item in merge_ready and item in local
-                                  and local[item][1] is not None
-                                  and (top, item) not in running and item not in live
+                                  and local[item][1] is not None and (top, item) not in running and item not in live
                                   and not land._pending(top, item) and lock_free_or_watch(top, item)
                                   and (stops.recovery(top, item).get("retry_at") or 0) <= utc_now
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
-                                              for run in board.active_runs(local[item][1], item))]
+                                              for run in board.active_runs(local[item][1], item))
+                                  and (item in published_routine or local[item][0] not in active_claims)
+                                  and not land.checks.github.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
                     try:
-                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready)
+                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready, running_ready={item for root, item in running_ready if root == top})
                     except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
                         # Keep any passing result and retry the entire selection before individual land.
                         _log_append(top, f"[runner] Could not check pull requests: {exc}\n")
