@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def review_pin(source: Path) -> str:
-    review = (source / "forge" / "review.py").read_text("utf-8")
+    canonical = source / "forge" / "workflows" / "review.py"
+    review = (canonical if canonical.is_file() else source / "forge" / "review.py").read_text("utf-8")
     return re.search(r'AUTOREVIEW_PIN = "(\w+)"', review)[1]
 
 

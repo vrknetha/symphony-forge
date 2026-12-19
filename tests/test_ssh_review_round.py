@@ -45,9 +45,10 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     item, fix = close.start_fix({"app.py": "print('new greeting')\n"}, worker="claude")
     (fix / "retired.txt").unlink()
     repo.git("commit", "-qam", "Remove the old text", cwd=fix)
-    monkeypatch.setenv("CODEX_BIN", str(tmp_path / "missing-local-codex"))
-
-    reviewed = close.close(item)
+    with monkeypatch.context() as local:
+        local.setenv("CODEX_BIN", str(tmp_path / "missing-local-codex"))
+        local.setenv("AUTOREVIEW", str(tmp_path / "missing-local-autoreview"))
+        reviewed = close.close(item)
     output = reviewed.stdout + reviewed.stderr
     assert repo.git("rev-parse", "origin/main", cwd=fix) == advanced, output
     assert issue["title"] in output, output
@@ -68,7 +69,6 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     assert (run["input_tokens"], run["output_tokens"]) == (23, 7)
 
     # A different head needs a new review. A wrong pin must use the laptop before launch.
-    monkeypatch.delenv("CODEX_BIN")
     pin.write_text("wrong pin", encoding="utf-8")
     close.commit(fix, "app.py", "print('hello, reader')\n")
     close.open_pr("Review the new greeting")

@@ -27,15 +27,15 @@ def review_choices(state: dict, *, stuck: bool = False) -> str:
 def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
                  base: str, rounds: int, *, fresh: bool) -> tuple[list[tuple[int, dict]], dict | None, bool]:
     """Name ordinary follow-ups and stop only for findings that still need a choice."""
-    from forge import review
-    from forge.review_history import _history  # pyright: ignore[reportPrivateUsage] -- shared review history reader
+    from forge.workflows import review
+    from forge.workflows.review_history import _history  # pyright: ignore[reportPrivateUsage] -- shared review history reader
 
     serious = review.blocking(result)
     if not serious:
         return serious, None, False
     fix = "/" not in item
     if fix:
-        rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state))
+        rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state, bind=review.bound_review))
     at_limit = rounds >= (1 if fix else cfg["task_review_rounds"])
     preserved = {n for n, f in serious if score.severity(f) == "P1"
                  and score.identity("", f["title"])[1].startswith(("test:", "simpler:"))}

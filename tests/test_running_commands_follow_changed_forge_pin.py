@@ -36,7 +36,7 @@ def _earlier_release(env, *, real_uv=False):
     config = source / "forge" / "state" / "settings.py"
     config.write_text(config.read_text("utf-8").replace(', "fast_test": str', ''), "utf-8")
     # The earlier release also ran its full test command locally during close.
-    review = source / "forge" / "review.py"
+    review = source / "forge" / "workflows" / "review.py"
     review.write_text(review.read_text("utf-8").replace(
         "closing: bool = True", "closing: bool = False"), "utf-8")
     _install(env.repo.bin, "forge", FORGE_SHIM.format(python=sys.executable,
