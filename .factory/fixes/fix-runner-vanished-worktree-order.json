@@ -1,0 +1,88 @@
+{
+  "accounting_since": "2026-12-19T05:12:55.416574+00:00",
+  "base": "5dfe28ef9896b2faedcba0e926fe2824d6495940",
+  "branch": "fix/fix-runner-vanished-worktree-order",
+  "done_when": "runner_batch.order_ready and git/github.runner_conflicts_with_waiting do not crash the background runner when a concurrently merging item removes its worktree mid-pass, and tests/test_ci_waits_for_busy_runners.py::test_4_runner_yields_merge_priority_and_isolates_ci_pools passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_order_ready_and_conflicts_survive_vanished_worktree() in tests/test_runner_vanished_worktree.py",
+      "file": "tests/test_runner_vanished_worktree.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 78,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the background runner survives worktree removal mid-pass",
+      "work": 3
+    }
+  ],
+  "regression": {
+    "commit": "99e29f0b8082b4831240c09a20200f5119ba09a6",
+    "item": "FORGE-THROUGHPUT-1/MERGES",
+    "kind": "fix-forward",
+    "origin": "FORGE-THROUGHPUT-1/MERGES",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bf1ff6417d0a75d04537d79d350e9b24a3eac655e3839bad977cae6c531f854d",
+    "changed": "643e1ce738a1d2acc6893c65d350ba3cc8156ad305e1730e32fac687dcde1c3a",
+    "commit": "515cf6c0026e828f8943630f057fc8acb729e81b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9031b4a0-47c9-4c59-a88e-f724877daa55",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "bca8c8c00bc0a29cc4e86430efe4e3debef04557a6ad63e57eb62da15764691a",
+      "proof": "1825a16699907cee606fc1bb337e3e1d0d40adaea37b2c8b0f8591333c70cd0f",
+      "requirements": "df20b0241c1f06a10bb78befb2220cdbc7f4c6d00c02dfc5f3fdf69932c00b36",
+      "review_level": "P1",
+      "tests_workflows": "a49ff5107c548225f03f00f18316a301ea7602a639c70a07643322666111c8dc"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-19T05:12:55.401749+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T05:13:17.251387+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:19:33.704204+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T05:24:07.572116+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:27:52.533135+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "982caa88-ea46-4790-9f65-7a3e0719d74d",
+    "head": "78ecf06a58a3cd7eb6fa6a4113ff46ab8194772a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Prevent background runner crash when order_ready or runner_conflicts_with_waiting reads a concurrently removed worktree",
+  "worker": "antigravity"
+}
