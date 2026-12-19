@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T18:08:58.343126+00:00",
+  "branch": "task/FORGE-LAYERS-1-SLACK",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUNNER-QUEUE",
+      "ended_at": "2026-12-19T18:04:51.057802+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d8f1f1b2-2688-4dd1-bfc4-bfc128d0c64d"
+    },
+    {
+      "at": "2026-12-19T01:50:54.430644+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "ended_at": "2026-12-19T02:08:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6cdd843c-707b-42f5-aff0-be9d0e81e283"
+    },
+    {
+      "at": "2026-12-19T18:08:58.327090+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
