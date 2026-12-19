@@ -697,6 +697,13 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         _until(lambda: reader.poll() is not None or marker.exists(), "the reader")
         assert reader.poll() is None, output.read_text("utf-8")
 
+        # Carry a pre-upgrade stuck-worker fix whose stop record lacks "at" (Plan read note 10).
+        legacy_stuck = "legacy-stuck"
+        upgrade.env.start(
+            legacy_stuck, f"fix/{legacy_stuck}", f".factory/fixes/{legacy_stuck}.json",
+            {"kind": "fix", "why": "Legacy stuck fix", "done_when": "Legacy stuck resolved",
+             "stop": {"question": "Legacy stuck fix is stuck.\nChoose one: switch this item to Codex; keep Claude for one more round; or narrow or split it.", "tool": "claude"}},
+            {"legacy-stuck.txt": "stuck\n"})
         reviews_before = upgrade.env.review_calls()
         if adopted:
             result = upgrade.run(release)
@@ -727,7 +734,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),
-                     release=release, name=name, extra_fixes=(parked_item,))
+                     release=release, name=name, extra_fixes=(parked_item, legacy_stuck))
         installed = json.loads(upgrade.show(hooks, f"fix/{name}"))
         [kept, approval] = installed["forge-chat"]["PreInvocation"]
         assert kept == client_hook and "forge hook approval" in approval["command"]
@@ -1038,8 +1045,29 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     stopped_review = installed_repo.forge("close", item)
     assert stopped_review.returncode == 1, stopped_review.stdout + stopped_review.stderr
     assert "One more round, split or accept?" in stopped_review.stderr
+    # Verify synced guides, hooks, host instruction, unverified refusal, and verified resolve.
+    for rel in ("AGENTS.md", ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
+                ".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):
+        guide = (upgrade.repo.path / rel).read_text(encoding="utf-8")
+        for token in ("ask_question", "AskUserQuestion", "request_user_input", "--resolve", "forge-slack"):
+            assert token in guide, (rel, token)
+    from test_ask_tool import assert_hook_configs
+    assert_hook_configs(upgrade.repo.path, "upgrade")
+    assert "request_user_input" in stopped_review.stderr
+    unverified_review = installed_repo.forge("close", item, "--resolve", "more", "--reason", "No proof")
+    assert unverified_review.returncode == 1 and "Cannot verify owner's resolve choice" in unverified_review.stderr
+    from test_close import answer_stop
+    answer_stop(installed_repo, item, "more", cwd=where)
     more_round = installed_repo.forge("close", item, "--resolve", "more", "--reason", "Check upgraded builder brief")
     assert more_round.returncode == 0, more_round.stdout + more_round.stderr
+    # Resolve the pre-upgrade stuck-worker stop that has no stop["at"] (Plan read note 10).
+    legacy_stopped = installed_repo.forge("close", "legacy-stuck")
+    assert legacy_stopped.returncode == 1 and "request_user_input" in legacy_stopped.stderr
+    legacy_unverified = installed_repo.forge("close", "legacy-stuck", "--resolve", "same", "--reason", "No proof")
+    assert legacy_unverified.returncode == 1 and "Cannot verify owner's resolve choice" in legacy_unverified.stderr
+    answer_stop(installed_repo, "legacy-stuck", "same", kind="stuck", stop_tool="claude")
+    legacy_resolved = installed_repo.forge("close", "legacy-stuck", "--resolve", "same", "--reason", "Keep Claude")
+    assert legacy_resolved.returncode == 0, legacy_resolved.stdout + legacy_resolved.stderr
     builder_log = install_claude(upgrade.repo)
     upgraded_work = installed_repo.forge("work", item)
     assert upgraded_work.returncode == 0, upgraded_work.stdout + upgraded_work.stderr
