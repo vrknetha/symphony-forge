@@ -92,7 +92,7 @@ def approval_hash(text: str) -> str | None:
 
 def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
     """Publish a task's owner choice in its builder plan and bring it to the worker."""
-    from forge import read_notes, score, story
+    from forge import plan_scope, read_notes, score, story
 
     match = repo.ITEM.fullmatch(item)
     if not match or not match["task"]:
@@ -123,7 +123,7 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
     row = existing[name]
     clean_reason = " ".join(reason.split())
     note = f"Owner's {choice} choice for {name}: {clean_reason}"
-    followup = ""
+    followup = folded = ""
     open_findings: list[dict[str, Any]] = []
     delivers_cell = ""
     if choice == "split":
@@ -143,6 +143,9 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
              and entry.get("What it delivers", "") == delivers_cell),
             "",
         )
+        if not followup:
+            folded = plan_scope.split_target(top, key, name, existing, text)
+            followup = folded
     changed = False
     moved_notes = ""
     notes = folder / f"plans/{key}.read.md"
@@ -158,23 +161,18 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
                      line.strip().strip("|").split("|")[0].strip("` ") == name)
         lines.insert(index + 1, "| " + " | ".join(following.values()) + " |\n")
         text = "".join(lines)
+        changed = True
+    if choice == "split" and (folded or changed):
         numbers = read_notes.split_numbers(top, item, open_findings)
         if numbers and notes.is_file():
             moved_notes = read_notes.split(notes.read_text(encoding="utf-8"), numbers, followup)
-        changed = True
-    if note not in text:
-        more = story.details(text)
-        for covered in (int(n) for n in re.findall(r"\d+", row["Covers"])):
-            more[covered] = (more.get(covered, "") + "\n   " + note).strip()
-        body = "\n".join(f"{n}. {entry}" for n, entry in sorted(more.items())) + "\n\n"
-        found = story.DETAILS.search(text)
-        if found:
-            text = text[:found.start(1)] + body + text[found.end(1):]
-        else:
-            if not story.BUILDERS.search(text):
-                text = text.rstrip() + "\n\n## For the builders\n"
-            text = text.rstrip() + "\n\n### Done-when details\n\n" + body
-        changed = True
+            changed = True
+    entries = [(row["Covers"], note)]
+    if folded:
+        entries.append((existing[folded]["Covers"] or row["Covers"],
+                        f"Split findings from {name} folded into {folded}: {delivers_cell}"))
+    text, added = plan_scope.add_details(text, entries)
+    changed = changed or added
     if changed:
         story.parse(text, folder, key=key)
         path.write_text(text, encoding="utf-8", newline="\n")

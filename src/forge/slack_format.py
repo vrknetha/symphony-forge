@@ -40,6 +40,35 @@ def starts_with_address(text: str) -> bool:
     return bool(_ADDRESSED_PREFIX.match(text))
 
 
+def ordinary_deliveries(
+    eligible: set[str],
+    project_auth: Mapping[str, Mapping[str, Any]],
+    *,
+    tracked_name: str | None,
+    tracked_proj: str | None,
+    owner_of,
+    user: str,
+    sender_session: str | None,
+    skip_bot_self: bool,
+) -> list[tuple[str, str | None, bool, bool, str]]:
+    """Build per-recipient (session, via, buffer_unarmed, react, sender) specs for ordinary traffic."""
+    result: list[tuple[str, str | None, bool, bool, str]] = []
+    excluded_proj = tracked_proj if tracked_proj in eligible else None
+    if excluded_proj is not None and tracked_name is not None:
+        t_owner = owner_of(excluded_proj)
+        if not (skip_bot_self and t_owner == user and (sender_session is None or tracked_name == sender_session)):
+            result.append((tracked_name, "thread_follow", True, True, t_owner))
+    for proj in eligible:
+        if proj == excluded_proj or project_auth[proj]["deliver"] != "all":
+            continue
+        primary = project_auth[proj]["primary"]
+        p_owner = owner_of(proj)
+        if skip_bot_self and p_owner == user and (sender_session is None or primary == sender_session):
+            continue
+        result.append((primary, "channel_all", False, False, p_owner))
+    return result
+
+
 def extract_unaddressed_bot_origin(
     text: str,
     blocks: object = None,

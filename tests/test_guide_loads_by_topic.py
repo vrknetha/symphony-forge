@@ -72,6 +72,12 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
                     "3 turns",
                     "--kind decision",
                     "approval or merge gates",
+                    "files:read",
+                    "files.info",
+                    "meta.attachments",
+                    "attachment_tip",
+                    "7 days, 200 files, and 50 MiB",
+                    'Captionless `subtype: "file_share"` posts in tracked threads',
                 ):
                     assert expected in text, expected
 
@@ -89,6 +95,8 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "claim",
             "`forge assign <KEY/TASK> <login>`",
             "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)",
+            "`files:read`",
             "item cards & anti-noise",
         ):
             assert rule in guide
+        assert len(guide_body.encode("utf-8")) < 61_500

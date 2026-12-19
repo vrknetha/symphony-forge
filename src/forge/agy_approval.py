@@ -27,6 +27,7 @@ class Action:
     plan: str = ""
     choice: str = ""
     ordinary: tuple[int, ...] = ()
+    exchanges: tuple[dict[str, Any], ...] = ()
 
 
 def read(payload: dict[str, Any], choices: list[str]) -> Action | None:
@@ -240,7 +241,17 @@ def _question(
         return None, "ask_question had no non-skipped answer"
     question = questions[0]
     if not any(q.get("question") == "Approve this plan?" for q in questions):
-        return Action(session, event, ordinary=answered), ""
+        exchanges = tuple(
+            {
+                "question": questions[i].get("question", ""),
+                "options": list(questions[i].get("options")) if isinstance(questions[i].get("options"), list) else [],
+                "is_multi_select": questions[i].get("is_multi_select"),
+                "answer": answers[i],
+            }
+            for i in answered
+            if i < len(questions) and i < len(answers)
+        )
+        return Action(session, event, ordinary=answered, exchanges=exchanges), ""
     multi = question.get("is_multi_select")
     if (len(questions) != 1 or question.get("options") != choices
             or (multi is not None and multi is not False)):

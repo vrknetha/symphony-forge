@@ -433,7 +433,7 @@ class LocalInbox:
         }
 
     def _notify(self, callback, message: dict) -> None:
-        if callback is None:
+        if callback is None or message.get("via") == "channel_all":
             return
         channel = message.get("channel")
         ts = message.get("ts")
