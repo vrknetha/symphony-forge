@@ -2,8 +2,130 @@
   "accounting_since": "2026-12-19T13:46:39.572813+00:00",
   "branch": "task/FORGE-COST-1-REVIEW",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "run() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 236,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and sender",
+      "work": 3
+    },
+    {
+      "area": "collect() in src/forge/autoreview.py",
+      "file": "src/forge/autoreview.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 212,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts",
+      "work": 2
+    },
+    {
+      "area": "test_4_autoreview_receipts_record_parallel_passes_retries_failures_and_billing() in tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 535,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Each review attempt counts once, without counting the outer review again",
+      "work": 2
+    },
+    {
+      "area": "test_4_autoreview_receipts_record_parallel_passes_retries_failures_and_billing() in tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 578,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Failed engine starts retain their own review receipt",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cd0ffb16b97e3ec44fedcf2dd425ef9ed4d5f14d8c4a215b72c11f8571bc4b6c",
+    "changed": "6a6f2a7d1047cba7bda908aec66f52955368fb4bcb604f52d793502a154d2b31",
+    "commit": "1a328e09a205c46246dc11a5c3833ba22264d3a0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a review is stopped by terminating Forge while its engine is running.\nThe launcher writes its start marker only to a temporary stream at src/forge/adapters/review_process.py:93. The first persistent receipt is written from the outer review's finally block here. If Forge itself is terminated before cleanup, that attempt has no receipt, even if the engine has already consumed tokens. The marker also lacks the owning run and item needed to recover it independently. Persist the start against the owning run before launching the engine, then complete the same attempt ID when usage arrives.",
+        "file": "src/forge/review_retry.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 236,
+        "priority": "P1",
+        "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and sender",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a streaming Claude review fails after consuming tokens but before returning its final result.\nThe collector takes Claude counts exclusively from result events. It discards the assistant messages already captured by the launcher, and accepts zeroed crash results as measured usage. [Claude Code's usage documentation](https://code.claude.com/docs/en/agent-sdk/cost-tracking#recover-totals-after-a-session-crash) explains that a crash can produce no result or zeroed counters, while earlier assistant messages retain recoverable input and cache counts. Recover those counts once per API response when the final report is unavailable or zeroed by a crash, leaving unavailable output unknown. Preserve genuine measured zero on successful results.",
+        "file": "src/forge/autoreview.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 3,
+        "harm": 3,
+        "line": 212,
+        "priority": "P1",
+        "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - parallel reviews or retries contribute both their receipts and their outer summary to reported totals.\nThe new proof sums receipt fields itself and checks that run-end IDs occur among the receipt IDs. Both assertions can pass while the production aggregation adds the outer summary again. The Antigravity proof at tests/test_antigravity_review.py:315 also multiplies its expected totals by the number of completed receipts it actually found, so duplicate completed receipts pass. The Claude cases select only the last receipt. Assert the production totals and attempt counts against the independently known engine invocations, including the failed attempt, with distinct counts for parallel passes so cross-assignment is detectable.",
+        "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 535,
+        "priority": "P1",
+        "title": "Test: Each review attempt counts once, without counting the outer review again",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the configured engine cannot be started.\nThe retry fixture successfully starts a Python engine which reads stdin and exits with status 1. This exercises a failed process, but never reaches the launcher's new OSError handling. Moving the start marker inside the successful Popen block would lose every failed launch while this proof still passed. Exercise an actual launch failure through the Forge command and assert exactly one failed receipt with unknown counts for that launch.",
+        "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 578,
+        "priority": "P1",
+        "title": "Test: Failed engine starts retain their own review receipt",
+        "work": 2
+      }
+    ],
+    "id": "e0586c13-8408-447b-b36f-256a529ab87f",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "7af9571f9ecac7f313528a4f1665833a2e00e8f138657602ccbacfc8be6a00cb",
+      "product": "33658453613621a2a0dfad19c5ce0e384a7d759783f24612129c13ee7d55a837",
+      "proof": "aefbfb116a7eea5f05d535e513c1fb7132731be4ce3a698c222dd7c45c0a1356",
+      "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
+      "review_level": "P1",
+      "tests_workflows": "950941eb9887ab6e72c02b3f934d8a044358cfb8a7c8f6bf73184aba632b1308"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -29,6 +151,10 @@
       "at": "2026-12-19T13:47:03.516530+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:03:47.786139+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
