@@ -30,7 +30,7 @@
       "work": 1
     }
   ],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-34",
+  "main_red_fix": "released",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "ecfeb6275ef233599f3e7806543420dd4b615bc82efdb4306b053bf37782abb0",
@@ -106,6 +106,11 @@
       "at": "2026-12-19T18:41:38.754327+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-34",
       "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-19T18:57:50.897642+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-34",
+      "step": "default branch release"
     }
   ],
   "stuck": {
