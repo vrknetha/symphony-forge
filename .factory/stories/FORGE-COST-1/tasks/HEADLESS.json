@@ -22,7 +22,7 @@
       "gain": 3,
       "harm": 3,
       "line": 216,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,66 +41,92 @@
       "security": false,
       "title": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
       "work": 2
+    },
+    {
+      "area": "AttemptTracker.record_claude_event() in src/forge/run_usage.py",
+      "file": "src/forge/run_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 833,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and \u2026",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1ed6423f831a5fc7545928ea032b8aacd7629095da3174fb269ffbc40133fde1",
-    "changed": "e3c1f29c0011d23e14b5c6dd2ce4389cd86f41a6338ef58413d83c167d68f890",
-    "commit": "99e1f36cf674a4b3ff8d1bd9b756f07f0603ca5b",
+    "branch_diff": "a9036ad32632f4c2d34b1cb959c68dd412d9d7b11027e7e514fa224135636b6d",
+    "changed": "7d7520e76db66e5c8741510b7f46502a37709326fa13b7ba7572307d8a89840f",
+    "commit": "c2085748957e050f380f6c93a748cf45bc8e81d1",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3
+      "2": 4,
+      "3": 5,
+      "4": 3
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a headless Claude build delegates work to a helper agent.\nThe tracker records only the parent result's `usage`. It neither identifies helper invocations nor records their usage separately. The [Claude SDK usage contract](https://code.claude.com/docs/en/agent-sdk/cost-tracking) explicitly excludes subagent tokens from that field. The [SDK exposes helper identity](https://code.claude.com/docs/en/agent-sdk/subagents) through `parent_tool_use_id`. Consequently, delegated work disappears from both attempt counts and token totals. Record each helper once using its structured events, keeping parent and helper usage separate.",
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a headless Claude build delegates work to a helper.\nThe repair identifies helpers and deduplicates their messages, but line 808 treats each assistant message's output_tokens as measured usage. The [Claude SDK usage contract](https://code.claude.com/docs/en/agent-sdk/cost-tracking#read-output-tokens-from-the-result-message) says this value is a placeholder recorded before generation. The [Python ResultMessage](https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/types.py#L1791) has no parent_tool_use_id, so the helper-result replacement at lines 823\u2013829 cannot correct these counts through this adapter. Helper receipts consequently report inaccurate output totals. Use authoritative attributable usage where available and leave unavailable output counts unknown.",
         "file": "src/forge/run_usage.py",
         "gain": 5,
         "harm": 3,
-        "line": 688,
+        "line": 808,
         "priority": "P1",
         "title": "Not done: Retries, commit nudges and helper threads each count once.",
         "work": 3
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a resumed Antigravity session is unavailable and Forge retries, or Claude launches a helper.\nThe Antigravity repair test checks only the last two roles before enabling `STUB_AGY_FORGET`. That assertion permits duplicate earlier receipts and does not check the failed resume and replacement attempt. The new Claude test supplies only parent results, so it also passes with the missing helper accounting above. Extend the command-level proof to compare the complete set of newly launched attempts and their individual counts against the receipts, including the retry and helper cases.",
-        "file": "tests/test_antigravity_build.py",
-        "gain": 3,
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Claude confirms that a headless build or plan read uses an API key.\nThe tracker reads billing exclusively from event.get(\"billing\") on results. The [Python SDK result type](https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/types.py#L1791) has no such field, and claude_turn.py serializes that dataclass directly. Meanwhile the tracker ignores the provider's [apiKeySource initialization field](https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/types.py#L1600). Even confirmed API-key attempts therefore remain unknown, including their helpers. Derive billing from supported provider evidence and retain unknown when that evidence is inconclusive.",
+        "file": "src/forge/run_usage.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
         "harm": 3,
-        "line": 216,
+        "line": 833,
         "priority": "P1",
-        "title": "Test: Retries, commit nudges and helper threads each count once.",
+        "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and \u2026",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a provider confirms billing, a Claude attempt fails, or Antigravity performs a plan read.\nThe new Claude proof exercises successful calls with unknown billing only, despite naming failures. It would pass if confirmed billing were always discarded or failed Claude attempts produced no receipt. The supplied Antigravity receipt assertions exercise builds only, leaving the new `kind == \"grill\"` read routing and reported cache writes unverified. Extend the CLI tests with confirmed billing, a failed Claude invocation, and an Antigravity plan read carrying structured usage. Check each attempt's ownership and measured versus missing counts.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a Claude invocation emits a further result after background work finishes.\nEach parent result replaces self.tokens through update(), discarding usage from the preceding result. The [SDK accounting documentation](https://code.claude.com/docs/en/agent-sdk/cost-tracking) explains that even a single-message query can emit multiple results and each result's usage covers its own turn. The receipt therefore retains only the last turn's counts. Accumulate distinct parent results within the attempt while keeping helper usage separate.",
+        "file": "src/forge/run_usage.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
+        "harm": 3,
+        "line": 835,
+        "priority": "P1",
+        "title": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and \u2026",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Claude confirms billing or a helper produces output.\nThe CLI test adds a billing attribute to its fake ResultMessage that the [real SDK type](https://github.com/anthropics/claude-agent-sdk-python/blob/main/src/claude_agent_sdk/types.py#L1791) does not supply. Its plan and API-key assertions therefore pass while production discards confirmed billing. The helper fixture also treats assistant-message output placeholders as final counts, reinforcing the incorrect accounting. Exercise the actual provider fields and distinguish provisional output from attributable final usage. The Antigravity read proof also checks only absent cache writes, leaving the previously requested reported-write case unverified.",
         "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
         "gain": 3,
         "harm": 3,
-        "line": 226,
+        "line": 186,
         "priority": "P1",
         "title": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
         "work": 2
       }
     ],
-    "id": "61ea09e2-cd87-42b5-a6f2-800a317e1c6d",
-    "last_finding_number": 3,
+    "id": "169baeaa-a1e3-4e74-a414-90dff34dd932",
+    "last_finding_number": 5,
     "review_inputs": {
-      "cited": "b257bdbc8c10509affd8f082bcac21ca292b4e9643c762f8d7b44e10f8bf52ae",
-      "product": "a1e444a1ac52270d5d630072b8fc84b924f868c192023d214a8507766c67a1ef",
-      "proof": "30bd26b7175dceec47e40054cc69a843a90c1eea1ea450f95481dd0daf45a8a7",
+      "cited": "eb99e0b624f4cb0ce4a6f10f0baad508f326be9781140e575be76d0d4b58ec97",
+      "product": "86eb71504d5ee264d49b4f9b45d66e72315dadc391f3bf345e61e9ba766b4997",
+      "proof": "5b4a0a7e8d6493fd5b915f043753d6d07d928b62dfbda5da25828dae85269255",
       "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
       "review_level": "P1",
-      "tests_workflows": "c1440403eb4159a281d6394e04d6683480dd5b080b1a182e35325eb4a29bcbe8"
+      "tests_workflows": "f256244684af2d9893e24194bd6bb065e536400721d9d24c9cab6e8b91215be8"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -175,8 +201,22 @@
       "at": "2026-12-19T13:07:32.641834+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T13:20:14.777198+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T13:20:14.778296+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-19T13:20:14.778296+00:00",
+    "file": "src/forge/run_usage.py",
+    "wait_id": "b36af14b-03ed-4d7d-8d42-d9e226ca1976"
+  },
   "stuck": {
     "close": "b6295d8e-b176-468f-8542-f5d0f0cfff1d",
     "head": "d2ae303da107b10743217654ad5e394f3099ae39",

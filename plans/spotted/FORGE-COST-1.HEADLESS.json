@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/planrun.py\tPlanning calls on Claude and Antigravity go through worker._run and worker._agy_turn with the default build usage activity instead of passing usage_activity=None.",
+      "kind": "bug",
+      "path": "src/forge/workflows/planrun.py",
+      "line": 75,
+      "text": "Planning calls on Claude and Antigravity go through worker._run and worker._agy_turn with the default build usage activity instead of passing usage_activity=None.",
+      "from": "worker",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_antigravity_build.py\tTest: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/HEADLESS",
       "kind": "bug",
       "path": "tests/test_antigravity_build.py",
@@ -29,6 +40,17 @@
       "line": 226,
       "text": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
       "from": "blocking",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/run_usage.py\tNot done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and \u2026",
+      "kind": "edge",
+      "path": "src/forge/run_usage.py",
+      "line": 833,
+      "text": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and \u2026",
+      "from": "review",
       "item": "FORGE-COST-1/HEADLESS",
       "status": "open",
       "closed_by": null
