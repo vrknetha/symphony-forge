@@ -11,11 +11,8 @@ from typing import Any
 from forge import repo
 
 Item = dict[str, Any]
-STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|tasks/(?P<task>[A-Z0-9][A-Z0-9-]*))"
-                   r"|fixes/(?P<fix>[a-z0-9][a-z0-9-]*))\.json")
 
-
-from forge.workflows.event_log import _timestamp as _timestamp, when as when
+from forge.workflows.event_log import STATE as STATE, _timestamp as _timestamp, when as when
 
 
 def parsed_when(text: Any) -> datetime | None:

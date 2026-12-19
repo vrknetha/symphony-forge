@@ -13,16 +13,15 @@ from typing import Any
 from forge import repo
 from forge.state.item_records import date_transitions as date_transitions, now as now
 from forge.workflows import event_log, owner_touches
-from forge.workflows.event_log import _timestamp as _timestamp, when as when
+from forge.workflows.event_log import (
+    HISTORY_SECTION as HISTORY_SECTION, MANAGED_BLOCK as MANAGED_BLOCK,
+    _timestamp as _timestamp, replace_history, when as when,
+)
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
-MANAGED_BLOCK = re.compile(r"<!-- forge:begin -->.*?\n<!-- forge:end -->", re.S)
-HISTORY_SECTION = re.compile(
-    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
-    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -1112,6 +1111,11 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     data["clean_reviews"] = list({r.get("id") or r.get("commit"): r for r in
                                   [*published.get("clean_reviews", []), *local.get("clean_reviews", [])]}.values())
     return data
+
+
+def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
+    history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
+    return replace_history(body, history)
 
 
 def _claim(intervals: list[dict[str, Any]], fold: dict[str, Any]) -> list[dict[str, Any]]:

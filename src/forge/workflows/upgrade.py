@@ -649,26 +649,4 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     refuse(SETTINGS_REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pinned}", package_version=pinned)
 
 
-def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted: bool = False,
-               before: list[str] | None = None) -> None:
-    """Hand a running command to a changed pin, finishing its nested close when needed."""
-    from forge.git.settings import _pin
-    from forge.git.transport import forge_dir
-    from forge.state.settings import VERSION
-
-    release = "v" + _pin((top / "forge.toml").read_text(encoding="utf-8"))
-    if release == previous or release == f"v{__version__}" or not VERSION.fullmatch(release):
-        return
-    print(f"Forge pin changed from {previous} to {release}; "
-          f"continuing forge {sys.argv[1]} with {release}.", flush=True)
-    if rounds is not None:
-        os.environ["FORGE_LAND_ROUNDS"] = str(rounds)
-    if accepted:
-        os.environ["FORGE_CLOSE_ACCEPTED"] = "1"
-    # The selected release can remove this checkout. A waiting parent must not
-    # hold its current directory open on Windows; children still start in top.
-    os.chdir(forge_dir(top).parent.parent)
-    pins.release_for_handoff()
-    if before and (status := pins.run_release(release, before, top)):
-        sys.exit(status)
-    sys.exit(pins.run_release(release, sys.argv[1:], top))
+from forge.workflows.pins import resume_pin as resume_pin

@@ -43,7 +43,6 @@ from forge.workflows.plan_records import (
     STORY_REFUSALS as REFUSALS,
     _cell_paths as _cell_paths,
     _numbered as _numbered,
-    _plan as _plan,
     _plan_ref as _plan_ref,
     _store as _store,
     _text as _text,
@@ -61,90 +60,53 @@ from forge.workflows.plan_records import (
     merged_at as merged_at,
     missing_worktree as missing_worktree,
     parse as parse,
-    plan_behind as plan_behind,
     plan_ref as plan_ref,
     sections as sections,
     show as show,
     state_of as state_of,
-    stories_here as stories_here,
 )
 from forge.workflows.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
     _notes, _record as _record, gate as gate, open_notes as open_notes, passed as passed,
-    rounds as rounds, stopped as stopped, undisposed as undisposed,
+    read_loop as read_loop, read_question as read_question, rounds as rounds, stopped as stopped,
+    undisposed as undisposed,
 )
+from forge.workflows.slack_post import publish_start as publish_start
 
 
-def worktree_entries(top: Path) -> list[dict[str, str]]:
+def _clear_incomplete_chats(top: Path) -> None:
     from forge import codex
 
     repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
+
+
+def worktree_entries(top: Path) -> list[dict[str, str]]:
+    _clear_incomplete_chats(top)
     return plan_records.worktree_entries(top)
 
 
 def live_worktree_entries(top: Path) -> list[dict[str, str]]:
-    return [entry for entry in worktree_entries(top)
-            if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
+    _clear_incomplete_chats(top)
+    return plan_records.live_worktree_entries(top)
 
 
 def worktrees(top: Path) -> dict[str, Path]:
     """Every available checked-out branch and its worktree folder."""
-    def read() -> dict[str, Path]:
-        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
-                for entry in live_worktree_entries(top)
-                if entry.get("branch", "").startswith("refs/heads/")}
-    return repo.command_fact("worktrees", top, read)
+    return plan_records.worktrees(top, before_read=lambda: _clear_incomplete_chats(top))
 
 
-def publish_start(top: Path, branch: str) -> None:
-    """Create the remote claim only if nobody else has made it."""
-    from forge.workflows import slack_post
-
-    # Keep the original commit reachable after squash merges and branch cleanup.
-    tag = f"refs/tags/forge-start/{branch}"
-    repo.git("update-ref", tag, "HEAD", "", cwd=top)
-    pushed = repo.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
-                      f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
-                      "origin", branch, tag, cwd=top)
-    if pushed.returncode:
-        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
-    else:
-        slack_post.announce_if_created(top, branch, pushed.stdout)
+def stories_here(top: Path) -> dict[str, Path]:
+    """Each story's own worktree, by key."""
+    return plan_records.stories_here(top, before_read=lambda: _clear_incomplete_chats(top))
 
 
-def read_question(doc: str, notes: str, *, target: str = "") -> str:
-    """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
-    blocking notes."""
-    from forge import review
-
-    flagged = []
-    record, findings = _record(notes)
-    latest = _latest(record, findings)
-    for number, block in open_notes(findings).items():
-        title, _, body = FINDING.sub("", block, count=1).partition("\n")
-        if number in latest:
-            flagged.append((number, review.plain(title, "\n".join(line for line in body.splitlines()
-                                                   if not DISPOSITION.match(line))), score.parse(body)))
-    title = re.search(r"^# (.+)$", doc, re.M)
-    found = sections(doc)
-    gives = review.plain(found.get("What changes for you") or found.get("Behaviour", ""))
-    return review.question(review.plain(title[1]) if title else "", gives, score.table(flagged),
-                           "Ask the human to choose one more round, split or accept before another read, "
-                           "in these words:",
-                           "keep these problems as known and mark the read accepted; approving or "
-                           "confirming the doc is still a separate step.",
-                           "Done when" if "What changes for you" in found else
-                           "Behaviour and Acceptance criteria", target=target)
+def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
+    return plan_records._plan(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
 
 
-def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
-    """The owner question and command for a read stopped before the upgrade."""
-    cd = f"cd {repo.quote(str(where))} && " if where else ""
-    record, _ = _record(notes)
-    stop, command = plan_records.READ_LOOP_REFUSAL
-    return [line.format(target=target, round=record["round"], question=read_question(doc, notes, target=target))
-            for line in (stop, "Next: " + cd + command)]
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+    return plan_records.plan_behind(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
+
 
 TEMPLATES = Path(__file__).parents[1] / "templates"
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}

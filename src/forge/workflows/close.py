@@ -1048,8 +1048,7 @@ def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, A
     if ended_at:
         state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
     if runner_stop is False:
-        from forge.workflows import pr_block
-        body = pr_block.replace_history(pr.get("body") or "", time_records.how_it_went(top, item, state, pr.get("body") or "", preserve_ready=True, ended_at=ended_at))
+        body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
     else:
         from forge import runner_recovery
 

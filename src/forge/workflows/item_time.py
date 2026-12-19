@@ -67,10 +67,8 @@ def intervals(data: Row) -> list[Span]:
 
 def live_lanes(top: Path) -> dict[str, Row]:
     def read():
-        if event_log._live_lanes is None:
-            return {}
         try:
-            return event_log._live_lanes(top)
+            return event_log.live_lanes(top)
         except (OSError, ValueError):
             return {}
 

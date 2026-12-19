@@ -13,7 +13,7 @@ from pathlib import Path
 from forge import __version__
 from forge.git.item_records import _item_file
 from forge.git.settings import _pin
-from forge.git.transport import command_fact, fetch_tags, default_branch, resolve_commit, run
+from forge.git.transport import command_fact, fetch_tags, default_branch, forge_dir, resolve_commit, run
 from forge.state.locks import _unlock
 from forge.state.run_files import read_record
 from forge.state.settings import VERSION
@@ -114,3 +114,24 @@ def _older(version: str, target: str = __version__) -> bool:
     release, installed = (re.match(r"(\d+)\.(\d+)\.(\d+)", v) for v in (version, target))
     return bool(release and installed and
                 tuple(map(int, release.groups())) < tuple(map(int, installed.groups())))
+
+
+def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted: bool = False,
+               before: list[str] | None = None) -> None:
+    """Hand a running command to a changed pin, finishing its nested close when needed."""
+    release = "v" + _pin((top / "forge.toml").read_text(encoding="utf-8"))
+    if release == previous or release == f"v{__version__}" or not VERSION.fullmatch(release):
+        return
+    print(f"Forge pin changed from {previous} to {release}; "
+          f"continuing forge {sys.argv[1]} with {release}.", flush=True)
+    if rounds is not None:
+        os.environ["FORGE_LAND_ROUNDS"] = str(rounds)
+    if accepted:
+        os.environ["FORGE_CLOSE_ACCEPTED"] = "1"
+    # The selected release can remove this checkout. A waiting parent must not
+    # hold its current directory open on Windows; children still start in top.
+    os.chdir(forge_dir(top).parent.parent)
+    release_for_handoff()
+    if before and (status := run_release(release, before, top)):
+        sys.exit(status)
+    sys.exit(run_release(release, sys.argv[1:], top))

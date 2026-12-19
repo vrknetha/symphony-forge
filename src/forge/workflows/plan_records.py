@@ -251,18 +251,28 @@ def live_worktree_entries(top: Path) -> list[dict[str, str]]:
             if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
 
 
-def worktrees(top: Path) -> dict[str, Path]:
-    """Every available checked-out branch and its worktree folder."""
-    def read() -> dict[str, Path]:
-        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
-                for entry in live_worktree_entries(top)
-                if entry.get("branch", "").startswith("refs/heads/")}
-    return dict(command_fact("worktrees", top, read))
+def _read_worktrees(top: Path) -> dict[str, Path]:
+    return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
+            for entry in live_worktree_entries(top)
+            if entry.get("branch", "").startswith("refs/heads/")}
 
 
-def stories_here(top: Path) -> dict[str, Path]:
+def worktrees(top: Path, *, before_read: Callable[[], None] | None = None) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder.
+
+    Only callers that supply `before_read` (such as `story.worktrees` running
+    abandoned-chat cleanup) populate the shared `"worktrees"` command fact cache,
+    so uncleaned planning reads cannot bypass cleanup later in the same command.
+    """
+    if before_read is None:
+        return _read_worktrees(top)
+    before_read()
+    return dict(command_fact("worktrees", top, lambda: _read_worktrees(top)))
+
+
+def stories_here(top: Path, *, before_read: Callable[[], None] | None = None) -> dict[str, Path]:
     """Each story's own worktree, by key."""
-    return {branch[6:]: path for branch, path in worktrees(top).items()
+    return {branch[6:]: path for branch, path in worktrees(top, before_read=before_read).items()
             if branch.startswith("story/") and KEY.fullmatch(branch[6:])}
 
 
@@ -274,7 +284,8 @@ def add_worktree(top: Path, branch: str, start: str) -> Path:
     return path
 
 
-def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
+def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None,
+          *, before_read: Callable[[], None] | None = None) -> str:
     """Read the published plan with local edits, without changing either checkout."""
     rel = f"plans/{key}.md"
 
@@ -286,7 +297,7 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
     if plan_ref(top, key, history) == landed_ref(top):
         return read(landed_ref(top)) or ""
     tree = ((history["worktrees"].get(f"story/{key}") if KEY.fullmatch(key) else None)
-            if history is not None else stories_here(top).get(key))
+            if history is not None else stories_here(top, before_read=before_read).get(key))
     local_ref, remote = f"story/{key}", f"origin/story/{key}"
     local = _text(tree / rel) if tree and (tree / rel).is_file() else read(local_ref)
     published = read(remote)
@@ -564,7 +575,8 @@ def add_to_roadmap(top: Path, entries: list[dict[str, str]]) -> list[str]:
     return ["plans/roadmap.json"]
 
 
-def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None,
+                *, before_read: Callable[[], None] | None = None) -> str:
     """One line with the command that merges ref into story/<KEY> when ref's plans/<KEY>.md differs
     from the story branch's content history, as when a fix edits the plan; else ""."""
     branch, doc = f"refs/heads/story/{key}", f"plans/{key}.md"
@@ -577,7 +589,7 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
     seen = git("rev-list", "--objects", branch, "--", doc, cwd=top)
     if blob in {line.split()[0] for line in seen.splitlines()}:
         return ""
-    folder = stories_here(top).get(key)
+    folder = stories_here(top, before_read=before_read).get(key)
     add = ""
     if not folder:
         main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent

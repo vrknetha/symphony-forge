@@ -17,6 +17,12 @@ from forge.git.item_records import branch_item as branch_item, merged as _merged
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
 from forge.workflows import plan_records, read_notes
+from forge.workflows.slack_post import publish_start as publish_start
+
+
+def _story():
+    from forge.workflows import story
+    return story
 from forge.workflows.plan_records import (
     COORDINATOR_GUIDES as COORDINATOR_GUIDES,
     _overlap as _overlap,
@@ -106,7 +112,7 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
         raise repo.Refused("Commit or stash the task's changes before updating its plan.", retry)
     git("fetch", "-q", "origin", cwd=top)
     source = plan_records.plan_ref(top, key)
-    folder = plan_records.stories_here(top).get(key)
+    folder = _story().stories_here(top).get(key)
     if folder is None:
         if git("branch", "--list", branch, cwd=top):
             main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
@@ -288,7 +294,6 @@ def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[st
             carry[1].extend(plan_records.add_to_roadmap(path, [entry]))
         repo.commit_state(f"Bring in the approved plan from {carry[0]}", *carry[1], top=path)
     repo.commit_state(message, rel, top=path)
-    from forge.workflows.story import publish_start
     publish_start(path, branch)
     return path
 
@@ -357,7 +362,7 @@ def assign(args: argparse.Namespace) -> None:
         raise repo.Refused("This story has no plan. Plan it first, then assign it.", "forge next")
     if part and part not in tasks:
         refuse(REFUSALS["no_task"], key=key, task=part)
-    path = plan_records.stories_here(top).get(key)
+    path = _story().stories_here(top).get(key)
     if path and git("status", "--porcelain", cwd=path):
         raise repo.Refused("The story has local changes. Commit or set them aside before you assign it.",
                            "forge next")
@@ -412,7 +417,7 @@ def start(args: argparse.Namespace) -> None:
             run("git", "diff", "--name-only", "-z", published, main).stdout == doc_rel + "\0"))
     # Preview the automatic update without creating a branch, checkout or commit.
     preview = None
-    folder = plan_records.stories_here(top).get(key)
+    folder = _story().stories_here(top).get(key)
     if update_plan and (folder is None or not git("status", "--porcelain", cwd=folder)):
         merged = run("git", "merge-tree", "--write-tree", published, main)
         if merged.returncode == 0:
@@ -425,7 +430,7 @@ def start(args: argparse.Namespace) -> None:
     if text is None:
         refuse(REFUSALS["no_doc"], key=key, default=repo.default_branch())
     if preview is None:
-        text = plan_records._plan(top, key)
+        text = _story()._plan(top, key)
     try:
         parsed = plan_records.parse(text, repo.root(), key=key)
     except ValueError as exc:
@@ -433,7 +438,7 @@ def start(args: argparse.Namespace) -> None:
     design_folder = design.check(top, text, source, required=False)
     notes = show(source, notes_rel)
     if read_notes.rounds(notes, show(source, state_rel)):
-        checkout = plan_records.stories_here(repo.root()).get(key)
+        checkout = _story().stories_here(repo.root()).get(key)
         if checkout and source == story_branch:  # edits not committed yet count too
             story.check_read(key, checkout)
         digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
@@ -477,9 +482,9 @@ def start(args: argparse.Namespace) -> None:
     if (published != main and not git("branch", "--list", story_branch)
             and show(f"origin/{story_branch}", doc_rel) is not None):
         git("branch", "--track", story_branch, f"origin/{story_branch}")
-    behind = plan_records.plan_behind(top, key, main) if published != main else ""
+    behind = _story().plan_behind(top, key, main) if published != main else ""
     if update_plan:
-        folder = plan_records.stories_here(top).get(key)
+        folder = _story().stories_here(top).get(key)
         if folder is None:
             folder = _folder(f"story-{key}")
             git("worktree", "add", "-q", str(folder), story_branch)
@@ -754,7 +759,7 @@ def fix_start(args: argparse.Namespace) -> None:
         name = f"{slug}-{n}"
     base, parent = main, None
     if branch := getattr(args, "parent", None):
-        where = plan_records.worktrees(top).get(branch)
+        where = _story().worktrees(top).get(branch)
         if where is None or (parent := branch_item(branch, where)) is None:
             raise repo.Refused(f"No local Forge work folder for parent {branch}.",
                                "git worktree list, then retry with a Forge work branch")
@@ -929,7 +934,7 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
             refuse(REFUSALS["no_task"], key=key, task=part)
     if not allow_stopped and stops.stopped(location, item):
         raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
-    location = next((path for branch, path in plan_records.worktrees(location).items()
+    location = next((path for branch, path in _story().worktrees(location).items()
                      if branch == f"fix/{item}"), location)
     state = repo.read_state(item, location) or {}
     if not allow_size:
@@ -1023,7 +1028,7 @@ def fix_drop(args: argparse.Namespace) -> None:
     main = main_ref()
     branch, rel = f"fix/{item}", repo.state_path(item)
     remote = f"origin/{branch}"
-    trees = plan_records.worktrees(top)
+    trees = _story().worktrees(top)
     path = trees.get(branch)
     local = show(branch, rel, top)
     published = show(remote, rel, top)

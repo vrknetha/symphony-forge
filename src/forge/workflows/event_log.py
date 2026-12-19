@@ -1,9 +1,13 @@
 """Connect event storage to repository paths, process identity and machine lanes."""
 
 import functools
+import hashlib
 import json
 import os
 import re
+import shutil
+import stat
+import subprocess
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
@@ -11,24 +15,254 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from forge.git.item_records import read_state
-from forge.git.transport import _common_path, command_fact, forge_dir, git, run
-from forge.state.item_records import now, state_path
 from forge.adapters import process_control
-from forge.state import event_log
+from forge.git.item_records import merged as item_merged, read_state
+from forge.git.transport import _common_path, command_fact, forge_dir, git, landed_ref, run
+from forge.state import Refused, event_log
 from forge.state.event_log import _append as _append, _end as _end, _live as _live, _read as _read
+from forge.state.item_records import ITEM, now, state_path
+from forge.state.locks import _one_at_a_time
 from forge.state.run_files import read_record
 
 STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|tasks/(?P<task>[A-Z0-9][A-Z0-9-]*))"
-                   r"|fixes/(?P<fix>[A-Z][A-Z0-9-]*))\.json")
+                   r"|fixes/(?P<fix>[a-z0-9][a-z0-9-]*))\.json")
 BOOKKEEPING = (".factory/", "plans/")
 DOC_EXCLUDES = [f":(exclude,glob){path}**" for path in (*BOOKKEEPING, ".forge/", "docs/")]
 DOC_EXCLUDES += [":(exclude,glob,icase)**/*.md"]
 DOC_EXCLUDES += [f":(exclude,glob,icase)**/*.{suffix}" for suffix in
                  ("png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "ico", "bmp",
                   "tif", "tiff", "icns", "woff", "woff2", "ttf", "otf", "eot")]
-_append_hooks: dict[str, Any] = {}
-_live_lanes: Any = None
+BEGIN, END = "<!-- forge:begin -->", "<!-- forge:end -->"
+SUMMARY = "<summary>Forge run details</summary>"
+QUOTED_END = "&lt;!-- forge:end --&gt;"
+MANAGED_BLOCK = re.compile(r"<!-- forge:begin -->.*?\n<!-- forge:end -->", re.S)
+HISTORY_SECTION = re.compile(
+    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
+    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
+
+
+def replace_history(body: str, history: str) -> str:
+    history = history.replace(END, QUOTED_END)
+
+    def update(block: re.Match[str]) -> str:
+        text = block[0].removesuffix(END).replace("\r\n", "\n").replace(END, QUOTED_END) + END
+        section = HISTORY_SECTION.search(text)
+        if section and SUMMARY in text:
+            return text[:section.start()] + history + text[section.start() + len(section[0].rstrip("\n")):]
+        if SUMMARY in text:
+            return text.replace(SUMMARY, SUMMARY + "\n\n" + history, 1)
+        if section:
+            text = text[:section.start()] + text[section.end():]
+        # Older bodies folded only findings, then printed history and proof below them.
+        old = "<details>\n<summary>Dismissed and advisory findings</summary>"
+        if old in text:
+            text = text.replace(old, "## Dismissed and advisory findings", 1).replace("</details>", "", 1)
+        start = re.search(r"(?m)^(?:## Dismissed and advisory findings|Proof list:|Before coding:|Functional check:)", text)
+        index = start.start() if start else text.index(END)
+        evidence = re.sub(r"\n{3,}", "\n\n", text[index:text.index(END)].strip())
+        contents = history + ("\n\n" + evidence if evidence else "")
+        return text[:index].rstrip() + f"\n\n<details>\n{SUMMARY}\n\n{contents}\n\n</details>\n" + END
+
+    return MANAGED_BLOCK.sub(update, body, count=1)
+
+
+def _repos_file() -> Path:
+    config = os.environ.get("APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME")
+    return Path(config or Path.home() / ("AppData/Roaming" if os.name == "nt" else ".config")) / "forge" / "repos"
+
+
+def _retain_runs(runs: list[dict[str, Any]], identities: dict[int, dict[str, Any] | None]) -> list[dict[str, Any]]:
+    """Keep only runs whose owning process is still live."""
+    retained = []
+    for run in runs:
+        recorded = run["process"]
+        current = identities.get(recorded["pid"])
+        if current is not None and ("started" not in recorded or "command" not in current
+                                    or process_control._legacy_identity(recorded)
+                                    or current["started"] == recorded["started"]):
+            retained.append(run)
+        elif run["kind"] != "test" and _running(run.get("forge"), identities):
+            run["process"] = run["forge"]
+            retained.append(run)
+    return retained
+
+
+def _normalize_runs(runs: list[dict[str, Any]]) -> None:
+    for run in runs:
+        if "id" not in run:
+            root = Path(run["repo"]).resolve()
+            run.update(id=str(uuid.uuid4()), legacy=True, repo_root=root.as_posix(), repo_name=root.name,
+                       item=None, model=None, effort=None, joined_at=None,
+                       started_at=run["agent"].get("started") if run["agent"] else None,
+                       process=run["agent"] or run["forge"], output_path=None, progress=None)
+        if run.get("legacy"):
+            run["process"] = run["agent"] or run["forge"]
+
+
+def live_lanes(top: Path) -> dict[str, dict[str, Any]]:
+    """Read this repo's live machine-lane entries without relying on machine.py being imported."""
+    path = _repos_file().parent / "agent-runs.json"
+    try:
+        runs = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    if not isinstance(runs, list):
+        return {}
+    _normalize_runs(runs)
+    pids = {process["pid"] for run in runs
+            for process in (run.get("process"), run.get("forge"))
+            if process and isinstance(process.get("pid"), int)}
+    retained = _retain_runs(runs, _identities(pids))
+    root = main_checkout(top).as_posix()
+    return {entry["id"]: entry for entry in retained if entry.get("repo_root") == root}
+
+
+def _release_native_work(top: Path, event: dict[str, Any]) -> None:
+    path = _repos_file().parent / "agent-runs.json"
+    if not path.is_file():
+        return
+    root = main_checkout(top).as_posix()
+    with _one_at_a_time(path):
+        try:
+            runs = json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, OSError, ValueError):
+            return
+        if not isinstance(runs, list):
+            return
+        released = [entry for entry in runs
+                    if entry.get("native") and entry.get("kind") == "work"
+                    and entry.get("repo_root") == root and entry.get("item") == event.get("item")
+                    and (event["event"] == "item finished" or entry.get("round") == event.get("round"))]
+        if not released:
+            return
+        released_ids = {id(entry) for entry in released}
+        remaining = [entry for entry in runs if id(entry) not in released_ids]
+        temp = path.with_suffix(".new")
+        temp.write_text(json.dumps(remaining), encoding="utf-8")
+        os.replace(temp, path)
+    for entry in released:
+        if entry.get("item") and entry.get("checkout_root"):
+            with suppress(OSError, subprocess.SubprocessError):
+                record_event(Path(entry["checkout_root"]), entry["item"], "lane left",
+                             lane_id=entry["id"], kind=entry["kind"], lane="agents",
+                             round=entry.get("round"), end_known=True)
+
+
+def _agy_key(path: Path) -> str:
+    return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()[:12]
+
+
+def _agy_data_folder(top: Path) -> Path:
+    common = forge_dir(top).parent
+    main = common.parent if common.name == ".git" else top
+    default = Path.home() / ".local/share"
+    for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
+        folder = (data / "forge" / "antigravity" / _agy_key(main)).resolve()
+        if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
+            return folder
+    raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
+
+
+def _remove_readonly(remove, path, error):
+    if os.name != "nt" or not isinstance(error[1], PermissionError):
+        raise error[1]
+    os.chmod(path, stat.S_IWRITE)
+    remove(path)
+
+
+def _remove_agy_data(root: Path, paths) -> None:
+    shared = os.environ.get("FORGE_BOX_AGY_PROFILE")
+    shared = Path(shared).resolve() if shared else None
+    for path in paths:
+        with suppress(OSError):
+            # Stay in this repo's data, even if a folder was replaced with a link.
+            if path.resolve() == path and path.is_relative_to(root) and (
+                    shared is None or not shared.is_relative_to(path) and not path.is_relative_to(shared)):
+                shutil.rmtree(path, onerror=_remove_readonly)
+
+
+def _item_branches(item: str) -> tuple[str, ...]:
+    if "/" in item:
+        return (f"task/{item.replace('/', '-')}",)
+    if item[0].isupper():
+        return (f"story/{item}",)
+    return f"fix/{item}", f"forge/{item}"
+
+
+def _branch_folder(main: Path, branch: str) -> Path:
+    name = branch.removeprefix("task/").replace("/", "-")
+    return main.parent / f"{main.name}-{name}"
+
+
+def _clean_agy_item(top: Path, item: str, checkout: Path | None = None,
+                    *, trees: dict[str, Path] | None = None) -> None:
+    """Remove a finished item's Antigravity copies, private worker profile and work log."""
+    from forge.workflows import plan_records
+
+    if not ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, Refused):
+        root = _agy_data_folder(top)
+        branches = _item_branches(item)
+        if checkout is not None:
+            folders = [checkout]
+        else:
+            current = trees if trees is not None else plan_records.worktrees(top)
+            folders = [current[b] for b in branches if b in current]
+        main = forge_dir(top).parent.parent
+        folders.extend(_branch_folder(main, branch) for branch in branches)
+        paths = [root / "review" / item, root / "read" / item,
+                 *(root / "full" / _agy_key(folder) for folder in folders if folder != main)]
+        if any(path.is_dir() for path in paths):
+            _remove_agy_data(root, paths)
+            work_log(top, item).unlink(missing_ok=True)
+
+
+def _clean_agy_finished(top: Path, item: str, *, merged: bool,
+                        trees_fn: Callable[[Path], dict[str, Path]] | None = None) -> None:
+    """Clear Antigravity item data at the same finish points as its test output."""
+    from forge.workflows import plan_records
+
+    if not ITEM.fullmatch(item):
+        return
+    with suppress(OSError, ValueError, subprocess.SubprocessError, Refused):
+        if not _agy_data_folder(top).is_dir():
+            return
+        landed = landed_ref(top)
+        if plan_records.KEY.fullmatch(item):
+            if plan_records.completed(top, item, landed).get("status") == "done":
+                _clean_agy_item(top, item, trees=trees_fn(top) if trees_fn else None)
+            return
+        trees = (trees_fn or plan_records.worktrees)(top) if not merged else None
+        if not (merged or item_merged(landed, item, top)
+                or (trees or {}).keys() & _item_branches(item)):
+            return
+        _clean_agy_item(top, item, trees=trees_fn(top) if trees_fn else trees)
+        if "/" in item:
+            key, part = item.split("/")
+            plan = plan_records.show(top, plan_records.plan_ref(top, key), f"plans/{key}.md") or ""
+            parts = {row["id"] for row in plan_records.parse(plan)["tasks"]}
+            if (part in parts and all(item_merged(landed, f"{key}/{other}", top)
+                                      for other in parts - {part})):
+                _clean_agy_item(top, key, trees=trees_fn(top) if trees_fn else trees)
+
+
+def _clean_finished_test_output(top: Path, item: str) -> None:
+    """Remove finished work's test output and Antigravity data independently of import order."""
+    with suppress(OSError, ValueError, subprocess.SubprocessError, Refused):
+        _clean_agy_finished(top, item, merged=True)
+        folder = forge_dir(top)
+        logs = {path.name for path in folder.glob("test-*.log")}
+        results = {path.name: path.stem.removeprefix(prefix)
+                   for prefix in ("test-results-", "replay-results-")
+                   for path in folder.glob(f"{prefix}*.txt")}
+        if not logs and not results:
+            return
+        active = {entry["item"] for entry in live_lanes(top).values()
+                  if entry.get("kind") == "test" and entry.get("item")}
+        if item in active:
+            return
+        event_log.clean_test_output(folder, item, active, set(), logs, results)
 
 
 def when(value: Any) -> datetime | None:
@@ -189,8 +423,10 @@ def append(top: Path, event: dict[str, Any]) -> None:
         event["process"] = {key: process[key] for key in ("pid", "started") if key in process}
     if not event_log.append(folder, event):
         return
-    for hook in list(_append_hooks.values()):
-        hook(top, event)
+    if event["event"] == "item finished" or event["event"] == "run end" and event.get("kind") == "work":
+        _release_native_work(top, event)
+    if event["event"] == "item finished":
+        _clean_finished_test_output(top, event["item"])
 
 
 def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
@@ -216,8 +452,8 @@ def read(top: Path) -> list[dict[str, Any]]:
     # Keep the parent's interruption in history, but its child can still own a live test lane.
     interrupted_tests = {row.get("run_id") for row in rows if row.get("event") == "run end"
                          and row.get("kind") == "test" and row.get("end_known") is False}
-    if interrupted_tests and _live_lanes is not None:
-        live = {lane["run_id"] for lane in _live_lanes(top).values()
+    if interrupted_tests:
+        live = {lane["run_id"] for lane in live_lanes(top).values()
                 if lane.get("kind") == "test" and lane.get("run_id")}
         if running := interrupted_tests & live:
             return [row for row in rows if not (row.get("event") == "run end"

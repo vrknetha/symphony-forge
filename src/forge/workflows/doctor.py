@@ -1160,15 +1160,3 @@ def clean_finished_item(top: Path, item: str) -> None:
     """Run after the last use of the pull request draft and worktree guard."""
     with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
         _maintain(top, repo._common_path(top) / "forge", item)
-
-
-def _register_event_hooks() -> None:
-    from forge.workflows import event_log
-
-    event_log._append_hooks["doctor"] = lambda top, event: (
-        clean_test_output(top, event["item"], merged=True)
-        if event["event"] == "item finished" else None
-    )
-
-
-_register_event_hooks()
