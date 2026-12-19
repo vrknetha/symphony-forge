@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T16:02:54.789115+00:00",
+  "branch": "task/FORGE-LAYERS-1-RELEASE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/MERGE",
+      "ended_at": "2026-12-19T15:58:43.876505+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "843dbbc7-2d8e-4f9a-8dcc-39194893a163"
+    },
+    {
+      "at": "2026-12-19T01:49:35.602820+00:00",
+      "dependency": "FORGE-LAYERS-1/COMMANDS",
+      "ended_at": "2026-12-19T04:11:26Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "aa7da954-e577-41d4-873b-fa21344be60e"
+    },
+    {
+      "at": "2026-12-19T04:59:42.825763+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1f8e5c87-be9f-4b43-af3d-a436e9bc9364"
+    },
+    {
+      "at": "2026-12-19T16:02:54.774113+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
