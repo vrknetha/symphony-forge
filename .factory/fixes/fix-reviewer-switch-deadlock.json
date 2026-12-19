@@ -82,7 +82,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -97,13 +97,18 @@
     {
       "at": "2026-12-19T03:10:20.616674+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T03:10:26.654798+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "f9822de9b8ca914447592bb24a9d6a3277ed36ef",
+    "close": "90cba8cf-4fb2-4395-bfb8-b33ca6e3f377",
+    "head": "efd558c89b5d01f74cf3018825a8f0595055e2a9",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Switching builder families mid-task between two active families deadlocks forge close: roles.review_family only falls back to a non-latest builder when all three families built rounds, refusing both active families while --no-review also refuses after an earlier blocked review.",
