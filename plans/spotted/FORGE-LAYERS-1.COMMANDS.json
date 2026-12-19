@@ -32,6 +32,17 @@
       "item": "FORGE-LAYERS-1/COMMANDS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_next_reuses_command_work.py\tGate: Unrelated runner test change falls outside command discovery scope",
+      "kind": "edge",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 246,
+      "text": "Gate: Unrelated runner test change falls outside command discovery scope",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
