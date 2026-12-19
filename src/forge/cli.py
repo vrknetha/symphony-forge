@@ -199,9 +199,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             and not getattr(args, "dry_run", False)
             and not (args.words == "next" and args.move)
             and Path(top, "forge.toml").is_file()):
-        from forge import event_log
+        from forge.workflows import doctor
 
-        event_log.retain_local(Path(top), share_history=args.words in ("board", "next"))
+        doctor.retain_local(Path(top), share_history=args.words in ("board", "next"))
     if args.words == "next" and args.watch:
         from forge import runner_view
 

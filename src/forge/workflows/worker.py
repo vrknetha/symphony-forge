@@ -642,7 +642,7 @@ def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
 
 
 _git_status = run_records._git_status
-_restore_settings = run_records._restore_settings
+_restore_settings = task._restore_settings
 
 
 def ready(top: Path, config: dict[str, Any], kind: str, on_codex: bool,

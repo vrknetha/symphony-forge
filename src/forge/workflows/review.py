@@ -46,12 +46,7 @@ HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autorevie
 STANDARDS = review_retry.STANDARDS
 SERIOUS = ("P0", "P1")
 # Bookkeeping, not product: state and unrelated planning files never make a review stale.
-BOOKKEEPING = (".factory/", "plans/")
-DOC_EXCLUDES = [f":(exclude,glob){path}**" for path in (*BOOKKEEPING, ".forge/", "docs/")]
-DOC_EXCLUDES += [":(exclude,glob,icase)**/*.md"]
-DOC_EXCLUDES += [f":(exclude,glob,icase)**/*.{suffix}" for suffix in
-                 ("png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "ico", "bmp",
-                  "tif", "tiff", "icns", "woff", "woff2", "ttf", "otf", "eot")]
+from forge.workflows.event_log import BOOKKEEPING as BOOKKEEPING, DOC_EXCLUDES as DOC_EXCLUDES
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
@@ -115,15 +110,11 @@ def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str
 # --- what a review covers --------------------------------------------------------------
 
 
-OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
-OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
-
-
-def owner_records(state: dict[str, Any]) -> set[str]:
-    """A fix names the exact owner record so older and current checkers hash the same file."""
-    if state.get("kind") != "fix":
-        return set()
-    return set(OWNER_RECORD_MENTION.findall(str(state.get("done_when", ""))))
+from forge.workflows.plan_records import (
+    OWNER_RECORD as OWNER_RECORD,
+    OWNER_RECORD_MENTION as OWNER_RECORD_MENTION,
+    owner_records as owner_records,
+)
 
 
 def owner_decisions(top: Path, base: str, files: list[str], state: dict[str, Any]) -> set[str]:

@@ -252,40 +252,6 @@ def _notes(record: dict[str, str], findings: str) -> str:
     return f"---\n{head}---\n{findings}"
 
 
-def read_question(doc: str, notes: str, *, target: str = "") -> str:
-    """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
-    blocking notes."""
-    from forge import review
-
-    flagged = []
-    record, findings = _record(notes)
-    latest = _latest(record, findings)
-    for number, block in open_notes(findings).items():
-        title, _, body = FINDING.sub("", block, count=1).partition("\n")
-        if number in latest:
-            flagged.append((number, review.plain(title, "\n".join(line for line in body.splitlines()
-                                                   if not DISPOSITION.match(line))), score.parse(body)))
-    title = re.search(r"^# (.+)$", doc, re.M)
-    found = record_sections(doc)
-    gives = review.plain(found.get("What changes for you") or found.get("Behaviour", ""))
-    return review.question(review.plain(title[1]) if title else "", gives, score.table(flagged),
-                           "Ask the human to choose one more round, split or accept before another read, "
-                           "in these words:",
-                           "keep these problems as known and mark the read accepted; approving or "
-                           "confirming the doc is still a separate step.",
-                           "Done when" if "What changes for you" in found else
-                           "Behaviour and Acceptance criteria", target=target)
-
-
-def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
-    """The owner question and command for a read stopped before the upgrade."""
-    cd = f"cd {repo.quote(str(where))} && " if where else ""
-    record, _ = _record(notes)
-    stop, command = plan_records.READ_LOOP_REFUSAL
-    return [line.format(target=target, round=record["round"], question=read_question(doc, notes, target=target))
-            for line in (stop, "Next: " + cd + command)]
-
-
 def add_pending(top: Path, item: str, result: dict[str, Any]) -> bool:
     """Carry plan-owned pending checks even when close skips the reviewer."""
     findings = result["findings"]

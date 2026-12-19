@@ -539,7 +539,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             receipt["tidied"] = True  # The normal finished-folder cleanup can try again.
             _save_ready(path, receipt)
             print(f"Merged {item}. Forge kept its worktree while another command uses it.")
-    event_log.clean_finished_item(top, item)
+    from forge.workflows import doctor
+    doctor.clean_finished_item(top, item)
     if failed_archives:
         print(f"Forge could not archive these Codex conversations for {item}: "
               f"{', '.join(failed_archives)}. Codex can archive them later.")

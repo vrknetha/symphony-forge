@@ -1,5 +1,6 @@
 """Task dependencies and file ownership in story plans."""
 import re
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,25 @@ from forge.workflows.plan_records import (
     story_parts as story_parts,
     validate_after as validate_after,
 )
+
+
+def code_files(top: Path, files: list[str]) -> list[str]:
+    """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
+    from forge.workflows import sync
+
+    if not files:
+        return []
+    unique = sorted({path.replace("\\", "/") for path in files})
+    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
+    generated = repo.generated_files(top, unique) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=unique))
+    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
+                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
+    return sorted(path for path in unique if not (
+        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
+        or Path(path).name in lockfiles
+        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
+               for pattern in patterns)))
 
 
 def check(tasks: list[dict[str, Any]], key: str) -> None:
@@ -169,7 +189,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     unique_files = sorted({path.replace("\\", "/") for path in files if path.strip()})
     if not unique_files:
         return ""
-    fix_code = plan_records.code_files(top, unique_files)
+    fix_code = code_files(top, unique_files)
     if len(fix_code) > githooks.LIMIT:
         return ""
     main = landed_ref(top)
@@ -216,7 +236,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     expanded_fix = _expand_scope(unique_files, tracked)
     if expanded_fix is None:
         return ""
-    fix_code = plan_records.code_files(top, expanded_fix)
+    fix_code = code_files(top, expanded_fix)
     if len(fix_code) > githooks.LIMIT:
         return ""
     for tid, entry in existing.items():
@@ -232,7 +252,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         expanded_effective = _expand_scope(effective, tracked)
         if expanded_effective is None:
             continue
-        combined = sorted(set(plan_records.code_files(top, expanded_effective)) | set(fix_code))
+        combined = sorted(set(code_files(top, expanded_effective)) | set(fix_code))
         if len(combined) > PART_FILE_LIMIT:
             continue
         folder = plan_records.stories_here(top).get(target_key)
