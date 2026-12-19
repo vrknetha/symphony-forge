@@ -13,7 +13,7 @@ from test_upgrade_command import NAME, RELEASE, unsynced_up  # noqa: F401
 STORY = "FIX-EVERY-FORGE-PROCESS-INCLUDING-EACH-GIT-H"
 BOOTSTRAP_MODULES = {"forge", "forge.cli", "forge.state", "forge.git.transport"}
 HOOK_MODULES = BOOTSTRAP_MODULES | {
-    "forge.githooks", "forge.git.item_records", "forge.git.settings",
+    "forge.workflows.githooks", "forge.git.item_records", "forge.git.settings",
     "forge.state.item_records", "forge.state.settings",
 }
 EMPTY_PACKAGE_MODULES = {"forge.git", "forge.workflows"}
