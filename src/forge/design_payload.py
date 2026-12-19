@@ -1,4 +1,6 @@
-"""Location of the packaged UI skills."""
-from pathlib import Path
+"""Compatibility path for the packaged UI skills location."""
+import sys
 
-TEMPLATES = Path(__file__).parent / "templates"
+from forge.state import design_payload
+
+sys.modules[__name__] = design_payload

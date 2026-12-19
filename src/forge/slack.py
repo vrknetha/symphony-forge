@@ -784,7 +784,7 @@ def _stop_listener(directory: Path, data: dict) -> int:
         slack_platform.unlink_retry(pid_path)
         print("Slack listener is already stopped.")
         return 0
-    if not slack_platform.stop_listener_process(pid, inbox_path):
+    if not slack_platform.stop_listener_process(pid, inbox_path, shutdown=slack_inbox.request_shutdown):
         if process_control._alive(recorded) is False and not slack_inbox.is_lock_held(inbox_path):
             slack_platform.unlink_retry(pid_path)
             print("Slack listener is already stopped.")
