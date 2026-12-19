@@ -85,8 +85,7 @@ def check_wait(cwd, slot=None, *, poll, item="", write_ci_pool=None):
     def report_pools(queued_pools, running_pools, unknown_queued, *, active=True):
         nonlocal recorded
         if write_ci_pool is None:
-            recorded = active
-            return
+            raise ValueError("Pass write_ci_pool to report CI pools.")
         changed = write_ci_pool(folder, wait_id, item, queued_pools, running_pools,
                                 unknown_queued, waiting=active)
         recorded = active
