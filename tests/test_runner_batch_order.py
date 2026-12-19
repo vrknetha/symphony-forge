@@ -306,11 +306,11 @@ s1 = run_scenario([
 # Scenario B (Finding 2): w waits on CI touching shared.py; higher-priority b overlaps shared.py;
 # independent lower-priority a touches other.py and must still be spawned immediately.
 forge_dir = repo.forge_dir(top)
-land.checks.github._write_ci_pool(forge_dir, "w-wait", "w", set(), set(), False, waiting=True)
+land.ci_pools._write_ci_pool(forge_dir, "w-wait", "w", set(), set(), False, waiting=True)
 try:
     s2 = run_scenario([{"ready": {"a", "b"}}])
 finally:
-    land.checks.github._write_ci_pool(forge_dir, "w-wait", "w", set(), set(), False, waiting=False)
+    land.ci_pools._write_ci_pool(forge_dir, "w-wait", "w", set(), set(), False, waiting=False)
 
 print(json.dumps({"s1": s1, "s2": s2}))
 """

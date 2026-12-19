@@ -939,7 +939,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                    and ((top, item) in running or lock_free_or_watch(top, "all"))}
                     # A catch-up merge can advance the branch before it updates the ready receipt.
                     merge_ready.update(item for root, item in running_ready if root == top)
-                    ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
+                    ci_ctx = land.ci_pools.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
                     ordered = runner_batch.order_ready(top, [*local, *to_start], local, eligibility)
                     candidates = [item for item in ordered if item in merge_ready and item in local
                                   and local[item][1] is not None and (top, item) not in running and item not in live
@@ -948,7 +948,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
                                               for run in status_facts.active_runs(local[item][1], item))
                                   and (item in published_routine or local[item][0] not in active_claims)
-                                  and not land.checks.github.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
+                                  and not land.ci_pools.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
                     try:
                         batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready, running_ready={item for root, item in running_ready if root == top})
                     except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:

@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/git/github.py\tRestore CI pool reporting for existing check_wait callers\tFORGE-LAYERS-1/LAYER-UPWARD",
+      "kind": "bug",
+      "path": "src/forge/git/github.py",
+      "line": 87,
+      "text": "Restore CI pool reporting for existing check_wait callers",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github.py\tDisputed keep GitHub compatibility: The new proxy drops PR check and run lookups",
+      "kind": "edge",
+      "path": "src/forge/github.py",
+      "line": 21,
+      "text": "Disputed keep GitHub compatibility: The new proxy drops PR check and run lookups",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github.py\tMust: Reduce unexpected root implementations to zero",
+      "kind": "edge",
+      "path": "src/forge/github.py",
+      "line": 10,
+      "text": "Must: Reduce unexpected root implementations to zero",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/ci_pools.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/ci_pools.py",
+      "line": 328,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

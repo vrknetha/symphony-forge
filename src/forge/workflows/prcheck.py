@@ -963,11 +963,12 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                .replace("<install>", "uv tool install ." if source else sync.install_line("${FORGE_RELEASE#v}"))
                .replace("<runner>", json.dumps(regular_runner))
                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
+    from forge.state import docskip
     shipped = {WORKFLOW_PATH: workflow,
                REVIEW_WORKFLOW_PATH: trusted,
                ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
                ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
-                   .replace("# <docs-only-rule>", (sync.TEMPLATES.parent / "docskip.py").read_text(encoding="utf-8"))}
+                   .replace("# <docs-only-rule>", Path(docskip.__file__).read_text(encoding="utf-8"))}
     if db_tests:
         shipped[pr_database.SCRIPT_PATH] = Path(pr_database.__file__).read_text(encoding="utf-8")
     return shipped
@@ -1042,7 +1043,7 @@ def pr_check(args: argparse.Namespace) -> int:
         repo.refuse(REFUSALS["story_doc"], problem=doc_problem)
     _check_specs(top, head, changed)
     if repo.test_place(cfg) == "ci":
-        from forge import docskip
+        from forge.state import docskip
         from forge.workflows import proof
 
         passed, lines = proof.check(top, item, proof_base, "", ran=False, head=head)
