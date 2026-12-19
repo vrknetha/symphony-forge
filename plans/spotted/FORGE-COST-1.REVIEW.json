@@ -43,6 +43,17 @@
       "item": "FORGE-COST-1/REVIEW",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_antigravity_review.py\tTest: Each review attempt counts once, without counting the outer review again",
+      "kind": "edge",
+      "path": "tests/test_antigravity_review.py",
+      "line": 316,
+      "text": "Test: Each review attempt counts once, without counting the outer review again",
+      "from": "review",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
