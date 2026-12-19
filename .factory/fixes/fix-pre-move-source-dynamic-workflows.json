@@ -7,6 +7,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
   "regression": {
     "commit": "2d90f7d03b67d04d789402a035c3d90ab25f60a5",
     "item": "FORGE-LAYERS-1/PLAN-RECORDS",
@@ -14,8 +15,29 @@
     "origin": "FORGE-LAYERS-1/PLAN-RECORDS",
     "pr": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2109aaafa5c990ec8f58fc073cb025351478429c4053cd36d85209ee1d446d16",
+    "changed": "bb855ff2dd07d9f81d35a3b0445434d6126778e0d3067732e43b1862c0302447",
+    "commit": "3990b0ed3e5d7c5ef037a700e42e51ed160e8a22",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d76cf909-1d1c-4ae0-bb9f-19eee1fc20fe",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "72d05dd2208124910aa0f648b9e351bf4a163b27070d16220ce37813cf9a88e2",
+      "requirements": "6f815fc7f6dd2bb4e365aa1b0754606fc94de520c6f32e6bcc437fed0d3b7002",
+      "review_level": "P1",
+      "tests_workflows": "18c397c67513731143036a7449d8af153f63139909dcbe70d2e6c45b4aaacf52"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T08:56:02.516092+00:00",
@@ -25,6 +47,10 @@
       "at": "2026-12-19T08:56:25.357035+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T09:10:25.122807+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
