@@ -2,8 +2,105 @@
   "accounting_since": "2026-12-19T15:41:00.321020+00:00",
   "branch": "task/FORGE-LAYERS-1-MERGE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "push_after_checks() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 142,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Move push and retry decisions out of check polling",
+      "work": 3
+    },
+    {
+      "area": "_land_one() in src/forge/workflows/land.py",
+      "file": "src/forge/workflows/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 381,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stop land when close returns a failure status",
+      "work": 2
+    },
+    {
+      "area": "_close() in src/forge/workflows/close.py",
+      "file": "src/forge/workflows/close.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 91,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Break the remaining circular dependencies between close, land and merge",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "26d78c6df581587097e716bd3161931671124dbee7d59d4426ce6d19abffe7a0",
+    "changed": "c6a40a0a436a6fd414f48594bcbfb563735720323dc5c4211bc48a484e38fddf",
+    "commit": "246960f2777e04a18a575a778b4375df83b94452",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "chunk 1/2:\n\nGain 2, Work 3, Harm 2\nThe moved checks module still decides to push through `close._push_ready()` in `push_after_checks()`, including when the wait raises. `publish_on_exit()` also initiates pushes, and `_rerun_cancelled()` calls back into `land._restart()` and `land._interruption()`. Extracting the timing helpers leaves these dependencies on the command modules in place, contrary to the task's stated goal of caller-owned decisions. Move the orchestration to the callers while preserving the existing failure and retry behavior.",
+        "file": "src/forge/workflows/checks.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 142,
+        "priority": "P2",
+        "title": "Follow-up: Move push and retry decisions out of check polling",
+        "work": 3
+      },
+      {
+        "body": "chunk 2/2:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a worker adds a binary test fixture to an existing pull request.\n`close._close` returns 1 for the prohibited fixture at `src/forge/workflows/close.py:327`. `_land_one` ignores the return value of `close.close(step)` and continues to the readiness and merge decisions. In human-merge mode it can announce that the pull request is ready and return success despite the failed close. Propagate a nonzero close result before continuing. Both close-and-retry paths in `merge.py` also ignore the result and should stop on failure.",
+        "file": "src/forge/workflows/land.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 381,
+        "priority": "P1",
+        "title": "Stop land when close returns a failure status",
+        "work": 2
+      },
+      {
+        "body": "chunk 2/2:\n\nGain 2, Work 3, Harm 2\nThe move leaves command decisions coupled in both directions. `close._close` imports `merge.ENABLE`, while `merge.py:13` imports `close` and calls it during retries. Likewise, `close.py:78` imports `land`, which imports `close` at `land.py:24`. `close_remote.gh` and `land_repair.can_repair_conflict` also import their callers for refusal data and conflict eligibility. These are concrete cycles even when the imports occur inside functions. Move the shared facts below the callers and let the command entry points coordinate the retry steps, as intended by this part.",
+        "file": "src/forge/workflows/close.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 91,
+        "priority": "P2",
+        "title": "Follow-up: Break the remaining circular dependencies between close, land and merge",
+        "work": 3
+      }
+    ],
+    "id": "20aa15dd-6714-4843-8f8c-f7aeff5a96d2",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "6b281212ee22fb3bb80f27fdbf6f21edec9ecf93d2aff986ea32bcb7d14951a4",
+      "product": "37f8b4c4223e19e271714dfcaa225e7c5bc0cf2a29df19035abe41627ad8e4db",
+      "proof": "f340f7e14d1d9f358d21237957e45f908a7678f4d5b5758f0d92449532af76d7",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -45,6 +142,10 @@
       "at": "2026-12-19T15:41:23.673048+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:52:10.646768+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
