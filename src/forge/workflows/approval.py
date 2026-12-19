@@ -21,7 +21,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, agychat, machine, owner_touches, repo
-from forge.workflows import ask_tool, design, story, task
+from forge.workflows import ask_tool, design, story
+from forge.workflows import plan_records as task
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "

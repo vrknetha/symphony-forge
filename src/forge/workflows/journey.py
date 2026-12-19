@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import codex, design, machine, records, review, status_facts, story, time_records
+from forge.git.item_records import _item_file
+from forge.state.run_files import read_record
+from forge.workflows import design, machine, records, status_facts, time_records
+from forge.workflows import plan_records as story
+from forge.workflows import review_records as review
 
 STEPS = ("ideas and client notes", "brief", "canvas design", "sign-off", "build",
          "deploy on Mainline", "run and improve")
@@ -75,8 +79,8 @@ def started(top: Path, item: str, state: dict[str, Any], kind: str) -> str | Non
     runs = status_facts.active_runs(top, item, round_number=state.get("round"))
     if live := next((run for run in reversed(runs) if run.get("kind") in kinds), None):
         return live.get("at")
-    path = codex._item_file(top, item, ".json", "Grill" if kind == "read" else "Build")
-    pending = codex._json(path).get("pending") or {}
+    path = _item_file(top, item, ".json", "Grill" if kind == "read" else "Build")
+    pending = read_record(path).get("pending") or {}
     entry = pending.get("entry") or {}
     if entry.get("native"):
         live = next((run for run in machine.entries() if run["id"] == entry["id"]), None)

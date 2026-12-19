@@ -68,8 +68,8 @@ forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || ret
 if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
   forge() { uv run --frozen --project "$forge_root" forge "$@"; }
 elif """
-CODEX_SESSION_END_TIMEOUT = 3
-EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
+CODEX_SESSION_END_TIMEOUT = resources.CODEX_SESSION_END_TIMEOUT
+EXECUTABLE = resources.EXECUTABLE
 
 
 command = resources.hook_command

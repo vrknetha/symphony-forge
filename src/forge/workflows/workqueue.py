@@ -16,7 +16,8 @@ from typing import Any
 from forge import repo
 from forge.adapters import codex
 from forge.git import transport
-from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, review, status_facts, stops, story, task, work_queue
+from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, status_facts, stops, story, task, work_queue
+from forge.workflows import review_records as review
 from forge.workflows.work_queue import (
     _GIT_CACHE,
     _GIT_CACHE_LOCK,
@@ -93,15 +94,11 @@ class EligibilityPlan:
     waiting_elsewhere: bool = False
 
 
-def _saved(top: Path) -> dict[str, bool]:
-    value = repo.command_fact("queue order", top, lambda: repo.git(
-        "config", "--local", "--default", "", "--get", "forge.queueOrder", cwd=top))
-    return {token.removeprefix("*"): token.startswith("*") for token in value.split()}
-
-
-def _ordered(saved: dict[str, bool], ids: Iterable[str]) -> list[str]:
-    visible = set(ids)
-    return [key for key in saved if key in visible] + sorted(visible - saved.keys())
+from forge.workflows.lane_state import (
+    _ordered as _ordered,
+    _saved as _saved,
+    wait_details as wait_details,
+)
 
 
 def ordered_ids(top: Path, ids: Iterable[str]) -> list[str]:
@@ -608,25 +605,6 @@ def _start_eligibility(
         for item in stalled:
             del waits[item]
     return EligibilityPlan(parts=ordered, waiting_elsewhere=any(blockers & elsewhere for blockers in waits.values()))
-
-
-def wait_details(
-    kind: str, *, low_memory: bool = False, high_load: bool = False,
-    backlog: bool = False, remote_host: str | None = None, remote_reason: str | None = None,
-) -> tuple[str, str]:
-    """Shared destination and plain-English wait reason for a machine capacity wait."""
-    local_reason = (
-        "memory is low" if low_memory else
-        "machine load is high" if high_load else
-        "the test line is full" if backlog else
-        "all test places are in use" if kind == "test" else
-        "all worker places are in use"
-    )
-    if remote_host:
-        other = remote_reason or "all worker places are in use"
-        reason = local_reason if other == local_reason else f"this laptop: {local_reason}; {remote_host}: {other}"
-        return f"this laptop and {remote_host}", reason
-    return "this laptop", local_reason
 
 
 def format_wait(destination: str | None, reason: str | None) -> str:

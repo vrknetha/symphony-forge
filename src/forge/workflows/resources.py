@@ -192,3 +192,7 @@ def shims(top: Path, cfg: dict) -> dict[Path, str]:
                       f'  exec uv run --frozen --project . forge hook {hook} "$@"\nfi\n')
             wanted[path] = wanted[path].replace("forge_pin=$(", source + "forge_pin=$(", 1)
     return wanted
+
+
+EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
+CODEX_SESSION_END_TIMEOUT = 3

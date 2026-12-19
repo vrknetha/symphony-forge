@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from forge import antigravity, codex, machine, repo, stops, story, task
+from forge import antigravity, machine, repo, stops, story, task
+from forge.adapters.process_control import _alive
+from forge.git.item_records import _item_file
+from forge.state.run_files import read_record
 from forge.workflows import board_reads as board
 from forge.workflows import land
 from forge.workflows.close_remote import gh
@@ -98,11 +101,11 @@ def withdraw(args: argparse.Namespace) -> None:
         root = machine.main_checkout(top)
         held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
                    for entry in machine.entries())
-        lock = codex._item_file(top, item, ".lock", "Build", create=False)
-        if (held or lock.exists() and codex._alive(codex._json(lock)) is not False
+        lock = _item_file(top, item, ".lock", "Build", create=False)
+        if (held or lock.exists() and _alive(read_record(lock)) is not False
                 or not guards.enter_context(land.worktree_cleanup(root, item))
                 or any(run.get("kind") == "ci" and run.get("process")
-                       and codex._alive(run["process"]) is not False
+                       and _alive(run["process"]) is not False
                        for run in board.active_runs(root, item))):
             raise repo.Refused(f"A Forge run on this machine holds {item}.", f"forge stop {item}")
         if remote and local and repo.run("git", "merge-base", "--is-ancestor", remote, local,
@@ -153,7 +156,7 @@ def withdraw(args: argparse.Namespace) -> None:
             retry = f"git branch {branch} {tip} && {retry}"
         step = "clear the part's old run records"
         antigravity.clean_item(top, item, path)
-        records = codex._item_file(top, item, ".*", "Build", create=False)
+        records = _item_file(top, item, ".*", "Build", create=False)
         for record in records.parent.glob(records.name):
             record.unlink()
         stops.lift(top, item)

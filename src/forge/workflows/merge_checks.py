@@ -138,7 +138,8 @@ def _ask(top: Path, item: str, field: str, endpoint: str, *options: str,
 
 def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
     """A check removal travels alone, apart from its records and synced check guidance."""
-    from forge import fullrun, prcheck, story, sync
+    from forge import fullrun, prcheck, sync
+    from forge.workflows import plan_records as story
 
     after = story.show(top, head, "forge.toml")
     landed = story.show(top, f"origin/{default}", "forge.toml")

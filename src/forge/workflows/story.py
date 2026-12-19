@@ -254,7 +254,7 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, review, review_process, roles, worker
+    from forge import antigravity, box_rounds, read_notes as review, review_process, roles, worker
     from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())

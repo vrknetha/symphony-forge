@@ -7,7 +7,10 @@ from typing import Any
 
 from forge import doctor, repo
 from forge.adapters import claude_sdk
-from forge.workflows import agent_tools, antigravity, codex, roles, routing
+from forge.git.item_records import _item_file
+from forge.state.locks import _one_at_a_time, _try_lock, _unlock
+from forge.state.run_files import read_record, write_record
+from forge.workflows import agent_tools, antigravity, roles, routing
 
 COMMANDS = [{"words": "ask", "run": "ask", "changes_state": False,
     "help": "Continue the last conversation in this checkout and model family. Every turn is read-only.",
@@ -57,7 +60,7 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
 
     item = f"ask-{uuid.uuid4().hex[:8]}"
     key = antigravity._key(top) if keep_context else None
-    path = codex._item_file(top, key, ".json", "Ask") if key else None
+    path = _item_file(top, key, ".json", "Ask") if key else None
     again = ("run forge ask again with the same question"
              + (f" and --model {repo.quote(requested)}" if requested else "")
              + (f" and --effort {effort}" if effort else "")
@@ -73,10 +76,10 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             folder = antigravity.home(top) / "ask"
             folder.mkdir(exist_ok=True)
             lock = stack.enter_context((folder / f"{key}.lock").open("ab"))
-            if not codex._try_lock(lock):
+            if not _try_lock(lock):
                 raise repo.Refused("another forge ask is running in this checkout", again)
-            stack.callback(codex._unlock, lock)
-        saved = codex._json(path) if path and not new else {}
+            stack.callback(_unlock, lock)
+        saved = read_record(path) if path and not new else {}
         resume = saved.get("conversation") if saved.get("family") == family else None
         if family == "codex":
             ran = driver.read_only(top, item, question, kind="Ask", name="Ask",
@@ -108,6 +111,6 @@ def read_answer(top: Path, question: str, requested: str | None = None, *,
             with log.open("a", encoding="utf-8") as out:
                 out.write(text + "\n")
         if path and text and conversation:
-            with codex._one_at_a_time(path):
-                codex._record(path, family=family, conversation=conversation)
+            with _one_at_a_time(path):
+                write_record(path, family=family, conversation=conversation)
     return text

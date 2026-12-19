@@ -124,9 +124,9 @@ def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, *,
         return [{"reason": "blocked plan", "since": blocker["since"], "detail": blocker["problem"]},
                 *person_waits(top, item, state, stage, pr_open=pr_open, pr_events=pr_events)]
     if stage == "waiting for approval":
-        from forge.workflows import story
+        from forge.workflows import plan_records as story, read_notes
         notes = story.show(top, story.plan_ref(top, item), f"plans/{item}.read.md") or ""
-        return [{"reason": "approval", "since": story._record(notes)[0].get("read_at"),
+        return [{"reason": "approval", "since": read_notes._record(notes)[0].get("read_at"),
                  "detail": None}]
     recorded, waits = wait_records(top, item, pr_events), []
     opened = [e for e in recorded if e["open"]]

@@ -9,7 +9,7 @@ import re
 import sys
 import time
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
 from pathlib import Path
 from subprocess import CalledProcessError, Popen
@@ -177,10 +177,38 @@ def _place(run: dict[str, Any], lane: list[dict[str, Any]], size: int) -> int:
     return 1 + sum(not _admitted(row) for row in lane[:lane.index(run)])
 
 
+def _saved(top: Path) -> dict[str, bool]:
+    value = repo.command_fact("queue order", top, lambda: repo.git(
+        "config", "--local", "--default", "", "--get", "forge.queueOrder", cwd=top))
+    return {token.removeprefix("*"): token.startswith("*") for token in value.split()}
+
+
+def _ordered(saved: dict[str, bool], ids: Iterable[str]) -> list[str]:
+    visible = set(ids)
+    return [key for key in saved if key in visible] + sorted(visible - saved.keys())
+
+
+def wait_details(
+    kind: str, *, low_memory: bool = False, high_load: bool = False,
+    backlog: bool = False, remote_host: str | None = None, remote_reason: str | None = None,
+) -> tuple[str, str]:
+    """Shared destination and plain-English wait reason for a machine capacity wait."""
+    local_reason = (
+        "memory is low" if low_memory else
+        "machine load is high" if high_load else
+        "the test line is full" if backlog else
+        "all test places are in use" if kind == "test" else
+        "all worker places are in use"
+    )
+    if remote_host:
+        other = remote_reason or "all worker places are in use"
+        reason = local_reason if other == local_reason else f"this laptop: {local_reason}; {remote_host}: {other}"
+        return f"this laptop and {remote_host}", reason
+    return "this laptop", local_reason
+
+
 def _order_work_waiters(top: Path, lane: list[dict[str, Any]]) -> None:
     """Apply this clone's saved queue order within its existing work-wait positions."""
-    from forge import workqueue
-
     positions = [i for i, run in enumerate(lane)
                  if run.get("kind") == "work" and run.get("repo_root") == top.as_posix()
                  and not _admitted(run) and not run.get("suspended_by")
@@ -189,11 +217,11 @@ def _order_work_waiters(top: Path, lane: list[dict[str, Any]]) -> None:
     if len(positions) < 2:
         return
     # Until the owner moves an item, keep lane priorities and arrival order.
-    saved = workqueue._saved(top)
+    saved = _saved(top)
     if not saved:
         return
     waiting = [lane[i] for i in positions]
-    order = workqueue._ordered(saved, (run["item"] for run in waiting))
+    order = _ordered(saved, (run["item"] for run in waiting))
     rank = {item: index for index, item in enumerate(order)}
     for index, run in zip(positions, sorted(waiting, key=lambda run: rank[run["item"]])):
         lane[index] = run
@@ -239,11 +267,9 @@ def update_wait_state(mine: dict[str, Any], entry: dict[str, Any], *, kind: str,
             mine.pop(key, None)
             entry.pop(key, None)
         return
-    from forge import workqueue
-
     remote_host = mine.get("remote_host")
     remote_reason = getattr(remote_wait, "wait_reason", None) if remote_host and remote_wait is not None else None
-    mine["wait_destination"], mine["wait_reason"] = workqueue.wait_details(
+    mine["wait_destination"], mine["wait_reason"] = wait_details(
         kind, low_memory=low_memory, high_load=high_load, backlog=backlog,
         remote_host=remote_host, remote_reason=remote_reason)
 

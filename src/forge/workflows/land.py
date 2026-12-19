@@ -20,7 +20,8 @@ from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import __version__, ask_tool, codex, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
+from forge import __version__, ask_tool, codex, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, task, worker
+from forge.workflows import plan_records as story
 from forge.workflows import board_reads as board
 from forge.workflows import lane_state as machine
 from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, nextstep, pins

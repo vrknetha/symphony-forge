@@ -319,15 +319,7 @@ def starters(top: Path, ref: str = "--all") -> dict[str, str]:
     return found
 
 
-def github_login(top: Path, *, warn: bool = True) -> str | None:
-    def read() -> str | None:
-        result = run("gh", "api", "user", "--jq", ".login", cwd=top)
-        if not result.returncode and result.stdout.strip():
-            return result.stdout.strip()
-        if warn:
-            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
-        return None
-    return repo.command_fact("GitHub login", top, read)
+github_login = plan_records.github_login
 
 
 def assign(args: argparse.Namespace) -> None:
@@ -605,7 +597,7 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
                    default=main.removeprefix("origin/"))
     if repo._pin(show(ref, "forge.toml", top) or "") != repo._pin(show(main, "forge.toml", top) or ""):
         refuse(REFUSALS["base_older"], item=item, base=base)
-    from forge import review
+    from forge.workflows import review_records as review
     from forge.prcheck import _on_branch
     result = state.get("review") or {}
     if (result.get("status") != "clean" or not _on_branch(top, str(result.get("commit", "")), ref)
@@ -627,12 +619,7 @@ def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any]
     return plan_records.plan_ref(top or repo.root(), key, history)
 
 
-def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
-    """A dropped story's unmerged parts hold no files."""
-    from forge import story
-
-    top = top or repo.root()
-    return plan_records.state_of(top, key, plan_records.plan_ref(top, key, history), history).get("status") == "dropped"
+_dropped = plan_records._dropped
 
 
 def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
@@ -676,7 +663,7 @@ def check_foreign_work(top: Path, item: str, main: str, base: str) -> None:
     """Compare open tasks' patches, but refuse only changes left in this task's net diff."""
     if "/" not in item:
         return
-    from forge import review
+    from forge.workflows import review_records as review
 
     paths = [".", *(f":(exclude,glob){path}**" for path in review.BOOKKEEPING)]
     net = set().union(*(added | removed for added, removed in _patch_changes(

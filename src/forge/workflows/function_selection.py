@@ -6,7 +6,8 @@ import subprocess
 import zlib
 from pathlib import Path
 
-from forge import function_map, review
+from forge import function_map
+from forge.workflows import review_records as review
 from forge.workflows import selection
 
 # Forge's own tests. A starter's test template under src/forge/ is Forge source with no map entry.

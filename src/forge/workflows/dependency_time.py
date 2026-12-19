@@ -19,7 +19,8 @@ def waiting_to_stack(top: Path, item: str, main: str) -> bool:
     """True when an unstarted task in this story can stack on item once its review is pushed."""
     if "/" not in item or repo.config(top)["stack"] == "off":
         return False
-    from forge.workflows import plan_scope, story
+    from forge.workflows import plan_scope
+    from forge.workflows import plan_records as story
     key = item.split("/", 1)[0]
     rows = task.rows(task.sections(story._plan(top, key)))
     if not rows:
@@ -63,7 +64,7 @@ def _save(top, events):
 
 
 def _merge_date(top, main, dep):
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
     if "/" not in dep:
         parts = task.rows(task.sections(task.show(main, f"plans/{dep}.md", top) or ""))
@@ -122,7 +123,7 @@ def before_start(top: Path, item: str, after: list[str], blockers: list[str], de
         if stacked and dep in blockers:
             # Admission verified this single remote base. Another clone may
             # have published its review without a local release event.
-            from forge.workflows import story
+            from forge.workflows import plan_records as story
 
             state = story.json_of(task.show(stacked, repo.state_path(dep), top))
             reviews = [s.get("at") for s in state.get("steps", []) if s.get("step") == "review"]
@@ -239,7 +240,8 @@ def released(top, dep, main, *, merged_at=None):
                and (not merged_at or e["dependency"] != dep)]
     if not pending:
         return
-    from forge.workflows import plan_scope, story
+    from forge.workflows import plan_scope
+    from forge.workflows import plan_records as story
 
     for item in {e["item"] for e in pending}:
         key, name = item.split("/")

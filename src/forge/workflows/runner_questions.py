@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import codex, story, task
+from forge.workflows import codex, story
+from forge.workflows import plan_records as task
 
 DAY = 86400
 PENDING = "Desktop notice pending."
@@ -16,7 +17,8 @@ _MARKER = re.compile(r"(?m)^<!-- forge:runner-stop (\{[^\n]*\}) -->\n")
 
 
 def source(top: Path, item: str, tree: Path, message: str, signature: str) -> tuple[str, str] | None:
-    from forge.workflows import approval, planrun, review
+    from forge.workflows import approval, planrun
+    from forge.workflows import review_records as review
 
     if story.KEY.fullmatch(item):
         text = message.partition("\nNext: ")[0].strip()

@@ -689,7 +689,7 @@ def _local_pr_link(cwd: Path | None, item: str | None) -> tuple[int, str | None]
 def _verified_unblocks(cwd: Path | None, item: str | None) -> list[str]:
     if cwd is None or not item:
         return []
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
     match = state_item_records.ITEM.fullmatch(item)
     if not match or not match["task"]:
@@ -914,7 +914,7 @@ def _starters(top: Path, ref: str = "--all") -> dict[str, str]:
 def _claim_details(top: Path, branch: str) -> tuple[str, str, str | None] | None:
     if not branch.startswith("task/"):
         return None
-    from forge.workflows import review
+    from forge.workflows import review_records as review
 
     found = review.branch_item(branch, top)
     if found is None:
@@ -946,7 +946,7 @@ def announce_claim(top: Path, branch: str) -> None:
     directory = slack_platform.config_dir()
     if not (directory / "slack.toml").exists():
         return
-    from forge.workflows import machine
+    from forge.workflows import lane_state as machine
 
     try:
         data = slack_format.config(directory)

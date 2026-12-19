@@ -154,7 +154,7 @@ def _marker(top: Path) -> Path:
 
 def once(top: Path) -> tuple[list[str], str | None]:
     """The change list this clone has not shown yet, and the version to mark once it is printed."""
-    from forge import story
+    from forge.workflows import plan_records as story
 
     try:
         pins = [repo._pin((path / "forge.toml").read_text(encoding="utf-8"))

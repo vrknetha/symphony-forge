@@ -320,7 +320,7 @@ def _is_merge_switch(top: Path, item: str, state: dict[str, Any], baseline: str,
 
 def _has_owner_decision(top: Path, baseline: str, head_sha: str, files: list[str],
                         state: dict[str, Any]) -> bool:
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
     named = review.owner_records(state).intersection(files)
     if "plans/ideas.md" in named:

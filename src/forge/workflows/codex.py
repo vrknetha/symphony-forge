@@ -16,7 +16,7 @@ from typing import Any
 
 from forge import repo, run_usage
 from forge.adapters import live_note
-from forge.workflows import lane_state as machine, read_notes, routing, sync
+from forge.workflows import lane_state as machine, read_notes, resources, routing
 from forge.adapters import codex as transport
 from forge.adapters.codex import (
     GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,
@@ -52,9 +52,9 @@ EARLIER_COMMANDS = ("sh -c 'forge hook {hook} || exit 2' || exit 2",  # v1.0.0 t
                     "forge hook {hook} || exit 2' || exit 2")  # v1.2.2 to v1.2.8
 FORGE_HOOKS = [{"eventName": event[0].lower() + event[1:], "matcher": matcher, "handlerType": "command",
                 "command": command, "async": False, "statusMessage": None, "additionalContextLimit": None,
-                "timeoutSec": sync.CODEX_SESSION_END_TIMEOUT if event == "SessionEnd" else 600}
-               for event, (matcher, hook) in sync.HOSTS[".codex/hooks.json"].items()
-               for command in (sync.command(hook), *(old.format(hook=hook) for old in EARLIER_COMMANDS))]
+                "timeoutSec": resources.CODEX_SESSION_END_TIMEOUT if event == "SessionEnd" else 600}
+               for event, (matcher, hook) in resources.HOSTS[".codex/hooks.json"].items()
+               for command in (resources.hook_command(hook), *(old.format(hook=hook) for old in EARLIER_COMMANDS))]
 
 
 def sdk_problem(*, reuse: bool = False) -> str:
@@ -81,9 +81,9 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     if kind == "Grill":
         from forge.workflows import story
         _, _, notes, _ = story._paths(item, checkout)
-        fields, _ = story._record(sync.read(notes))
+        fields, _ = read_notes._record(resources.read(notes))
         if not story.KEY.fullmatch(item) and not (fields.get("conversation") or fields.get("session")):
-            fields, _ = story._record(story.show(checkout, repo.default_branch(checkout),
+            fields, _ = read_notes._record(story.show(checkout, repo.default_branch(checkout),
                                                 notes.relative_to(checkout).as_posix()) or "")
         chat = {"conversation": fields.get("conversation") or None,
                 "claude": {"id": fields["session"], "checkout": str(checkout)}
@@ -94,13 +94,13 @@ def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
             # Earlier releases kept both fallback IDs; the work log records which tool ran last.
             launches = re.findall(rf"^--- forge work {re.escape(item)} at .*$|"
                                   r"^Codex app-server: process \d+$",
-                                  sync.read(repo.work_log(checkout, item)), re.M)
+                                  resources.read(repo.work_log(checkout, item)), re.M)
             if launches:
                 saved["claude" if launches[-1].startswith("Codex ") else "conversation"] = None
     if not (saved.get("native") or saved.get("pending")) and not (
             saved.get("conversation") or (saved.get("claude") or {}).get("id")) and not (
             chat.get("conversation") or (chat.get("claude") or {}).get("id")):
-        lines = sync.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
+        lines = resources.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
         if lines:
             logged = json.loads(lines[-1])
             saved.update({key: logged[key] for key in ("conversation", "claude", "head")
@@ -245,9 +245,9 @@ def preserve_chats(top: Path) -> None:
                 landed_notes = story.show(top, repo.default_branch(top), notes) or ""
                 binding = saved
                 if not (binding.get("conversation") or (binding.get("claude") or {}).get("id")):
-                    lines = sync.read(path.with_suffix(".log")).splitlines()
+                    lines = resources.read(path.with_suffix(".log")).splitlines()
                     binding = json.loads(lines[-1]) if lines else saved
-                fields, _ = story._record(landed_notes)
+                fields, _ = read_notes._record(landed_notes)
                 if (fields.get("conversation") or fields.get("session")) and (
                         fields.get("conversation") or None, fields.get("session") or None) == (
                         binding.get("conversation"), (binding.get("claude") or {}).get("id")):
@@ -255,7 +255,7 @@ def preserve_chats(top: Path) -> None:
                 landed = story.show(top, repo.default_branch(top), rel)
                 begun = saved.get("head") or saved.get("start")
                 if not begun:
-                    lines = sync.read(path.with_suffix(".log")).splitlines()
+                    lines = resources.read(path.with_suffix(".log")).splitlines()
                     begun = json.loads(lines[-1]).get("start") if lines else None
                 if not begun and binding.get("conversation"):
                     # Earlier-release logs omit the commit; Codex captured it when the chat began.
@@ -272,8 +272,8 @@ def preserve_chats(top: Path) -> None:
                     owning = set(repo.git("for-each-ref", f"--contains={begun}",
                                           "--format=%(refname:short)", "refs/heads", cwd=top).splitlines())
                 matches = [name for name, tree in trees.items()
-                           if (tree / rel).is_file() and (name in owning or sync.read(tree / rel) != landed
-                               or sync.read(tree / notes) != landed_notes)]
+                           if (tree / rel).is_file() and (name in owning or resources.read(tree / rel) != landed
+                               or resources.read(tree / notes) != landed_notes)]
                 matches += [name for name in sorted(refs - trees.keys())
                             if name.startswith(("fix/", "forge/", "story/", "task/"))
                             and (text := story.show(top, name, rel)) is not None and (name in owning or text != landed
@@ -284,7 +284,7 @@ def preserve_chats(top: Path) -> None:
                 owner = trees.get(branch)
                 if branch in owning and not (
                         saved.get("conversation") or (saved.get("claude") or {}).get("id")):
-                    branch_notes = (sync.read(owner / notes) if owner else
+                    branch_notes = (resources.read(owner / notes) if owner else
                                     story.show(top, branch, notes) or "")
                     if branch_notes == landed_notes and (
                             story.show(top, begun, notes) or "") == landed_notes:
@@ -311,9 +311,10 @@ def preserve_chats(top: Path) -> None:
                 else:
                     rel = repo.state_path(item)
                 if not (owner / rel).resolve().is_relative_to(owner.resolve()):
+                    from forge.workflows import sync
                     repo.refuse(sync.REFUSALS["outside"], path=rel)
                 if folder == "read":
-                    fields, _ = story._record(sync.read(notes))
+                    fields, _ = read_notes._record(resources.read(notes))
                     if not recovered and (fields.get("conversation") or fields.get("session")):
                         return
                 elif not (state := repo.read_state(item, owner)) or state.get("chat"):
@@ -394,7 +395,7 @@ def recover(checkout: Path, item: str) -> None:
     conversation the log hasn't got. While Codex says a turn still runs, or doesn't answer,
     refuse: two turns never run for one item."""
     turns = _item_file(checkout, item, ".log", "Fix")
-    lines = sync.read(turns).splitlines()
+    lines = resources.read(turns).splitlines()
     last = json.loads(lines[-1]) if lines else {"status": None}
     path = _item_file(checkout, item, ".json", "Fix")
     saved = record(checkout, item)
@@ -441,7 +442,7 @@ def _codex_trust(top: Path, config: Path) -> tuple[bool, str]:
     the main checkout's entry to add."""
     common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top))
     keys = {str(folder) for folder in (top, common.parent)} | {os.path.realpath(f) for f in (top, common.parent)}
-    try: levels = {key: project.get("trust_level") for key, project in tomllib.loads(sync.read(config)).get("projects", {}).items() if key in keys}
+    try: levels = {key: project.get("trust_level") for key, project in tomllib.loads(resources.read(config)).get("projects", {}).items() if key in keys}
     except (tomllib.TOMLDecodeError, AttributeError): levels = {}
     blocking = next((key for key, level in sorted(levels.items()) if level != "trusted"), None)
     if blocking: return False, (f'set trust_level = "trusted" under [projects.{json.dumps(blocking)}] in {config}; '
@@ -471,32 +472,33 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
     if "/" not in item:
         return False
     from forge import nextstep
-    from forge.workflows import plan_scope, story, task
+    from forge.state import item_records
+    from forge.workflows import plan_records, plan_scope
 
     # Tier selection needs current plans and scopes, not board history or GitHub inventory.
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     listing = repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top)
     keys = set(re.findall(r"^\.factory/stories/([^/]+)/story\.json$", listing, re.M))
     refs = repo.git("for-each-ref", "--format=%(refname)", "refs/heads/story/",
                     "refs/remotes/origin/story/", cwd=top).splitlines()
     keys.update(ref.split("/story/", 1)[1] for ref in refs)
-    trees = story.worktrees(top)
+    trees = plan_records.worktrees(top)
     key, tid = item.split("/", 1)
-    scope = task.cell_list(task.rows(task.sections(story._plan(top, key))).get(tid, {}).get("Scope", ""))
+    scope = plan_records.cell_list(item_records.rows(item_records.sections(plan_records._plan(top, key))).get(tid, {}).get("Scope", ""))
     for key in sorted(keys):
-        if story.json_of(story.show(top, landed, repo.state_path(key))).get("status") == "done":
+        if plan_records.json_of(plan_records.show(top, landed, repo.state_path(key))).get("status") == "done":
             continue
-        ref = story.plan_ref(top, key)
-        if story.json_of(story.show(top, ref, repo.state_path(key))).get("status") == "done":
+        ref = plan_records.plan_ref(top, key)
+        if plan_records.json_of(plan_records.show(top, ref, repo.state_path(key))).get("status") == "done":
             continue
-        parts = task.rows(task.sections(story._plan(top, key)))
+        parts = item_records.rows(item_records.sections(plan_records._plan(top, key)))
         for tid, spec in parts.items():
             other = f"{key}/{tid}"
             if other == item:
                 continue
-            after = task.waits_for(other, plan_scope.after_parts(top, key, spec, parts))
-            overlaps = any(task._overlap(a, b) for a in scope
-                           for b in task.cell_list(spec.get("Scope", "")))
+            after = plan_scope.waits_for(other, plan_scope.after_parts(top, key, spec, parts))
+            overlaps = any(plan_records._overlap(a, b) for a in scope
+                           for b in plan_records.cell_list(spec.get("Scope", "")))
             if item in after or overlaps:
                 waiting = nextstep._task(top, key, tid, trees, set())
                 if waiting.get("status") != "merged" and (item in after or not waiting):

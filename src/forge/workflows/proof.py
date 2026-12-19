@@ -19,53 +19,15 @@ from typing import Any
 from forge import docskip, repo
 from forge.git.item_records import branch_item
 from forge.state.item_records import sections
-from forge.workflows import lane_state as machine, plan_records
+from forge.workflows import lane_state as machine, plan_records, review_records
 from forge.workflows.event_log import BOOKKEEPING, DOC_EXCLUDES
 from forge.workflows.plan_records import OWNER_RECORD
-
-_BAD_DOC_REFUSAL = ("plans/{key}.md has no usable Tasks row for {task}.",
-                    "fix that row in plans/{key}.md, then forge close {item}")
-
-
-def rows(tasks: str) -> list[dict[str, str]]:
-    """The Tasks table's rows, keyed by lower-case header."""
-    table = [[cell.strip() for cell in line.strip().strip("|").split("|")]
-             for line in tasks.splitlines() if line.lstrip().startswith("|")]
-    header = [cell.lower() for cell in table[0]] if table else []
-    return [dict(zip(header, cells)) for cells in table[2:]]  # [1] is the |---| line
-
-
-def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
-    """A task's story doc, sections and row, from the given commit or its live plan."""
-    key, _, name = item.partition("/")
-    path = top / "plans" / f"{key}.md"
-    # Like forge task start: the story branch's copy while it exists, so a plan edit made there
-    # after approval reaches the review; else this checkout's, which close merged from the default.
-    text = plan_records.show(top, commit or f"story/{key}", f"plans/{key}.md")
-    if text is None:
-        text = path.read_text(encoding="utf-8") if commit is None and path.is_file() else ""
-    doc = sections(text)
-    row = next((r for r in rows(doc.get("Tasks", "")) if r.get("id", "").strip("`") == name), None)
-    if row is None:
-        repo.refuse(_BAD_DOC_REFUSAL, key=key, task=name, item=item)
-    try:
-        plan_records.parse(text, repo.root(), key=key)
-    except ValueError as exc:
-        repo.refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{key}.md", problem=exc)
-    return text, doc, row
-
-
-def commit_paragraph(top: Path, base: str, label: str, head: str = "HEAD") -> str:
-    """Copy the newest worker proof list; other labels require the latest worker commit."""
-    for _, message, files in repo.commit_log(top, base, head):
-        # Any words between the label and its colon on that line still name the paragraph.
-        found = re.search(r"^" + re.escape(label.removesuffix(":")) + r"\b[^\n]*?:.*",
-                          message, re.M | re.S)
-        owner_proof = label == "Proof list:" and found and any(re.fullmatch(OWNER_RECORD, f) for f in files)
-        if owner_proof or (not (files and all(f.startswith(BOOKKEEPING) for f in files))
-                           and (found or label != "Proof list:")):
-            return found[0].strip() if found else ""
-    return ""
+from forge.workflows.review_records import (
+    _BAD_DOC_REFUSAL as _BAD_DOC_REFUSAL,
+    commit_paragraph as commit_paragraph,
+    rows as rows,
+    task as task,
+)
 
 
 def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD") -> str:

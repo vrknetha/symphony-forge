@@ -11,7 +11,8 @@ from textwrap import wrap
 from typing import Any, Callable, Iterator
 
 from forge import repo
-from forge.workflows import machine, stops, task
+from forge.workflows import machine, stops
+from forge.state import item_records as task
 
 
 _OPEN_HERE = "Run forge next --watch in a terminal from a Forge repo."
