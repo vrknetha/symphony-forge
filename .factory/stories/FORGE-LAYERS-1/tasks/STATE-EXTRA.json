@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T04:12:00.117762+00:00",
   "branch": "task/FORGE-LAYERS-1-STATE-EXTRA",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-19T04:12:00.102407+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T04:12:31.095419+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "97baafa70792146d4d46c6f4c026a9ea656b91ce",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
