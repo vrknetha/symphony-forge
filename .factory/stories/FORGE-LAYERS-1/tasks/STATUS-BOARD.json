@@ -2,8 +2,81 @@
   "accounting_since": "2026-12-19T16:52:26.898439+00:00",
   "branch": "task/FORGE-LAYERS-1-STATUS-BOARD",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "needs_you() in src/forge/workflows/board_facts.py",
+      "file": "src/forge/workflows/board_facts.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 923,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+      "work": 2
+    },
+    {
+      "area": "src/forge/workflows/nextstep.py",
+      "file": "src/forge/workflows/nextstep.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 22,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the remaining mutual imports between the moved status views",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a266322dd0ab947f6cb05da73b3d429edd5d1aea202203f2aa38178b96b38f04",
+    "changed": "b620ab9551cfc942a7f7aa9953f0bd38eddc8c5d44f09d266e2c82a40b8feab5",
+    "commit": "b424ddd0465b85088ac5f9ac738285641b93e8e4",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nThe new `story_waits` callback still invokes `nextstep.person_waits` from `needs_you` through the lambda supplied by `machine_board`. It also changes the behavior of callers using the previous signature. A story waiting for approval or carrying a plan blocker now produces no wait when `person_waits` lacks a story entry. Previously, the helper computed that wait independently. Move the shared wait decision below both views or supply the computed story waits as data while preserving the existing behavior.",
+        "file": "src/forge/workflows/board_facts.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 923,
+        "priority": "P2",
+        "title": "Follow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 3, Harm 2\n`nextstep` imports `board` here, while `board.machine_board` imports `nextstep` at `src/forge/workflows/board.py:169`. The next-step workflow still reads shared event history and active runs through `board` despite importing `status_facts` directly. There is another mutual dependency between `board.py:77` and `board_server.py:29`. These cycles survive the move because the reverse imports are inside functions. Route shared reads through their owners and separate server startup from snapshot derivation so the moved workflows have one-way dependencies.",
+        "file": "src/forge/workflows/nextstep.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 22,
+        "priority": "P2",
+        "title": "Follow-up: Remove the remaining mutual imports between the moved status views",
+        "work": 3
+      }
+    ],
+    "id": "ae079c62-4683-4121-8d5d-696e3091335a",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "5b1271ee12dde3f49469bc6985df8558771a85e2667d812bc6e3ecbd143f59d9",
+      "product": "689eed70cfc10f89362f78dc118ede1646da5afe3529e4b41f8871dcf45cff29",
+      "proof": "b81dbedebe549599aa840c55c0bc432fa62d722d5cbb1052edfe4c694993f3c3",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -21,6 +94,10 @@
       "at": "2026-12-19T16:53:10.669702+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:02:53.056103+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
