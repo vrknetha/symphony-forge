@@ -4,6 +4,7 @@ from __future__ import annotations
 import errno
 import json
 import re
+import shutil
 import subprocess
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass

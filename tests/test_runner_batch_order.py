@@ -317,3 +317,50 @@ print(json.dumps({"s1": s1, "s2": s2}))
     loop_data = _run_py(loop_script, loop_top, home)
     assert loop_data["s1"] == [[0, "a"], [2, "b"]]
     assert loop_data["s2"] == [[0, "a"]]
+
+
+def test_2_legacy_exports_resolve_to_owners(tmp_path: Path) -> None:
+    # Test-audit:
+    # 1. Protects legacy public names moved between modules (publish_owner_stop on
+    #    forge.runner_claim, blocked_story and story_blockers on forge.work_queue) and
+    #    identity of shared state, locks, exceptions, and helpers on those shims.
+    # 2. Regression: aliasing sys.modules['forge.runner_claim'] and
+    #    sys.modules['forge.work_queue'] directly to their new modules dropped those
+    #    re-exported names.
+    # 3. Closest existing test: tests/test_runner_batch_order.py::test_1_ready_merges_and_batches_order_by_owner_unblocks_and_age,
+    #    which runs subprocess Python checks against moved workflow shims via _run_py;
+    #    new test function keeps batch ordering separate from legacy export compatibility.
+    # 4. No production seam needed; imports the public root shims and canonical owners.
+    home = tmp_path / "home"
+    home.mkdir()
+    script = r"""
+import json
+from forge import runner_claim, work_queue
+from forge.runner_claim import publish_owner_stop
+from forge.work_queue import blocked_story, story_blockers
+from forge.workflows import runner_claim as wf_runner_claim
+from forge.workflows import runner_recovery as wf_runner_recovery
+from forge.workflows import work_queue as wf_work_queue
+from forge.workflows import workqueue as wf_workqueue
+
+assert publish_owner_stop is wf_runner_recovery.publish_owner_stop
+assert blocked_story is wf_workqueue.blocked_story
+assert story_blockers is wf_workqueue.story_blockers
+assert "publish_owner_stop" in dir(runner_claim)
+assert "blocked_story" in dir(work_queue)
+assert "story_blockers" in dir(work_queue)
+for name in ("Claim", "ClaimLost", "acquire"):
+    assert getattr(runner_claim, name) is getattr(wf_runner_claim, name), name
+for name in (
+    "_GIT_CACHE",
+    "_GIT_CACHE_LOCK",
+    "invalidate_git_cache",
+    "read_ref_snapshot",
+    "landed_history_facts",
+    "eligibility_history",
+):
+    assert getattr(work_queue, name) is getattr(wf_work_queue, name), name
+    assert getattr(wf_workqueue, name) is getattr(wf_work_queue, name), name
+print(json.dumps({"ok": True}))
+"""
+    assert _run_py(script, tmp_path, home) == {"ok": True}

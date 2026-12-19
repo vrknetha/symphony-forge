@@ -1,6 +1,18 @@
 """Compatibility path for forge.workflows.work_queue."""
-import sys
+from __future__ import annotations
 
-from .workflows import work_queue
+from forge.workflows import work_queue as _canonical
 
-sys.modules[__name__] = work_queue
+_MOVED = ("blocked_story", "story_blockers")
+
+
+def __getattr__(name: str):
+    if name in _MOVED:
+        from forge.workflows import workqueue
+
+        return getattr(workqueue, name)
+    return getattr(_canonical, name)
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *dir(_canonical), *_MOVED})
