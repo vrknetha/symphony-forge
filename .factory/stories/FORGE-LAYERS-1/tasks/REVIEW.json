@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T15:17:53.890039+00:00",
+  "branch": "task/FORGE-LAYERS-1-REVIEW",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/TEST",
+      "ended_at": "2026-12-19T15:13:44.949809+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bc7c2881-49da-4bdb-83ed-c4450ea17c67"
+    },
+    {
+      "at": "2026-12-19T13:47:26.060687+00:00",
+      "dependency": "FORGE-COST-1/REVIEW",
+      "ended_at": "2026-12-19T14:32:42Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0c020c0d-651a-40cf-90b2-668ad18c78ec"
+    },
+    {
+      "at": "2026-12-19T15:17:53.875858+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
