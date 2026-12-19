@@ -381,7 +381,7 @@ def pre_push(args: argparse.Namespace) -> None:
     pinned = "FORGE_RELEASE_REFS" in os.environ
     work_refs = (*repo.WORK_BRANCH_REFS, "refs/tags/forge-")
     if pinned or any(not ref.startswith(work_refs) for ref in updates):
-        from forge import release
+        from forge.workflows import release
 
         if (production := release.setting(top)) is not None:
             release.check_push(top, production, updates, args.args)
@@ -394,7 +394,8 @@ def pre_push(args: argparse.Namespace) -> None:
     for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
-            from forge import fullrun, ideas, releases
+            from forge import fullrun
+            from forge.workflows import ideas, releases
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:
@@ -406,7 +407,7 @@ def pre_push(args: argparse.Namespace) -> None:
                 if reason := fullrun.green(top, exact=tagged):
                     refuse((reason, fullrun.next_step(top, reason, latest_cut=tagged == release_main)))
                 if config(top)["repo"] == "forge-source":  # never a client's files
-                    from forge import release_notes
+                    from forge.workflows import release_notes
 
                     if reason := release_notes.check(top, tag, tagged):
                         refuse(REFUSALS["release_notes"], reason=reason)
