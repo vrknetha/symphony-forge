@@ -759,7 +759,7 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                         event = None
                     if isinstance(event, dict):
                         line = repo.claude_output(top, target, ran, event, tracker=tracker)
-                        if event.get("type") == "result":
+                        if event.get("type") == "result" and not event.get("parent_tool_use_id"):
                             final = line + "\n".join(event.get("errors") or [])
                     lines.append(line)
                     if line and isinstance(event, dict) and event.get("type") == "assistant":

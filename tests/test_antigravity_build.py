@@ -211,12 +211,56 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
     assert [r["params"]["sessionId"] for r in nudge if r.get("method") == "session/resume"] == [original, original]
     assert "commit" in [r["params"]["prompt"][0]["text"] for r in nudge
                         if r.get("method") == "session/prompt"][-1].lower()
-    from test_round_usage_totals import usage_attempts
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    expected_tokens = {
+        "uncached_input_tokens": 200, "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None, "cache_write_1h_tokens": None, "cache_write_tokens": None,
+        "output_tokens": 300, "reasoning_tokens": 120,
+    }
+    empty_tokens = dict.fromkeys(TOKEN_FIELDS)
     help_receipts = usage_attempts(repo, "BOARD/HELP")
-    assert [r["role"] for r in help_receipts[-2:]] == ["primary", "nudge"]
+    assert [r["role"] for r in help_receipts] == ["primary", "primary", "primary", "primary", "nudge"]
     monkeypatch.delenv("STUB_AGY_DIRTY")
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     monkeypatch.setenv("STUB_AGY_FORGET", "1")
     assert f"Antigravity no longer has session {original}." in work(repo, "BOARD/HELP")
-    assert "# Worker brief" in [r["params"]["prompt"][0]["text"] for r in calls(log)
-                                if r.get("method") == "session/prompt"][-1]
+    all_calls = calls(log)
+    launches = [r for r in all_calls if "argv" in r]
+    prompts = [r["params"]["prompt"][0]["text"] for r in all_calls if r.get("method") == "session/prompt"]
+    assert "# Worker brief" in prompts[-1]
+    replacement = [r["params"]["sessionId"] for r in all_calls if r.get("method") == "session/prompt"][-1]
+    assert replacement != original
+    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    assert len(help_receipts) == len(launches) == 7
+    assert len({r["attempt_id"] for r in help_receipts}) == 7
+    assert all(r["item"] == "BOARD/HELP" and r["activity"] == "build"
+               and r["family"] == "antigravity" and r["billing"] == "unknown"
+               and r["starter"] for r in help_receipts)
+    assert [
+        (r["role"], r["status"], r["model"], r["thread_id"], {k: r[k] for k in TOKEN_FIELDS})
+        for r in help_receipts
+    ] == [
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "failed", None, None, empty_tokens),
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("nudge", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "failed", None, None, empty_tokens),
+        ("primary", "completed", "gemini-4-neon", replacement, expected_tokens),
+    ]
+    assert sum(1 for r in help_receipts if has_usage(r)) == 5
+    assert sum(1 for r in help_receipts if not has_usage(r)) == 2
+    assert {
+        field: (sum(r[field] for r in help_receipts if type(r[field]) is int)
+                if any(type(r[field]) is int for r in help_receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        "uncached_input_tokens": 1000,
+        "cache_read_tokens": 5000,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": 1500,
+        "reasoning_tokens": 600,
+    }

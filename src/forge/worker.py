@@ -1172,8 +1172,8 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
                     buffer_limit = event["mib"]
                 line = repo.claude_output(top, item, ran, event, tracker=tracker)
                 # A result after no model turn (the prompt used up before the model ran) is no round.
-                if (event.get("type") == "result" and event.get("num_turns") != 0
-                        and (event.get("result") or event.get("errors"))):
+                if (event.get("type") == "result" and not event.get("parent_tool_use_id")
+                        and event.get("num_turns") != 0 and (event.get("result") or event.get("errors"))):
                     final_result = line.rstrip("\n")
             if line and (not isinstance(event, dict) or event.get("type") == "result"
                          or os.environ.get("FORGE_BOX_GUEST") == "1"):
