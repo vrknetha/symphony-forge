@@ -1,0 +1,107 @@
+{
+  "accounting_since": "2026-12-19T02:02:50.723346+00:00",
+  "branch": "task/FORGE-THROUGHPUT-1-SSH-BUNDLE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_8_incremental_ssh_bundle_and_full_fallback() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 400,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify incremental and full bundle contents at the SSH boundary",
+      "work": 2
+    },
+    {
+      "area": "test_8_incremental_ssh_bundle_and_full_fallback() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 373,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise a non-ancestor remote tip with work remaining to send",
+      "work": 2
+    },
+    {
+      "area": "_send_bundle() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 394,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Avoid a full retry when only the default branch has advanced",
+      "work": 2
+    }
+  ],
+  "main_red_fix": "the-default-branch-fails-these-tests-tes-32",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "00011cad54e3b5c24d16ba6f79ef7263076414da888835fa507c1f1222e3c892",
+    "changed": "6a2f9fc58dd74d7771d47dad288bf8b56a00bc9b5a19270662068875530b2e5d",
+    "commit": "eaed772e0f1663f100f0cddd670bdbacd35d3949",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0d21e716-eee0-4af7-b14c-3485ef0c8679",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a602de11d614c8ba82b4e802235fb4a6e01b4b5c90c8cd5e62dee50e628fb3c9",
+      "proof": "9b50bb59314478ccb8879a8db890974cc76f3480bbd7b669a0fae8755beb8f08",
+      "requirements": "f0bdd14346acc0eee23b871b918b5423c310a3610202b30400a9f44560cdce1a",
+      "review_level": "P1",
+      "tests_workflows": "515d88db89fedec8d165c5eb0cc6067614929ae07a61627a2bff6b22c4fd2845"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-19T02:02:50.707091+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:03:50.979322+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:19:00.979045+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T02:19:10.801860+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:27:40.193440+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T02:33:11.611583+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-32",
+      "step": "default branch hold"
+    }
+  ],
+  "stuck": {
+    "close": "680b907c-6473-4984-9118-c4ef9029670e",
+    "head": "0b35ac6563cb19531e1ad07a5d18593534f2e1e7",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
