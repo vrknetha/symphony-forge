@@ -2,8 +2,82 @@
   "accounting_since": "2026-12-19T04:12:00.117762+00:00",
   "branch": "task/FORGE-LAYERS-1-STATE-EXTRA",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "stop_listener_process() in src/forge/state/slack_platform.py",
+      "file": "src/forge/state/slack_platform.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1186,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/state/db_model_access.py",
+      "file": "src/forge/state/db_model_access.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 9,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits the required database boundary test",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "25d6fee6c48f370925b891530a5d89a659a1a973249f94289ff30a7e01f8850e",
+    "changed": "7b6316e57fe801afa50ec81f846cb2566805c3f052730bc2ae3b4cbe62381601",
+    "commit": "67ee41e6b0980ad26582807fae202933c3434735",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - stopping a Windows Slack listener through the existing Python interface.\nThe root shim exposes the canonical stop_listener_process directly. The previously valid two-argument call now raises ValueError on Windows because shutdown defaults to None. The updated CLI supplies the callback, but existing callers importing forge.slack_platform still lose that behavior. The callback ruling resolves the import cycle and file-size constraint. Preserve the old calling convention at the compatibility boundary while retaining callback injection in the canonical implementation.",
+        "file": "src/forge/state/slack_platform.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 1186,
+        "priority": "P1",
+        "title": "Not done: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - validating database boundary enforcement after moving both parsers.\nThe STATE-EXTRA task names tests/test_database_boundaries.py, but the proof entries for items 2 and 4 substitute tests/test_close_database_boundaries.py. The branch changes none of the three test files explicitly assigned to this part. Reconcile the database test path and include the required test coverage for the move, including the legacy Windows shutdown behavior. The supplied proof list does not establish that the designated database check will run.",
+        "file": "src/forge/state/db_model_access.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 9,
+        "priority": "P1",
+        "title": "Gate: proof list omits the required database boundary test",
+        "work": 2
+      }
+    ],
+    "id": "bc044178-aea0-4866-b959-67bbacbd2807",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "73706e30ccb4c7d037c4cb0f66ead21e441ed5acb3f894de834096d43bc9215e",
+      "product": "94c6e81b66ec0b3399c4c72bfbfb5538a3ff757b7df9d2c015fabda2eb122837",
+      "proof": "50661ebedf3565bcf018ab404665b518f8e7a02700a566e3bf0d68cdce337094",
+      "requirements": "79685ad904d43bf58fafe37334c49b03892db21b2a8a8a1befe6dbb8bf3f823a",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -37,6 +111,10 @@
       "at": "2026-12-19T04:12:31.095419+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T04:17:23.746513+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

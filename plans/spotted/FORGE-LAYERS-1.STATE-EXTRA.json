@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/state/db_model_access.py\tGate: proof list omits the required database boundary test\tFORGE-LAYERS-1/STATE-EXTRA",
+      "kind": "bug",
+      "path": "src/forge/state/db_model_access.py",
+      "line": 9,
+      "text": "Gate: proof list omits the required database boundary test",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/STATE-EXTRA",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_platform.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/state/slack_platform.py",
+      "line": 1186,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATE-EXTRA",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
