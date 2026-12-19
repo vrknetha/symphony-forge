@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-19T15:41:00.321020+00:00",
+  "branch": "task/FORGE-LAYERS-1-MERGE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/REVIEW",
+      "ended_at": "2026-12-19T15:36:51.021144+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "997bd828-05e9-43b3-8fb8-6d9fb88f0bc3"
+    },
+    {
+      "at": "2026-12-19T01:49:35.601389+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "92e4962a-88f7-4574-b31c-9f4ab44b987e"
+    },
+    {
+      "at": "2026-12-19T04:59:42.825225+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "591170b8-32c9-4aed-9047-2502346349d1"
+    },
+    {
+      "at": "2026-12-19T14:18:21.185760+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:53:09Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3d6da211-f27a-44dd-9008-19dfc91969cb"
+    },
+    {
+      "at": "2026-12-19T15:41:00.307504+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
