@@ -25,11 +25,7 @@ _POLL_MAX_AGE = 86400.0
 _DISK_RETRY = 300.0
 _DISK_FULL = "No space left on device"
 _UNPUBLISHED_PIN = re.compile(r"no version of symphony-forge==([\w.!+_-]+\b)")
-_TRANSIENT_HTTP = re.compile(
-    r"The requested URL returned error: 5\d\d|\bHTTP 50[234]\b|"
-    r"\b502 Bad Gateway\b|\b503 Service Unavailable\b|\b504 Gateway Timeout\b",
-    re.I,
-)
+from forge.workflows.runner_log import _TRANSIENT_HTTP, _transient
 
 
 def _state_dir() -> Path:
@@ -163,11 +159,6 @@ def resume_after_install(top: Path) -> None:
 def _local_started(top: Path) -> list[tuple[str, str, Path | None, dict[str, Any]]]:
     """Started, non-dropped local task/fix items (with or without a worktree)."""
     return work_queue.runner_local_started(top)
-
-
-def _transient(text: str) -> bool:
-    return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))
-            or bool(_TRANSIENT_HTTP.search(text)))
 
 
 def _retry_wait(count: int) -> float:

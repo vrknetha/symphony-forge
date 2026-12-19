@@ -16,7 +16,7 @@ from typing import Any
 from forge import repo
 from forge.adapters import codex
 from forge.git import transport
-from forge.workflows import approval, board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, review, stops, story, task, work_queue
+from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, review, status_facts, stops, story, task, work_queue
 from forge.workflows.work_queue import (
     _GIT_CACHE,
     _GIT_CACHE_LOCK,
@@ -242,12 +242,12 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             if not tree and (record.get("status") == "done" or repo.state_path(item) in history["states"]
                              or branch in merged):
                 continue
-            state = nextstep._task(top, key, part, trees, merged, history, prs)
+            state = board._task(top, key, part, trees, merged, history, prs)
             if state and incomplete_task_checkout(top, item, branch, tree, history):
                 state = {}
             pr = prs.get(branch)
             if state:
-                state = nextstep.at_ref(top, item, {**state, "branch": state.get("branch") or branch}, pr)
+                state = board.at_ref(top, item, {**state, "branch": state.get("branch") or branch}, pr)
             finished = state.get("status") in ("merged", "done")
             if (state.get("status") == "dropped" or (finished and not tree)
                     or (record.get("status") == "done" and not finished)):
@@ -293,8 +293,8 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         done = branch in merged or repo.state_path(item) in landed_fixes
         if done and not tree:
             continue
-        state = (repo.read_state(item, tree) if tree else nextstep.remote_state(top, item, branch, pr, history)) or {}
-        published = not state and pr and nextstep.remote_state(top, item, branch, history=history)
+        state = (repo.read_state(item, tree) if tree else board.remote_state(top, item, branch, pr, history)) or {}
+        published = not state and pr and board.remote_state(top, item, branch, history=history)
         if published and published.get("status") not in ("dropped", "merged", "done"):
             fixes.add(item)
             add(item, "Fix", published.get("title") or published.get("why") or title(item), "Waiting", CHECK_WAIT)
@@ -302,7 +302,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         if not state:
             continue
         state = {**state, "branch": state.get("branch") or branch}
-        state = {**state, "status": "merged"} if done else nextstep.at_ref(top, item, state, pr)
+        state = {**state, "status": "merged"} if done else board.at_ref(top, item, state, pr)
         if state.get("status") == "dropped" or not tree and state.get("status") in ("merged", "done"):
             continue
         fixes.add(item)
@@ -553,7 +553,7 @@ def _start_eligibility(
             continue
         story_title = record.get("title") or key
         doc: Item | None = None
-        if (nextstep._native_round(top, key, story_title, "Grill")
+        if (board._native_round(top, key, story_title, "Grill")
                 or any(run.get("kind") == "read" for run in board.active_runs(top, key))):
             story_wait: tuple[str, str] | None = ("Waiting", "Wait for the updated plan to pass its review.")
             parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
@@ -751,11 +751,17 @@ class DiskWaits:
 
 def _disk_waits(root: str) -> tuple[tuple[str, str] | None, dict[str, tuple[str, str]]]:
     """Active local disk waits recorded by the live runner for this repo."""
-    from forge.workflows import runner
+    try:
+        raw = json.loads((machine._repos_file().parent / "runner.json").read_text(encoding="utf-8"))
+        info = raw if isinstance(raw, dict) else {}
+    except (OSError, ValueError):
+        info = {}
+    if not (info.get("pid") and codex._alive(info) is not False):
+        info = {}
 
     repo_wait: tuple[str, str] | None = None
     item_waits: dict[str, tuple[str, str]] = {}
-    for entry in runner.active().get("disk_waits", []):
+    for entry in info.get("disk_waits", []):
         if isinstance(entry, list) and len(entry) >= 2 and entry[0] == root:
             reason = entry[2] if len(entry) > 2 and isinstance(entry[2], str) and entry[2] else LOCAL_DISK_REASON
             if entry[1]:
@@ -926,17 +932,17 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
         return "Merged", "Remove its finished work folder."
     branch = state["branch"]
     if pr:
-        head = nextstep.review_ref(top, branch, pr)
+        head = board.review_ref(top, branch, pr)
         if head != pr.get("headRefOid"):
             pr = {field: pr[field] for field in ("headRefName", "headRefOid", "state") if field in pr}
-        elif head and not nextstep._commit(top, head):
+        elif head and not status_facts._commit(top, head):
             return "Waiting", CHECK_WAIT
-    required = nextstep._report_config(tree or top, {})["checks"] if pr else []
+    required = board._report_config(tree or top, {})["checks"] if pr else []
     check = board._checks(pr, required)[0]
     runs = board.active_runs(top, item, round_number=state.get("round"))
-    status, receipt = nextstep._item_readiness(item, state, top, check, runs, pr)
+    status, receipt = board._item_readiness(item, state, top, check, runs, pr)
     checks_pending = check == "running" or (required and check == "unknown" and status == "ready")
-    waits = nextstep.person_waits(top, item, state, "waiting" if checks_pending else status or "started", pr)
+    waits = board.person_waits(top, item, state, "waiting" if checks_pending else status or "started", pr)
     if any(wait["reason"] == "worker question" for wait in waits) or owner_choices.worker_question(top, item, pr):
         return "Needs you", "Answer the worker’s question."
     if any(wait["reason"] == "review loop" for wait in waits):
@@ -985,17 +991,7 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     return "Can start now", "Start building."
 
 
-def stopped_worker(top: Path, item: str, state: Item, runs: list[Item]) -> str | None:
-    """The next command when a saved build round has no running worker."""
-    lock = codex._item_file(top, item, ".lock", "Build")
-    if native.lock_alive(lock) is not False or any(run.get("kind") in ("work", "worker") for run in runs):
-        return None
-    activity = board._event_history(top)[1].get(item, [])
-    ended = {event.get("run_id") for event in activity if event.get("event") == "run end"}
-    interrupted = any(event.get("event") == "run start" and event.get("kind") in ("work", "worker")
-                      and event.get("id") not in ended and event.get("round") == state.get("round")
-                      for event in activity)
-    return "forge work {item}" if codex._json(lock.with_suffix(".json")).get("native_round") or interrupted else "forge close {item}"
+stopped_worker = board.stopped_worker
 
 
 def stacked_built(top: Path, item: str, state: Item, status: str | None, pr: Item | None) -> bool:
@@ -1003,7 +999,7 @@ def stacked_built(top: Path, item: str, state: Item, status: str | None, pr: Ite
         return True
     if status != "waiting for checks" or (state.get("review") or {}).get("status") != "clean":
         return False
-    head = nextstep.review_ref(top, state["branch"], pr)
+    head = board.review_ref(top, state["branch"], pr)
     base = githooks.fix_base(top, state, story.landed_ref(top), head)
     return state["review"].get("changed") == review.fingerprint(head, item, top, state, base)
 

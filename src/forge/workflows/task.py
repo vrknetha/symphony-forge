@@ -396,7 +396,8 @@ def start(args: argparse.Namespace) -> None:
     if not match or not match["task"]:
         refuse(REFUSALS["bad_task"], item=item)
     key, task = match["key"], match["task"]
-    from forge import board, dependency_time, design, merge_records, owner_touches, story
+    from forge import dependency_time, design, merge_records, owner_touches, story
+    from forge.workflows import board_reads as board
     main = main_ref()
     top, doc_rel, story_branch = repo.root(), f"plans/{key}.md", f"story/{key}"
     published = plan_records.plan_ref(top, key)
@@ -793,7 +794,8 @@ def allow_large(args: argparse.Namespace) -> None:
     if found is None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
-    from forge import board, owner_choices, owner_touches
+    from forge import owner_choices, owner_touches
+    from forge.workflows import board_reads as board
     if os.environ.get("FORGE_WORKER") or ("/" in name and any(
             run.get("kind") in ("work", "worker") for run in board.active_runs(top, name))):
         refuse(REFUSALS["worker_allow"])

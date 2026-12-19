@@ -2,12 +2,25 @@
 
 import json
 import os
+import re
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from forge import repo
 from forge.state.locks import _one_at_a_time
 from forge.state.retention import THREAD_LIMIT, trim_thread
+
+_TRANSIENT_HTTP = re.compile(
+    r"The requested URL returned error: 5\d\d|\bHTTP 50[234]\b|"
+    r"\b502 Bad Gateway\b|\b503 Service Unavailable\b|\b504 Gateway Timeout\b",
+    re.I,
+)
+
+
+def _transient(text: str) -> bool:
+    return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))
+            or bool(_TRANSIENT_HTTP.search(text)))
 
 
 def _read_runner(path: Path) -> dict[str, Any]:

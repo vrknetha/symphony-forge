@@ -46,6 +46,16 @@ def branch_tips(top: Path) -> dict[str, str]:
             "refs/heads", "refs/remotes", cwd=top).splitlines()))
 
 
+def _commit(top: Path, ref: str) -> str:
+    tips = branch_tips(top)
+    if ref.startswith(("refs/heads/", "refs/remotes/")):
+        return tips.get(ref, "")
+    if ref in tips.values():
+        return ref
+    return repo.command_fact(("commits", "resolve", ref), top, lambda: repo.run(
+        "git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top).stdout.strip())
+
+
 def event_history(top: Path) -> tuple[list[Item], dict[str, list[Item]]]:
     def read():
         from forge.workflows import event_log

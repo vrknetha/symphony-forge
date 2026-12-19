@@ -88,7 +88,8 @@ COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
 
 def _unblocks(top: Path, item: str) -> bool:
     """Read current plans and merge state locally; admission needs no board or GitHub history."""
-    from forge import board, plan_scope, story, task, work_queue
+    from forge import plan_scope, story, task, work_queue
+    from forge.workflows import board_reads as board
 
     landed = story.landed_ref(top)
     paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines())
@@ -276,7 +277,8 @@ def lanes(args: Any) -> int:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import board, native, owner_touches, runner
+    from forge import native, owner_touches, runner
+    from forge.workflows import board_reads as board
     from forge.workflows import box_ssh_rounds, task
     if os.environ.get("FORGE_WORKER"):
         raise repo.Refused("Only a person can run forge stop; ask the person to stop the run.", "")

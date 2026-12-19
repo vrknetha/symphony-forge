@@ -15,150 +15,26 @@ from threading import RLock
 from typing import Any
 
 from forge import repo
-from forge.workflows import story, task
+from forge.workflows import status_facts, story, task
+from forge.workflows import board_reads as _board
+from forge.workflows.board_reads import (
+    _GIT_CACHE,
+    _GIT_CACHE_LOCK,
+    invalidate_git_cache,
+    landed_history_facts,
+    read_ref_snapshot,
+)
 
 Item = dict[str, Any]
 _PREFIXES = ("story/", "task/", "fix/", "forge/")
 _ACTIVE_REMOTE = ("working", "reviewing", "waiting for checks")
 _DEFAULT_OWNER_REASON = "Forge needs a decision or a check from you."
 _DEFAULT_OWNER_STEP = "Run forge next for the next step."
-_GIT_CACHE_LOCK = RLock()
-_GIT_CACHE: dict[Path, Item] = {}
-
-
-def invalidate_git_cache(top: Path) -> None:
-    """Drop the latest reusable Git facts for this repo."""
-    common = repo._common_path(top)
-    with _GIT_CACHE_LOCK:
-        _GIT_CACHE.pop(common, None)
-
-
-def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[str, str],
-                      omitted: set[str]) -> Item:
-    """Reuse bulk ref/tree/blob reads while relevant refs are unchanged; keep only the latest per repo."""
-    from forge.workflows import board
-
-    common = repo._common_path(top)
-    landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
-    landed_oid = tips.get(landed_ref, "")
-    cache_key = (landed, tuple(sorted(refs.items())), tuple(sorted(tips.items())), frozenset(omitted))
-    with _GIT_CACHE_LOCK:
-        cached = _GIT_CACHE.get(common)
-        if cached is not None and cached.get("ref_key") == cache_key:
-            return cached["ref_data"]
-        previous = _GIT_CACHE.pop(common, None)
-    empty = repo.run("git", "hash-object", "-t", "tree", "--stdin", cwd=top)
-    empty.check_returncode()
-    # Apply each branch's differences to the default snapshot; retained branches share most blobs.
-    snapshots: dict[str, dict[str, str]] = {tree: {} for tree in refs.values()}
-    base_tree = refs[landed]
-    # Git requires LF pairs; text-mode stdin adds CR on Windows and Git silently lists nothing.
-    done = subprocess.run([shutil.which("git") or "git", "diff-tree", "--stdin", "-r", "--raw",
-                           "-z", "--no-abbrev", "--no-renames", "--", ".factory/stories",
-                           ".factory/fixes", "plans", "forge.toml"], cwd=top,
-                          input=(f"{empty.stdout.strip()} {base_tree}\n" + "".join(
-                              f"{base_tree} {tree}\n" for tree in snapshots if tree != base_tree)).encode("utf-8"),
-                          capture_output=True, check=True, env={**os.environ, "FORGE_WORKER": "1"})
-    fields = iter(done.stdout.decode("utf-8", errors="replace").split("\0"))
-    tree = base_tree
-    for field in fields:
-        for line in field.splitlines():
-            if line.startswith(":"):
-                rel = next(fields)
-                if rel not in omitted and (board.STATE.fullmatch(rel) or rel == "forge.toml"
-                        or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
-                    blob = line.split()[3]
-                    if blob == "0" * len(blob):
-                        snapshots[tree].pop(rel, None)
-                    else:
-                        snapshots[tree][rel] = blob
-            elif line:
-                tree = line.split()[1]
-                if tree != base_tree:
-                    snapshots[tree] = dict(snapshots[base_tree])
-    texts = board._blob_texts(top, list(dict.fromkeys(blob for files in snapshots.values() for blob in files.values())))
-    blobs = {blob: repo.without_size_stop(story.json_of(text)) for blob, text in texts.items()}
-    state_files = {tree_oid: {rel: blob for rel, blob in sorted(files.items()) if board.STATE.fullmatch(rel)}
-                   for tree_oid, files in snapshots.items()}
-    ref_copies: list[tuple[str, Item, str]] = []
-    seen_states = set()
-    for ref, tree_oid in refs.items():
-        if ref == landed or ref.startswith("refs/remotes/"):
-            for rel, blob in state_files[tree_oid].items():
-                if ref == landed or (rel, blob) not in seen_states:
-                    seen_states.add((rel, blob))
-                    ref_copies.append((rel, blobs[blob], ref))
-    ref_states = {ref: {rel: blobs[blob] for rel, blob in state_files[tree_oid].items()}
-                  for ref, tree_oid in refs.items()}
-    doc_refs = {alias for ref in refs
-                for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
-    ref_trees = {alias: tree_oid for ref, tree_oid in refs.items()
-                 for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
-    tip_trees = {oid: refs[landed] if ref == landed_ref else refs[ref]
-                 for ref, oid in tips.items() if ref == landed_ref or ref in refs}
-    docs = {f"{alias}:{rel}": texts[blob] for ref, tree_oid in refs.items()
-            for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
-            for rel, blob in snapshots[tree_oid].items() if rel not in state_files[tree_oid]}
-    seen = list(dict.fromkeys(h for text in dict.fromkeys(docs.values())
-                              for h in map(story._record(text)[0].get,  # pyright: ignore[reportPrivateUsage] -- shared plan-read frontmatter parser
-                                           ("read_hash", "notes_seen")) if h))
-    past_notes = board._blob_texts(top, seen, follow_notes=True)
-    ref_data: Item = {
-        "blobs": blobs,
-        "texts": texts,
-        "state_files": state_files,
-        "ref_trees": ref_trees,
-        "tip_trees": tip_trees,
-        "ref_copies": ref_copies,
-        "ref_states": ref_states,
-        "docs": docs,
-        "doc_refs": doc_refs,
-        "past_notes": past_notes,
-        "tips": dict(tips),
-    }
-    entry: Item = {"ref_key": cache_key, "ref_data": ref_data}
-    if previous is not None and landed_oid and previous.get("landed_oid") == landed_oid and "landed_data" in previous:
-        entry["landed_oid"] = landed_oid
-        entry["landed_data"] = previous["landed_data"]
-    with _GIT_CACHE_LOCK:
-        _GIT_CACHE[common] = entry
-    return ref_data
-
-
-def landed_history_facts(
-    top: Path, landed: str, landed_oid: str = "",
-) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], dict[str, str], dict[str, str]]:
-    """Reuse merge dates and task outcomes while the landed commit OID is unchanged."""
-    from forge.workflows import board, board_facts
-
-    common = repo._common_path(top)
-    oid = landed_oid or repo.resolve_commit(top, landed)
-    with _GIT_CACHE_LOCK:
-        cached = _GIT_CACHE.get(common)
-        if cached is not None and cached.get("landed_oid") == oid and "landed_data" in cached:
-            return cached["landed_data"]
-    try:
-        newest, first = board_facts.merge_dates(top, landed)
-        dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
-                 if board.STATE.fullmatch(rel) and (at := board._when(date)) is not None}
-        messages = board_facts.task_outcomes(top, landed, newest)
-    except Exception:
-        with _GIT_CACHE_LOCK:
-            _GIT_CACHE.pop(common, None)
-        raise
-    data = (newest, first, dates, messages)
-    with _GIT_CACHE_LOCK:
-        entry = dict(_GIT_CACHE.get(common, {}))
-        entry["landed_oid"] = oid
-        entry["landed_data"] = data
-        _GIT_CACHE[common] = entry
-    return data
-
 
 def eligibility_history(top: Path) -> Item:
     """Load bulk Git facts for queue eligibility, reusing unchanged ref/tree/blob snapshots."""
     from forge.git import transport
-    from forge.workflows import board
+    from forge.workflows import board_reads as board
 
     common = repo._common_path(top)
     try:
@@ -250,10 +126,8 @@ def plan_blocker(exc: Exception) -> tuple[str, str]:
 
 def story_plans(top: Path, history: Item | None) -> dict[str, tuple[Path | None, Item, str]]:
     """Collect active story plans including local story branches without worktrees."""
-    from forge.workflows import nextstep
-
-    plans = nextstep._stories(top, history)
-    story_refs = history["ref_states"] if history is not None else nextstep.branch_tips(top)
+    plans = _stories(top, history)
+    story_refs = history["ref_states"] if history is not None else status_facts.branch_tips(top)
     for ref in story_refs:
         if ref.startswith("refs/heads/story/") and (key := ref.removeprefix("refs/heads/story/")) not in plans:
             state = story.state_of(top, key, story.plan_ref(top, key, history), history)
@@ -664,3 +538,41 @@ def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
         if entry.stop.get("kind") == "remote" or (entry.pr is not None and published_stop(entry.pr)):
             found[item] = entry.stop
     return found
+
+
+def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tuple[Path | None, dict[str, Any], str]]:
+    """Each story's worktree (None once it is only on the default branch), state and doc text."""
+    found: dict[str, tuple[Path | None, dict[str, Any], str]] = {}
+    ref = story.landed_ref(top)
+    if history is None:
+        listing = repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories/", cwd=top)
+        states = {key: story.completed(top, key, ref) for key in
+                  re.findall(r"^\.factory/stories/([A-Z][A-Z0-9-]*)/story\.json$", listing, re.M)}
+    else:
+        states = {key: state for key, state in history["stories"].items()
+                  if repo.state_path(key) not in history["expired"]}
+    for key, state in states.items():
+        found[key] = (None, state, (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None
+                                    else story.show(top, ref, f"plans/{key}.md") or ""))
+    for key, path in story.stories_here(top).items():
+        if history is not None and repo.state_path(key) in history["expired"]:
+            continue
+        state, doc = repo.read_state(key, path), path / "plans" / f"{key}.md"
+        if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":
+            found[key] = (path, state, read_doc(doc, history, key))
+    for branch in [ref.removeprefix("refs/remotes/origin/") for ref in status_facts.branch_tips(top)
+                   if ref.startswith("refs/remotes/origin/story/")]:
+        key = branch.removeprefix("story/")
+        if history is not None and repo.state_path(key) in history["expired"]:
+            continue
+        if found.get(key, (None, {}, ""))[1].get("status") == "done":
+            continue
+        ref = story.plan_ref(top, key, history)
+        if history is None:
+            state = story.json_of(story.show(top, ref, repo.state_path(key)))
+        else:  # the board's one read of every ref
+            full = f"refs/heads/{ref}" if ref.startswith("story/") else f"refs/remotes/{ref}" if ref.startswith("origin/story/") else ref
+            state = history["ref_states"].get(full, {}).get(repo.state_path(key), {})
+        if state:
+            found[key] = (story.stories_here(top).get(key), state, read_plan(top, key, history)[0])
+    return {key: item for key, item in found.items() if item[1].get("status") != "dropped"}
