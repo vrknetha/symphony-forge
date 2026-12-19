@@ -54,12 +54,14 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
 
 def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
                  skip: dict | None, merge_reviewer: str | None,
-                 *, check_installed: bool = True) -> dict:
+                 *, check_installed: bool = True, reviewer_reason: str | None = None) -> dict:
     family = merge_reviewer or requested or state.get("reviewer")
     if family:
         cfg = {**cfg, "reviews": family}
     if merge_reviewer:
         cfg["_merge_reviewer"] = True
+    if requested and reviewer_reason and reviewer_reason.strip():
+        cfg["_reviewer_reason"] = reviewer_reason.strip()
     if skip or (not family and (state.get("review") or {}).get("skipped")):
         return cfg
 

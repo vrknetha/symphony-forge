@@ -181,8 +181,7 @@ For code review on a single task or fix, run `forge close <item> --reviewer <fam
 of the item. The command choice takes priority over the saved item choice, then Forge uses the
 clone and repository settings and defaults. A valid choice stays with the item until you
 choose another. Forge uses it when another model review is needed, including in the background.
-If all three families built the item, Forge selects an installed family that did not build
-the latest round. If merge needs a new review, Forge uses the family that reviewed at close.
+If no third unbuilt family is installed and signed in (or all three families built the item), Forge selects an installed family that did not build the latest round. If a third family is installed and signed in but unavailable (for example out of quota), run `forge close <item> --reviewer <non-latest-family> --reason "<why>"` to let a non-latest builder review the new round; Forge still refuses the latest round's builder. If merge needs a new review, Forge uses the family that reviewed at close.
 Use the option separately from `--show`, `--no-review` and `--resolve`.
 
 ### Review routing and retries
