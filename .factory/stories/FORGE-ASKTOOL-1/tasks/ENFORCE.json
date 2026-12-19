@@ -201,9 +201,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bcc8c9049ac4a35c39c78595d8366519923b9aee4fb35ab6a78ba3212e436738",
-    "changed": "a17309cf7e32232a9b7fc3cde19cb15aa031f8e6546a5a1047e9a9a392e0f82b",
-    "commit": "e744ac15c0b1ee95413836135d701e9147a636f6",
+    "branch_diff": "82ff904d48a644b0fa83891455060082be581d133897835e2cbf6c6df467c1a7",
+    "changed": "039ec0ae2d4d9a18fc46531119a9a62109bbc0bf90ae39aec5aada9a29e8e47b",
+    "commit": "21e53cde51998dc54b623288e756a3520158b7d6",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -212,40 +212,40 @@
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. `_strip_doc_paths` uses `_ident_pattern`, whose negative lookbehind rejects a preceding slash. With the two documents in the new regression test, `Should we accept ./docs/specs/checkout.md?` therefore neither identifies nor strips the checkout path. The title fallback at line 970 matches `Checkout` inside the filename and authorizes `payments` instead. Normalize repository-relative path prefixes before both identifier matching and title exclusion, and exercise this spelling through the hook.\nCase: normal use - A coordinator copies a document path beginning with `./` into an owner question.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. `_strip_doc_paths` at src/forge/ask_tool.py:917 removes only paths belonging to currently pending stops. With the new checkout/payments fixtures, an unbound Claude answer to `Should we accept ./docs/specs/checkout.md?` initially matches checkout correctly. If the owner resolves checkout separately through the terminal, that receipt remains unconsumed. The next verification leaves the checkout path in the question, allowing the title fallback to match payments, titled `Checkout`. Preserve the original document binding or exclude document paths from title matching independently of which stops remain pending. Extend the regression to close checkout separately and retry payments with the original answer.\nCase: normal use - The owner uses the terminal fallback after answering a document question in chat, while another document with a matching title awaits review.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 908,
+        "line": 917,
         "priority": "P1",
         "title": "Not done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The new title-conflict check excludes every stop sharing the bound target string. The two `shared` reads in the test have distinct worktree identities but collapse into one `bound_targets` entry. A `resolve_shared` question mentioning both `Shared spec version A` and `Shared spec version B` is therefore never marked ambiguous here. Each candidate initially rejects the other's distinct title at line 966, leaving zero matches. Once one read closes separately, the remaining read can use that original answer. Track distinct stop identities in the capture-time conflict sets and test this sequence with the existing shared-read fixtures.\nCase: normal use - Two story worktrees have pending reads of the same document and the owner answers a question covering both versions.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The capture check at src/forge/ask_tool.py:352 still collapses explicit document identifiers by target string. For two pending reads named `shared` at different relative paths, a `resolve_shared` question naming both full paths produces two text matches but only one target string. Both paths are then stripped before title matching. Each candidate rejects the other's path during verification, so the receipt initially matches zero stops and escapes the ambiguity marker. Once one read closes separately, the remaining read can use that answer. Detect conflicting explicit paths by distinct stop identity while retaining single-title disambiguation, and exercise this sequence through the hook.\nCase: normal use - A coordinator asks about two documents with the same filename in different documentation folders, then resolves one independently.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 371,
+        "line": 352,
         "priority": "P1",
         "title": "Not done: Plan check 3: The host exchange does not uniquely identify the decision",
         "work": 3
       }
     ],
-    "id": "fc01883d-5f17-4483-847c-12650120e953",
+    "id": "fc24f239-3a45-46dc-9bce-a680a1e10e42",
     "last_finding_number": 15,
     "review_inputs": {
-      "cited": "e677f2c282be5b30f3f973a3894576f951e9a6075652300b60d27b48094a7d5e",
-      "product": "c25854ce9a18fa89f8919aadb605222b349c1e686e9a517a29c56b8fc3f03046",
-      "proof": "72ff1fb031cf77890ee452e9484e14a77cf7d565a1c86c08d53948c02dd23bde",
+      "cited": "8430f9d39752cd51d9b7f86945d1bc1347cad90537facf00e65a10b995beed87",
+      "product": "a8a6551bd01dc472d926ed3aea242a936dd20b22dbdb65f3ad5e6aca50792b90",
+      "proof": "483d8b10037ed4a09e977f5ec7753db46d73f765438d7407811a557984cc7239",
       "requirements": "8a34249e039f635f2baac8528898cfa721d09730870a4350c7efeeb07c217042",
       "review_level": "P1",
-      "tests_workflows": "2901c5631d747a7422f27a7e66849ed17cfc2a67ce76e7b8a1d7f9afc4e166ce"
+      "tests_workflows": "133f9c86c0c048f8faed5c2ad86b824eac6b0178632bb22cc9e739e98cebae29"
     },
     "status": "blocked"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T13:13:51.035209+00:00",
@@ -394,16 +394,21 @@
       "at": "2026-12-19T01:38:03.999406+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T01:47:45.433207+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T01:47:45.435134+00:00",
+      "round": 8,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-19T01:37:03.731716+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-19T01:47:45.435134+00:00",
     "file": "src/forge/ask_tool.py",
-    "reason": "Owner authorized continuing with recommended fixes overnight; fix findings 11 (./ relative path normalization) and 15 (distinct stop identities in _is_multi_target_question).",
-    "wait_id": "c35ab885-dab9-4cbb-836d-15547dc108ee",
-    "worker_round": 7
+    "wait_id": "ff418ec5-c880-4972-8e1e-bc155faed10d"
   },
   "stuck": {
     "close": "c0dc2fdb-43d5-46e7-bf1b-1424e16d8c7d",
