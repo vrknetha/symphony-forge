@@ -32,6 +32,65 @@ def module_parts(path: Path) -> list[str]:
     return parts[1:] if len(parts) > 1 and parts[0] == "src" else parts
 
 
+def _module_name(path: Path, root: Path = Path(".")) -> str:
+    rel = path.relative_to(root) if root != Path(".") else path
+    parts = module_parts(rel)
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _shim_target(path: Path, root: Path) -> str | None:
+    """Return the canonical module a compatibility shim forwards to, if any."""
+    try:
+        text = path.read_text("utf-8-sig")
+    except (OSError, UnicodeDecodeError):
+        return None
+    has_sys = "sys.modules[__name__]" in text
+    if not has_sys and '"""Compatibility' not in text:
+        return None
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return None
+    prefix = module_parts(path.relative_to(root) if root != Path(".") else path)[:-1]
+
+    def imported_names(node: ast.AST) -> dict[str, str]:
+        found: dict[str, str] = {}
+        if isinstance(node, ast.ImportFrom):
+            base = (prefix[:-node.level + 1] if node.level > 1 else prefix) if node.level else []
+            pkg = ".".join(base + ([node.module] if node.module else []))
+            for alias in node.names:
+                found[alias.asname or alias.name] = f"{pkg}.{alias.name}" if pkg else alias.name
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                found[alias.asname or alias.name] = alias.name
+        return found
+
+    if has_sys:
+        aliases: dict[str, str] = {}
+        for node in ast.walk(tree):
+            aliases.update(imported_names(node))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name):
+                if any(isinstance(t, ast.Subscript)
+                       and isinstance(t.value, ast.Attribute)
+                       and isinstance(t.value.value, ast.Name)
+                       and t.value.value.id == "sys"
+                       and t.value.attr == "modules"
+                       and isinstance(t.slice, ast.Name)
+                       and t.slice.id == "__name__"
+                       for t in node.targets):
+                    return aliases.get(node.value.id)
+    doc = ast.get_docstring(tree) or ""
+    if doc.startswith("Compatibility"):
+        for node in tree.body:
+            for target in imported_names(node).values():
+                if target.rsplit(".", 1)[-1] == path.stem:
+                    return target
+    return None
+
+
 XDIST = re.compile(r'''(?:^|[\s"'=])(?:-n(?:\s|\d|auto|logical)|--numprocesses(?:=|\s))''')
 
 
@@ -273,22 +332,34 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
            or not own_version_only(Path(name), base))]
     shared_changed = any(path.parent == Path(".") for path in shared)
     modules = []
+    shim_cache: dict[tuple[Path, Path], dict[str, list[tuple[str, Path]]]] = {}
     for name in changed:
         path = Path(name)
         if path.suffix != ".py" or path in tests or path.name.startswith("test_"):
             continue
-        parts = module_parts(path)
-        if parts[-1] == "__init__":
-            parts.pop()
-        if parts:
-            modules.append((".".join(parts), path, Path(".")))
-            root = source_root(path)
-            if root != Path("."):  # Tests in a nested app import modules below its own root.
-                below = module_parts(path.relative_to(root))
-                if below[-1] == "__init__":
-                    below.pop()
-                if below:
-                    modules.append((".".join(below), path, root))
+        root = source_root(path)
+        for base_root in (Path("."), *([root] if root != Path(".") else [])):
+            # Tests in a nested app import modules below its own root.
+            module = _module_name(path, base_root)
+            if not module:
+                continue
+            modules.append((module, path, base_root, path))
+            parent_pkg = path.parent.parent
+            if parent_pkg != path.parent and parent_pkg.is_relative_to(base_root):
+                key = (parent_pkg, base_root)
+                if key not in shim_cache:
+                    mapping: dict[str, list[tuple[str, Path]]] = {}
+                    if parent_pkg.is_dir():
+                        for candidate in sorted(parent_pkg.glob("*.py")):
+                            if candidate.name == "__init__.py" or not candidate.is_file():
+                                continue
+                            target = _shim_target(candidate, base_root)
+                            alias_module = _module_name(candidate, base_root) if target else ""
+                            if target and alias_module:
+                                mapping.setdefault(target, []).append((alias_module, candidate))
+                    shim_cache[key] = mapping
+                for alias_module, alias_path in shim_cache[key].get(module, ()):
+                    modules.append((alias_module, alias_path, base_root, path))
 
     def hits(test: Path, module: str, source: Path, root: Path) -> bool:
         if not test.is_relative_to(root):
@@ -308,10 +379,10 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
                     return True
         return False
 
-    found = {source for module, source, root in modules
-             if any(hits(path, module, source, root) for path in tests)}
-    missed = list(dict.fromkeys(source.as_posix() for _, source, _ in modules
-                                if source not in found))
+    found = {owner for module, match_path, root, owner in modules
+             if any(hits(path, module, match_path, root) for path in tests)}
+    missed = list(dict.fromkeys(owner.as_posix() for _, _, _, owner in modules
+                                if owner not in found))
     if shared_changed:
         return everything, everything, True, missed
     picked = {path for path in tests
@@ -319,7 +390,7 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
                       or any(path.is_relative_to(folder) for folder in fixtures)
                       or any(path.is_relative_to(source.parent) or mentions(path, "", source)
                              for source in shared)
-                      or any(hits(path, module, source, root) for module, source, root in modules)}
+                      or any(hits(path, module, match_path, root) for module, match_path, root, _ in modules)}
     picked |= workflow_readers
     inputs = {name for name in changed if Path(name).suffix != ".py"}
     added = set(git_files("diff", "--no-renames", "--name-only", "--diff-filter=A", base)

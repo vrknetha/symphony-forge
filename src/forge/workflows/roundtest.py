@@ -10,7 +10,7 @@ from pathlib import Path
 
 from forge import repo
 from forge.adapters import process_control
-from forge.workflows import machine, proof, quicktest, test_selection
+from forge.workflows import machine, proof, quicktest, selection
 
 LIMIT_SECONDS = 120
 DEFER = "The regular checks will cover these tests."
@@ -88,14 +88,14 @@ def pytest_collectreport(report):
 
 def output_since(log: Path, start: int) -> str:
     with log.open("rb") as output:
-        output.seek(max(start, log.stat().st_size - test_selection.TEST_LOG_LIMIT))
+        output.seek(max(start, log.stat().st_size - selection.TEST_LOG_LIMIT))
         return output.read().decode("utf-8", "replace")
 
 
 def javascript_failed(log: Path, start: int) -> bool:
     with log.open("rb") as output:
         output.seek(start)
-        return any(test_selection.vitest_failures([line.decode("utf-8", "replace")]) for line in output)
+        return any(selection.vitest_failures([line.decode("utf-8", "replace")]) for line in output)
 
 
 def js_round(check, top, base, setup, kind, part, passthrough):
@@ -107,8 +107,8 @@ def js_round(check, top, base, setup, kind, part, passthrough):
     env = dict(os.environ)
     workers = machine.test_cpus(check.entry)
     env["FORGE_TEST_CPUS"] = workers
-    test_selection.node_worker_environment(env, check.folder)
-    status, result = check.execute(test_selection.node_worker_budget(discover, workers),
+    selection.node_worker_environment(env, check.folder)
+    status, result = check.execute(selection.node_worker_budget(discover, workers),
                                    env, discovery=True)
     try:
         entries = json.loads(result)
@@ -124,7 +124,7 @@ def js_round(check, top, base, setup, kind, part, passthrough):
         print("No tests ran: no related tests were selected.")
         return 0
     print("Related tests: " + ", ".join(paths), flush=True)
-    command = " && ".join([*setup, test_selection.node_worker_budget(execute, workers)])
+    command = " && ".join([*setup, selection.node_worker_budget(execute, workers)])
     return check.execute(command, env, javascript=True)[0]
 
 
@@ -188,11 +188,11 @@ def run(raw_base: str, *, run_pytest) -> int:
 def _run(top: Path, base: str, *, run_pytest) -> int:
     from forge import review
 
-    direct = test_selection.git_files("diff", "--no-renames", "--name-only", base, "HEAD")
+    direct = selection.git_files("diff", "--no-renames", "--name-only", base, "HEAD")
     commits = repo.git("rev-list", "--first-parent", "--no-merges", f"{base}..HEAD").splitlines()
     files = direct
     if repo.git("rev-list", "--first-parent", "--merges", f"{base}..HEAD"):
-        touched = {path for sha in commits for path in test_selection.git_files(
+        touched = {path for sha in commits for path in selection.git_files(
             "diff-tree", "--no-commit-id", "--no-renames", "-r", "--name-only", sha)}
         files = [path for path in direct if path in touched]
     if not files:

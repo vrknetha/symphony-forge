@@ -297,11 +297,11 @@ def _matches(name: str, node: str, files: set[str]) -> bool:
 
 
 def _results(report: str) -> dict[str, str]:
-    from forge.workflows import test_selection
+    from forge.workflows import selection
 
     outcomes: dict[str, str] = {}
     rank = {"passed": 0, "skipped": 1, "xfail": 1, "xpass": 1, "failed": 2, "error": 3}
-    for attempt in report.split(test_selection.RETRY_HEADER):
+    for attempt in report.split(selection.RETRY_HEADER):
         current: dict[str, str] = {}
         for outcome, node in re.findall(r"^(passed|failed|error|skipped|xfail|xpass) (.+)$", attempt, re.M):
             current[node] = max(current.get(node, outcome), outcome, key=rank.__getitem__)
@@ -464,7 +464,7 @@ def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], 
     """Run close's test command on the code before the fix, in a temporary copy. Returns the run's
     per-test results, then a `# error` line with the first error line of its output."""
     from forge import review
-    from forge.workflows import codex, machine, test_selection
+    from forge.workflows import codex, machine, selection
 
     temp = Path(tempfile.mkdtemp(prefix="forge-before-")).resolve()
     results = repo.forge_dir(top) / f"replay-results-{item}.txt"
@@ -480,7 +480,7 @@ def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], 
         command = review.close_test(temp, base).replace("{group}", "1").replace("{groups}", "1")
         hook = repo.forge_dir(top) / "pytest"
         hook.mkdir(exist_ok=True)
-        (hook / "_forge_test_results.py").write_text(test_selection.RESULTS, "utf-8")
+        (hook / "_forge_test_results.py").write_text(selection.RESULTS, "utf-8")
         # A picker that Forge's own command starts in the copy finds this entry and reuses it.
         entry = machine.join("test", temp, item, None, None)
         workers = machine.test_cpus(entry)
@@ -604,7 +604,7 @@ def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
 def proof_list(top: Path, base: str, report: str | None = None) -> str:
     """Write each proof entry with the results of the latest close-test attempt."""
     from forge import review
-    from forge.workflows import test_selection
+    from forge.workflows import selection
 
     branch = repo.current_branch(top)
     current = review.branch_item(branch, top) if branch else None
@@ -648,11 +648,11 @@ def proof_list(top: Path, base: str, report: str | None = None) -> str:
             said = f"{name} (not checked)"
         elif ci_skipped:
             said = f"{name} (not run in CI; only the name on the branch was checked)"
-        elif ran_none and test_selection.RESULTS_HEADER not in (report or ""):
+        elif ran_none and selection.RESULTS_HEADER not in (report or ""):
             said = "not run (close ran no tests for this change)"
         elif report is None:
             said = f"{name} (in the branch; close's test run gives its result)"
-        elif test_selection.RESULTS_HEADER not in report:
+        elif selection.RESULTS_HEADER not in report:
             said = f"{name} (not checked)"
         elif len(matches) == 1 and matches[0][1].rsplit("::", 1)[-1] == name.rsplit("::", 1)[-1]:
             said = f"{name} ({matches[0][0]} in close's run)"

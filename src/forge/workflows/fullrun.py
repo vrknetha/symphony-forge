@@ -262,7 +262,7 @@ def run(top: Path) -> int:
     print(report)
     results = review.results_path(top)
     evidence = results.read_text("utf-8") if results.is_file() else ""
-    from forge.workflows.test_selection import INVOCATION_HEADER, RESULTS_HEADER
+    from forge.workflows.selection import INVOCATION_HEADER, RESULTS_HEADER
 
     empty_group = (int(os.environ.get("FORGE_GROUPS", "1")) > 1
                    and any(json.loads(line[len(INVOCATION_HEADER):]).get("collected", 0) > 0

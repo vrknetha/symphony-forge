@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import quote
 
 from forge import repo, review
-from forge.workflows.test_selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
+from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 
 REFUSALS = {
     "outside_branch": ('This branch was not started by Forge, so it cannot merge. '

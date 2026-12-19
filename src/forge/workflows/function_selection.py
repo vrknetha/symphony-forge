@@ -7,12 +7,12 @@ import zlib
 from pathlib import Path
 
 from forge import function_map, review
-from forge.workflows import test_selection
+from forge.workflows import selection
 
 # Forge's own tests. A starter's test template under src/forge/ is Forge source with no map entry.
 TEST_FILE = re.compile(r"tests/(.*/)?(test_[^/]*|[^/]*_test)\.py")
 
-# Appended to test_selection.SELECTION. The wrapper sees the full collection before pytest-split and
+# Appended to selection.SELECTION. The wrapper sees the full collection before pytest-split and
 # filters by test ID after it, so each group keeps the shard it has without the map.
 PLUGIN = """
 @pytest.hookimpl(hookwrapper=True)
@@ -116,7 +116,7 @@ def select(base: str) -> str:
     if not reason:
         ids, reason = _changed(cut, data)
     if not reason:
-        picked, _, shared, _ = test_selection.related(cut)
+        picked, _, shared, _ = selection.related(cut)
         reason = "shared test settings changed." if shared else ""
     if reason:
         print("Skipping function selection: " + reason, flush=True)

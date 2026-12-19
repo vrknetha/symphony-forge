@@ -16,7 +16,7 @@ from pathlib import Path
 
 from forge import docskip, repo
 from forge.workflows import init, machine, proof, quicktest
-from forge.workflows.test_selection import (
+from forge.workflows.selection import (
     INVOCATION_HEADER,
     RESULTS,
     RESULTS_HEADER,

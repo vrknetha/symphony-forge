@@ -41,11 +41,13 @@ def run_fast_test(repo, *, collect_only=False, source_path="src/forge/review.py"
                           capture_output=True, text=True, timeout=120)
 
 
-@pytest.mark.parametrize("source_path,module_path,dotted", [
-    ("src/forge/review.py", "forge/review.py", "forge.review"),
-    ("src/forge/workflows/review.py", "forge/workflows/review.py", "forge.workflows.review"),
+@pytest.mark.parametrize("source_path,module_path,dotted,shim_path", [
+    ("src/forge/review.py", "forge/review.py", "forge.review", None),
+    ("src/forge/workflows/review.py", "forge/workflows/review.py", "forge.workflows.review", None),
+    ("src/forge/workflows/review.py", "forge/review.py", "forge.review", "src/forge/review.py"),
 ])
-def test_1_review_change_runs_only_changed_tests_and_explicit_references(repo, source_path, module_path, dotted):
+def test_1_review_change_runs_only_changed_tests_and_explicit_references(
+        repo, source_path, module_path, dotted, shim_path):
     # Bare words and unqualified imports used to select unrelated tests. These
     # negative controls fail if run, so real pytest proves the selection boundary.
     for name, mention in {
@@ -70,13 +72,22 @@ def test_1_review_change_runs_only_changed_tests_and_explicit_references(repo, s
                "INPUT = Path(__file__).with_name('other.md')\n"
                "def test_file_relative():\n    assert INPUT.read_text() == ''\n")
 
+    expected = ["tests/test_changed.py", "tests/test_dotted_reference.py", "tests/test_path_reference.py"]
+    if shim_path:
+        # Editing a moved module must also select tests using its compatibility shim,
+        # even when another test already references the canonical path.
+        repo.write(shim_path,
+                   '"""Compatibility path for forge.workflows.review."""\n'
+                   "import sys\n\nfrom .workflows import review\n\nsys.modules[__name__] = review\n")
+        repo.write("tests/test_canonical_reference.py",
+                   "# forge.workflows.review\ndef test_canonical_reference():\n    assert True\n")
+        expected.insert(0, "tests/test_canonical_reference.py")
+
     result = run_fast_test(repo, source_path=source_path)
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "3 passed" in result.stdout
-    assert result.stdout.splitlines()[0] == (
-        "Related tests: tests/test_changed.py, tests/test_dotted_reference.py, "
-        "tests/test_path_reference.py")
+    assert f"{len(expected)} passed" in result.stdout
+    assert result.stdout.splitlines()[0] == "Related tests: " + ", ".join(expected)
 
 
 def test_2_review_change_selects_fewer_than_a_third_of_forges_test_files(repo):
