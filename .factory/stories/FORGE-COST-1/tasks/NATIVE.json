@@ -1,0 +1,69 @@
+{
+  "accounting_since": "2026-12-19T14:19:02.411273+00:00",
+  "branch": "task/FORGE-COST-1-NATIVE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:41:06.816622+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "69c5d35c-ecd9-4923-baf8-3ecd889d7815"
+    },
+    {
+      "at": "2026-12-17T16:07:25.056228+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b45bf98f-2a12-4bb4-92e4-93d1f87abefd"
+    },
+    {
+      "at": "2026-12-17T16:09:36.590041+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "035fbc28-1c7d-45c4-adda-6da22bb3f9e2"
+    },
+    {
+      "at": "2026-12-18T13:14:43.478505+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "cacaa5fa-69ac-42d3-824a-721d577e3417"
+    },
+    {
+      "at": "2026-12-19T01:49:35.940848+00:00",
+      "dependency": "FORGE-LAYERS-1/COMMANDS",
+      "ended_at": "2026-12-19T04:11:26Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "991d5f97-cead-4e67-a2aa-f951325efef8"
+    },
+    {
+      "at": "2026-12-19T04:59:43.116508+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f6348d9b-46f9-47ff-b734-498c7a5afb47"
+    },
+    {
+      "at": "2026-12-19T13:45:58.178717+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-AGENTS",
+      "ended_at": "2026-12-19T14:17:18Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "00bdeabe-3284-4938-9d72-09e70c8c5c90"
+    },
+    {
+      "at": "2026-12-19T14:19:02.395980+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
