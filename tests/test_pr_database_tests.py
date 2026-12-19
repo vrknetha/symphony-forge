@@ -120,6 +120,8 @@ def _run_workflow(
     docs_result: str = "success",
     tests_result: str = "success",
     docs_only: str = "false",
+    reuse: str = "false",
+    parent_conclusion: str = "",
     db_result_override: str | None = None,
     pg_container: str = "",
 ) -> tuple[bool, subprocess.CompletedProcess | None, int]:
@@ -133,6 +135,8 @@ def _run_workflow(
         "steps.database.outputs.selected": step_outputs.get("selected", ""),
         "steps.database.outputs.groups": step_outputs.get("groups", ""),
         "needs.docs-check.outputs.docs-only": "" if event == "merge_group" else docs_only,
+        "needs.docs-check.outputs.reuse": "" if event == "merge_group" else reuse,
+        "needs.docs-check.outputs.parent-conclusion": "" if event == "merge_group" else parent_conclusion,
     }
     docs_job = jobs["docs-check"]
     assert bool(_eval_expr(docs_job["if"], ctx)) is True
@@ -345,6 +349,17 @@ def test_2_unrelated_changes_skip_database_work_and_main_runs_it_all(repo, db_cl
             _, _, gate = _run_workflow(parsed, client, receipt, event=event, step_outputs=outputs,
                                        docs_result=docs_res, db_result_override=db_override)
             assert gate != 0, (event, docs_res, outputs, db_override)
+    # Reused pull_request results pass only on success and fail closed on failure/empty while preserving the DB gate.
+    for conclusion, expected_ok in (("success", True), ("failure", False), ("", False)):
+        _, _, gate = _run_workflow(parsed, client, receipt, event="pull_request",
+                                   step_outputs={"selected": "false", "groups": "[]"},
+                                   tests_result="skipped", reuse="true", parent_conclusion=conclusion)
+        assert (gate == 0) is expected_ok, (conclusion, gate)
+    _, _, gate = _run_workflow(parsed, client, receipt, event="pull_request",
+                               step_outputs={"selected": "true", "groups": '["conversations"]'},
+                               tests_result="skipped", reuse="true", parent_conclusion="success",
+                               db_result_override="skipped")
+    assert gate != 0
 
     # Fail-closed selector table: invalid TOML, missing/empty tests or source, missing list, bad ancestor.
     for broken_toml in (
