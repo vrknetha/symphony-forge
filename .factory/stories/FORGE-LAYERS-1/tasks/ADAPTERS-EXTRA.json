@@ -2,8 +2,81 @@
   "accounting_since": "2026-12-19T04:34:02.945195+00:00",
   "branch": "task/FORGE-LAYERS-1-ADAPTERS-EXTRA",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "tidy_finished() in src/forge/adapters/runner_events.py",
+      "file": "src/forge/adapters/runner_events.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1029,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Required adapter compatibility test changes are missing",
+      "work": 2
+    },
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 247,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f68467d6fc11365b71ba7250c26a7212f1231e5aebf902e69c56bafda833a6f4",
+    "changed": "97a1b290fa15f7a36fb520816f288642bf2f190f0e12960ab516c731416abe7e",
+    "commit": "f5547466c88ba292d5f3dcdd4058d0977420e664",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - existing callers import the moved adapters through Forge's root modules.\nThe branch changes none of the three test files explicitly required for this part: tests/test_agy_chat_approval.py, tests/test_slack_files.py and tests/test_runner_events.py. The proof list records only reuse and a manual identity check. The runner move also changes observable behavior at src/forge/adapters/runner_events.py:1029: a two-argument call through the old import path now skips Windows cleanup retries. Extend the named tests to exercise compatibility across the move, including the Windows cleanup behavior.",
+        "file": "src/forge/adapters/runner_events.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1029,
+        "priority": "P1",
+        "title": "Gate: Required adapter compatibility test changes are missing",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - someone sends a note to a running Codex turn.\nThe branch changes command dispatch to import handlers from adapters. The only explicit live-note command proof is `forge note --help`, which exits before the handler lookup at src/forge/cli.py:247 and the event-log import inside note(). Both reported help checks would still pass if executing the command failed to resolve its handler. Include a subprocess test that executes `forge note` and verifies delivery or a specific expected refusal through the moved handler.",
+        "file": "src/forge/cli.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 247,
+        "priority": "P1",
+        "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+        "work": 2
+      }
+    ],
+    "id": "85b3423b-9591-4bd5-b412-73894c1bf12d",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "cadf30120c4baed1abc73dca0e5b5d1965b0d55fc688019aa8e74e6a748b4057",
+      "product": "56ed26935c5c69a1beeb8b8cdcf8bf6b7cf97db1298e323935b3695e31c83b6b",
+      "proof": "d4788f2a0ccb600016f15349dff735e6ea69512f8146e6850a0b3876ca201e6e",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -21,6 +94,10 @@
       "at": "2026-12-19T04:34:27.210643+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T04:42:15.948944+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
