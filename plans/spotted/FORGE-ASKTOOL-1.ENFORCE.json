@@ -12,11 +12,44 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/ask_tool.py\tAn older Slack answer can override a newer correction from another coordinator session\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 1075,
+      "text": "An older Slack answer can override a newer correction from another coordinator session",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/ask_tool.py\tClaude verification accepts answers from any session when the active session ID is absent\tFORGE-ASKTOOL-1/ENFORCE",
       "kind": "bug",
       "path": "src/forge/ask_tool.py",
       "line": 902,
       "text": "Claude verification accepts answers from any session when the active session ID is absent",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tDisputed keep 3: A bound question mentioning another fix by title becomes usable after that fix closes\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 373,
+      "text": "Disputed keep 3: A bound question mentioning another fix by title becomes usable after that fix closes",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 823,
+      "text": "Not done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices",
       "from": "blocking",
       "item": "FORGE-ASKTOOL-1/ENFORCE",
       "status": "open",
@@ -95,6 +128,17 @@
       "line": 1130,
       "text": "Test: The unverified client-signoff assertion accepts unrelated command failures",
       "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tA pending checkout review blocks explicitly targeted read and sign-off hook answers",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 340,
+      "text": "A pending checkout review blocks explicitly targeted read and sign-off hook answers",
+      "from": "review",
       "item": "FORGE-ASKTOOL-1/ENFORCE",
       "status": "open",
       "closed_by": null
