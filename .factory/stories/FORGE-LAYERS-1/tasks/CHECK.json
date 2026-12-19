@@ -1,0 +1,31 @@
+{
+  "accounting_since": "2026-12-19T18:47:25.329499+00:00",
+  "base": "dedb8310fd9be2c4de2acc638e93d6de037a0870",
+  "branch": "task/FORGE-LAYERS-1-CHECK",
+  "human_touches": 0,
+  "stacked_on": "FORGE-LAYERS-1/SLACK",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-BOARD",
+      "ended_at": "2026-12-19T17:17:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "237210f9-9438-4134-b548-0bf8affe34c8"
+    },
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/SLACK",
+      "ended_at": "2026-12-19T18:22:41.953325+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1cc01055-bc6a-4d56-bfcf-092452f96f7a"
+    },
+    {
+      "at": "2026-12-19T18:47:25.315021+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
