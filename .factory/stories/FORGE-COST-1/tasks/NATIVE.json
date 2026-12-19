@@ -292,7 +292,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -363,13 +363,28 @@
     {
       "at": "2026-12-19T14:41:16.033246+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:41:24.860097+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "c4c273bb176adfbba89c8ebcc037157f4573789e",
-    "keys": {},
-    "round": null
+    "close": "f1e285dc-0d8f-46c9-91ff-541f120d128e",
+    "head": "78d58c6f08796a7060543d6d1ec0a6376167dd25",
+    "keys": {
+      "the open P0 a missing intermediate count is charged to the next resumed attempt in src/forge/native_usage.py": 1,
+      "the open P0 claude stops can lose their receipt while the billing probe runs in src/forge/native_usage.py": 1,
+      "the open P0 codex handback terminates the server before waiting for replayed usage in src/forge/native_usage.py": 1,
+      "the open P0 not done: agents working inside a claude code or codex session report their own usage. in src/forge/native_usage.py": 1,
+      "the open P0 not done: plan check 1: a failed background usage hook lets the subagent finish in tests/test_setup.py": 1,
+      "the open P0 standard: tests check behaviour at the boundary the user touches in tests/test_tools_native_work.py": 1,
+      "the open P0 test: agents report their own usage, missing counts stay unknown and the coordinator is excluded in tests/test_tools_native_work.py": 1,
+      "the open P0 test: forge uses dated model prices and shows plan billing without a dollar estimate in tests/test_tools_native_work.py": 1,
+      "the open P0 test: the same facts are available from the first run and after upgrade and sync in tests/test_setup.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
