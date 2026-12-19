@@ -24,6 +24,56 @@ from forge.state.item_records import ITEM
 from forge.state.settings import REFUSALS as SETTINGS_REFUSALS, VERSION
 
 LIMIT = 5  # code files a fix may change before it has to become a story
+LAUNCHER = ".forge/hooks.sh"
+COMPATIBLE_FORGE = """\
+forge_compatible() {
+  command -v forge >/dev/null 2>&1 || return 1
+  [ -z "$forge_pin" ] && return 0
+  installed=$(forge --version </dev/null 2>/dev/null) || return 1
+  installed=${installed%"$(printf '\\r')"}
+  [ "$installed" = "forge v$forge_pin" ] && return 0
+  case "$installed" in
+    'forge v'*) ;;
+    *) return 1 ;;
+  esac
+  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
+    split(installed, a, "."); split(pin, b, ".")
+    for (i = 1; i <= 3; i++)
+      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
+    exit 1
+  }'
+}
+""".rstrip("\n")
+UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+SYNC_REFUSALS = {
+    "outside": ("{path} leads outside this repo, so Forge won't write through it; remove that link.",
+                "forge sync"),
+    "cant_merge": ("{path} can't be merged ({problem}); fix it by hand.", "forge sync"),
+}
+
+
+def install_line(version: str) -> str:
+    """The command that installs the pinned Forge (the pin refusal's own Next line)."""
+    return SETTINGS_REFUSALS["pin"][1].format(package_version=version.removeprefix("v"))
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def command(hook: str, *, antigravity: bool = False) -> str:
+    """A host hook command that fails closed (decision 0038, ported), with forge from the launcher.
+
+    If forge can't launch, the inner guard turns that into exit 2; if sh itself can't, the outer
+    one does. Exit 2 is the code both hosts treat as blocking.
+    """
+    if antigravity:
+        # Git runs shell aliases at the worktree root. Both cmd.exe and sh keep the
+        # double-quoted argument intact, even when the worktree path has spaces.
+        return (f'git -c "alias.forge-hook=!. ./{LAUNCHER} && forge hook {hook} || exit 2" '
+                'forge-hook || exit 2')
+    return (f"sh -c '. \"$(git -C \"${{CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel)/{LAUNCHER}\" && forge hook {hook} || exit 2'"
+            " || exit 2")
 PYTHON_SOURCE = {".py", ".pyi", ".pyw"}
 WEB_SOURCE = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts",
               ".css", ".scss", ".sass", ".less", ".html", ".vue", ".svelte", ".astro"}
@@ -102,25 +152,23 @@ def husky_folder(top: Path) -> Path | None:
 
 def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
     """The two git hook shims, in the hooks folder every worktree shares."""
-    from forge.workflows import sync
-
     if husky_folder(top):
         return {}
     folder = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "hooks", cwd=top))
-    pinned = (PINNED_SHIM.replace("<compatible-forge>", sync.COMPATIBLE_FORGE)
-              .replace("<uvx-pin>", sync.UVX_PIN))
+    pinned = (PINNED_SHIM.replace("<compatible-forge>", COMPATIBLE_FORGE)
+              .replace("<uvx-pin>", UVX_PIN))
     shim = SHIM.replace('command -v forge >/dev/null 2>&1 && exec forge hook <hook> "$@"', pinned)
     wanted = {}
     for hook, what in (("pre-commit", "commit"), ("pre-push", "push")):
         path = folder / hook
-        prior = sync.read(path.with_name(f"{hook}.pre-forge")) or sync.read(path)
+        prior = read(path.with_name(f"{hook}.pre-forge")) or read(path)
         husky = ('. "$(dirname "$0")/h"' in prior or
                  ('n=$(basename "$0")' in prior and
                   's=$(dirname "$(dirname "$0")")/$n' in prior))
         run_prior = ('sh -c \'. "$0.pre-forge"\' "$0" "$@"' if husky
                      else '"$0.pre-forge" "$@"')
         wanted[path] = (shim.replace("<version>", cfg["version"]).replace("<hook>", hook)
-                        .replace("<what>", what).replace("<install>", sync.install_line(cfg["version"]))
+                        .replace("<what>", what).replace("<install>", install_line(cfg["version"]))
                         .replace("<run-prior>", run_prior))
         if cfg.get("repo") == "forge-source":
             source = ('if [ -f src/forge/cli.py ] && [ -f uv.lock ]; then\n'
@@ -152,8 +200,6 @@ def _antigravity_skills(path: Path) -> str:
 
 
 def _antigravity_hooks(top: Path) -> str:
-    from forge.workflows import sync
-
     path = top / ANTIGRAVITY_HOOKS
     try:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -162,11 +208,11 @@ def _antigravity_hooks(top: Path) -> str:
         def kept(handlers: Any, action: str) -> list[dict]:
             if not isinstance(handlers, list) or any(not isinstance(h, dict) for h in handlers):
                 raise ValueError("expected a list of hook handlers")
-            owned = (sync.command(action), sync.command(action, antigravity=True))
+            owned = (command(action), command(action, antigravity=True))
             return [h for h in handlers if h.get("command") not in owned]
 
         def handler(action: str) -> dict[str, str]:
-            return {"type": "command", "command": sync.command(action, antigravity=True)}
+            return {"type": "command", "command": command(action, antigravity=True)}
 
         group["SessionStart"] = kept(group.get("SessionStart", []), "context") + [handler("context")]
         group["PreInvocation"] = kept(group.get("PreInvocation", []), "approval") + [handler("approval")]
@@ -183,7 +229,7 @@ def _antigravity_hooks(top: Path) -> str:
             {"matcher": tool, "hooks": [handler("deny")]} for tool in ("run_command", "manage_task")
         ]
     except (OSError, ValueError, AttributeError, TypeError, KeyError, RecursionError) as exc:
-        refuse(sync.REFUSALS["cant_merge"], path=ANTIGRAVITY_HOOKS, problem=exc)
+        refuse(SYNC_REFUSALS["cant_merge"], path=ANTIGRAVITY_HOOKS, problem=exc)
     return json.dumps(data, indent=2) + "\n"
 
 
@@ -196,16 +242,16 @@ def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[s
     folder = husky_folder(top) if husky is None else top / husky if husky else None
     if folder:
         if not folder.resolve().is_relative_to(top.resolve()):
-            refuse(sync.REFUSALS["outside"], path=folder)
+            refuse(SYNC_REFUSALS["outside"], path=folder)
         for hook in ("pre-commit", "pre-push"):
             path = folder / hook
-            current = sync.read(path)
-            command = (f'. "$(git rev-parse --show-toplevel)/{sync.LAUNCHER}" && '
-                       f'forge_husky "$0" {hook} <start> "$@"; exit $?')
-            owned = {sync.command(hook), *(command.replace("<start>", str(start)) for start in (2, 3))}
+            current = read(path)
+            hook_cmd = (f'. "$(git rev-parse --show-toplevel)/{LAUNCHER}" && '
+                        f'forge_husky "$0" {hook} <start> "$@"; exit $?')
+            owned = {command(hook), *(hook_cmd.replace("<start>", str(start)) for start in (2, 3))}
             lines = [line for line in current.splitlines(keepends=True) if line.rstrip("\r\n") not in owned]
             header = lines.pop(0).rstrip("\n") + "\n" if lines and lines[0].startswith("#!") else ""
-            check = command.replace("<start>", "3" if header else "2") + "\n"
+            check = hook_cmd.replace("<start>", "3" if header else "2") + "\n"
             hooks[(folder.resolve().relative_to(top.resolve()) / hook).as_posix()] = header + check + "".join(lines)
     return {
         **hooks,
@@ -234,6 +280,26 @@ REFUSALS = {
 }
 
 
+def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
+    """Only this item's own Done-when can permit forge.toml edits."""
+    done = state.get("done_when", "")
+    if (match := ITEM.fullmatch(item))["task"]:
+        from forge.state.item_records import rows, sections
+        from forge.workflows import plan_records
+
+        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
+        row = rows(sections(text)).get(match["task"], {})
+        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
+        try:
+            parsed = plan_records.parse(text)
+        except ValueError as exc:
+            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
+        done = "\n".join(
+            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
+            for n in parsed["done"] if n in covers)
+    return "forge.toml" in done
+
+
 def pre_commit(args: argparse.Namespace) -> None:
     top = repo.root()
     branch = repo.current_branch(top)
@@ -246,9 +312,7 @@ def pre_commit(args: argparse.Namespace) -> None:
     merging = run("git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top).returncode == 0
     if os.environ.get("FORGE_WORKER") and git(
             "diff", "--cached", "--name-only", "--no-renames", "--", "forge.toml", cwd=top):
-        from forge import task
-
-        if not task.settings_allowed(item, top, state):
+        if not settings_allowed(item, top, state):
             if not merging or git("diff", "--cached", "MERGE_HEAD", "--", "forge.toml", cwd=top):
                 refuse(REFUSALS["worker_settings"])
     synced = set()
@@ -370,6 +434,17 @@ def _check_suppressions(top: Path, synced: set[str], merging: bool) -> None:
         refuse(("\n".join(messages), "edit the comments and stage the corrected files"))
 
 
+def latest_default(top: Path) -> str:
+    """Refresh the default branch once before a full run or a gate reads its commit."""
+    default = repo.default_branch(top)
+    fetched = repo.run("git", "fetch", "--quiet", "origin",
+                       f"refs/heads/{default}:refs/remotes/origin/{default}", cwd=top)
+    if fetched.returncode:
+        raise repo.Refused(f"Forge cannot fetch the latest commit on {default}.",
+                           "git fetch origin, then try again")
+    return repo.git("rev-parse", f"origin/{default}", cwd=top)
+
+
 def pre_push(args: argparse.Namespace) -> None:
     top = repo.root()
     default = repo.default_branch(top)
@@ -394,12 +469,11 @@ def pre_push(args: argparse.Namespace) -> None:
     for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
-            from forge import fullrun
             from forge.workflows import ideas, releases
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:
-                    release_main = fullrun.latest(top)
+                    release_main = latest_default(top)
                     release_history = set(git("rev-list", "--first-parent", release_main, cwd=top).splitlines())
                 tagged = git("rev-parse", "--verify", f"{sha}^{{commit}}", cwd=top)
                 if tagged not in release_history:

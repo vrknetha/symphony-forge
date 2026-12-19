@@ -7,15 +7,32 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from forge import repo
-from forge.workflows import plan_records, read_notes, ui_checks
+from forge.workflows import plan_records, read_notes, resources, ui_checks
 
 IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+SIGNOFF_SECTIONS = ("Signed design", "Proof", "Decisions")
+
+
+def prototype_plan(top: Path, ref: str | None = None) -> str:
+    """Read an accepted plan from a ref, or the checkout and default branch."""
+    base = ref or plan_records.landed_ref(top)
+    names = repo.git("ls-tree", "-r", "--name-only", base, "--", "docs/decisions", cwd=top).splitlines()
+    if ref is None:
+        names += [path.relative_to(top).as_posix() for path in (top / "docs/decisions").glob("*.md")]
+    for name in set(names):
+        if not re.fullmatch(r"docs/decisions/\d{4,}-prototype-plan\.md", name):
+            continue
+        texts = ((plan_records._text(top / name), plan_records.show(top, base, name) or "") if ref is None
+                 else (plan_records.show(top, base, name) or "",))
+        for text in texts:
+            fields, body = read_notes._record(text)
+            if fields.get("status") == "accepted":
+                return body
+    return ""
 
 
 def handoff(top: Path) -> dict[str, str]:
     """Seed each production plan from the accepted sign-off on its starting branch."""
-    from forge import records
-
     result = {"proven": "", "design": "Design: docs/design/<KEY>/ (<tree id>)"}
     if not (top / "forge.toml").is_file() or repo.config(top)["repo"] != "client":
         return result
@@ -30,7 +47,7 @@ def handoff(top: Path) -> dict[str, str]:
             continue
         sections = plan_records.sections(text)
         evidence = [f"### {heading}\n\n{sections[heading].strip()}"
-                    for heading in records.SIGNOFF_SECTIONS if sections.get(heading, "").strip()]
+                    for heading in SIGNOFF_SECTIONS if sections.get(heading, "").strip()]
         if evidence:
             result["proven"] = "## Proven by the prototype\n\n" + "\n\n".join(evidence)
         signed = re.search(r"^docs/design/[^/\s]+/ \((?:[0-9a-f]{40}|[0-9a-f]{64})\)[ \t]*$",
@@ -46,9 +63,7 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
 
     Without a base, inspect history: deleting an old app does not undo its working build.
     """
-    from forge import sync
-
-    skeleton = sync.TEMPLATES / "skeleton"
+    skeleton = resources.TEMPLATES / "skeleton"
     scaffold = {"forge.toml", "plans/roadmap.json"}
     scaffold.update(path.relative_to(skeleton).as_posix()
                     for path in skeleton.rglob("*") if path.is_file())
@@ -66,11 +81,9 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
 
 
 def working_build(top: Path, base: str) -> bool:
-    from forge import records
-
     def find() -> bool:
         for ref in ("HEAD", base):
-            if records.prototype_plan(top, ref):
+            if prototype_plan(top, ref):
                 return True
             names = repo.git("ls-tree", "-r", "--name-only", ref, "--", "docs/decisions", cwd=top)
             for name in names.splitlines():
@@ -212,9 +225,7 @@ def source(top: Path, ref: str = "HEAD") -> str:
 
 
 def require_prototype(top: Path, base: str) -> None:
-    from forge import records
-
-    if source(top, base).startswith(("https://", "http://")) or records.prototype_plan(top, base):
+    if source(top, base).startswith(("https://", "http://")) or prototype_plan(top, base):
         return
     next_step = ('forge decision new prototype-plan, then '
                  'forge decision accept prototype-plan --by "<name>"')

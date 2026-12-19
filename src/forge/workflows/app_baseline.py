@@ -137,13 +137,13 @@ def migrations(top: Path, cfg: dict[str, Any], base: str) -> None:
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge.workflows import sync
+    from forge.workflows import resources
 
-    skill = sync._synced_text(".codex/skills/app-baseline/SKILL.md",
-                              "skills/app-baseline/SKILL.md")
-    database = (sync.TEMPLATES / "skills/database/SKILL.md").read_text(encoding="utf-8")
-    agents = (sync.TEMPLATES / "skills/agents/SKILL.md").read_text(encoding="utf-8")
-    playwright = (sync.TEMPLATES / "skills/playwright-tests/SKILL.md").read_text(encoding="utf-8")
+    skill = resources._synced_text(".codex/skills/app-baseline/SKILL.md",
+                                   "skills/app-baseline/SKILL.md")
+    database = (resources.TEMPLATES / "skills/database/SKILL.md").read_text(encoding="utf-8")
+    agents = (resources.TEMPLATES / "skills/agents/SKILL.md").read_text(encoding="utf-8")
+    playwright = (resources.TEMPLATES / "skills/playwright-tests/SKILL.md").read_text(encoding="utf-8")
     return {f"{host}/skills/{name}/SKILL.md": text
             for host in (".claude", ".codex")
             for name, text in (("app-baseline", skill), ("database", database), ("agents", agents),

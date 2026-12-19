@@ -108,12 +108,13 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
     return plan_records.plan_behind(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
 
 
-TEMPLATES = Path(__file__).parents[1] / "templates"
+from forge.workflows import resources
+TEMPLATES = resources.TEMPLATES
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+    from forge.workflows import resources
 
     return {
         ".forge/design/support.js": (TEMPLATES / "design/support.js").read_text(encoding="utf-8"),
@@ -127,7 +128,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
            for host in (".claude", ".codex")
            for name in ("run", "slow-ci", "prototype", "adopt", "settings", "close", "plan")},
         **{f"{host}/skills/forge/fde.md":
-           sync._synced_text(".codex/skills/forge/fde.md", "fde.md")
+           resources._synced_text(".codex/skills/forge/fde.md", "fde.md")
            for host in (".claude", ".codex")},
     }
 
@@ -141,8 +142,8 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
         repo.refuse(REFUSALS["bad_key"], key=key)
     if (top / "forge.toml").is_file() and repo.is_prototype(top):
         repo.refuse(REFUSALS["prototype"])
-    from forge.workflows import records
-    if (top / "forge.toml").is_file() and repo.config(top)["repo"] == "client" and not records.constitution(top):
+    from forge.workflows import proof
+    if (top / "forge.toml").is_file() and repo.config(top)["repo"] == "client" and not proof.constitution(top):
         repo.refuse(REFUSALS["constitution"])
     why, row, fix_top, fix_state = "<Why this matters now, in plain English.>", "", None, None
     done = "Something anyone can observe once this is done."
@@ -254,7 +255,7 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
     from forge import antigravity, box_rounds, review, review_process, roles, worker
-    from forge.workflows import ask_tool, records
+    from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
@@ -413,7 +414,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if gone and (session if reader == "claude" else saved.get("conversation")):
         prompt, why = fresh_prompt, ""
     context = ""
-    if constitution := records.constitution(top):
+    if constitution := proof.constitution(top):
         context = ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
                    "report a plan that goes against it as a note titled "
                    "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
@@ -443,7 +444,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                                                  read_inputs=(round_number, text, old))
                 activity["outcome"] = "completed"
             if (is_story and _find_spec(top, target) != spec
-                    or records.constitution(top) != (constitution or "")
+                    or proof.constitution(top) != (constitution or "")
                     or repo.git("rev-parse", landed_ref(top), cwd=top) != remote["base"]):
                 repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
             result["seconds"] = round(time.monotonic() - clock, 3)
@@ -718,15 +719,45 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
 # --- helpers -------------------------------------------------------------------------------
 
 
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_AMBIGUOUS_DECISION = ("{name} matches more than one decision ({found}); name one as NNNN-slug.",
+                       "{next}")
+
+
+def _decision(top: Path, name: str, next_step: str, called: str = "") -> str:
+    """The one decision named NNNN-slug (that exact file) or slug, or "" when there is none."""
+    folder = top / "docs" / "decisions"
+    if not SLUG.fullmatch(name):
+        return ""
+    if re.match(r"\d{4}-", name) and (folder / f"{name}.md").is_file():
+        return f"docs/decisions/{name}.md"
+    found = sorted(f"docs/decisions/{path.name}"
+                   for path in folder.glob(f"[0-9][0-9][0-9][0-9]-{name}.md"))
+    if len(found) > 1:
+        repo.refuse(_AMBIGUOUS_DECISION, name=called or name, found=", ".join(found),
+                    next=next_step)
+    return found[0] if found else ""
+
+
+def read_path(top: Path, target: str) -> Path:
+    """Specs keep precedence; numbered decision names select a decision with the same slug."""
+    spec = top / "docs" / "specs" / f"{target}.md"
+    if SLUG.fullmatch(target):
+        if spec.is_file():
+            return spec
+        decision = _decision(top, target, "forge read <NNNN-slug>")
+        if decision:
+            return top / decision
+    repo.refuse(plan_records.STORY_REFUSALS["no_spec"], slug=target)
+
+
 def _paths(target: str, top: Path | None = None) -> tuple[Path, Path, Path, bool]:
     """The checkout, doc and notes of a story, spec or decision, and whether it's a story."""
-    from forge.workflows import records
-
     if KEY.fullmatch(target):
         top = story_checkout(target, top)
         return top, top / "plans" / f"{target}.md", top / "plans" / f"{target}.read.md", True
     top = top or repo.root()
-    doc = records.read_path(top, target)
+    doc = read_path(top, target)
     return top, doc, doc.with_suffix(".read.md"), False
 
 

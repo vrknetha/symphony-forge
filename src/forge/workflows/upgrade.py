@@ -19,8 +19,8 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from forge import __version__, event_log, land, machine, native, repo, runner, story, task
-from forge.workflows import close
+from forge import __version__, event_log, land, machine, native, repo, runner, task
+from forge.workflows import plan_records, resources, sync
 from forge.adapters import process_control
 from forge.state import locks
 from forge.workflows import pins, quicktest
@@ -40,8 +40,8 @@ RECOVERY = ("https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md"
             "#recovering-upgrades-from-the-retired-github-repository")
 INSTALL = ("uv tool install --force --reinstall --no-cache --python 3.11 "
            "symphony-forge=={version}")
-PREFIX = "upgrade-forge-to-"
-WHY, DONE = "Upgrade Forge to {release}.", "This repo pins and runs Forge {release}."
+PREFIX = resources.UPGRADE_PREFIX
+WHY, DONE = resources.UPGRADE_WHY, resources.UPGRADE_DONE
 RELEASE = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 
 REFUSALS = {
@@ -76,11 +76,7 @@ REFUSALS = {
 }
 
 
-def made(item: str, state: dict[str, Any], release: str) -> bool:
-    """The fix that forge upgrade makes for this release: its name and its record both say so."""
-    return (item == PREFIX + release.replace(".", "-") and state.get("kind") == "fix"
-            and state.get("why") == WHY.format(release=release)
-            and state.get("done_when") == DONE.format(release=release))
+made = resources.upgrade_made
 
 
 def upgrade(args: argparse.Namespace) -> int:
@@ -176,8 +172,8 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
     if needs_install:
         pause.enter_context(_install_pause(top))
         _wait_to_install(top, release)
-    repo.set_version(story.show(top, ref, "forge.toml") or "", release)  # refuses before anything
-    trees = story.worktrees(top)
+    repo.set_version(plan_records.show(top, ref, "forge.toml") or "", release)  # refuses before anything
+    trees = plan_records.worktrees(top)
     for other, path in trees.items():
         if other.startswith(f"fix/{PREFIX}") and other != f"fix/{name}":
             shown = repo.run("gh", "pr", "view", other, "--json",
@@ -210,8 +206,8 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
     remote = repo.git("ls-remote", "--heads", "origin", branch, cwd=top)
     if remote:
         repo.git("fetch", "-q", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}", cwd=top)
-    local = story.show(top, branch, rel)
-    published = story.show(top, f"origin/{branch}", rel)
+    local = plan_records.show(top, branch, rel)
+    published = plan_records.show(top, f"origin/{branch}", rel)
     existing = json.loads(local or published or "{}")
     if existing.get("kind") == "fix" and existing.get("branch") == branch and existing.get("drop"):
         source = branch if local else f"origin/{branch}"
@@ -229,7 +225,7 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
                         next_command=next_command)
         if existing.get("status") == "dropped":
             task.fix_drop(argparse.Namespace(item=name, undo=True, because=None))
-            path = story.worktrees(top)[branch]
+            path = plan_records.worktrees(top)[branch]
         elif path is None:
             path = task._folder(f"fix-{name}")
             if source != branch:
@@ -321,7 +317,7 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
         return synced
 
     # 6. One commit: forge.toml and everything sync changed, deletions included, never hook shims.
-    changed = close.synced_changes(path)
+    changed = sync.synced_changes(path)
     # A deletion already staged, such as a rename's old name, is in neither the folder nor the
     # index, so git add can't name it; the commit by path still takes it.
     listed = repo.git("ls-files", "-z", "--", *changed, cwd=path).split("\0") if changed else []
@@ -329,7 +325,7 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
     if adding:
         repo.git("add", "--", *adding, cwd=path)
     if changed and repo.run("git", "diff", "--cached", "--quiet", "--", *changed, cwd=path).returncode:
-        proof = close.generated_fix_proof(done,
+        proof = sync.generated_fix_proof(done,
             f'forge.toml sets version = "{release}"; '
             f"Forge {release}'s forge sync completed successfully in this fix.", name)
         repo.git("commit", "-q", "-m", f"Upgrade Forge to {release}", "-m", proof,
@@ -341,7 +337,7 @@ def _upgrade(args: argparse.Namespace, checkout: ExitStack, pause: ExitStack) ->
     # 7 and 8. The release's own close; its last line says who merges, and its exit code is ours.
     print(f"Running Forge {release}'s forge close {name}.", flush=True)
     status = pins.run_release(release, ["close", name], path)
-    if status and LEGACY_SOURCE in (story.show(top, ref, ".github/workflows/forge.yml") or ""):
+    if status and LEGACY_SOURCE in (plan_records.show(top, ref, ".github/workflows/forge.yml") or ""):
         print("The default branch still installs Forge from the retired GitHub repository. "
               "If that broke the upgrade's review check, ask the repository owner to follow "
               f"the recovery steps at {RECOVERY}", file=sys.stderr)
@@ -582,12 +578,10 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
             return
         top = Path(done.stdout.strip())
     if words == "land":
-        from forge import story
-
         if ITEM.fullmatch(item):
             branches = ((f"task/{item.replace('/', '-')}",) if "/" in item
                         else (f"fix/{item}", f"forge/{item}"))
-            trees = story.worktrees(top)
+            trees = plan_records.worktrees(top)
             for branch in branches:
                 if branch in trees:
                     require_finished_merge(trees[branch], item)
@@ -613,13 +607,11 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
     pinned = opening or (older if retired and VERSION.fullmatch(older) and pins._older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
     if pinned == __version__:
         return
-    from forge import story
-
-    trees = story.worktrees(top)
+    trees = plan_records.worktrees(top)
     here = {path: _pin((path / "forge.toml").read_text(encoding="utf-8"))
             for path in trees.values() if (path / "forge.toml").is_file()}
-    landed_ref = story.landed_ref(top)
-    landed = _pin(story.show(top, landed_ref, "forge.toml") or "")
+    landed_ref = plan_records.landed_ref(top)
+    landed = _pin(plan_records.show(top, landed_ref, "forge.toml") or "")
     # Task start must update its story before an old checkout can hand it to the old release.
     if (words == "task start" and (task := ITEM.fullmatch(item)) and task["task"]
             and landed_ref == f"origin/{default_branch(top)}" and pins._older(pinned, landed)):

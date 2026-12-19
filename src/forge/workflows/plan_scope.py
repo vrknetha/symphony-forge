@@ -8,7 +8,9 @@ from forge import repo
 from forge.git.item_records import merged as _merged
 from forge.git.transport import landed_ref
 from forge.state.item_records import rows as table_rows, sections as record_sections
-from forge.workflows import githooks, plan_records
+from forge.workflows import plan_records
+
+CODE_LIMIT = 5  # code files a fix may change before it has to become a story (matches githooks.LIMIT)
 from forge.workflows.plan_records import (
     _no_cycle as _no_cycle,
     after_ids as after_ids,
@@ -16,6 +18,15 @@ from forge.workflows.plan_records import (
     story_parts as story_parts,
     validate_after as validate_after,
 )
+
+
+def waits_for(part: str, after: list[str], scope: list[str] | None = None,
+              busy: dict[str, list[str]] | None = None) -> list[str]:
+    """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
+    never waits for itself."""
+    blockers = [item for item, owned in (busy or {}).items()
+                if any(plan_records._overlap(a, b) for a in (scope or []) for b in owned)]
+    return [item for item in dict.fromkeys(after + blockers) if item != part]
 
 
 def code_files(top: Path, files: list[str]) -> list[str]:
@@ -190,7 +201,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     if not unique_files:
         return ""
     fix_code = code_files(top, unique_files)
-    if len(fix_code) > githooks.LIMIT:
+    if len(fix_code) > CODE_LIMIT:
         return ""
     main = landed_ref(top)
     refs = repo.git("for-each-ref", "--format=%(refname)", "refs/heads/story/",
@@ -237,7 +248,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     if expanded_fix is None:
         return ""
     fix_code = code_files(top, expanded_fix)
-    if len(fix_code) > githooks.LIMIT:
+    if len(fix_code) > CODE_LIMIT:
         return ""
     for tid, entry in existing.items():
         item = f"{target_key}/{tid}"

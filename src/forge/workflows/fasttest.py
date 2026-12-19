@@ -2,6 +2,7 @@
 import ast
 import codecs
 import configparser
+import contextlib
 import io
 import json
 import os
@@ -185,9 +186,9 @@ def test(args) -> int:
     if args.full:
         from forge.workflows import fullrun
 
-        return fullrun.run(repo.root())
+        return fullrun.run(repo.root(), run_test=test_run)
     if args.base is None:
-        from forge import review
+        from forge.git.item_records import branch_item
         top = repo.root()
         cfg = repo.config(top)
         place = repo.test_place(cfg)
@@ -248,20 +249,20 @@ def test(args) -> int:
             command = (cfg["test"] or cfg["fast_test"]).replace(
                 "{base}", repo.git("merge-base", base, "HEAD", cwd=top))
         else:
-            command = review.close_test(top, base, closing=args.change)
+            command = proof.close_test(top, base, closing=args.change)
         if cfg.get("repo") == "forge-source":
             # Shared inputs can run the full command directly on a pull request.
             command = command.replace(' -m "not forge_companion"', "")
         if not closing:
             command = skip_browser(top, command)
         # Shared inputs bypass docs skipping and use the workflow's own reuse decision.
-        status, report = review.test_run(top, command, base,
+        status, report = test_run(top, command, base,
                                         always=queue or shared_inputs or not (
                                             closing and "FORGE_GROUPS" in os.environ),
                                         closing=closing, case_capture=args.change)
         print(report)
         return status
-    from forge import review
+    from forge.git.item_records import branch_item
 
     top = Path.cwd().resolve()
     command = repo.grouped(top, tomllib.loads(Path("forge.toml").read_text("utf-8"))["test"])
@@ -270,7 +271,7 @@ def test(args) -> int:
     if parent and any(run["id"] == parent and run["kind"] == "test" and machine._admitted(run)
                       and run.get("checkout_root") == top.as_posix() for run in machine.entries()):
         return pytest_tests(args.base, command)
-    item = review.branch_item(repo.current_branch(top), top)
+    item = branch_item(repo.current_branch(top), top)
     entry = machine.join("test", top, item[0] if item else None, None, None)
     try:
         return pytest_tests(args.base, command, entry)
@@ -284,10 +285,10 @@ def always_tests(top: Path, cfg: dict) -> list[str]:
 
 
 def pytest_proof_tests(top: Path, base: str) -> list[str]:
-    from forge import review
+    from forge.git.item_records import branch_item
     from forge.workflows import proof
 
-    item = review.branch_item(review.pull_request_branch(top), top)
+    item = branch_item(proof.pull_request_branch(top), top)
     if not item:
         return []
     return list(dict.fromkeys(name for names in proof.entries(top, item[0], "HEAD", base).values()
@@ -616,13 +617,13 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
     picked, tests, shared_changed, missed = related(
         base, small=small, round_files=round_run.files if round_run else None)
     # Tests that run the program from outside never name its files, so say what local runs miss.
-    from forge import review  # imported late: review's imports lead back here
+    from forge.git.item_records import branch_item
     if round_run:
         named = round_run.proof_tests()
         environment["FORGE_TEST_REPO"] = Path.cwd().as_posix()
     elif not worker:
         named = pytest_proof_tests(Path.cwd(), base)
-    print("".join(f"{review.GAP}{source}. The nightly full run covers it.\n" for source in missed),
+    print("".join(f"No local test names {source}. The nightly full run covers it.\n" for source in missed),
           end="", flush=True)
     if small:
         print("Small selection (test_select = small): changed tests, "
@@ -632,9 +633,9 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
         if not small:
             print("Broad selection: only the item's tests run locally. Other tests are skipped. "
                   "The nightly full run covers the rest.", flush=True)
-        item = review.branch_item(repo.current_branch(Path.cwd()), Path.cwd())
+        item = branch_item(repo.current_branch(Path.cwd()), Path.cwd())
         if item and "/" in item[0]:
-            notes = review.task(Path.cwd(), item[0])[2].get("tests", "")
+            notes = proof.task(Path.cwd(), item[0])[2].get("tests", "")
             named, file = [], ""
             # Task cells contain Markdown and prose, not a comma-separated path list.
             for match in re.finditer(
@@ -698,3 +699,200 @@ def pytest_tests(base: str, command: str, entry: dict | None = None, *, round_ru
         if (Path(folder) / "map.txt").is_file():
             print("Skipping function selection: " + (Path(folder) / "map.txt").read_text("utf-8"))
         return status
+
+
+def test_run(top: Path, command: str, base: str, *, always: bool = False,
+             closing: bool = True, case_capture: bool = False, timing_item: str | None = None) -> tuple[int, str]:
+    """Run or skip tests; report a bounded tail, failed tests and the log path."""
+    from contextlib import ExitStack
+    from forge.git.item_records import branch_item as _branch_item
+    from forge.workflows import review_retry
+    _DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "
+                  "did not run `{command}` (docs only: tests skipped).")
+    _SKIPPED = ("`{command}` already passed on this machine on these same committed files, so close did "
+                "not run it again.")
+    GAP = "No local test names "
+    RENDERED = ("Rendered problem: ", "Rendered check: ", "Done-when proof:")
+    template, command = command, repo.grouped(top, command)
+    branch = proof.pull_request_branch(top) or "HEAD"
+    tracked = _branch_item(branch, top)
+    item = tracked[0] if tracked else branch
+    timing_item = timing_item or item
+    note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
+    js_note_proof = closing and proof.js_note_tests(top, item, note_head)
+    proof_base = base
+    if closing:
+        _, recorded_base = proof._proof(top, item, "HEAD")
+        proof_base = recorded_base or base
+    start, clock = repo.now(), time.monotonic()
+    outcome = "skipped"
+    results = proof.results_path(top)
+    receipt = {}
+    if results.is_file():
+        with contextlib.suppress(ValueError):
+            receipt = json.loads(results.read_text("utf-8").partition("\n")[0].removeprefix("# "))
+    # Close empties the results once, before the command; each pytest in it only appends.
+    results.unlink(missing_ok=True)
+    try:
+        if closing and repo.test_place(repo.config(top)) == "local":
+            passed, lines = proof.check(top, item, proof_base, "", ran=False, head=note_head, include_notes=False)
+            if not passed:
+                return 1, "\n".join(lines)
+            if lines:
+                print("\n".join(lines), flush=True)
+        if not command:
+            valid, lines = proof.check(top, item, proof_base, "", head=note_head) if closing else (True, [])
+            return int(not valid), "\n".join([
+                "Sample-data mode skips tests and CI." if repo.sample_data(top)
+                else "forge.toml names no test command, so close ran none.", *lines])
+        # Worker tests always run. Close skips untested documentation before entering the test lane.
+        if not always and proof.docs_only(top, base, proof_base=proof_base):
+            said = _DOCS_ONLY.format(command=command)
+            valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
+                            if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
+            return int(not valid), "\n".join([said, *lines])
+
+        dirty = (proof.uncommitted(top) if closing and _branch_item(branch, top) and not repo.sample_data(top)
+                 and repo.test_place(repo.config(top)) == "local" else [])
+        if dirty:
+            return 1, "\n".join([
+                "Done-when proof: The checkout has uncommitted changes, so this run did not test the "
+                "committed code.", *(f"Done-when proof: {path} is not committed." for path in dirty),
+                "Done-when proof: Commit it, delete it, or add it to .gitignore if it is test output, "
+                "then close again."])
+        passed = None if always else proof.passed_record(top, command, base=proof_base)
+        skipped = _SKIPPED.format(command=command)
+        if (passed and passed.exists()
+                and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
+            results.write_text(passed.read_text("utf-8"), "utf-8")
+            if closing:
+                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                           head=note_head)
+                if valid:
+                    valid, lines = proof.replay(top, item, proof_base)
+                if not valid:
+                    return 1, "\n".join(lines)
+                skipped = "\n".join([skipped, *lines])
+            return 0, skipped
+        entry = machine.join("test", top, timing_item, None, None)
+        preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
+        try:
+            if (passed and passed.exists()  # the close this one waited for passed the same files
+                    and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
+                results.write_text(passed.read_text("utf-8"), "utf-8")
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                               head=note_head)
+                    if valid:
+                        machine.leave(entry)  # the old-code run asks for a place of its own
+                        valid, lines = proof.replay(top, item, proof_base)
+                    if not valid:
+                        return 1, "\n".join(lines)
+                    skipped = "\n".join([skipped, *lines])
+                return 0, skipped
+            
+            env = {**os.environ, "FORGE_WORKER": "1"}
+            if js_note_proof:
+                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
+            if case_capture:
+                env["FORGE_CASE_CAPTURE"] = "1"
+            node_worker_environment(env, preload_folder.name)
+            # Every pytest the command starts, the client's own or Forge's picker, loads Forge's
+            # results hook, which no command option can turn off.
+            hook = repo.forge_dir(top) / "pytest"
+            hook.mkdir(exist_ok=True)
+            (hook / "_forge_test_results.py").write_text(RESULTS, "utf-8")
+            env.update(FORGE_TEST_RESULTS=str(results),
+                       FORGE_TEST_REPO=str(top),
+                       PYTHONDONTWRITEBYTECODE="1",
+                       PYTHONPATH=os.pathsep.join([str(hook), os.environ.get("PYTHONPATH", "")]),
+                       PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
+                                                             "_forge_test_results"])))
+            env.pop("FORGE_WORKER_TESTS", None)
+            if not closing:
+                env["FORGE_WORKER_TESTS"] = "1"
+            start, clock = repo.now(), time.monotonic()
+            with repo.record_run(top, timing_item, "test", lane_id=entry["id"],
+                                 test_branch=branch if tracked else "") as ran:
+                # Worker tests establish the product; close keeps that binding if it still fits.
+                product = (proof.tested_product(top, clean=True) if not closing else
+                           receipt.get("product", "") if isinstance(receipt, dict) else "")
+                log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
+                flaky = []
+                grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
+                for attempt in range(2):
+                    entry.update(output_path=log.as_posix(), run_id=ran["run_id"])
+                    workers = machine.test_cpus(entry)
+                    cap = f" --maxprocesses={workers}" if XDIST.search(command) else ""
+                    env.update(FORGE_TEST_LANE=entry["id"], FORGE_TEST_CPUS=workers,
+                               PYTEST_XDIST_AUTO_NUM_WORKERS=workers,
+                               PYTEST_ADDOPTS=f"{os.environ.get('PYTEST_ADDOPTS', '')} -rs{cap}".strip())
+                    with contextlib.chdir(top):
+                        capped = narrow_command(command, [], workers, [], launchers=False)
+                    done, case_reports = test_process(top, timing_item, capped, env, entry, ran, log)
+                    entry["ended_at"] = repo.now()
+                    evidence = results.read_text("utf-8") if results.is_file() else ""
+                    invocations = [json.loads(line[len(INVOCATION_HEADER):])
+                                   for line in evidence.splitlines()
+                                   if line.startswith(INVOCATION_HEADER)]
+                    if (not attempt and done.returncode == 5 and grouped
+                            and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
+                        done = subprocess.CompletedProcess(command, 0, done.stdout +
+                                                           "\nThis group got no tests to run.\n")
+                    if not closing or attempt or done.returncode == 0:
+                        break
+                    if any(run.get("product_failure") for run in invocations):
+                        break  # A failed assertion, setup or collection needs a repair, not a retry.
+                    failed = sorted({node.split("::", 1)[0] for status, node in
+                                     re.findall(r"^(failed|error) (.+)$", evidence, re.M)})
+                    if not failed or INVOCATION_HEADER not in evidence:
+                        break  # A command failure without named tests cannot be retried by file.
+                    # A test lane belongs to its command, which has now exited.
+                    machine.leave(entry)
+                    entry = machine.join("test", top, timing_item, None, None)
+                    with results.open("a", encoding="utf-8") as sink:
+                        sink.write(RETRY_HEADER)
+                    env["FORGE_RETRY_FILES"] = str(results)
+                    flaky = failed
+                if flaky and done.returncode == 0:
+                    done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base,
+                                              results.read_text("utf-8") if results.is_file() else "",
+                                              head=note_head)
+                    done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
+                                                       done.stdout + "\n" + "\n".join(lines))
+                outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
+            if product and product == proof.tested_product(top):
+                evidence = results.read_text("utf-8") if results.is_file() else done.stdout
+                results.write_text("# " + json.dumps({"product": product, "exit": done.returncode})
+                                   + "\n" + evidence, "utf-8")
+            if done.returncode == 0 and passed:
+                passed.parent.mkdir(exist_ok=True)
+                # The run's per-test results, so a close that skips this run still lists them.
+                passed.write_text(results.read_text("utf-8") if results.is_file() else "", "utf-8")
+        finally:
+            preload_folder.cleanup()
+            machine.leave(entry)
+        if closing and done.returncode == 0 and os.environ.get("FORGE_GROUP", "1") == "1":
+            valid, lines = proof.replay(top, item, proof_base)  # after this run's place is free
+            done = subprocess.CompletedProcess(command, int(not valid), done.stdout + "\n" + "\n".join(lines))
+        out = [line.rstrip() for line in done.stdout.splitlines()]
+        shown = {n for n, line in enumerate(out) if any(mark in line for mark in RENDERED)}
+        picked = sorted(({i for n, line in enumerate(out) if "skip" in line.lower()
+                          for i in (n - 1, n) if i >= 0} | set(range(max(0, len(out) - 30), len(out)))
+                         | {n for n, line in enumerate(out) if line.startswith((GAP, "Done-when proof:"))}) - shown)
+        lines = [out[i] for i in picked]
+        if len(lines) > 80:  # the tail is the last 30 picked; the earliest skip lines fill the rest
+            lines = [*lines[:50], f"({len(lines) - 80} skip lines cut here)", *lines[-30:]]
+        lines = [*(out[i] for i in sorted(shown)), *lines]
+        if done.returncode:
+            report = results.read_text("utf-8") if results.is_file() else ""
+            lines += failure_report(report, out, log, command, done.returncode,
+                                             template, case_reports)
+        return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
+    except BaseException:
+        outcome = "interrupted"
+        raise
+    finally:
+        repo.record_timing(top, timing_item, "test run", start, clock, outcome)

@@ -10,11 +10,11 @@ from hashlib import sha256
 from pathlib import Path
 
 from forge import repo, review
-from forge.workflows import resources, story
+from forge.workflows import plan_records, resources
 
 STATUS = "forge-full-suite"
 COMPANION_STATUS = "forge-companion-suite"
-FALLBACK_PATH = ".github/workflows/forge-nightly-fallback.yml"
+FALLBACK_PATH = resources.FALLBACK_PATH
 
 
 def fallback_eligible(top: Path, cfg: dict) -> bool:
@@ -85,14 +85,8 @@ def next_step(top: Path, reason: str, *, latest_cut: bool = True) -> str:
 
 
 def latest(top: Path) -> str:
-    """Refresh the default branch once before a full run or a gate reads its commit."""
-    default = repo.default_branch(top)
-    fetched = repo.run("git", "fetch", "--quiet", "origin",
-                       f"refs/heads/{default}:refs/remotes/origin/{default}", cwd=top)
-    if fetched.returncode:
-        raise repo.Refused(f"Forge cannot fetch the latest commit on {default}.",
-                           "git fetch origin, then try again")
-    return repo.git("rev-parse", f"origin/{default}", cwd=top)
+    from forge.workflows import githooks
+    return githooks.latest_default(top)
 
 
 def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
@@ -110,8 +104,8 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
         product = [path for path in paths
                    if not path.startswith((*review.BOOKKEEPING, "docs/decisions/"))]
         if "forge.toml" in product:
-            before = story.show(top, base, "forge.toml") or ""
-            after = story.show(top, target, "forge.toml") or ""
+            before = plan_records.show(top, base, "forge.toml") or ""
+            after = plan_records.show(top, target, "forge.toml") or ""
             if re.sub(r"(?m)^version[ \t]*=.*\n?", "", before, count=1) == re.sub(
                     r"(?m)^version[ \t]*=.*\n?", "", after, count=1):
                 product.remove("forge.toml")
@@ -224,7 +218,7 @@ def prepare_worker_brief(top: Path, prompt: str, test_step: str, *, is_fix: bool
     return updated.replace("{forge-test-step}", test_step + note)
 
 
-def run(top: Path) -> int:
+def run(top: Path, *, run_test=None) -> int:
     command = repo.config(top)["test"]
     if not command:
         print("The full run ran no tests. Set test in forge.toml to run the whole suite.")
@@ -258,7 +252,7 @@ def run(top: Path) -> int:
             "then forge test --full.", "")
     print(f"Full run command: {repo.grouped(top, command)}", flush=True)
     with release_trace(top, sha) as trace:
-        status, report = review.test_run(top, command, sha, always=True)
+        status, report = run_test(top, command, sha, always=True)
     print(report)
     results = review.results_path(top)
     evidence = results.read_text("utf-8") if results.is_file() else ""
