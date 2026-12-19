@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-19T23:56:05.784527+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-ZERO",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-REPOINT-LEAVES",
+      "ended_at": "2026-12-19T23:51:53.656836+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "65b285eb-0388-418b-a1cb-394490bb7b24"
+    },
+    {
+      "at": "2026-12-19T23:56:05.767124+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
