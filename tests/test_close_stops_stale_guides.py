@@ -74,6 +74,14 @@ def _make_pre_move_source(repo):
                              "from forge import sync"))
         (repo.path / f"src/forge/{name}.py").write_text(text, encoding="utf-8")
         moved.unlink()
+    plan_scope = repo.path / "src/forge/workflows/plan_scope.py"
+    plan_scope.write_text(
+        plan_scope.read_text(encoding="utf-8").replace(
+            "from forge.workflows import githooks, plan_records",
+            "from forge import githooks\nfrom forge.workflows import plan_records",
+        ),
+        encoding="utf-8",
+    )
 
 
 def _source(env, *, pre_move=False):
