@@ -1,4 +1,5 @@
-"""Machine provider discovery and the shared record for a clone."""
+"""Machine provider discovery, shared round types and the record for a clone."""
+from dataclasses import dataclass
 import json
 from pathlib import Path
 from types import ModuleType
@@ -6,6 +7,32 @@ from typing import Any, Callable, cast
 
 from forge.git.transport import forge_dir
 from forge.state.settings import PROVIDERS
+
+TURN_NAMES = {"plan": "plan turn", "read": "cold read", "review": "review"}
+
+
+@dataclass
+class Request:
+    operation: str
+    item: str
+    tool: str
+    model: str
+    effort: str
+    source: str
+    base: str
+    inputs: dict[str, Any]
+
+
+@dataclass
+class Result:
+    outcome: str
+    output: str
+    head: str
+    uncommitted: str
+    nudged: str = ""
+    receipt: str = ""
+    files: dict[str, str] | None = None
+    review: dict[str, Any] | None = None
 
 
 class ProviderError(Exception):
