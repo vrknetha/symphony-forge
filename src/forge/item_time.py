@@ -326,7 +326,7 @@ def history_events(events: list[Row]) -> list[Row]:
     rows = []
     for event in events:
         name = event.get("event")
-        if name in ("owner touch", "CI check observation"):
+        if name in ("owner touch", "CI check observation", "usage attempt"):
             continue
         if name == "progress":
             run = event.get("run_id")

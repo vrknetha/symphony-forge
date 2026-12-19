@@ -555,7 +555,7 @@ def _work(args: argparse.Namespace) -> bool:
                 replies.append(remote_result.nudged)
             else:
                 driver = agent_tools.tool("codex")
-                options = dict(kind=kind, name=name, fresh=fresh, approval=approval,
+                options = dict(kind=kind, name=name, fresh=fresh, approval=approval, usage_activity="build",
                                note=note, fresh_prompt=fresh_brief, design=design, effort=chosen["effort"],
                                coordinator_notes=lambda: round_notes.take(top, item),
                                on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
@@ -568,7 +568,8 @@ def _work(args: argparse.Namespace) -> bool:
                     again = driver.resume(top, item, follow or round_notes.text(notes),
                                           result["conversation"], kind=kind, name=name, fresh="",
                                           approval=approval, design=design, effort=chosen["effort"],
-                                          same_thread=not follow)
+                                          same_thread=not follow, usage_activity="build",
+                                          usage_role="nudge" if follow else "primary")
                     if again["status"] != "completed":
                         result, outcome = again, "failed"
                     else:
@@ -624,7 +625,7 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
         if family == "codex":
             codex.run(top, item, kind, item, prompt, "full-access", saved.get("conversation"),
-                      model=chosen["model"], effort=chosen["effort"])
+                      model=chosen["model"], effort=chosen["effort"], usage_activity="build")
         else:
             session = saved.get(family)
             _session_round(item, top, prompt, None, models, session, session["id"] if session else None,

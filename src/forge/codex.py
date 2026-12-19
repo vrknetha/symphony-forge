@@ -13,7 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from forge import live_note, machine, read_notes, repo, routing, sync
+from forge import live_note, machine, read_notes, repo, routing, run_usage, sync
 from forge.adapters import codex as transport
 from forge.adapters.codex import (
     GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,
@@ -502,7 +502,8 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         round_number: int | None = None, read_result: dict[str, Any] | None = None,
         on_thread: Callable[[str], None] | None = None,
         coordinator_notes: Callable[[], list[str]] | None = None,
-        same_thread: bool = False, ephemeral: bool = False) -> dict[str, Any]:
+        same_thread: bool = False, ephemeral: bool = False,
+        usage_activity: str | None = None, usage_role: str | None = None) -> dict[str, Any]:
     """Run the prompt as one turn in the checkout: on the conversation `thread` when Codex can
     resume it, else on a new one, and name the conversation `name`. A new one gets `fresh_prompt`
     when supplied. `fresh` says why it starts, and the conversation is recorded with the story's
@@ -567,12 +568,19 @@ def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: s
         if on_thread is not None:
             on_thread(conversation)
 
+    usage_tracker = (
+        run_usage.CodexTracker(checkout, item, usage_activity,
+                               role=usage_role or "primary",
+                               starter_name=run_usage.starter(checkout))
+        if usage_activity and not (read or archive_thread or attach_request is not None) else None
+    )
     return transport.turn(
         checkout, item, kind, command, log, request=request, fresh=fresh, approval=approval,
         note=note, echo=echo, activity=activity, prepare=prepare, on_thread=save_thread,
         env=machine.worker_env() if command == "work" else {**os.environ, "FORGE_WORKER": "1"},
         agent_started=machine.agent_started, listen=live_note.listen,
         record_event=repo.record_event, worker_step=repo.worker_step,
+        usage_tracker=usage_tracker,
     )
 
 

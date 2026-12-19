@@ -427,7 +427,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             clock = time.monotonic()
             ran = driver.read_only(top, target, prompt, kind="Grill", name=codex.read_name(target),
                                    thread=thread, fresh=why or "first turn", fresh_prompt=fresh_prompt,
-                                   read_result=result, on_thread=remember_reader)
+                                   read_result=result, on_thread=remember_reader, usage_activity="read")
             read_seconds = time.monotonic() - clock
         said, failed = (ran["text"] or "").strip(), ran["status"] != "completed"
         problem = (f"Codex reported the turn {ran['status']}." if failed and ran["status"] else

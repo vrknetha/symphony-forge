@@ -75,7 +75,8 @@ def planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt
         return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
     if family == "antigravity":
         return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
-    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}", **chosen)
+    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}",
+                          usage_activity=None, **chosen)
     if result["status"] != "completed":
         raise ValueError(f"The planner's turn ended with status {result['status']}.")
     return result["text"] or ""
