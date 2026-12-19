@@ -270,7 +270,7 @@ def test_13_native_read_usage_records_claude_and_codex(repo, gh, monkeypatch, tm
     if tool == "claude":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
         monkeypatch.setenv("CLAUDECODE", "1")
-        monkeypatch.setenv("CLAUDE_SESSION_ID", "native-reader-cost")
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "native-reader-cost")
         _install(
             repo.bin, "claude",
             "#!/usr/bin/env python3\n"
@@ -284,6 +284,7 @@ def test_13_native_read_usage_records_claude_and_codex(repo, gh, monkeypatch, tm
         monkeypatch.delenv("CLAUDECODE", raising=False)
         monkeypatch.setenv("CODEX_THREAD_ID", "codex-reader-parent")
         monkeypatch.setenv("STUB_CODEX_ACCOUNT", "chatgpt")
+        monkeypatch.setenv("STUB_CODEX_REPLAY_DELAY_MS", "150")
         monkeypatch.setenv("STUB_CODEX_REPLAY_USAGE", json.dumps({
             "reader-child-1": {"inputTokens": 250, "cachedInputTokens": 50, "outputTokens": 30},
         }))

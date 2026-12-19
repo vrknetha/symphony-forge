@@ -3,6 +3,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -345,39 +347,42 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
 
 def _usage_receipts(repo, item: str, cwd: Path | None = None) -> list[dict]:
     common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd or repo.path))
-    events_path = common / "forge" / "events.jsonl"
-    if not events_path.is_file():
-        return []
-    token_fields = (
-        "uncached_input_tokens", "cache_read_tokens", "cache_write_5m_tokens",
-        "cache_write_1h_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens",
+    script = (
+        "import json, sys; from pathlib import Path; "
+        "from forge import run_usage; from forge.state import event_log; "
+        "print(json.dumps(run_usage.attempts(event_log.history_rows(Path(sys.argv[1])), item=sys.argv[2])))"
     )
-    by_id: dict[str, dict] = {}
-    for line in events_path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if row.get("event") != "usage attempt" or row.get("item") != item:
-            continue
-        aid = row.get("attempt_id")
-        if not aid:
-            continue
-        if aid not in by_id:
-            by_id[aid] = dict(row)
-        else:
-            merged = dict(by_id[aid])
-            for key in ("run_id", "family", "model", "starter", "role", "thread_id", "ended_at"):
-                if row.get(key):
-                    merged[key] = row[key]
-            if row.get("billing") and row["billing"] != "unknown":
-                merged["billing"] = row["billing"]
-            if row.get("status") in ("completed", "failed", "interrupted"):
-                merged["status"] = row["status"]
-            for field in token_fields:
-                if type(row.get(field)) is int:
-                    merged[field] = row[field]
-            by_id[aid] = merged
-    return list(by_id.values())
+    done = subprocess.run(
+        [sys.executable, "-c", script, str(common / "forge"), item],
+        capture_output=True, text=True, check=True,
+    )
+    return json.loads(done.stdout)
+
+
+def _usage_totals(repo, item: str, cwd: Path | None = None) -> dict:
+    common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd or repo.path))
+    script = (
+        "import json, sys; from pathlib import Path; "
+        "from forge import run_usage; from forge.state import event_log; "
+        "print(json.dumps(run_usage.totals(event_log.history_rows(Path(sys.argv[1])), item=sys.argv[2])))"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", script, str(common / "forge"), item],
+        capture_output=True, text=True, check=True,
+    )
+    return json.loads(done.stdout)
+
+
+def _stops_dir(repo, cwd: Path | None = None) -> Path:
+    common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=cwd or repo.path))
+    return common / "forge" / "native-stops"
+
+
+def _wait_for_path(path: Path, timeout: float = 10.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not path.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert path.exists(), f"Timed out waiting for {path}"
 
 
 def _has_usage(receipt: dict) -> bool:
@@ -399,16 +404,23 @@ def test_12_native_usage_records_claude_and_codex_builds(repo, gh, monkeypatch, 
     repo.path = client
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "parent-sess")
     repo.write("forge.local.toml", 'workers = "claude"\n')
     assert repo.forge("fix", "start", "Usage fix", "--done", "Usage is recorded", "--kind", "mechanical").returncode == 0
     item = "usage-fix"
 
-    # Stub claude auth status --json with configurable status via env.
+    # Stub claude auth status --json with configurable status, exit code and optional probe barrier.
     _write_claude_stub(
         repo,
         "#!/usr/bin/env python3\n"
-        "import os, sys\n"
+        "import os, pathlib, sys, time\n"
         "if sys.argv[1:4] == ['auth', 'status', '--json']:\n"
+        "    if started := os.environ.get('STUB_CLAUDE_AUTH_STARTED'):\n"
+        "        pathlib.Path(started).write_text('started', encoding='utf-8')\n"
+        "    if wait_for := os.environ.get('STUB_CLAUDE_AUTH_WAIT_FOR'):\n"
+        "        deadline = time.monotonic() + 10\n"
+        "        while not pathlib.Path(wait_for).exists() and time.monotonic() < deadline:\n"
+        "            time.sleep(0.02)\n"
         "    code = int(os.environ.get('STUB_CLAUDE_AUTH_EXIT', '0'))\n"
         "    print(os.environ.get('STUB_CLAUDE_AUTH_JSON', ''))\n"
         "    sys.exit(code)\n"
@@ -456,12 +468,26 @@ def test_12_native_usage_records_claude_and_codex_builds(repo, gh, monkeypatch, 
             "agent_transcript_path": str(child_transcript),
         }
         hook_cmd = json.loads((repo.path / ".claude/settings.json").read_text("utf-8"))["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
+        # An unrelated session's stop leaves no stashed file behind.
+        other_sess = {**stop_payload, "session_id": "other-session", "agent_id": "foreign-agent"}
+        foreign = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(other_sess),
+                                 cwd=repo.path, capture_output=True, text=True)
+        assert foreign.returncode == 0 and foreign.stdout == ""
+        stops_dir = _stops_dir(repo)
+        assert not stops_dir.exists() or list(stops_dir.glob("*.json")) == []
+        # An unrelated internal agent in the same session is pruned when handback completes.
+        internal = {**stop_payload, "agent_id": "internal-helper"}
+        internal_run = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(internal),
+                                      cwd=repo.path, capture_output=True, text=True)
+        assert internal_run.returncode == 0 and internal_run.stdout == ""
+        assert len(list(stops_dir.glob("*.json"))) == 1
         stop1 = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
                                cwd=repo.path, capture_output=True, text=True)
         assert stop1.returncode == 0 and stop1.stdout == ""
         hb1 = host.forge("handback", item, "--round", str(r1), "--subagent", "child-1",
                          "--text", "Report: First round done.")
         assert hb1.returncode == 0, hb1.stdout + hb1.stderr
+        assert list(stops_dir.glob("*.json")) == []
         [rec1] = _usage_receipts(repo, item)
         assert rec1["activity"] == "build"
         assert rec1["family"] == "claude"
@@ -495,45 +521,215 @@ def test_12_native_usage_records_claude_and_codex_builds(repo, gh, monkeypatch, 
                                cwd=repo.path, capture_output=True, text=True)
         assert stop2.returncode == 0 and stop2.stdout == ""
         # Repeated stop signal leaves totals unchanged.
+        before_dup = _usage_totals(repo, item)
         stop2_dup = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
                                    cwd=repo.path, capture_output=True, text=True)
         assert stop2_dup.returncode == 0 and stop2_dup.stdout == ""
+        assert _usage_totals(repo, item) == before_dup
         recs = _usage_receipts(repo, item)
         assert len(recs) == 2
         assert recs[1]["billing"] == "api_key"
         assert recs[1]["uncached_input_tokens"] == 50
         assert recs[1]["output_tokens"] == 12
 
-        # 3. Ambiguous env override -> unknown billing; unavailable auth -> unknown billing;
-        # parent transcript path rejected -> unknown usage.
+        # 3. Resumed agent, stop BEFORE handback with nonempty transcript (only resp-3 counted).
+        child_transcript.write_text(child_transcript.read_text("utf-8") + json.dumps({
+            "type": "assistant",
+            "message": {"id": "resp-3", "model": "claude-sonnet-4-5",
+                        "usage": {"input_tokens": 70, "output_tokens": 18}},
+        }) + "\n", encoding="utf-8")
         monkeypatch.setenv("STUB_CLAUDE_AUTH_JSON", json.dumps({
             "loggedIn": True, "apiProvider": "firstParty", "authMethod": "claude.ai",
         }))
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-override-test")
         offered3 = host.forge("work", item)
         assert offered3.returncode == 0, offered3.stdout + offered3.stderr
         r3 = int(re.search(r"--round (\d+)", offered3.stdout)[1])
-        parent_only = {**stop_payload, "agent_transcript_path": str(parent_transcript)}
-        subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(parent_only),
-                       cwd=repo.path, capture_output=True, text=True, check=True)
+        stop3 = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
+                               cwd=repo.path, capture_output=True, text=True)
+        assert stop3.returncode == 0 and stop3.stdout == ""
         hb3 = host.forge("handback", item, "--round", str(r3), "--subagent", "child-1",
                          "--text", "Report: Third round done.")
         assert hb3.returncode == 0, hb3.stdout + hb3.stderr
         recs = _usage_receipts(repo, item)
         assert len(recs) == 3
-        assert recs[2]["billing"] == "unknown"
-        assert not _has_usage(recs[2])
-        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        assert recs[2]["billing"] == "plan"
+        assert recs[2]["uncached_input_tokens"] == 70
+        assert recs[2]["output_tokens"] == 18
 
-        # 4. Cancellation keeps a receipt with unknown usage.
+        # 4. Missing intermediate count (round 4 misses stop) must leave round 5 unknown,
+        # then re-baseline round 5 so round 6 reports only resp-6.
         offered4 = host.forge("work", item)
         assert offered4.returncode == 0, offered4.stdout + offered4.stderr
+        r4 = int(re.search(r"--round (\d+)", offered4.stdout)[1])
+        hb4 = host.forge("handback", item, "--round", str(r4), "--subagent", "child-1",
+                         "--text", "Report: Fourth round missed stop.")
+        assert hb4.returncode == 0, hb4.stdout + hb4.stderr
+        child_transcript.write_text(child_transcript.read_text("utf-8") + "\n".join([
+            json.dumps({"type": "assistant", "message": {
+                "id": "resp-4", "model": "claude-sonnet-4-5",
+                "usage": {"input_tokens": 900, "output_tokens": 90}}}),
+            json.dumps({"type": "assistant", "message": {
+                "id": "resp-5", "model": "claude-sonnet-4-5",
+                "usage": {"input_tokens": 60, "output_tokens": 15}}}),
+        ]) + "\n", encoding="utf-8")
+        offered5 = host.forge("work", item)
+        assert offered5.returncode == 0, offered5.stdout + offered5.stderr
+        r5 = int(re.search(r"--round (\d+)", offered5.stdout)[1])
+        stop5 = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
+                               cwd=repo.path, capture_output=True, text=True)
+        assert stop5.returncode == 0 and stop5.stdout == ""
+        hb5 = host.forge("handback", item, "--round", str(r5), "--subagent", "child-1",
+                         "--text", "Report: Fifth round after gap.")
+        assert hb5.returncode == 0, hb5.stdout + hb5.stderr
+        recs = _usage_receipts(repo, item)
+        assert len(recs) == 5
+        assert not _has_usage(recs[3])
+        assert not _has_usage(recs[4])
+
+        # 5. Handback completes while billing probe is running (resumed stop reconciles onto attempt).
+        child_transcript.write_text(child_transcript.read_text("utf-8") + json.dumps({
+            "type": "assistant",
+            "message": {"id": "resp-6", "model": "claude-sonnet-4-5",
+                        "usage": {"input_tokens": 33, "output_tokens": 11}},
+        }) + "\n", encoding="utf-8")
+        started_marker = tmp_path / "auth-started"
+        release_marker = tmp_path / "auth-release"
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_STARTED", str(started_marker))
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_WAIT_FOR", str(release_marker))
+        offered6 = host.forge("work", item)
+        assert offered6.returncode == 0, offered6.stdout + offered6.stderr
+        r6 = int(re.search(r"--round (\d+)", offered6.stdout)[1])
+        hook_proc = subprocess.Popen(
+            ["sh", "-c", hook_cmd], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=repo.path, text=True,
+        )
+        try:
+            assert hook_proc.stdin is not None
+            hook_proc.stdin.write(json.dumps(stop_payload))
+            hook_proc.stdin.close()
+            hook_proc.stdin = None
+            _wait_for_path(started_marker)
+            hb6 = host.forge("handback", item, "--round", str(r6), "--subagent", "child-1",
+                             "--text", "Report: Sixth round finished during probe.")
+            assert hb6.returncode == 0, hb6.stdout + hb6.stderr
+            release_marker.touch()
+            out, err = hook_proc.communicate(timeout=10)
+            assert hook_proc.returncode == 0 and out == "", (out, err)
+        finally:
+            release_marker.touch()
+            if hook_proc.poll() is None:
+                hook_proc.kill()
+                hook_proc.wait(timeout=5)
+            monkeypatch.delenv("STUB_CLAUDE_AUTH_STARTED", raising=False)
+            monkeypatch.delenv("STUB_CLAUDE_AUTH_WAIT_FOR", raising=False)
+        recs = _usage_receipts(repo, item)
+        assert len(recs) == 6
+        assert recs[5]["billing"] == "plan"
+        assert recs[5]["uncached_input_tokens"] == 33
+        assert recs[5]["output_tokens"] == 11
+
+        # 6. Unavailable auth (nonzero exit) -> unknown billing, separate from env override -> unknown.
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_EXIT", "1")
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_JSON", "")
+        offered7 = host.forge("work", item)
+        assert offered7.returncode == 0, offered7.stdout + offered7.stderr
+        r7 = int(re.search(r"--round (\d+)", offered7.stdout)[1])
+        subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
+                       cwd=repo.path, capture_output=True, text=True, check=True)
+        hb7 = host.forge("handback", item, "--round", str(r7), "--subagent", "child-1",
+                         "--text", "Report: Seventh round unavailable auth.")
+        assert hb7.returncode == 0, hb7.stdout + hb7.stderr
+        monkeypatch.delenv("STUB_CLAUDE_AUTH_EXIT", raising=False)
+
+        # Ambiguous env override -> unknown billing; parent transcript path rejected -> unknown usage.
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_JSON", json.dumps({
+            "loggedIn": True, "apiProvider": "firstParty", "authMethod": "claude.ai",
+        }))
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-override-test")
+        offered8 = host.forge("work", item)
+        assert offered8.returncode == 0, offered8.stdout + offered8.stderr
+        r8 = int(re.search(r"--round (\d+)", offered8.stdout)[1])
+        parent_only = {**stop_payload, "agent_transcript_path": str(parent_transcript)}
+        subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(parent_only),
+                       cwd=repo.path, capture_output=True, text=True, check=True)
+        hb8 = host.forge("handback", item, "--round", str(r8), "--subagent", "child-1",
+                         "--text", "Report: Eighth round env override.")
+        assert hb8.returncode == 0, hb8.stdout + hb8.stderr
+        recs = _usage_receipts(repo, item)
+        assert len(recs) == 8
+        assert recs[6]["billing"] == "unknown"
+        assert recs[7]["billing"] == "unknown"
+        assert not _has_usage(recs[7])
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+        # 7. Cancellation keeps a receipt with unknown usage and prunes stashed stops.
+        offered9 = host.forge("work", item)
+        assert offered9.returncode == 0, offered9.stdout + offered9.stderr
         stopped = host.forge("stop", item, input="y\n")
         assert stopped.returncode == 0, stopped.stdout + stopped.stderr
+        assert list(stops_dir.glob("*.json")) == []
         recs = _usage_receipts(repo, item)
-        assert len(recs) == 4
-        assert recs[3]["status"] == "interrupted"
-        assert not _has_usage(recs[3])
+        assert len(recs) == 9
+        assert recs[8]["status"] == "interrupted"
+        assert not _has_usage(recs[8])
+
+        # Fresh client first-build totals via production reader.
+        totals = _usage_totals(repo, item)
+        assert totals["attempts"] == 9
+        assert totals["with_usage"] == 4
+        assert totals["unknown"] == 5
+
+        # 8. Fresh offer race: handback finishes while Claude billing probe is running.
+        assert repo.forge("fix", "start", "Fresh race", "--done", "Race stop kept", "--kind", "mechanical").returncode == 0
+        race_item = "fresh-race"
+        race_transcript = tmp_path / "race-child.jsonl"
+        race_transcript.write_text(json.dumps({
+            "type": "assistant",
+            "message": {"id": "race-1", "model": "claude-sonnet-4-5",
+                        "usage": {"input_tokens": 41, "output_tokens": 9}},
+        }) + "\n", encoding="utf-8")
+        started2 = tmp_path / "auth-started-2"
+        release2 = tmp_path / "auth-release-2"
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_STARTED", str(started2))
+        monkeypatch.setenv("STUB_CLAUDE_AUTH_WAIT_FOR", str(release2))
+        ro = host.forge("work", race_item)
+        assert ro.returncode == 0, ro.stdout + ro.stderr
+        rr = int(re.search(r"--round (\d+)", ro.stdout)[1])
+        race_payload = {
+            "hook_event_name": "SubagentStop",
+            "session_id": "parent-sess",
+            "agent_id": "race-child",
+            "cwd": str(repo.path),
+            "transcript_path": str(parent_transcript),
+            "agent_transcript_path": str(race_transcript),
+        }
+        race_proc = subprocess.Popen(
+            ["sh", "-c", hook_cmd], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            cwd=repo.path, text=True,
+        )
+        try:
+            assert race_proc.stdin is not None
+            race_proc.stdin.write(json.dumps(race_payload))
+            race_proc.stdin.close()
+            race_proc.stdin = None
+            _wait_for_path(started2)
+            rhb = host.forge("handback", race_item, "--round", str(rr), "--subagent", "race-child",
+                             "--text", "Report: Fresh race done.")
+            assert rhb.returncode == 0, rhb.stdout + rhb.stderr
+            release2.touch()
+            out, err = race_proc.communicate(timeout=10)
+            assert race_proc.returncode == 0 and out == "", (out, err)
+        finally:
+            release2.touch()
+            if race_proc.poll() is None:
+                race_proc.kill()
+                race_proc.wait(timeout=5)
+            monkeypatch.delenv("STUB_CLAUDE_AUTH_STARTED", raising=False)
+            monkeypatch.delenv("STUB_CLAUDE_AUTH_WAIT_FOR", raising=False)
+        [race_rec] = _usage_receipts(repo, race_item)
+        assert race_rec["billing"] == "plan"
+        assert race_rec["uncached_input_tokens"] == 41
+        assert race_rec["output_tokens"] == 9
     finally:
         host.close()
 
@@ -544,6 +740,7 @@ def test_12_native_usage_records_claude_and_codex_builds(repo, gh, monkeypatch, 
     monkeypatch.delenv("CLAUDECODE", raising=False)
     monkeypatch.setenv("CODEX_THREAD_ID", "codex-parent-thread")
     monkeypatch.setenv("STUB_CODEX_ACCOUNT", "chatgpt")
+    monkeypatch.setenv("STUB_CODEX_REPLAY_DELAY_MS", "150")
     monkeypatch.setenv("STUB_CODEX_REPLAY_USAGE", json.dumps({
         "codex-child-1": {"inputTokens": 300, "cachedInputTokens": 100, "outputTokens": 40, "reasoningOutputTokens": 10},
         "__other__": {"inputTokens": 88888, "outputTokens": 88888},
@@ -597,5 +794,86 @@ def test_12_native_usage_records_claude_and_codex_builds(repo, gh, monkeypatch, 
         assert crecs[1]["cache_read_tokens"] == 50
         assert crecs[1]["output_tokens"] == 25
         assert crecs[1]["reasoning_tokens"] == 5
+
+        # Round 3 misses replay -> unknown; round 4 reports cumulative -> stays unknown (no trustworthy baseline).
+        monkeypatch.delenv("STUB_CODEX_REPLAY_USAGE", raising=False)
+        co3 = chost.forge("work", citem)
+        assert co3.returncode == 0, co3.stdout + co3.stderr
+        cr3 = int(re.search(r"--round (\d+)", co3.stdout)[1])
+        chb3 = chost.forge("handback", citem, "--round", str(cr3), "--subagent", "codex-child-1",
+                           "--text", "Report: Codex round 3 missing replay.")
+        assert chb3.returncode == 0, chb3.stdout + chb3.stderr
+        monkeypatch.setenv("STUB_CODEX_REPLAY_USAGE", json.dumps({
+            "codex-child-1": {"inputTokens": 900, "cachedInputTokens": 300, "outputTokens": 100, "reasoningOutputTokens": 20},
+        }))
+        co4 = chost.forge("work", citem)
+        assert co4.returncode == 0, co4.stdout + co4.stderr
+        cr4 = int(re.search(r"--round (\d+)", co4.stdout)[1])
+        chb4 = chost.forge("handback", citem, "--round", str(cr4), "--subagent", "codex-child-1",
+                           "--text", "Report: Codex round 4 after missing baseline.")
+        assert chb4.returncode == 0, chb4.stdout + chb4.stderr
+        crecs = _usage_receipts(repo, citem)
+        assert len(crecs) == 4
+        assert not _has_usage(crecs[2])
+        assert not _has_usage(crecs[3])
+
+        # Parent-only Codex replay leaves child usage unknown.
+        assert repo.forge("fix", "start", "Codex parent only", "--done", "Parent excluded", "--kind", "mechanical").returncode == 0
+        pitem = "codex-parent-only"
+        pdir = repo.path.parent / f"{repo.path.name}-fix-{pitem}"
+        (pdir / "forge.toml").write_text((repo.path / "forge.toml").read_text("utf-8"), "utf-8")
+        repo.git("commit", "-q", "-am", "Configure parent-only Codex test", cwd=pdir)
+        monkeypatch.setenv("STUB_CODEX_REPLAY_USAGE", json.dumps({
+            "__other__": {"inputTokens": 77777, "outputTokens": 77777},
+        }))
+        po1 = chost.forge("work", pitem)
+        assert po1.returncode == 0, po1.stdout + po1.stderr
+        pr1 = int(re.search(r"--round (\d+)", po1.stdout)[1])
+        phb1 = chost.forge("handback", pitem, "--round", str(pr1), "--subagent", "codex-child-parent-only",
+                           "--text", "Report: Parent-only replay.")
+        assert phb1.returncode == 0, phb1.stdout + phb1.stderr
+        [prec] = _usage_receipts(repo, pitem)
+        assert not _has_usage(prec)
     finally:
         chost.close()
+
+
+# reason: calls a real signed-in Claude Code CLI and is opt-in via FORGE_LIVE_CLAUDE=1.
+@pytest.mark.skipif(
+    os.environ.get("FORGE_LIVE_CLAUDE") != "1",
+    reason="calls a real signed-in Claude Code session: runs only with FORGE_LIVE_CLAUDE=1",
+)
+@pytest.mark.platform
+def test_14_live_claude_subagent_stop_and_plan_billing(repo, gh, tmp_path):
+    """Opt-in live Claude Code check: async SubagentStop exit 2 lets subagents finish, and plan billing is recorded."""
+    client, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    marker = tmp_path / "hook-ran"
+    settings_path = client / ".claude" / "settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    settings["hooks"]["SubagentStop"] = [{
+        "hooks": [{
+            "type": "command",
+            "command": f"sh -c 'echo ran > {json.dumps(str(marker))}; exit 2'",
+            "async": True,
+        }],
+    }]
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    exit_check = subprocess.run(
+        ["claude", "-p", "--no-session-persistence",
+         "Spawn a minimal Task subagent that replies OK, wait for it, then reply DONE."],
+        cwd=client, capture_output=True, text=True, timeout=120,
+    )
+    assert exit_check.returncode == 0, exit_check.stdout + exit_check.stderr
+    assert "DONE" in exit_check.stdout
+    _wait_for_path(marker, timeout=10.0)
+
+    # Confirm signed-in first-party status reports plan billing through Forge's helper.
+    status_check = subprocess.run(
+        [sys.executable, "-c",
+         "from pathlib import Path; from forge import native_usage; "
+         "print(native_usage.claude_billing(Path.cwd()))"],
+        cwd=client, capture_output=True, text=True, timeout=15,
+    )
+    assert status_check.returncode == 0, status_check.stdout + status_check.stderr
+    assert status_check.stdout.strip() == "plan"

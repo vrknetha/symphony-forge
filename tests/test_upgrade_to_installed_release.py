@@ -606,6 +606,11 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
          "findings": [{"title": "Legacy advisory note", "priority": "P2", "file": "app.py"}]},
         {"id": "up-leg-mod-2", "item": "pre-upgrade-model", "event": "review result", "round": 2,
          "outcome": "clean", "at": "2026-11-10T02:01:00+00:00"},
+        {"id": "up-leg-usage-known", "item": "pre-upgrade-usage", "event": "run end", "kind": "work",
+         "run_id": "leg-known-1", "round": 1, "outcome": "completed", "at": "2026-11-10T03:00:00+00:00",
+         "input_tokens": 120, "cached_input_tokens": 20, "output_tokens": 15},
+        {"id": "up-leg-usage-missing", "item": "pre-upgrade-usage", "event": "run end", "kind": "work",
+         "run_id": "leg-missing-1", "round": 2, "outcome": "completed", "at": "2026-11-10T03:05:00+00:00"},
     ]
     legacy_timings = [
         {"item": "pre-upgrade-mech", "step": "review", "round": 1,
@@ -738,6 +743,22 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             r'(?ms)^      - run: "forge test --change"\n(.*?)(?=^      - |\Z)',
             tests_workflow)
         assert "BASE_SHA: ${{ github.event.pull_request.base.sha }}" in change_step
+        upgraded_claude = json.loads(upgrade.show(".claude/settings.json", f"fix/{name}"))
+        [stop_hook] = upgraded_claude["hooks"]["SubagentStop"][0]["hooks"]
+        assert stop_hook.get("async") is True and "forge hook usage" in stop_hook["command"]
+        legacy_usage_check = subprocess.run(
+            [sys.executable, "-c",
+             "import json, sys; from pathlib import Path; "
+             "from forge import run_usage; from forge.state import event_log; "
+             "t = run_usage.totals(event_log.history_rows(Path(sys.argv[1])), item='pre-upgrade-usage'); "
+             "assert t['attempts'] == 2 and t['with_usage'] == 1 and t['unknown'] == 1, t; "
+             "assert t['tokens']['uncached_input_tokens'] == 100, t; "
+             "assert t['tokens']['cache_read_tokens'] == 20, t; "
+             "assert t['tokens']['output_tokens'] == 15, t",
+             str(runner_dir)],
+            capture_output=True, text=True,
+        )
+        assert legacy_usage_check.returncode == 0, legacy_usage_check.stdout + legacy_usage_check.stderr
         assert "pull_request_target:" not in tests_workflow
         assert "  merge_group:" in tests_workflow
         assert "  database-tests:" in tests_workflow

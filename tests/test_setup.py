@@ -519,6 +519,45 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
         ok = subprocess.run(["sh", "-c", stop_command], input=sample,
                             cwd=repo.path, capture_output=True, text=True)
         assert ok.returncode == 0 and ok.stdout == "", (sample, ok.returncode, ok.stdout, ok.stderr)
+    # Matched pending offer with an unreadable child transcript exits 0, prints nothing,
+    # and leaves the receipt's token counts unknown.
+    common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+    pending_file = common / "forge" / "threads" / "fix" / "unreadable-check.json"
+    pending_file.parent.mkdir(parents=True, exist_ok=True)
+    pending_file.write_text(json.dumps({
+        "pending": {
+            "session": "claude:1:1",
+            "host_session_id": "parent",
+            "subagent": "child-unreadable",
+            "attempt_id": "attempt-unreadable-1",
+            "result": {"round": 1},
+            "entry": {"item": "unreadable-check"},
+        },
+    }), encoding="utf-8")
+    missing_transcript = tmp_path / "does-not-exist.jsonl"
+    unreadable = subprocess.run(
+        ["sh", "-c", stop_command],
+        input=json.dumps({
+            "hook_event_name": "SubagentStop",
+            "session_id": "parent",
+            "agent_id": "child-unreadable",
+            "cwd": str(repo.path),
+            "agent_transcript_path": str(missing_transcript),
+        }),
+        cwd=repo.path, capture_output=True, text=True,
+    )
+    assert unreadable.returncode == 0 and unreadable.stdout == "", (unreadable.stdout, unreadable.stderr)
+    receipt_check = subprocess.run(
+        [sys.executable, "-c",
+         "import json, sys; from pathlib import Path; "
+         "from forge import run_usage; from forge.state import event_log; "
+         "rows = run_usage.attempts(event_log.history_rows(Path(sys.argv[1])), item='unreadable-check'); "
+         "assert len(rows) == 1 and not run_usage.has_usage(rows[0]), rows",
+         str(common / "forge")],
+        capture_output=True, text=True,
+    )
+    assert receipt_check.returncode == 0, receipt_check.stdout + receipt_check.stderr
+    pending_file.unlink(missing_ok=True)
     for lifecycle in ("PreCompact", "SessionEnd"):
         assert sum(event == lifecycle for _, event, _ in commands) == 2
     for rel, event, command in commands:

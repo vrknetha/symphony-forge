@@ -39,6 +39,13 @@ AMBIGUOUS_BILLING_ENV = (
 )
 BILLING_TIMEOUT_SECONDS = 5.0
 CODEX_REPLAY_TIMEOUT_SECONDS = 15.0
+CODEX_REPLAY_WAIT_SECONDS = 3.0
+STOP_TTL_SECONDS = 24 * 60 * 60
+
+
+def claude_host_session_id() -> str | None:
+    """Return the coordinating Claude Code session id when exposed by the host."""
+    return _clean_text(os.environ.get("CLAUDE_CODE_SESSION_ID"))
 
 
 def _clean_text(value: Any) -> str | None:
@@ -48,9 +55,17 @@ def _clean_text(value: Any) -> str | None:
     return None
 
 
+def _stops_dir(top: Path) -> Path:
+    return repo.forge_dir(top) / "native-stops"
+
+
+def _stops_lock(top: Path) -> Path:
+    return _stops_dir(top) / ".lock"
+
+
 def _stop_file(top: Path, agent_id: str) -> Path:
     digest = hashlib.sha256(agent_id.encode("utf-8")).hexdigest()
-    return repo.forge_dir(top) / "native-stops" / f"{digest}.json"
+    return _stops_dir(top) / f"{digest}.json"
 
 
 def _write_json_atomic(path: Path, data: dict[str, Any]) -> None:
@@ -190,9 +205,10 @@ def _delta_from_responses(
     baseline_ids: list[str] | None,
 ) -> tuple[dict[str, int | None], list[str] | None]:
     if not responses:
-        return run_usage.empty_tokens(), baseline_ids
-    if is_resumed and baseline_ids is None:
         return run_usage.empty_tokens(), None
+    if is_resumed and baseline_ids is None:
+        # Leave this resumed attempt unknown, but record current ids to baseline the next round.
+        return run_usage.empty_tokens(), sorted(responses.keys())
     seen = set(baseline_ids or ())
     new_keys = [key for key in responses if key not in seen]
     tokens = run_usage._sum_tokens(responses[key] for key in new_keys) if new_keys else run_usage.empty_tokens()
@@ -230,30 +246,72 @@ def _is_codex_session(value: Any) -> bool:
     return isinstance(value, str) and value.startswith("codex:")
 
 
-def _find_claude_match(top: Path, agent_id: str) -> tuple[str, Path | None, str, str, dict[str, Any] | None]:
-    """Locate the Forge item matching a Claude Code SubagentStop event.
+def _offer_matches_session(pending: dict[str, Any], session_id: str | None) -> bool:
+    """Match a SubagentStop session_id to the pending offer's recorded host session when known."""
+    offer_session = _clean_text(pending.get("host_session_id"))
+    if offer_session:
+        return bool(session_id) and session_id == offer_session
+    return True
 
-    Returns (kind, path, item, activity, record):
-    - "pending": active pending record already bound to agent_id
-    - "completed": finished native record whose subagent == agent_id (handback arrived first)
-    - "fresh_pending": at least one active pending Claude run exists without a subagent yet
-    - "none": unrelated agent
-    """
-    records = _item_records(top)
-    for path, item, activity, data in records:
+
+def _eligible_fresh_offers(
+    top: Path,
+    session_id: str | None,
+    records: list[tuple[Path, str, str, dict[str, Any]]] | None = None,
+) -> list[tuple[Path, str, str, str]]:
+    """Return (path, item, activity, attempt_id) for unbound Claude pending offers matching session_id."""
+    found: list[tuple[Path, str, str, str]] = []
+    for path, item, activity, data in (records if records is not None else _item_records(top)):
+        pending = data.get("pending")
+        if not isinstance(pending, dict) or pending.get("subagent"):
+            continue
+        if not _is_claude_session(pending.get("session")):
+            continue
+        if not _offer_matches_session(pending, session_id):
+            continue
+        attempt_id = _clean_text(pending.get("attempt_id"))
+        if attempt_id:
+            found.append((path, item, activity, attempt_id))
+    return found
+
+
+def _active_pending_attempt_ids(
+    top: Path,
+    records: list[tuple[Path, str, str, dict[str, Any]]] | None = None,
+    *,
+    exclude_attempt_id: str | None = None,
+) -> set[str]:
+    active: set[str] = set()
+    for _path, _item, _activity, data in (records if records is not None else _item_records(top)):
+        pending = data.get("pending")
+        if not isinstance(pending, dict) or pending.get("subagent"):
+            continue
+        if not _is_claude_session(pending.get("session")):
+            continue
+        attempt_id = _clean_text(pending.get("attempt_id"))
+        if attempt_id and attempt_id != exclude_attempt_id:
+            active.add(attempt_id)
+    return active
+
+
+def _find_claude_matches(
+    top: Path,
+    agent_id: str,
+    records: list[tuple[Path, str, str, dict[str, Any]]] | None = None,
+) -> list[tuple[str, Path, str, str, dict[str, Any]]]:
+    """Return matching pending or completed Forge items for agent_id."""
+    all_records = records if records is not None else _item_records(top)
+    pending_matches: list[tuple[str, Path, str, str, dict[str, Any]]] = []
+    completed_matches: list[tuple[str, Path, str, str, dict[str, Any]]] = []
+    for path, item, activity, data in all_records:
         pending = data.get("pending")
         if isinstance(pending, dict) and agent_id in (pending.get("subagent"), pending.get("expected_subagent")):
-            return "pending", path, item, activity, data
-    for path, item, activity, data in records:
+            pending_matches.append(("pending", path, item, activity, data))
+            continue
         native = data.get("native")
         if isinstance(native, dict) and native.get("subagent") == agent_id and native.get("last_attempt_id"):
-            return "completed", path, item, activity, data
-    for _path, _item, _activity, data in records:
-        pending = data.get("pending")
-        if isinstance(pending, dict) and not pending.get("subagent"):
-            if _is_claude_session(pending.get("session")):
-                return "fresh_pending", None, "", "", None
-    return "none", None, "", "", None
+            completed_matches.append(("completed", path, item, activity, data))
+    return pending_matches or completed_matches
 
 
 def _emit_receipt(
@@ -296,105 +354,160 @@ def _emit_receipt(
     run_usage.record_attempt(top, receipt, round_number=round_number)
 
 
-def _baseline_for(data: dict[str, Any], key: str, agent_id: str) -> list[str] | None:
+def _baseline_for(
+    data: dict[str, Any],
+    key: str,
+    agent_id: str,
+    *,
+    expected_attempt_id: str | None,
+) -> list[str] | None:
+    if not expected_attempt_id:
+        return None
     stored = data.get(key)
-    if isinstance(stored, dict) and isinstance(stored.get(agent_id), list):
-        return [item for item in stored[agent_id] if isinstance(item, str)]
+    entry = stored.get(agent_id) if isinstance(stored, dict) else None
+    if isinstance(entry, dict) and entry.get("attempt_id") == expected_attempt_id:
+        ids = entry.get("ids")
+        if isinstance(ids, list):
+            return [item for item in ids if isinstance(item, str)]
     return None
 
 
-def _codex_baseline_for(data: dict[str, Any], child_id: str) -> dict[str, int] | None:
+def _codex_baseline_for(
+    data: dict[str, Any],
+    child_id: str,
+    *,
+    expected_attempt_id: str | None,
+) -> dict[str, int] | None:
+    if not expected_attempt_id:
+        return None
     stored = data.get("codex_baselines")
-    if isinstance(stored, dict) and isinstance(stored.get(child_id), dict):
-        return {k: v for k, v in stored[child_id].items() if type(v) is int and v >= 0}
+    entry = stored.get(child_id) if isinstance(stored, dict) else None
+    if isinstance(entry, dict) and entry.get("attempt_id") == expected_attempt_id:
+        total = entry.get("total")
+        if isinstance(total, dict):
+            return {k: v for k, v in total.items() if type(v) is int and v >= 0}
     return None
 
 
-def _record_claude_stop_on_item(
+def _prune_claude_stops_locked(top: Path, active_attempt_ids: set[str]) -> None:
+    directory = _stops_dir(top)
+    if not directory.is_dir():
+        return
+    now = time.time()
+    for path in directory.glob("*.json"):
+        data = _read_json(path)
+        if data is None:
+            path.unlink(missing_ok=True)
+            continue
+        created_at = data.get("created_at")
+        if type(created_at) not in (int, float) or now - float(created_at) > STOP_TTL_SECONDS:
+            path.unlink(missing_ok=True)
+            continue
+        offer_ids = data.get("offer_attempt_ids")
+        if not isinstance(offer_ids, list) or not any(
+            isinstance(oid, str) and oid in active_attempt_ids for oid in offer_ids
+        ):
+            path.unlink(missing_ok=True)
+
+
+def _unlink_stop_file(top: Path, agent_id: str) -> None:
+    stops_dir = _stops_dir(top)
+    if not stops_dir.is_dir():
+        return
+    with codex._one_at_a_time(_stops_lock(top)):
+        _stop_file(top, agent_id).unlink(missing_ok=True)
+
+
+def _reconcile_claude_stop_locked(
     top: Path,
     path: Path,
     item: str,
     activity: str,
+    data: dict[str, Any],
     *,
-    kind: str,
     agent_id: str,
     parsed: dict[str, Any],
     billing: str,
-) -> None:
-    lock = path.with_suffix(".lock")
-    with codex._one_at_a_time(lock):
-        data = codex._json(path)
-        baselines = dict(data.get("native_seen_ids") or {})
-        baseline_ids = _baseline_for(data, "native_seen_ids", agent_id)
-        if kind == "pending":
-            pending = data.get("pending")
-            if not isinstance(pending, dict) or agent_id not in (pending.get("subagent"), pending.get("expected_subagent")):
-                return
-            is_resumed = bool(pending.get("is_resumed")) and (
-        not pending.get("expected_subagent") or pending.get("expected_subagent") == subagent
-    )
-            tokens, new_baseline = _delta_from_responses(
-                parsed["responses"], is_resumed=is_resumed, baseline_ids=baseline_ids,
-            )
-            attempt_id = _clean_text(pending.get("attempt_id")) or run_usage.new_attempt_id()
-            result = pending.get("result") or {}
-            round_number = result.get("round") if type(result.get("round")) is int else None
-            _emit_receipt(
-                top,
-                item=item,
-                activity=activity,
-                attempt_id=attempt_id,
-                run_id=_clean_text(pending.get("run_id")),
-                round_number=round_number,
-                family="claude",
-                model=parsed.get("model") or _clean_text((pending.get("model") or {}).get("model")),
-                starter_name=run_usage.starter(top),
-                billing=billing,
-                started_at=_clean_text(pending.get("at") or result.get("run_started_at")),
-                status="completed",
-                role="primary",
-                thread_id=agent_id,
-                tokens=tokens,
-            )
-            if new_baseline is not None:
-                baselines[agent_id] = new_baseline
-            pending_update = {**pending, "attempt_id": attempt_id, "usage_recorded": True}
-            codex._record(path, pending=pending_update, native_seen_ids=baselines)
-            return
-
-        # Completed: handback ran before SubagentStop.
-        native = data.get("native")
-        if not isinstance(native, dict) or native.get("subagent") != agent_id:
-            return
-        attempt_id = _clean_text(native.get("last_attempt_id"))
-        if not attempt_id:
-            return
-        is_resumed = bool(native.get("last_is_resumed"))
+) -> bool:
+    """Apply a collected Claude SubagentStop to a pending or completed record under its item lock."""
+    baselines = dict(data.get("native_seen_ids") or {})
+    pending = data.get("pending")
+    if isinstance(pending, dict) and agent_id in (pending.get("subagent"), pending.get("expected_subagent")):
+        expected_subagent = pending.get("expected_subagent")
+        is_resumed = bool(pending.get("is_resumed")) and (
+            not expected_subagent or expected_subagent == agent_id
+        )
+        baseline_ids = _baseline_for(
+            data, "native_seen_ids", agent_id,
+            expected_attempt_id=_clean_text(pending.get("previous_attempt_id")),
+        )
         tokens, new_baseline = _delta_from_responses(
             parsed["responses"], is_resumed=is_resumed, baseline_ids=baseline_ids,
         )
-        round_number = native.get("last_round") if type(native.get("last_round")) is int else None
+        attempt_id = _clean_text(pending.get("attempt_id")) or run_usage.new_attempt_id()
+        result = pending.get("result") or {}
+        round_number = result.get("round") if type(result.get("round")) is int else None
         _emit_receipt(
             top,
             item=item,
             activity=activity,
             attempt_id=attempt_id,
-            run_id=_clean_text(native.get("last_run_id")),
+            run_id=_clean_text(pending.get("run_id")),
             round_number=round_number,
             family="claude",
-            model=parsed.get("model") or _clean_text(native.get("last_model")),
+            model=parsed.get("model") or _clean_text((pending.get("model") or {}).get("model")),
             starter_name=run_usage.starter(top),
             billing=billing,
-            started_at=_clean_text(native.get("last_started_at")),
-            ended_at=_clean_text(native.get("last_ended_at")),
-            status=_clean_text(native.get("last_status")) or "completed",
+            started_at=_clean_text(pending.get("at") or result.get("run_started_at")),
+            status="completed",
             role="primary",
             thread_id=agent_id,
             tokens=tokens,
         )
         if new_baseline is not None:
-            baselines[agent_id] = new_baseline
-        codex._record(path, native_seen_ids=baselines)
+            baselines[agent_id] = {"attempt_id": attempt_id, "ids": new_baseline}
+        pending_update = {**pending, "attempt_id": attempt_id, "usage_recorded": True}
+        codex._record(path, pending=pending_update, native_seen_ids=baselines)
+        return True
+
+    # Completed: handback ran before SubagentStop finished (or while billing probe ran).
+    native = data.get("native")
+    if not isinstance(native, dict) or native.get("subagent") != agent_id:
+        return False
+    attempt_id = _clean_text(native.get("last_attempt_id"))
+    if not attempt_id:
+        return False
+    is_resumed = bool(native.get("last_is_resumed"))
+    baseline_ids = _baseline_for(
+        data, "native_seen_ids", agent_id,
+        expected_attempt_id=_clean_text(native.get("last_previous_attempt_id")),
+    )
+    tokens, new_baseline = _delta_from_responses(
+        parsed["responses"], is_resumed=is_resumed, baseline_ids=baseline_ids,
+    )
+    round_number = native.get("last_round") if type(native.get("last_round")) is int else None
+    _emit_receipt(
+        top,
+        item=item,
+        activity=activity,
+        attempt_id=attempt_id,
+        run_id=_clean_text(native.get("last_run_id")),
+        round_number=round_number,
+        family="claude",
+        model=parsed.get("model") or _clean_text(native.get("last_model")),
+        starter_name=run_usage.starter(top),
+        billing=billing,
+        started_at=_clean_text(native.get("last_started_at")),
+        ended_at=_clean_text(native.get("last_ended_at")),
+        status=_clean_text(native.get("last_status")) or "completed",
+        role="primary",
+        thread_id=agent_id,
+        tokens=tokens,
+    )
+    if new_baseline is not None:
+        baselines[agent_id] = {"attempt_id": attempt_id, "ids": new_baseline}
+    codex._record(path, native_seen_ids=baselines)
+    return True
 
 
 def record_claude_stop(payload: dict[str, Any]) -> None:
@@ -410,8 +523,13 @@ def record_claude_stop(payload: dict[str, Any]) -> None:
     except (repo.Refused, OSError, subprocess.SubprocessError):
         return
 
-    kind, path, item, activity, _data = _find_claude_match(top, agent_id)
-    if kind == "none":
+    records = _item_records(top)
+    matches = _find_claude_matches(top, agent_id, records)
+    eligible = _eligible_fresh_offers(top, session_id, records) if not matches else []
+    if not matches and not eligible:
+        if _stops_dir(top).is_dir():
+            with codex._one_at_a_time(_stops_lock(top)):
+                _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
         return
 
     parsed = read_claude_transcript(
@@ -420,29 +538,75 @@ def record_claude_stop(payload: dict[str, Any]) -> None:
     )
     billing = claude_billing(cwd if cwd and cwd.is_dir() else top)
 
-    if kind in ("pending", "completed") and path is not None:
-        _record_claude_stop_on_item(
-            top, path, item, activity, kind=kind, agent_id=agent_id, parsed=parsed, billing=billing,
-        )
+    # Re-resolve after the potentially slow transcript read and billing probe so a handback
+    # that finished during collection still receives this stop's receipt.
+    records = _item_records(top)
+    for _kind, path, item, activity, _data in _find_claude_matches(top, agent_id, records):
+        with codex._one_at_a_time(path.with_suffix(".lock")):
+            data = codex._json(path)
+            if _reconcile_claude_stop_locked(
+                top, path, item, activity, data,
+                agent_id=agent_id, parsed=parsed, billing=billing,
+            ):
+                _unlink_stop_file(top, agent_id)
+                return
+
+    eligible = _eligible_fresh_offers(top, session_id, records)
+    if not eligible:
+        if _stops_dir(top).is_dir():
+            with codex._one_at_a_time(_stops_lock(top)):
+                _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
         return
 
-    # Fresh pending subagent: stash compact parsed summary until handback names this agent_id.
-    _write_json_atomic(_stop_file(top, agent_id), {
-        "agent_id": agent_id,
-        "readable": parsed["readable"],
-        "responses": parsed["responses"],
-        "model": parsed["model"],
-        "billing": billing,
-    })
+    # Fresh pending subagent: stash compact parsed summary scoped to eligible offers.
+    offer_attempt_ids = sorted({attempt_id for _p, _i, _a, attempt_id in eligible})
+    stops_dir = _stops_dir(top)
+    stops_dir.mkdir(parents=True, exist_ok=True)
+    with codex._one_at_a_time(_stops_lock(top)):
+        _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
+        _write_json_atomic(_stop_file(top, agent_id), {
+            "agent_id": agent_id,
+            "session_id": session_id,
+            "offer_attempt_ids": offer_attempt_ids,
+            "created_at": time.time(),
+            "readable": parsed["readable"],
+            "responses": parsed["responses"],
+            "model": parsed["model"],
+            "billing": billing,
+        })
+
+    # Re-check eligible items under their own locks (preserving item -> stops lock order) in case
+    # handback consumed an absent snapshot right before we wrote the stash.
+    for cand_path, cand_item, cand_activity, _aid in eligible:
+        with codex._one_at_a_time(cand_path.with_suffix(".lock")):
+            data = codex._json(cand_path)
+            if _reconcile_claude_stop_locked(
+                top, cand_path, cand_item, cand_activity, data,
+                agent_id=agent_id, parsed=parsed, billing=billing,
+            ):
+                _unlink_stop_file(top, agent_id)
+                return
 
 
-def consume_claude_stop(top: Path, agent_id: str) -> dict[str, Any] | None:
+def consume_claude_stop(
+    top: Path,
+    agent_id: str,
+    *,
+    exclude_attempt_id: str | None = None,
+) -> dict[str, Any] | None:
     """Read and remove a stashed Claude Code SubagentStop snapshot for agent_id."""
-    path = _stop_file(top, agent_id)
-    data = _read_json(path)
-    if data is not None:
-        path.unlink(missing_ok=True)
-    return data
+    stops_dir = _stops_dir(top)
+    if not stops_dir.is_dir():
+        return None
+    with codex._one_at_a_time(_stops_lock(top)):
+        path = _stop_file(top, agent_id)
+        data = _read_json(path)
+        if data is not None:
+            path.unlink(missing_ok=True)
+        _prune_claude_stops_locked(
+            top, _active_pending_attempt_ids(top, exclude_attempt_id=exclude_attempt_id),
+        )
+        return data
 
 
 def _codex_delta(
@@ -521,35 +685,41 @@ def codex_child_usage(
         "replies": {},
     }
     reply_events = {1: threading.Event(), 2: threading.Event(), 3: threading.Event()}
+    replay_done = threading.Event()
 
     def _read_stdout() -> None:
         assert proc.stdout is not None
-        for line in proc.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                msg = json.loads(line)
-            except (ValueError, TypeError):
-                continue
-            if not isinstance(msg, dict):
-                continue
-            if "id" in msg and msg["id"] in reply_events:
-                state["replies"][msg["id"]] = msg
-                reply_events[msg["id"]].set()
-                continue
-            method = msg.get("method")
-            params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-            if method == "thread/tokenUsage/updated" and params.get("threadId") == child_id:
-                total = (params.get("tokenUsage") or {}).get("total")
-                if isinstance(total, dict):
-                    for key, value in total.items():
-                        if type(value) is int and value >= 0:
-                            state["snapshot"][key] = value
-            elif method == "account/updated":
-                mode = params.get("authMode")
-                if isinstance(mode, str):
-                    state["auth_mode"] = mode
+        try:
+            for line in proc.stdout:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if not isinstance(msg, dict):
+                    continue
+                if "id" in msg and msg["id"] in reply_events:
+                    state["replies"][msg["id"]] = msg
+                    reply_events[msg["id"]].set()
+                    continue
+                method = msg.get("method")
+                params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
+                if method == "thread/tokenUsage/updated" and params.get("threadId") == child_id:
+                    total = (params.get("tokenUsage") or {}).get("total")
+                    if isinstance(total, dict):
+                        for key, value in total.items():
+                            if type(value) is int and value >= 0:
+                                state["snapshot"][key] = value
+                        if state["snapshot"]:
+                            replay_done.set()
+                elif method == "account/updated":
+                    mode = params.get("authMode")
+                    if isinstance(mode, str):
+                        state["auth_mode"] = mode
+        finally:
+            replay_done.set()
 
     reader = threading.Thread(target=_read_stdout, daemon=True)
     reader.start()
@@ -580,6 +750,10 @@ def codex_child_usage(
                     model = resumed["thread"].get("model")
                 if isinstance(model, str) and model:
                     state["model"] = model
+            # Codex sends thread/tokenUsage/updated after the thread/resume response.
+            wait_budget = min(CODEX_REPLAY_WAIT_SECONDS, max(0.0, deadline - time.monotonic()))
+            if wait_budget > 0 and not replay_done.is_set():
+                replay_done.wait(timeout=wait_budget)
     except OSError:
         return empty
     finally:
@@ -625,8 +799,12 @@ def record_handback_usage(
     round_number = result.get("round") if type(result.get("round")) is int else None
     attempt_id = _clean_text(pending.get("attempt_id")) or run_usage.new_attempt_id()
     run_id = _clean_text(pending.get("run_id"))
+    expected_subagent = pending.get("expected_subagent")
+    previous_attempt_id = _clean_text(pending.get("previous_attempt_id")) if (
+        not expected_subagent or expected_subagent == subagent
+    ) else None
     is_resumed = bool(pending.get("is_resumed")) and (
-        not pending.get("expected_subagent") or pending.get("expected_subagent") == subagent
+        not expected_subagent or expected_subagent == subagent
     )
     now_ended = ended_at or repo.now()
     started = started_at or _clean_text(pending.get("at") or result.get("run_started_at"))
@@ -637,10 +815,12 @@ def record_handback_usage(
     family = "codex" if _is_codex_session(session) else "claude" if _is_claude_session(session) else None
 
     if _is_claude_session(session):
-        stashed = consume_claude_stop(top, subagent)
+        stashed = consume_claude_stop(top, subagent, exclude_attempt_id=attempt_id)
         if stashed is not None:
             baselines = dict(data.get("native_seen_ids") or {})
-            baseline_ids = _baseline_for(data, "native_seen_ids", subagent)
+            baseline_ids = _baseline_for(
+                data, "native_seen_ids", subagent, expected_attempt_id=previous_attempt_id,
+            )
             responses = stashed.get("responses") if isinstance(stashed.get("responses"), dict) else {}
             tokens, new_baseline = _delta_from_responses(
                 responses, is_resumed=is_resumed, baseline_ids=baseline_ids,
@@ -648,11 +828,13 @@ def record_handback_usage(
             billing = run_usage.normalize_billing(stashed.get("billing"))
             model = _clean_text(stashed.get("model")) or model
             if new_baseline is not None:
-                baselines[subagent] = new_baseline
+                baselines[subagent] = {"attempt_id": attempt_id, "ids": new_baseline}
                 codex._record(path, native_seen_ids=baselines)
     elif _is_codex_session(session):
         baselines = dict(data.get("codex_baselines") or {})
-        baseline = _codex_baseline_for(data, subagent)
+        baseline = _codex_baseline_for(
+            data, subagent, expected_attempt_id=previous_attempt_id,
+        )
         replayed = codex_child_usage(
             top, subagent, baseline=baseline, is_resumed=is_resumed, model_hint=model,
         )
@@ -660,7 +842,7 @@ def record_handback_usage(
         billing = replayed["billing"]
         model = replayed["model"] or model
         if replayed["snapshot"] is not None:
-            baselines[subagent] = replayed["snapshot"]
+            baselines[subagent] = {"attempt_id": attempt_id, "total": replayed["snapshot"]}
             codex._record(path, codex_baselines=baselines)
 
     _emit_receipt(
@@ -683,6 +865,7 @@ def record_handback_usage(
     )
     return {
         "last_attempt_id": attempt_id,
+        "last_previous_attempt_id": previous_attempt_id,
         "last_run_id": run_id,
         "last_round": round_number,
         "last_model": model,
@@ -693,7 +876,14 @@ def record_handback_usage(
     }
 
 
-def record_cancel_usage(top: Path, item: str, activity: str, pending: dict[str, Any]) -> None:
+def record_cancel_usage(
+    top: Path,
+    item: str,
+    activity: str,
+    pending: dict[str, Any],
+    *,
+    path: Path | None = None,
+) -> None:
     """Keep a receipt with unknown usage when a native run is cancelled."""
     session = _clean_text(pending.get("session")) or ""
     family = "codex" if _is_codex_session(session) else "claude" if _is_claude_session(session) else None
@@ -720,6 +910,22 @@ def record_cancel_usage(top: Path, item: str, activity: str, pending: dict[str, 
         thread_id=_clean_text(pending.get("subagent")),
         tokens=run_usage.empty_tokens(),
     )
+    if path is not None and pending.get("is_resumed"):
+        agent = _clean_text(pending.get("subagent")) or _clean_text(pending.get("expected_subagent"))
+        if agent:
+            data = codex._json(path)
+            updates: dict[str, Any] = {}
+            seen = dict(data.get("native_seen_ids") or {})
+            if seen.pop(agent, None) is not None:
+                updates["native_seen_ids"] = seen
+            cb = dict(data.get("codex_baselines") or {})
+            if cb.pop(agent, None) is not None:
+                updates["codex_baselines"] = cb
+            if updates:
+                codex._record(path, **updates)
+    if _stops_dir(top).is_dir():
+        with codex._one_at_a_time(_stops_lock(top)):
+            _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, exclude_attempt_id=attempt_id))
 
 
 def hook(_args: Any) -> int:
