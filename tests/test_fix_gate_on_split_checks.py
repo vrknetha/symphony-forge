@@ -31,19 +31,23 @@ def jobs(workflow):
     return dict(re.findall(r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:\n|\Z)", job_section, re.M | re.S))
 
 
-def gate_passes(gate, result):
+def gate_passes(gate, result, *, reuse="false", parent_conclusion=""):
     # Run the required check's own step with what GitHub reports for the group jobs.
     step = re.search(r"run: (.+)$", gate, re.M)[1]
     return bash("-c", step, env={"TEST_GROUP_RESULT": result, "DOCS_CHECK": "success",
-                                "DOCS_ONLY": "false"}).returncode == 0
+                                "DOCS_ONLY": "false", "REUSE": reuse,
+                                "PARENT_CONCLUSION": parent_conclusion}).returncode == 0
 
 
 def check_gate(workflow):
     gate = jobs(workflow)["tests-passed"]
     assert "needs: [docs-check, tests]" in gate
     assert gate_passes(gate, "success")
+    assert gate_passes(gate, "skipped", reuse="true", parent_conclusion="success")
     for result in ("failure", "cancelled", "skipped"):
         assert not gate_passes(gate, result)
+    for conclusion in ("failure", "", "cancelled"):
+        assert not gate_passes(gate, "skipped", reuse="true", parent_conclusion=conclusion)
 
 
 @pytest.mark.parametrize("kind", ["new", "source"])

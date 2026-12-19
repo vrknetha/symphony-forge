@@ -398,6 +398,29 @@ def test_9_branch_history_is_read_once_for_docs_and_six_test_groups(env, tmp_pat
     assert "per_page=30" in calls[0] and "branch=fix/one-history-read" in calls[0]
     assert "--paginate" not in calls[0]
 
+    # Verify the multi-group workflow collapses tests on reuse and fails closed in tests-passed.
+    assert "needs.docs-check.outputs.reuse != 'true'" in tests_job
+    gate_job = workflow.split("\n  tests-passed:\n", 1)[1].split("\n  full-suite:\n", 1)[0]
+    assert "REUSE: ${{ needs.docs-check.outputs.reuse }}" in gate_job
+    assert "PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}" in gate_job
+    gate_rule = re.search(r"(?m)^        run: (test .*?)$", gate_job)[1]
+    base_gate_env = os.environ | {"DOCS_CHECK": "success", "DOCS_ONLY": "false",
+                                  "TEST_GROUP_RESULT": "skipped",
+                                  "REUSE": docs_outputs["reuse"],
+                                  "PARENT_CONCLUSION": docs_outputs["parent-conclusion"]}
+    ok_gate = _run_workflow_step(gate_rule, client, base_gate_env)
+    assert ok_gate.returncode == 0, ok_gate.stderr
+    failed_gate = _run_workflow_step(gate_rule, client, base_gate_env | {"PARENT_CONCLUSION": "failure"})
+    assert failed_gate.returncode == 1
+    assert "inherited" in failed_gate.stderr and "gh run rerun" in failed_gate.stderr
+    # Full rerun (GITHUB_RUN_ATTEMPT > 1) in docs-check disables reuse so the matrix runs.
+    rerun_output = tmp_path / "docs-rerun-output"
+    docs_rerun = _run_workflow_step(
+        docs_script, client, common | {"GITHUB_RUN_ATTEMPT": "2", "GITHUB_OUTPUT": str(rerun_output)})
+    assert docs_rerun.returncode == 0, docs_rerun.stdout + docs_rerun.stderr
+    rerun_outputs = dict(line.split("=", 1) for line in rerun_output.read_text("utf-8").splitlines())
+    assert rerun_outputs["reuse"] == "false"
+
 
 @pytest.mark.platform
 @pytest.mark.parametrize("case", ["cancelled", "startup-failure", "retry", "cancelled-action"])
