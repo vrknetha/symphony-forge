@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, board, nextstep, repo, runner_batch, runner_claim, runner_log, runner_recovery, work_queue, workqueue
-from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, stops, story, task
+from forge import __version__, nextstep, repo, runner_batch, runner_claim, runner_log, runner_recovery, work_queue, workqueue
+from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, status_facts, stops, story, task
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -946,7 +946,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                   and not land._pending(top, item) and lock_free_or_watch(top, item)
                                   and (stops.recovery(top, item).get("retry_at") or 0) <= utc_now
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
-                                              for run in board.active_runs(local[item][1], item))
+                                              for run in status_facts.active_runs(local[item][1], item))
                                   and (item in published_routine or local[item][0] not in active_claims)
                                   and not land.checks.github.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
                     try:
@@ -1047,7 +1047,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 pending_repos.add(top)
                                 continue
                             if item in live or any(run.get("process") and codex._alive(run["process"]) is not False
-                                                   for run in board.active_runs(tree or top, item)):
+                                                   for run in status_facts.active_runs(tree or top, item)):
                                 pending_repos.add(top)
                                 continue
                             skip, build_only = ci_ctx.gate(item, tree, state, in_local=item in local,
