@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 773,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": true,
@@ -136,63 +136,40 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b6177c6ed1a1411dd8a35fa56c28a385f99a75e258f4b0e7514911a72f21472e",
-    "changed": "622b942ad0d59b68907a29431c398a8b22123a969045c31206c9ecf00caa605b",
-    "commit": "232ae1b42de1ab4e5569423d2814d5496b474b5a",
+    "branch_diff": "894aba5c9948a494bca1f32c9f687951483aedf8465b730794544b1a988d82d1",
+    "changed": "0e56711bbdd6dcce0fe69e6915baa034173d8eedabe63e4f9e58f931eb57f9f0",
+    "commit": "5a2ec571925553c5b4a4a0ef3054c61a3661453d",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 3,
-      "3": 10
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done. Item 2 still permits conflicting identifiers. At line 868, an exact title match returns before checking whether the subject identifies another pending item. For example, if `cart-tax` has the title `Cart` and `cart` is another pending fix, a question about `cart` bound to `resolve_cart_tax` authorizes `cart-tax`. The free-form path also misses identifiers followed by a period because `_contains_ident` treats the period as part of the identifier. Check conflicting complete identifiers before accepting title matches, including sentence-ending punctuation.\nCase: normal use - A coordinator asks about one fix from another fix's checkout.\nRaise: Security",
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. The new ambiguity check misses the exact collision introduced in tests/test_ask_tool.py:1019\u20131035. With `cart` and `cart-tax` both titled `Cart`, a question about `cart` bound to `resolve_cart_tax` has one matched target and one distinct title, both `cart`. Line 359 therefore excludes the conflicting `cart-tax` title from ambiguity detection. The initial resolution is refused, but after `cart` closes separately, the stored answer can authorize `cart-tax` through the title match at line 916. Persist this identifier/title conflict at capture and extend the regression test to retry after closing `cart` separately.\nCase: normal use - A coordinator asks about one pending fix from another fix's checkout, then resolves the explicitly named fix separately.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 868,
-        "priority": "P1",
-        "title": "Not done: Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified choices",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The new persistence check marks only receipts with multiple successful matches. A question such as `What should we do about alpha and beta?` with both fixes pending produces zero matches because each candidate rejects the other identifier at line 886. The receipt remains unmarked. Once a separate answer closes `beta`, the same receipt matches `alpha` alone and can authorize it. Preserve conflicting multi-target evidence at capture as well as duplicate-title ambiguity, and exercise this sequence through the hook.\nCase: normal use - An owner answers a question mentioning two pending fixes and subsequently clarifies only one.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 333,
+        "line": 359,
         "priority": "P1",
         "title": "An ambiguous answer becomes usable for another stop after one matching stop closes",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate. The typed switch test counts consumed JSON records without establishing which answer was consumed. Consuming the rejected default switch receipt while leaving the accepted Antigravity receipt reusable would satisfy this assertion. The count also rejects an implementation that safely retires superseded answers. Exercise a second resolution without a fresh hook reply against an eligible stop and assert the verification refusal at the CLI boundary.\nCase: normal use - A coordinator corrects a typed switch destination and retries the accepted choice.",
-        "file": "tests/test_ask_tool.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 1110,
-        "priority": "P1",
-        "title": "Gate: Verify typed switch consumption through a replay attempt",
         "work": 2
       }
     ],
-    "id": "546f7637-7933-4afd-a0d0-0b2a97d259e3",
+    "id": "33d31104-46ee-4b72-bfc4-8543276cab34",
     "last_finding_number": 10,
     "review_inputs": {
-      "cited": "35fb3a17d5815ff6ffbeb2217fa448b98bcb169a3b9a292bcebdd13497319113",
-      "product": "a4e9e86d22a31849e974ecb851c61be4d57b64b846c2db5cf95ddba50981ad03",
-      "proof": "bb0507552f36fd3e47a0c3a23264e780069524aeea58dc4aab082ce44c75ef0b",
+      "cited": "083b7a99838ccac8f2e98cab942d4edeb102099e5b6990069f15667fb00e18f4",
+      "product": "719ba9688c6c351826a7d16d1514f6f31f13907e8d592e38110bea335c5972f8",
+      "proof": "44af6e4c45b886e51177ea177a76d51c8eff418a88673357e1ad6119a051118a",
       "requirements": "8a34249e039f635f2baac8528898cfa721d09730870a4350c7efeeb07c217042",
       "review_level": "P1",
-      "tests_workflows": "ab13c413e43f1c57c439c74d950ab70a21551f5c84a9dc51c2bf208fff9db73d"
+      "tests_workflows": "f97c09883ce99f7fcb4f219b9cbc03b8367a6fcd046651851a45f3debd125e2d"
     },
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T13:13:51.035209+00:00",
@@ -248,16 +225,21 @@
       "at": "2026-12-19T00:40:43.108971+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T00:49:33.375515+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T00:49:33.377193+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-19T00:26:09.203812+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-19T00:49:33.377193+00:00",
     "file": "src/forge/ask_tool.py",
-    "reason": "Owner authorized continuing with recommended fixes overnight; fix findings 1 and 3 in ask_tool.py (conflicting identifiers before title match, sentence-ending punctuation, and persisting multi-target ambiguity at capture).",
-    "wait_id": "c1e30ef3-2e68-4e29-a41e-106858b5e8fd",
-    "worker_round": 2
+    "wait_id": "d47b841a-3ee2-43f6-a1a8-15226457dc26"
   },
   "stuck": {
     "close": "d8e2ee1d-c416-4971-bf4a-1b267e7cdd64",
