@@ -1,12 +1,25 @@
 {
   "branch": "task/FORGE-LAYERS-1-COMMANDS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-13T06:45:23.887813+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T01:53:05.491774+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "7c1944d105ae8bf2a96cfb4c9cdf98ba7b30d4a1",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
