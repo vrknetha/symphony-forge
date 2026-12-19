@@ -939,7 +939,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     # A catch-up merge can advance the branch before it updates the ready receipt.
                     merge_ready.update(item for root, item in running_ready if root == top)
                     ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
-                    ordered = workqueue.ordered_ids(top, [*local, *to_start])
+                    ordered = runner_batch.order_ready(top, [*local, *to_start], local, eligibility)
                     candidates = [item for item in ordered if item in merge_ready and item in local
                                   and local[item][1] is not None
                                   and (top, item) not in running and item not in live
@@ -948,7 +948,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
                                               for run in board.active_runs(local[item][1], item))]
                     try:
-                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches)
+                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready)
                     except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
                         # Keep any passing result and retry the entire selection before individual land.
                         _log_append(top, f"[runner] Could not check pull requests: {exc}\n")
