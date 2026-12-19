@@ -9,7 +9,7 @@
       "gain": null,
       "harm": null,
       "line": 985,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,53 +45,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1b241b9ab2b126a85e79dc3d8ad43f7aa0f264991e6dc6534f27c6e9ef0dd30f",
-    "changed": "a6f2f209c8479dbc4f205557dc02802175ab34a063a1aacfc44378a6a7f93f8c",
-    "commit": "87e882c4b264a139b9d59879428e9eb4964053c3",
+    "branch_diff": "500585088f068f8bd4d38e815461d9a4589ba4546a200cd6f4597896393e5716",
+    "changed": "e3092587771fd681f0223da9d5150931c9d14b17b588bbe121ba911a966b6f08",
+    "commit": "70e1e093a64de5db5f02272830cd3d554523ddea",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "chunk 1/2:\n\nPassing helper=helper() validates the local installation before review_retry.run can attempt a remote review. Previously, validation happened only when constructing the local command, after a remote attempt returned no result. A machine configured to run reviews over SSH now refuses to close if its local helper is absent or has a different pin, even when the remote reviewer is available. Pass a lazy resolver and invoke it when constructing the local command, including on fallback.",
-        "file": "src/forge/workflows/review.py",
-        "line": 985,
-        "priority": "P1",
-        "title": "Defer local Autoreview validation until a local review is needed"
-      },
-      {
-        "body": "chunk 1/2:\n\nWhen owned is omitted for a story task, drop now substitutes an empty set. The subsequent filter consequently removes ordinary `Not done` findings even when they match an owner-approved requirement. The compatibility module exposes this changed behavior directly, and the previous approved(top, item, commit) call also now raises ValueError. Preserve the existing lookup through a shared task reader while allowing orchestration to supply precomputed data.",
-        "file": "src/forge/workflows/noise.py",
-        "line": 43,
-        "priority": "P2",
-        "title": "Preserve approved findings for callers using the existing noise API"
-      },
-      {
-        "body": "chunk 1/2:\n\nThe moved review module imports proof at module scope and calls proof.proof_list when preparing instructions. That function still imports review and calls review.commit_paragraph. The same reverse dependency remains in _proof, _covered, _generated_only, _missing_docs_fix_proof, _old_code_run, replay and for_close. This leaves the proof helper dependent on review orchestration despite the stated purpose of the move. Supply the required proof inputs from the caller or extract the shared reads into a dependency both modules can use.",
-        "file": "src/forge/workflows/proof.py",
-        "line": 607,
-        "priority": "P2",
-        "title": "Remove the remaining review and proof import cycle"
-      }
-    ],
-    "id": "e15ac8f5-1d75-43bb-b1f9-3beb8bf31533",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f3dc6ff8-684a-4dfe-af2d-41d2a6488181",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "6efa2e8dbbeb9379bbd3098cd74ee4aa268b3b1b43a7003dffa903b4f7cde6a5",
-      "product": "99eca5c25036a824f7126eb2d2e28e855acfdd73d3ac8b1ef448360563e0ee65",
-      "proof": "c097891dfb4dbe43a3e3d1550cbcb0c15b6ff810cd64cdcda5b2848990042a39",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6d7d8b7425987ea53b8b12e268afedc12d12a8d5cebf20b2f9c564c10f997503",
+      "proof": "3092a6486e3fbf7f722a41512d4604ff1ca2f11a4059587c2c048a16ec443375",
       "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
       "review_level": "P1",
-      "tests_workflows": "47ef9ddd01b18271817715ce09deaedb19f524e0a0f641a5a59a761d615d7268"
+      "tests_workflows": "4a7a2740eff915adb025af21fb37135281e5eb79ec4bd2bdd592b0e070656cbd"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -126,6 +100,10 @@
       "at": "2026-12-19T15:31:47.588857+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:36:46.980483+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
