@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -133,7 +134,16 @@ def order_ready(top: Path, items: Iterable[str], local: dict | None = None,
 
     def sort_key(item: str) -> tuple[int, int, tuple[int, str]]:
         tree = local[item][1] if local and item in local else None
-        age = land.land_order(tree, item) if tree is not None else (0, item)
+        age = (0, item)
+        if tree is not None:
+            try:
+                age = land.land_order(tree, item)
+            except (FileNotFoundError, NotADirectoryError):
+                tree = None
+            except subprocess.CalledProcessError:
+                if (tree / ".git").exists():
+                    raise
+                tree = None
         return (0 if tree is not None else 1, -len(unblocks.get(item, ())), age)
 
     return pinned + sorted(rest, key=sort_key)
