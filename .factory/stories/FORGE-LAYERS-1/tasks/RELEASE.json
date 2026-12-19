@@ -2,8 +2,30 @@
   "accounting_since": "2026-12-19T16:02:54.789115+00:00",
   "branch": "task/FORGE-LAYERS-1-RELEASE",
   "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3b071c0019911b59599334dace6b82a68ddb3cabd326e8cf8a53d7e8aff877bc",
+    "changed": "ba7ceca0cd2181b80f3b61b24e0a53f1021a5737f8ad7dedca84ea2ffaae3670",
+    "commit": "4fa49043046c687ba73066120329f90fddb3caf0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "450771d6-e441-4046-adaa-88b022846e79",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "8b5d721994f587aa061d504813138f4d47412006354b8395bab4cb832f3d009f",
+      "proof": "e3db2c3228c83dfa898ca6b51c852596c47c2e5ef8a6c752965626f623a393cd",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -37,6 +59,10 @@
       "at": "2026-12-19T16:03:23.140543+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T16:12:13.911769+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
