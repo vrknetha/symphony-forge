@@ -226,7 +226,7 @@ def _landed_inventory(top: Path, landed: str, history: Item | None = None) -> tu
 
 
 def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
-    from forge.workflows import board_reads as board_facts
+    from forge.workflows import board_facts
 
     rows = board_facts.cached_open_prs(top) if prs is None else prs
     return {
