@@ -304,8 +304,17 @@ class Forge:
         return f"SHOP/{task}", where
 
     def close(self, item: str, *extra: str, verify: bool = True):
-        if verify:
-            _answer_close_resolve(self.repo, item, extra)
+        claude_session = _answer_close_resolve(self.repo, item, extra) if verify else None
+        if claude_session and not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+            old = os.environ.get("CLAUDE_CODE_SESSION_ID")
+            os.environ["CLAUDE_CODE_SESSION_ID"] = claude_session
+            try:
+                return self.repo.forge("close", item, *extra)
+            finally:
+                if old is None:
+                    os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+                else:
+                    os.environ["CLAUDE_CODE_SESSION_ID"] = old
         return self.repo.forge("close", item, *extra)
 
 
@@ -348,7 +357,7 @@ def answer_stop(
     session_id: str | None = None,
     question: str = "",
     qid: str = "",
-) -> None:
+) -> str | None:
     """Record a host question-tool exchange through the real forge hook approval CLI."""
     global _ANSWER_COUNTER
     _ANSWER_COUNTER += 1
@@ -370,8 +379,9 @@ def answer_stop(
         options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
         answer = {"more": "One more round", "split": "Split", "accept": "Accept"}.get(choice, "")
     if not answer:
-        return
+        return None
     work_dir = cwd or repo.path
+    recorded_claude_session: str | None = None
     if os.environ.get("CODEX_THREAD_ID"):
         sess = session_id or os.environ["CODEX_THREAD_ID"]
         payload = {
@@ -387,6 +397,7 @@ def answer_stop(
         }
     elif os.environ.get("CLAUDECODE"):
         sess = session_id or os.environ.get("CLAUDE_CODE_SESSION_ID") or "claude-test-session"
+        recorded_claude_session = sess
         payload = {
             "hook_event_name": "PostToolUse",
             "cwd": work_dir.as_posix(),
@@ -399,31 +410,37 @@ def answer_stop(
             "tool_response": {"status": "success", "answers": {q_text: answer}},
         }
     else:
-        return
-    res = repo.forge("hook", "approval", input=json.dumps(payload), cwd=work_dir)
+        return None
+    old_agy = os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+    try:
+        res = repo.forge("hook", "approval", input=json.dumps(payload), cwd=work_dir)
+    finally:
+        if old_agy is not None:
+            os.environ["ANTIGRAVITY_CONVERSATION_ID"] = old_agy
     assert res.returncode == 0, res.stdout + res.stderr
+    return recorded_claude_session
 
 
-def _answer_close_resolve(repo, item: str, extra: tuple[str, ...]) -> None:
+def _answer_close_resolve(repo, item: str, extra: tuple[str, ...]) -> str | None:
     if "--resolve" not in extra or "--reason" not in extra:
-        return
+        return None
     idx = extra.index("--resolve")
     ridx = extra.index("--reason")
     if idx + 1 >= len(extra) or ridx + 1 >= len(extra) or not extra[ridx + 1].strip():
-        return
+        return None
     choice = extra[idx + 1]
     tool = extra[extra.index("--tool") + 1] if "--tool" in extra and extra.index("--tool") + 1 < len(extra) else ""
     state, tree = _item_state(repo, item)
     stop = state.get("stop")
     if not isinstance(stop, dict) or (stop.get("choice") and stop.get("by") != "default"):
-        return
+        return None
     stuck = "question" in stop and not stop.get("predicted_files")
     can_split = not (state.get("split_fix") or state.get("kind") == "fix" and state.get("from_split"))
     if state.get("split_fix"):
         can_split = False
-    answer_stop(repo, item, choice, kind="stuck" if stuck else "review",
-                can_split=can_split, stop_tool=stop.get("tool", "claude"),
-                tool=tool, cwd=tree)
+    return answer_stop(repo, item, choice, kind="stuck" if stuck else "review",
+                       can_split=can_split, stop_tool=stop.get("tool", "claude"),
+                       tool=tool, cwd=tree)
 
 
 def body(call: list[str]) -> str:
