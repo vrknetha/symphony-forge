@@ -123,7 +123,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -162,13 +162,20 @@
     {
       "at": "2026-12-19T14:06:22.084351+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:06:30.538687+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "30c6c8a5e7e25c0edfb2d2e5f40d618a3ff1791d",
-    "keys": {},
-    "round": null
+    "close": "462f5611-f4c2-404c-bb97-5b29ec43c409",
+    "head": "8e8fe216f6bac2f0f7c14d06b3bc5e6cdccc7886",
+    "keys": {
+      "the open P0 import only receipts belonging to the requested ssh round in src/forge/workflows/box_rounds.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
