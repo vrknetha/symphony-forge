@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-19T17:49:47.348458+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUNNER-QUEUE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUNNER-SUPPORT",
+      "ended_at": "2026-12-19T17:41:41.407501+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0060502a-eadb-445e-aa0d-49afac9723d9"
+    },
+    {
+      "at": "2026-12-19T17:49:47.331971+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
