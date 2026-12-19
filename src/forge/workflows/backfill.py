@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import board_facts, story, time_records
+from forge.workflows import board_facts, time_records
+from forge.workflows import plan_records as story
 
 UNREACHABLE = ("Couldn't reach GitHub, so older items' time stories weren't rebuilt; "
                "the next forge close on this machine tries again.")

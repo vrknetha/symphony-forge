@@ -15,7 +15,10 @@ from threading import RLock
 from typing import Any
 
 from forge import repo
-from forge.workflows import status_facts, story, task
+from forge.git.item_records import branch_item as _branch_item
+from forge.state.item_records import rows as _rows, sections as _sections
+from forge.workflows import status_facts
+from forge.workflows import plan_records as story
 from forge.workflows import board_reads as _board
 from forge.workflows.board_reads import (
     _GIT_CACHE,
@@ -254,7 +257,7 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
                 remote_item, remote_state = candidate, state
                 break
     if tree is not None:
-        entry = task.branch_item(branch, tree)
+        entry = _branch_item(branch, tree)
         if not entry:
             return None
         item, state = entry
@@ -350,7 +353,7 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
             doc, _ = read_plan(top, key, history)
             if doc:
                 approved_stories.add(key)
-                for tid, row in task.rows(task.sections(doc)).items():
+                for tid, row in _rows(_sections(doc)).items():
                     part = f"{key}/{tid}"
                     if part not in landed_tasks and repo.ITEM.fullmatch(part):
                         unstarted_parts[part] = row
@@ -395,8 +398,10 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
         is_task = "/" in item
         if is_task:
             key = item.split("/", 1)[0]
+            plan_text = read_plan(top, key, history)[0]
+            part_id = item.split("/", 1)[1]
             if (item in landed_tasks or key in retired_stories
-                    or task._dropped(key, top, history) or task.part_removed(top, item, history=history)):
+                    or story._dropped(key, top, history) or (bool(plan_text) and part_id not in _rows(_sections(plan_text)))):
                 continue
             unstarted_parts.pop(item, None)
         else:

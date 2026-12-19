@@ -563,7 +563,8 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge import nextstep, review
+    from forge import nextstep
+    from forge.workflows import review_records as review
     from forge.workflows import close
     from forge.workflows import ask_tool, owner_choices
 
@@ -810,7 +811,7 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
                     else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
                                                         tool=stop.get("tool") or state.get("tool") or "",
                                                         can_split=not owner_choices.split_fix(state)))
-        from forge import review
+        from forge.workflows import review_records as review
 
         if reason := review.stop_question(tree, item, state).strip():
             return reason

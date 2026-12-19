@@ -5,7 +5,8 @@ import os
 import tomllib
 from pathlib import Path
 
-from forge import repo, story
+from forge import repo
+from forge.workflows import plan_records as story
 
 PINNED_REFS = "FORGE_RELEASE_REFS"
 SET_BRANCH = "set release_branch in the default branch's forge.toml to a different branch on origin"

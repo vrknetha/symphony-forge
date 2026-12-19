@@ -627,3 +627,24 @@ def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
 
 SIGNOFF_CHOICE = ('forge decision accept client-signoff --by "<name>" '
                   '--resolve <accept|more|split> --reason "<human\'s choice>"')
+
+
+def github_login(top: Path, *, warn: bool = True) -> str | None:
+    import sys
+
+    def read() -> str | None:
+        result = run("gh", "api", "user", "--jq", ".login", cwd=top)
+        if not result.returncode and result.stdout.strip():
+            return result.stdout.strip()
+        if warn:
+            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        return None
+    return command_fact("GitHub login", top, read)
+
+
+def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
+    """A dropped story's unmerged parts hold no files."""
+    from forge.git.transport import root
+
+    top = top or root()
+    return state_of(top, key, plan_ref(top, key, history), history).get("status") == "dropped"

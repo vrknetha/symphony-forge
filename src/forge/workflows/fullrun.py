@@ -341,7 +341,7 @@ def test_output(process, *, lines=True):
         watcher.join()
 
 
-CASE_REPORT = "Forge test cases: "
+from forge.workflows.stop_records import CASE_REPORT as CASE_REPORT
 
 
 def failure_report(report, out, log, command, returncode, template, case_reports):

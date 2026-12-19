@@ -87,7 +87,8 @@ def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
 
 def clean_old_data(top: Path) -> None:
     """Clear old item data when a repo moves to a newer release."""
-    from forge.workflows import records, story, task
+    from forge.workflows import records, story
+    from forge.git import item_records as task
 
     with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
         root = _data_folder(top)
@@ -135,7 +136,7 @@ def clean_old_data(top: Path) -> None:
             is_story = story.KEY.fullmatch(item)
             ended = (record.get("status") in ("dropped", "done")
                      or (story.completed(top, item, landed).get("status") == "done" if is_story
-                         else task._merged(landed, item, top))
+                         else task.merged(landed, item, top))
                      or parent.get("status") == "dropped")
             if not ended:
                 if "/" not in item and any(other.startswith(item + "/") for other in candidates):

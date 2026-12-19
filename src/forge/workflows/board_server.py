@@ -32,7 +32,8 @@ import statistics
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from forge import __version__
-from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, story, task
+from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, task
+from forge.workflows import plan_records as story
 from forge.workflows.board_reads import (
     STATE, STATUS, _checks, _day, _display_names, _event_history, _machine_history, _machine_prs,
     _read, _read_rounds, _rollup, _stage_seconds, _starters, _step, _steps, _when, active_runs, repo_root,

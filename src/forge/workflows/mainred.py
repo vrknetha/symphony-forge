@@ -10,7 +10,9 @@ import tempfile
 from pathlib import Path, PureWindowsPath
 
 from forge import repo, review
-from forge.workflows import codex, machine, stops, task
+from forge.workflows import stops, task
+from forge.workflows import lane_state as machine
+from forge.state import locks as codex
 
 WHY = "The default branch fails these tests: "
 FIELD = "main_red_fix"

@@ -3,7 +3,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo, review_process
-from forge.workflows import agent_tools, codex, roles, routing, story, sync, task
+from forge.state import item_records as task
+from forge.workflows import agent_tools, codex, plan_records as story, read_notes, resources as sync, roles, routing
 
 NAMES = roles.FAMILY_NAMES
 
@@ -91,7 +92,7 @@ def _reads(top: Path, cfg: dict, key: str, here: str | None) -> str:
     plan = key.partition("/")[0]
     saved = ""
     if story.KEY.fullmatch(plan):
-        notes, _ = story._record(sync.read(top / "plans" / f"{plan}.read.md"))
+        notes, _ = read_notes._record(sync.read(top / "plans" / f"{plan}.read.md"))
         saved = ("codex" if notes.get("conversation") else "claude" if notes.get("session")
                  else notes.get("reader", "").partition(" ")[0])
         if not saved:

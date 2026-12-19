@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import board_trends, fullrun, releases, status_facts, story, task, time_records
+from forge.workflows import board_trends, fullrun, plan_records as story, read_notes, releases, status_facts, task, time_records
 from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
 
 Item = dict[str, Any]
@@ -975,7 +975,7 @@ def _parts(text: str) -> dict[str, dict[str, str]]:
 def read_history(notes: str, past_notes: dict[str, str]) -> list[Item]:
     read_rounds, seen = [], set()
     while notes:
-        record, _ = story._record(notes)
+        record, _ = read_notes._record(notes)
         try:
             seconds = float(record["seconds"])
         except (KeyError, ValueError):

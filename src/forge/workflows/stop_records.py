@@ -228,9 +228,10 @@ def shown_count(directory: Path, session_id: object, count: int) -> int:
     return previous
 
 
-def _failing(branch: str) -> list[tuple[str, str]]:
-    from forge.workflows import fasttest
+CASE_REPORT = "Forge test cases: "
 
+
+def _failing(branch: str) -> list[tuple[str, str]]:
     try:  # gh exits non-zero when a check fails, so read what it printed either way
         checks = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link").stdout)
     except ValueError:  # no pull request yet
@@ -254,6 +255,6 @@ def _failing(branch: str) -> list[tuple[str, str]]:
                         if "Full test log:" in lines[n]), start)
             picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end)) |
                             {n for n, line in enumerate(lines)
-                             if fasttest.CASE_REPORT in line or "Done-when proof:" in line})
+                             if CASE_REPORT in line or "Done-when proof:" in line})
             failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
     return failing

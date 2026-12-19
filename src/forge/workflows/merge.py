@@ -9,7 +9,9 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review, review_cause, review_skip, story, task, time_records
+from forge import board_facts, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review_cause, review_skip, task, time_records
+from forge.workflows import plan_records as story
+from forge.workflows import review_records as review
 from forge.workflows import checks, close
 
 COMMANDS = [{

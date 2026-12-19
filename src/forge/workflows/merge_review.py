@@ -9,29 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from forge import docskip, repo
-from forge.workflows import event_log, plan_records, proof, review_history
-
-
-def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
-                   commit: str = "HEAD", docs_base: str | None = None) -> str:
-    """Docs/assets and unsigned client prototype fixes get a light review."""
-    if ("/" in item or state.get("kind") != "fix" or
-            state.get("allow_large") != "Prototype before sign-off"):
-        return "P0" if docskip.only_docs(top, docs_base or base, event_log.DOC_EXCLUDES, head=commit) else "P1"
-    # A prototype fix is light only before sign-off, on the base, the head or the default branch.
-    return "P0" if repo.is_prototype(top, refs=(base, commit, plan_records.landed_ref(top))) else "P1"
-
-
-def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
-    """Read the newest planning lines, ahead of any inherited parent approach."""
-    for _, message, files in repo.commit_log(top, base, head):
-        if files and all(path.startswith(event_log.BOOKKEEPING) for path in files):
-            continue
-        found = re.search(r"^Before coding:\nNeed: [^\n]+\nSimplest option: [^\n]+\n"
-                          r"Existing code reused: [^\n]+", message, re.M)
-        if found:
-            return found[0]
-    return ""
+from forge.workflows import event_log, plan_records, proof, review_history, review_records
+from forge.workflows.review_records import (
+    before_coding as before_coding,
+    blocking_level as blocking_level,
+)
 
 
 def repairs(top: Path, reviewed: str) -> bool:

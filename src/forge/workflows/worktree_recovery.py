@@ -131,7 +131,7 @@ def restore_commands(copy_dir: Path, branch: str, target_dir: str = "<restore-di
 
 def item_for_branch(branch: str, worktree: Path | None = None) -> str | None:
     """Resolve the Forge item key for a branch, if it has one."""
-    from forge.workflows import task
+    from forge.git import item_records as task
 
     if worktree is not None and worktree.is_dir():
         with suppress(OSError, ValueError, repo.Refused, subprocess.SubprocessError):

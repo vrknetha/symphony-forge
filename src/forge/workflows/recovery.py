@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
+from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
-    board_facts, board_reads, codex, journey, native, status_facts, stops, story, task,
+    board_facts, board_reads, codex, journey, native, status_facts, stops, task,
 )
-from forge.workflows.task import unbuilt_fix
+from forge.workflows import plan_records as story
+from forge.workflows.plan_records import unbuilt_fix
 
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 START = "refs/tags/forge-start/"
@@ -532,7 +534,7 @@ def pick_up_work(item: str, branches: list[str], *, allow_size: bool = False,
 def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
     """Reuse a usable story checkout or create one from its verified source under the plan lock."""
     if not story.KEY.fullmatch(key):
-        repo.refuse(story.REFUSALS["no_story"], key=key)
+        repo.refuse(story.STORY_REFUSALS["no_story"], key=key)
     branch = f"story/{key}"
     folder = story.stories_here(top).get(key)
     if folder is not None:
@@ -546,7 +548,7 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
         if (source is None and repo.current_branch(top) != repo.default_branch(top)
                 and repo.read_state(key, top) is not None and (top / "plans" / f"{key}.md").is_file()):
             return top
-        repo.refuse(story.REFUSALS["no_story"], key=key)
+        repo.refuse(story.STORY_REFUSALS["no_story"], key=key)
     selected, local_head, remote_head, _ = resolved
     main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
     path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
@@ -570,7 +572,8 @@ STATUS = {
 def _item(item: str, label: str, state: dict[str, Any], top: Path,
           path: Path | None, prs: dict[str, dict[str, Any]] | None,
           refusals: dict[Path, str], statuses: dict[str, str] | None = None, *, resolved: bool = False) -> list[str]:
-    from forge.workflows import ask_tool, close, owner_choices, review
+    from forge.workflows import ask_tool, close, owner_choices
+    from forge.workflows import review_records as review
 
     if held := board_reads._native_round(top, item, label, "Build"):
         wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
@@ -625,7 +628,7 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                 f"Next: git worktree remove {repo.quote(str(path))}"]
     sentence, step = STATUS.get(status, ("{label} is {status}.", "forge close {item}"))
     # forge work holds the item's lock, recording its own process, until its round ends.
-    lock = codex._item_file(top, item, ".lock", "Build")
+    lock = _codex_item_file(top, item, ".lock", "Build")
     runs = board_reads.active_runs(top, item, round_number=state.get("round"))
     if status == "working" and (resume := board_reads.stopped_worker(top, item, state, runs)):
         sentence, step = "{label}'s worker has stopped.", resume

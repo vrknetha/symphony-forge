@@ -28,7 +28,8 @@ from typing import Any
 
 from threading import RLock
 from forge import __version__, repo
-from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review, review_cause, routing, status_facts, story, task, time_records
+from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, routing, status_facts, story, time_records
+from forge.workflows import review_records as review
 
 CHECK_DATE = "2026-11-15"  # ponytail: the rebuild's check date, from the spec's success measure
 PREFIXES = ("story/", "task/", "fix/", "forge/")  # the branches Forge starts; forge/ is migrate's

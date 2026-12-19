@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import story, task
+from forge.workflows import task
+from forge.workflows import plan_records as story
 
 CLAIM_PREFIX = "refs/forge-recovery/"
 CLAIM_TTL = 300.0

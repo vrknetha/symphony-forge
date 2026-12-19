@@ -76,7 +76,9 @@ def track_close(top: Path, item: str):
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
-    from forge import review, runner_claim, story
+    from forge import runner_claim
+    from forge.workflows import plan_records as story
+    from forge.workflows import review_records as review
     # Picking up the item already read this command's worktree snapshot.
     trees = story.worktree_entries(top)
     current = next(tree for tree in trees if Path(tree["worktree"]).resolve() == top.resolve())
@@ -158,7 +160,7 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
 def push_after_checks(top: Path, branch: str, *, reviewed: bool = False,
                       slot: Callable[[bool], None] | None = None, wait: bool = True) -> bool:
     """Wait before record pushes, but flush saved records even when the wait stops."""
-    from forge import review
+    from forge.workflows import review_records as review
     item = (review.branch_item(branch, top) or (branch, {}))[0]
     if not wait:
         try:

@@ -130,7 +130,9 @@ def js_round(check, top, base, setup, kind, part, passthrough):
 
 def handback() -> int:
     """Check committed proof and UI as close does, without recording a test run."""
-    from forge.workflows import app_baseline, githooks, story, task
+    from forge.workflows import app_baseline, githooks
+    from forge.git import item_records as task
+    from forge.workflows import plan_records as story
 
     top = repo.root()
     if repo.git("status", "--porcelain", cwd=top):
@@ -186,7 +188,7 @@ def run(raw_base: str, *, run_pytest) -> int:
 
 
 def _run(top: Path, base: str, *, run_pytest) -> int:
-    from forge import review
+    from forge.workflows import review_records as review
 
     direct = selection.git_files("diff", "--no-renames", "--name-only", base, "HEAD")
     commits = repo.git("rev-list", "--first-parent", "--no-merges", f"{base}..HEAD").splitlines()
