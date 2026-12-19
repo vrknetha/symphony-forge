@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T02:33:10.702863+00:00",
+  "base": "0a6eecf7c606d6cb6564d34e3c7c7d5ff4c027d3",
+  "branch": "fix/fix-close-helper-claude-session",
+  "done_when": "Forge.close(verify=True) in tests/test_close.py passes the matching CLAUDE_CODE_SESSION_ID when CLAUDECODE is set without it, so tests/test_split_folds_into_downstream_task.py::test_8_split_folds_into_downstream_task_with_clubbed_overlap[new], tests/test_stuck_worker_asks.py::test_3_switch_runs_the_next_round_on_the_other_tool, and tests/test_ask_tool.py all pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "0a6eecf7c606d6cb6564d34e3c7c7d5ff4c027d3",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "0a6eecf7c",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T02:33:10.683863+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Commit 0a6eecf7c enforced CLAUDE_CODE_SESSION_ID matching on --resolve verification, causing tests/test_close.py::Forge.close(verify=True) to record claude-test-session while invoking forge close without CLAUDE_CODE_SESSION_ID when a test sets CLAUDECODE=1 alone."
+}
