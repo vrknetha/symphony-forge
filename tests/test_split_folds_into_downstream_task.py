@@ -440,6 +440,7 @@ def test_8_split_folds_into_downstream_task_with_clubbed_overlap(intake, monkeyp
     # Now hit the review round limit on T1 and split: T2 overlaps through its clubbed app.py file.
     _hit_review_limit(land_env, where, item)
     reviews_before_split = len(land_env.review_calls())
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-test-session")
     split = land_env.close(item, "--resolve", "split", "--reason", "Fold into T2 via clubbed overlap")
     assert split.returncode == 0, split.stdout + split.stderr
 

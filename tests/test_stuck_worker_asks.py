@@ -124,6 +124,7 @@ def test_3_switch_runs_the_next_round_on_the_other_tool(land, sdk_data, monkeypa
     # From Claude Code, so the switched-to Codex worker runs through its kit.
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-test-session")
     home = env.tmp / "codex-home"
     home.mkdir()
     (home / "config.toml").write_text(
@@ -149,6 +150,7 @@ def test_3_switch_runs_the_next_round_on_the_other_tool(land, sdk_data, monkeypa
     # The first switch uses the native Claude marker to launch Codex. Run this
     # Claude SDK round with the normal fake Codex coordinator instead.
     monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     switched = env.repo.forge("work", item)
     assert switched.returncode == 0, switched.stdout + switched.stderr
