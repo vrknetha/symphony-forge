@@ -59,16 +59,30 @@ def test_2_close_keeps_unrelated_work_moving_with_inherited_guides(env, history)
     assert (where / guide).read_text("utf-8") == "An inherited guide.\n"
 
 
+def _make_pre_move_source(repo):
+    """Simulate a source checkout created before sync and setup modules moved to workflows/."""
+    for name in ("sync", "app_baseline", "githooks", "init", "quicktest", "upgrade"):
+        moved = repo.path / f"src/forge/workflows/{name}.py"
+        text = moved.read_text(encoding="utf-8")
+        text = (text.replace("from forge.workflows import githooks, pins, quicktest, sync",
+                             "from forge import githooks, quicktest, sync\nfrom forge.workflows import pins")
+                    .replace("from forge.workflows import pins, quicktest",
+                             "from forge import quicktest\nfrom forge.workflows import pins")
+                    .replace("from forge.workflows.quicktest import",
+                             "from forge.quicktest import")
+                    .replace("from forge.workflows import sync",
+                             "from forge import sync"))
+        (repo.path / f"src/forge/{name}.py").write_text(text, encoding="utf-8")
+        moved.unlink()
+
+
 def _source(env, *, pre_move=False):
     repo = env.repo
     repo.git("checkout", "-q", "-b", "fix/setup-guides")
     shutil.copytree(ROOT / "src/forge", repo.path / "src/forge",
                     ignore=shutil.ignore_patterns("__pycache__"))
     if pre_move:
-        # Simulate an outstanding source worktree created before sync moved to workflows/.
-        moved = repo.path / "src/forge/workflows/sync.py"
-        (repo.path / "src/forge/sync.py").write_bytes(moved.read_bytes())
-        moved.unlink()
+        _make_pre_move_source(repo)
     repo.write("forge.toml", (repo.path / "forge.toml").read_text("utf-8") + 'repo = "forge-source"\n')
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
