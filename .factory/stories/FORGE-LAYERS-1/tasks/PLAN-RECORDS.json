@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T07:27:26.023837+00:00",
+  "branch": "task/FORGE-LAYERS-1-PLAN-RECORDS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T05:09:11.016007+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7893cb0e-f717-44ab-ab3d-ab52a39134e9"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512041+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6234a6f7-78e5-49ba-b302-ed0f7056c1ef"
+    },
+    {
+      "at": "2026-12-19T07:27:26.009410+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
