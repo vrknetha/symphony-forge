@@ -2,8 +2,123 @@
   "accounting_since": "2026-12-19T14:53:50.555741+00:00",
   "branch": "task/FORGE-LAYERS-1-TEST",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/pr_database.py",
+      "file": "src/forge/pr_database.py",
+      "gain": null,
+      "harm": null,
+      "line": 6,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the executable entry point for forge.pr_database",
+      "work": null
+    },
+    {
+      "area": "run() in src/forge/workflows/roundtest.py",
+      "file": "src/forge/workflows/roundtest.py",
+      "gain": null,
+      "harm": null,
+      "line": 171,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep the legacy roundtest.run(base) calling convention",
+      "work": null
+    },
+    {
+      "area": "related() in src/forge/workflows/test_selection.py",
+      "file": "src/forge/workflows/test_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 232,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Production test_selection.py is classified as a test and excluded from source selection",
+      "work": 2
+    },
+    {
+      "area": "related() in src/forge/workflows/test_selection.py",
+      "file": "src/forge/workflows/test_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 284,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Changes to moved implementations miss tests importing their compatibility paths",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46c36c6dee4af6806078de222ed41096fee9e2c3daa5c2deb8119236f38c5c8f",
+    "changed": "79ee80f408b591f319cf063a3f3b70c5f9c43172a116ed00925f90a944f549c6",
+    "commit": "57ae8ab6613dab667b93c2ef12e39ead8a50a112",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "chunk 1/2:\n\nThe compatibility module replaces itself in sys.modules without calling main(). Consequently, `python -m forge.pr_database run` now exits successfully without running any database tests, and invoking the old source file directly fails on its relative import. The generated workflow uses the canonical script and remains unaffected, but existing direct invocations can silently lose test coverage. Forward executable invocations to the canonical entry point and propagate its exit status.",
+        "file": "src/forge/pr_database.py",
+        "line": 6,
+        "priority": "P2",
+        "title": "Preserve the executable entry point for forge.pr_database"
+      },
+      {
+        "body": "chunk 1/2:\n\nThe exported run function now requires the keyword-only run_pytest argument. The updated CLI supplies it, but existing callers importing run from forge.roundtest receive a TypeError when using the previous single-argument signature. Preserve that signature at the compatibility boundary while retaining explicit dependency passing in the workflow implementation.",
+        "file": "src/forge/workflows/roundtest.py",
+        "line": 171,
+        "priority": "P3",
+        "title": "Keep the legacy roundtest.run(base) calling convention"
+      },
+      {
+        "body": "chunk 2/2:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - changing the shared selection implementation.\nThe new production file src/forge/workflows/test_selection.py matches the test discovery predicate on line 232. Line 278 also explicitly excludes every test_-prefixed file from source matching. Consequently, a change to this module selects the implementation itself as a test and cannot select tests that explicitly reference forge.workflows.test_selection through the module matching logic. Rename the shared implementation to avoid the test naming convention or consistently exclude it from test classification and include it in source matching.",
+        "file": "src/forge/workflows/test_selection.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 232,
+        "priority": "P1",
+        "title": "Production test_selection.py is classified as a test and excluded from source selection",
+        "work": 2
+      },
+      {
+        "body": "chunk 2/2:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - editing a moved workflow while existing tests continue to use its supported legacy import.\nThe selector constructs module names from the changed source path. For src/forge/workflows/prcheck.py, this matches forge.workflows.prcheck but misses a test that imports only forge.prcheck through the unchanged compatibility shim. The special handling on line 248 covers workflow-file readers only. If another test references the canonical module, the source is also considered found, leaving the legacy test silently unselected. The parameterized test exercises each path with its corresponding reference and misses this mixed case. Recognize the compatibility aliases for moved implementations and extend the existing test to exercise a canonical source change with a legacy import.",
+        "file": "src/forge/workflows/test_selection.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 284,
+        "priority": "P1",
+        "title": "Changes to moved implementations miss tests importing their compatibility paths",
+        "work": 2
+      }
+    ],
+    "id": "26dfadef-5bce-4f2d-b354-f28291e901ec",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "dab5a2f19080457edf6867bae8b68c8750cbc697fd68992951b46de57e6d152b",
+      "product": "78064c74c04e652dc2aef32008ec817452b6a48dac0a36c209501aab5a17c5d4",
+      "proof": "50affe417e6a9caf0c49623219a8e64f4837855eec045d4781eae75dca221e81",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "d018b11c2b1b40acd40b9747c1aa644b9ee190e28510de6b0d39ab01fc8ebb01"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -29,6 +144,10 @@
       "at": "2026-12-19T14:54:14.827161+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:05:46.654459+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
