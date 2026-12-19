@@ -4,6 +4,8 @@ import contextlib
 import json
 import os
 import re
+import sys
+import types
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -138,10 +140,10 @@ def _title(path: Path, item: str | None, state: dict[str, Any], read: bool = Fal
     return title
 
 
-def join(kind: str, repo_path: Path, item: str | None, model: str | None, effort: str | None,
+def join(kind: str, repo: Path, item: str | None, model: str | None, effort: str | None,
          read_round: int | None = None, *, remote: dict[str, Any] | None = None,
          remote_wait: Any = None) -> dict[str, Any]:
-    return lane_state.join(kind, repo_path, item, model, effort, read_round,
+    return lane_state.join(kind, repo, item, model, effort, read_round,
                            remote=remote, remote_wait=remote_wait,
                            unblocks_fn=_unblocks, title_fn=_title)
 
@@ -427,3 +429,21 @@ def _clear_item_lock(root: Path, item: str, kind: str) -> bool:
             write_record(record, pending=None)
         lock.unlink()
         return True
+
+
+_LANE_REEXPORTS = frozenset(
+    name for name, value in vars(lane_state).items()
+    if globals().get(name) is value
+    and (name in {"LOAD_LIMIT", "MEMORY_FLOOR", "_WAIT_REASONS"}
+         or getattr(value, "__module__", None) == lane_state.__name__)
+)
+
+
+class _MachineModule(types.ModuleType):
+    def __setattr__(self, name: str, value: Any) -> None:
+        if name in _LANE_REEXPORTS:
+            setattr(lane_state, name, value)
+        super().__setattr__(name, value)
+
+
+sys.modules[__name__].__class__ = _MachineModule
