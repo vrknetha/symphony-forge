@@ -1,0 +1,125 @@
+{
+  "accounting_since": "2026-12-19T01:30:25.661939+00:00",
+  "branch": "task/FORGE-SLACK-DELIVERY-1-UNLISTED-MENTION-STATUS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T22:49:17.737714+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5bec78c9-976f-4b2e-ab77-76d24d3e2666"
+    },
+    {
+      "at": "2026-12-17T16:07:26.160679+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "67af73ec-cd51-482b-b2b5-92517a9b63a8"
+    },
+    {
+      "at": "2026-12-17T16:08:50.048901+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "ended_at": "2026-12-17T17:12:15Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "06ea0491-08f8-46c5-a175-c13002fe6b90"
+    },
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T22:49:17.737714+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d7b86e32-4e74-4ccd-8867-aea66c9cd1d1"
+    },
+    {
+      "at": "2026-12-17T16:09:36.918006+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "703a1e39-cea8-4dea-a3eb-c21b90112779"
+    },
+    {
+      "at": "2026-12-17T17:13:58.263744+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a1155ede-986f-4494-983c-0ed0868eb7d2"
+    },
+    {
+      "at": "2026-12-17T17:48:24.644741+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4ba3e4c9-14d0-407a-956a-1af9d3459536"
+    },
+    {
+      "at": "2026-12-18T12:52:43.529250+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1597b727-9940-4a01-9af6-1c2f07e48b45"
+    },
+    {
+      "at": "2026-12-18T13:14:43.387910+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1bddd0b5-66b9-47f9-a422-1a70b0339194"
+    },
+    {
+      "at": "2026-12-18T13:20:26.099357+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/THREAD-SHARE",
+      "ended_at": "2026-12-18T13:30:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "35ad278a-9a1c-4375-bf20-a8a7b64dff11"
+    },
+    {
+      "at": "2026-12-18T13:21:54.465319+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "ended_at": "2026-12-18T13:37:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f3dd7209-1a24-4459-aece-d9f0a27d53b1"
+    },
+    {
+      "at": "2026-12-18T13:39:52.901425+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/LIFECYCLE",
+      "ended_at": "2026-12-18T14:05:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "81132cf6-59ed-488b-bf32-04218adabb12"
+    },
+    {
+      "at": "2026-12-18T23:07:04.403915+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:47:21+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8b7d2141-5cac-4786-a078-33e92e8efbe4"
+    },
+    {
+      "at": "2026-12-18T23:07:04.403994+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/MANIFEST-GUIDES",
+      "ended_at": "2026-12-19T01:28:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5f6e5345-d516-4ac7-9952-c3a4fc616fb3"
+    },
+    {
+      "at": "2026-12-19T01:30:25.647609+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
