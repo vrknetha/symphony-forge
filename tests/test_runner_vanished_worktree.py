@@ -7,7 +7,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 STORY = "fix-runner-vanished-worktree-order"
+pytestmark = pytest.mark.platform
 
 
 def _env(home: Path) -> dict[str, str]:
