@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-19T12:52:19.775235+00:00",
   "branch": "task/FORGE-COST-1-HEADLESS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "AttemptTracker.record_claude_event() in src/forge/run_usage.py",
@@ -126,7 +126,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -210,12 +210,23 @@
       "at": "2026-12-19T13:20:14.778296+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-19T13:28:15.772847+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-19T13:20:14.778296+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/run_usage.py",
-    "wait_id": "b36af14b-03ed-4d7d-8d42-d9e226ca1976"
+    "reason": "Owner chose One more round via ask_question to fix the 4 Claude SDK usage, billing, multi-result accumulation, and test-fixture findings before merging.",
+    "wait_id": "b36af14b-03ed-4d7d-8d42-d9e226ca1976",
+    "worker_round": 2
   },
   "stuck": {
     "close": "b6295d8e-b176-468f-8542-f5d0f0cfff1d",
@@ -225,6 +236,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "7c52a2ca855e013759ba5297"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
