@@ -123,7 +123,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -178,13 +178,20 @@
     {
       "at": "2026-12-19T23:06:18.559906+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T23:06:24.981544+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "96714b5198870eeefb865550bb3e20297d4306d8",
-    "keys": {},
-    "round": null
+    "close": "e76d6186-dd7d-45a3-9c29-f64148f16a0c",
+    "head": "c7fbb2d13d9881268b8af62bd4686a83106366bb",
+    "keys": {
+      "the open P0 not done: keep existing import paths working through thin re-exports. in src/forge/workflows/board_server.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
