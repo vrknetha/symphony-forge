@@ -71,53 +71,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "435c2ed593456afc3d3db2c021b31ada87db98ef7f98b247f82a3421a99d63e9",
-    "changed": "df093be330fbf561e1f7e9f3368ae6ab6e4a71c036496a18f9ec951308c68ae5",
-    "commit": "75a3195523a876182368bf795a4a3b004f0cbca5",
+    "branch_diff": "41d2633ef5eda0f1be6c0e327b2a58528d648eee58d1c37d243631c1ec25940a",
+    "changed": "90e222bf47008c63cc9e897fc67302f02a25481796426167bcf67c19076bcfb0",
+    "commit": "2a339630ea17c29b1ce329d807104cdc71a56202",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a resumed build or commit nudge spawns a new helper.\nLine 356 treats a `subAgentActivity` start as fresh only when the parent conversation is new. [Codex's V2 spawn handler](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/spawn.rs#L153-L174) emits `started` with the newly created thread ID. On a resumed parent, that helper has no saved baseline, so `_compute_delta` discards every reported count. The stub exercises only `collabAgentToolCall`, whose spawn path correctly handles this case. Establish freshness from the helper's creation event independently of the parent's resume state and exercise that event in the command test.",
-        "file": "src/forge/adapters/codex_turn.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 356,
-        "priority": "P1",
-        "title": "Not done: Retries, commit nudges and helper threads each count once.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a parent sends a clarification to a helper that is already running.\nThe `interacted` branch starts another receipt when the message has a different item ID from the original spawn. `_start_locked` then closes the active receipt at line 231. [Codex's V2 message handler](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/message_tool.rs#L87-L100) emits `interacted` even for [queue-only messages](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents_v2/send_message.rs#L35-L42), which do not start a turn. `WORK_TOOLS` also treats every `sendMessage` as new work. This inflates attempt counts and can split one helper's usage across receipts. Keep messages associated with the active execution and require evidence of a new execution before opening another receipt. The current stub covers wait, close and list operations but misses this interaction.",
-        "file": "src/forge/adapters/codex_turn.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 357,
-        "priority": "P1",
-        "title": "Count helper work only when a helper actually runs",
-        "work": 2
-      }
-    ],
-    "id": "f7271c68-abda-45d2-808d-dbacaa9e7c35",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "64ec4c74-0b47-4909-b45d-b2b78755a685",
     "last_finding_number": 5,
     "review_inputs": {
-      "cited": "8ab293b8adf3a0373e9fcda87ba214619142f63ade55e397c3c8f19cd855f872",
-      "product": "e914923a84bf690c1346d271d131d262c3d13b7cb400536cef80bf33552045e9",
-      "proof": "29e34dc17a0bde293a639a05e2119292126495ad2db889785f3aeb592cc802fc",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "773bb6c851eff85150660b3c2b605c36ffecb3997dfb9427e894de8e0650458b",
+      "proof": "a92865d4cd9759810e0fd2a8d23184c7f81a30f3674674f1ffeab3bbe40959dc",
       "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
       "review_level": "P1",
-      "tests_workflows": "017a034169db597e1d0041167aa2dbde6c24b262e156c285174d794fe3ead593"
+      "tests_workflows": "ed02411df3026bcbb2db706ac8d026ea1e870decb00096b7fef0698e1d334e25"
     },
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
@@ -145,6 +119,10 @@
       "at": "2026-12-19T08:25:42.476592+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T08:39:42.423623+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

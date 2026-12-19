@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_close_stops_stale_guides.py\t_make_pre_move_source deletes src/forge/workflows/githooks.py while origin/main's src/forge/workflows/plan_scope.py imports githooks from forge.workflows, breaking both pre-move-source guide tests.",
+      "kind": "bug",
+      "path": "tests/test_close_stops_stale_guides.py",
+      "line": 64,
+      "text": "_make_pre_move_source deletes src/forge/workflows/githooks.py while origin/main's src/forge/workflows/plan_scope.py imports githooks from forge.workflows, breaking both pre-move-source guide tests.",
+      "from": "worker",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_round_usage_totals.py\tTest: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/CODEX",
       "kind": "bug",
       "path": "tests/test_round_usage_totals.py",
