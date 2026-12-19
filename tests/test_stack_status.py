@@ -21,9 +21,15 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
     # admission, not these statuses. Reusing its setup needs no production seam.
     # A missing stack label or a premature merge instruction breaks this test.
     repo = configured(env, False)
+    # The real close now records both waits. Make the first one zero seconds
+    # so a stale pre-start event cannot inflate the stacked wait below.
+    began = datetime(2026, 9, 25, 10, tzinfo=timezone.utc)
+    monkeypatch.setenv("FORGE_NOW", began.isoformat())
     reviewed(env)
     shown = repo.forge("next")
     assert "Next: forge task start STACK/B  # Claude builds it on top of STACK/A" in shown.stdout
+    began += timedelta(minutes=1)
+    monkeypatch.setenv("FORGE_NOW", began.isoformat())
     upper, _ = start(repo, "B")
 
     def status(sentence, board_status):
@@ -46,12 +52,10 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
     saved = json.loads((upper / ".factory/stories/STACK/tasks/B.json").read_text("utf-8"))
     part_start = next(step["at"] for step in saved["steps"] if step["step"] == "start")
     pre_start = datetime.fromisoformat(part_start.replace("Z", "+00:00")) - timedelta(seconds=1)
-    began = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(seconds=1)
     with (repo.path / ".git/forge/events.jsonl").open("a", encoding="utf-8") as log:
-        for phase, at in (("pre_start", pre_start), ("stacked_merge", began)):
-            log.write(json.dumps({"id": phase, "wait_id": phase, "item": "STACK/B",
-                                  "event": "dependency wait start", "phase": phase,
-                                  "dependency": "STACK/A", "at": at.isoformat()}) + "\n")
+        log.write(json.dumps({"id": "old", "wait_id": "old", "item": "STACK/B",
+                              "event": "dependency wait start", "phase": "pre_start",
+                              "dependency": "STACK/A", "at": pre_start.isoformat()}) + "\n")
     with monkeypatch.context() as clock:
         clock.setenv("FORGE_NOW", (began + timedelta(seconds=30)).isoformat())
         shown, board = status("STACK/B is built and waits for STACK/A to merge.",
@@ -61,7 +65,9 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
     stack = next(item for item in board["items"] if item["id"] == "STACK")
     part = next(child for child in stack["children"] if child["id"] == "STACK/B")
     assert part["item_time"]["seconds"]["waiting_for_dependency"] == 30
-    github_merge(env, "task/STACK-A")
+    merged_at = (began + timedelta(minutes=1)).isoformat()
+    monkeypatch.setenv("FORGE_NOW", merged_at)
+    github_merge(env, "task/STACK-A", merged_at=merged_at)
     merged = repo.forge("merge", "STACK/A")
     assert merged.returncode == 0, merged.stdout + merged.stderr
     if close_again:
@@ -81,7 +87,10 @@ def test_5_next_and_board_show_stacked_parts(env, close_again, monkeypatch):
         assert "Next: forge merge STACK/B" not in shown.stdout
     machine = repo.forge("board", "--json")
     assert machine.returncode == 0, machine.stdout + machine.stderr
-    parts = {part["id"]: part for entry in json.loads(machine.stdout)["dependency_maps"]
+    board = json.loads(machine.stdout)
+    part = next(child for item in board["items"] for child in item["children"] if child["id"] == "STACK/B")
+    assert part["item_time"]["seconds"]["waiting_for_dependency"] == 60, "Merge cannot revive the stale wait"
+    parts = {part["id"]: part for entry in board["dependency_maps"]
              for part in entry["parts"]}
     assert parts["STACK/B"]["status"] == "Waiting"
     if close_again:

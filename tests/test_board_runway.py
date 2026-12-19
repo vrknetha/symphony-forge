@@ -148,6 +148,8 @@ def test_7_first_screen(env, monkeypatch, previous):
     env.commit(tree, "speed.txt", "faster\n", "Try a repair")
     closed = env.repo.forge("close", "speed-0", cwd=tree)
     assert closed.returncode == 1 and "reached the round limit" in closed.stderr, closed.stdout + closed.stderr
+    from test_close import answer_stop
+    answer_stop(env.repo, "speed-0", "accept", cwd=tree)
     accepted = env.repo.forge("close", "speed-0", "--resolve", "accept", "--reason",
                               "Keep the current page speed for this version", cwd=tree)
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr

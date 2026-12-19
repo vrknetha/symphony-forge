@@ -13,6 +13,7 @@ import pytest
 
 from conftest import ROOT, _install
 from test_fix_agent_runs_wait_in_line import _until
+from test_host_access import without_host_access
 from test_lanes_agents import alive, person  # noqa: F401 (human stop fixture)
 from test_setup import _fresh_client
 from test_story import DOC, approved_constitution, new_story
@@ -201,7 +202,7 @@ elif args[:3] != ["pip", "install", "--python"] or args[-1] != "claude-agent-sdk
         sdk_python = sdk_env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         assert ["pip", "install", "--python", str(sdk_python), f"claude-agent-sdk=={PIN}"] in requests
         checked = host.forge("doctor", cwd=folder)
-        assert "Claude Agent SDK" not in checked.stdout + checked.stderr
+        assert "Claude Agent SDK" not in without_host_access(checked.stdout) + checked.stderr
         main_config.write_text(main_configured, encoding="utf-8")
         config.write_text(configured, encoding="utf-8")
         repo.git("commit", "--allow-empty", "-qam", "Restore Claude worker default", cwd=folder)

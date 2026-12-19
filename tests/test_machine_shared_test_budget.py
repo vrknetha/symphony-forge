@@ -134,11 +134,17 @@ def test_4_waiting_test_polls_once_a_second_then_backs_off_after_a_minute(env, t
         for index in range(64)
     ]), "utf-8")
 
+    launcher = env.repo.bin / "forge"
+    launcher.write_text(launcher.read_text("utf-8").replace(
+        "from forge.cli import main",
+        "os.getloadavg = lambda: (999.0, 999.0, 999.0)\nfrom forge.cli import main",
+    ), "utf-8")
     waits = tmp_path / "waits.log"
     shim = tmp_path / "sitecustomize.py"
     shim.write_text(
-        "import os, time\n"
+        "import os, sys, threading, time\n"
         "_sleep = time.sleep\n"
+        "_cond_wait = threading.Condition.wait\n"
         "_elapsed = 0\n"
         "_log = os.environ['FORGE_WAIT_LOG']\n"
         "def _monotonic(): return _elapsed\n"
@@ -147,8 +153,14 @@ def test_4_waiting_test_polls_once_a_second_then_backs_off_after_a_minute(env, t
         "    with open(_log, 'a', encoding='utf-8') as out: out.write(str(seconds) + '\\n')\n"
         "    _sleep(0.005)\n"
         "    _elapsed += seconds\n"
+        "def _wait_for(self, timeout=None):\n"
+        "    if timeout is not None and timeout > 0 and sys._getframe(1).f_code.co_filename.endswith('runner_events.py'):\n"
+        "        _sleep_for(timeout)\n"
+        "        return False\n"
+        "    return _cond_wait(self, timeout)\n"
         "time.monotonic = _monotonic\n"
-        "time.sleep = _sleep_for\n", "utf-8")
+        "time.sleep = _sleep_for\n"
+        "threading.Condition.wait = _wait_for\n", "utf-8")
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(
         value for value in (shim.parent.as_posix(), os.environ.get("PYTHONPATH", "")) if value))
     monkeypatch.setenv("FORGE_WAIT_LOG", waits.as_posix())

@@ -1,0 +1,67 @@
+{
+  "accounting_since": "2026-12-17T13:03:04.615117+00:00",
+  "base": "ef740d0d62c0ddcadf2b427407fe915071de92b6",
+  "branch": "fix/the-manual-forge-forge-yml-run-fails-on",
+  "done_when": "Core test suite (1) through (6) and full-suite-result of the manual forge (forge.yml) workflow pass again on main, including test_1_review_blocks_only_on_real_gaps_and_wishlists_are_p2, test_25_failed_earlier_review_keeps_retry_ordinal_and_unseen_findings_unknown[ordinary], test_1_commands_start_fewer_git_processes[close-read-history], test_1_commands_start_fewer_git_processes[next-read-history], test_1_machine_views_omit_old_finished_items_without_more_git_calls[new], test_4_runner_retries_and_sends_one_stale_notice_per_day, and test_3_runner_refreshes_on_ref_worktree_and_hold_changes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e28af5f9944eb41f237b4fdd1bccca472124b1851abf4abaa331f4d287244953",
+    "changed": "1ac52b44bf2dd71c7459335997daf613ce6edb291689145df38400f0f4436ada",
+    "commit": "a70043746f4d6225090e03f2fa500b50ab9fefa6",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b53f6131-452a-4d6b-9684-8f20d7b9e634",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "027985bef1692437c45036258a3ecbc7e58a9880b882cfbbf83f4125c2737e93",
+      "proof": "28ad1b86201c4d34951944b9f4bf022f99c8b6bae55ec35a4c733988e75bcefd",
+      "requirements": "b48f45d262d9c98a37c129a1c219f173042decaf6472a152bb8802c5870d0413",
+      "review_level": "P1",
+      "tests_workflows": "8df80f900b88b91a6b4c84be3658264ec838853e6d9e2ca49dcd99143836f9af"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T13:03:04.584560+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T15:55:26.524881+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:19:23.069669+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T16:25:19.944335+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:29:01.412896+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "be58673f-b6ba-4394-841e-a4ec0a1e6097",
+    "head": "f8df9234bff5c3ad9a5017e6c0fccf3612fd217a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The manual forge (forge.yml) run fails on main",
+  "worker": "antigravity"
+}

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from conftest import _claude_sdk_env
 from test_close import PIN, ROOT, env  # noqa: F401  (env is a fixture)
+from test_host_access import without_host_access
 from test_setup import _executable, _fresh_client
 
 import pytest
@@ -88,5 +89,6 @@ def test_2_doctor_accepts_a_claude_only_setup(repo, gh, tmp_path, monkeypatch):
     done = repo.forge("doctor", cwd=client)
 
     assert done.returncode == 0, done.stdout + done.stderr
-    assert "Autoreview" not in done.stdout
-    assert "checks out" in done.stdout
+    diagnostics = without_host_access(done.stdout)
+    assert "Autoreview" not in diagnostics
+    assert "checks out" in diagnostics

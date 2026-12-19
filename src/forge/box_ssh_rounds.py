@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 import shlex
 import subprocess
 import tempfile
@@ -10,15 +11,12 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from forge import box, box_ssh, repo
+from forge import repo
+from forge.adapters import box, box_ssh
+from forge.adapters.box_ssh import PYTHON
+from forge.box_ssh import tool_problem
 from forge.box_rounds import TURN_NAMES, Request, Result
 
-PYTHON = '''tools=$(uv tool dir) || exit 1
-python="$tools/symphony-forge/bin/python"
-[ -x "$python" ] || python="$tools/forge/bin/python"
-[ -x "$python" ] || exit 1
-export PATH="$(dirname "$python"):$PATH"
-'''
 GUEST = "forge.box_rounds"
 
 # Keep the model and its stdin alive when the SSH log connection drops.
@@ -50,27 +48,132 @@ with (run / 'request.json').open() as request, (run / 'result.json').open('w') a
 (run / 'done.tmp').replace(run / '.done')
 """
 
-RELAY = """import os, sys, time
+RELAY = """import os, sys, threading
 from pathlib import Path
+from forge.runner_events import EventWaiter
 
 run, pid = Path(sys.argv[1]), int(sys.argv[2])
-with (run / 'output.log').open('rb') as log:
-    while True:
-        ended = (run / '.done').exists()
-        sys.stdout.buffer.write(log.read())
-        sys.stdout.buffer.flush()
-        if ended:
-            if (run / '.done').read_text() == 'stopped':
-                sys.exit(1)
-            break
+exited = threading.Event()
+with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as waiter:
+    waiter.watch_path(run / 'output.log', tag='log')
+    waiter.watch_path(run / '.done', tag='done')
+
+    def _reap():
         try:
-            if not os.waitpid(pid, os.WNOHANG)[0]:
-                time.sleep(.1)
-                continue
+            os.waitpid(pid, 0)
         except ChildProcessError:
             pass
-        if not (run / '.done').exists():
+        finally:
+            exited.set()
+            waiter.signal('exit')
+
+    threading.Thread(target=_reap, daemon=True).start()
+    while True:
+        waiter.begin_pass()
+        ended = (run / '.done').exists()
+        while chunk := log.read():
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+        if ended or exited.is_set():
+            while chunk := log.read():
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            if (run / '.done').exists():
+                if (run / '.done').read_text() == 'stopped':
+                    sys.exit(1)
+                break
             sys.exit(1)
+        waiter.wait()
+"""
+
+CAPACITY = """import json, sys, threading, time
+from pathlib import Path
+from forge import machine
+from forge.runner_events import EventWaiter
+
+closed = threading.Event()
+queue_path = machine._repos_file().parent / 'agent-runs.json'
+queue_path.parent.mkdir(parents=True, exist_ok=True)
+with EventWaiter(prefer_kqueue=True) as waiter:
+    waiter._ensure_watch(('queue',), queue_path, tag='queue')
+
+    def _eof():
+        try:
+            while sys.stdin.buffer.read(1):
+                pass
+        except OSError:
+            pass
+        finally:
+            closed.set()
+            waiter.signal('eof')
+
+    threading.Thread(target=_eof, daemon=True).start()
+    snapshot = None
+    last_sent = None
+    while not closed.is_set():
+        events = waiter.begin_pass()
+        refreshed = snapshot is None or bool(events)
+        if refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
+            snapshot = (agents['size'], occupied, waiting, active, entries)
+        size, occupied, waiting, active, entries = snapshot
+        reading = machine.memory()
+        free_mem = reading['available_bytes']
+        low_mem = free_mem is not None and free_mem < machine.memory_floor(reading)
+        load_val = machine._load_per_core()
+        high_load = load_val is not None and load_val >= machine.LOAD_LIMIT
+        slots_blocked = waiting or occupied >= size
+        if not slots_blocked and not (low_mem or high_load) and not refreshed:
+            lanes = machine.lane_snapshot()
+            waiter.note_self_write(queue_path)
+            agents = lanes['agents']
+            entries = agents['entries']
+            occupied = sum(not run['free'] and not run['waiting'] for run in entries)
+            waiting = any(run['waiting'] and not run.get('suspended_by') for run in entries)
+            active = sorted({
+                Path(run['checkout_root']).parent.name
+                for run in entries
+                if not run['free'] and not run['waiting']
+                and run.get('checkout_root') and Path(run['checkout_root']).name == 'worktree'
+            })
+            size = agents['size']
+            snapshot = (size, occupied, waiting, active, entries)
+            slots_blocked = waiting or occupied >= size
+        reason = ('memory is low' if low_mem else
+                  'machine load is high' if high_load else
+                  'all worker places are in use' if slots_blocked else '')
+        available = 0 if (slots_blocked or low_mem or high_load) else max(0, size - occupied)
+        state = (available, tuple(active), reason)
+        if state != last_sent and (available > 0 or reason or (last_sent and last_sent[0] > 0)):
+            print(json.dumps({'available': available, 'active': active, 'reason': reason}), flush=True)
+            last_sent = state
+        watched = [
+            proc for run in entries
+            if not run['free']
+            and (proc := run.get('process')) and isinstance(proc.get('pid'), int)
+        ]
+        registered = False
+        for proc in watched:
+            if waiter.watch_process(proc['pid'], identity=proc, tag=('pid', proc['pid'])):
+                registered = True
+        if registered:
+            snapshot = None
+            continue
+        pressure_watch = low_mem or high_load or waiter.degraded
+        deadline = (time.monotonic() + 1.0) if pressure_watch else None
+        if not waiter.wait(deadline=deadline) and waiter.degraded:
+            snapshot = None
 """
 
 STOP = """import json, os, sys
@@ -124,7 +227,24 @@ def _branch(saved: dict[str, Any]) -> str:
     return f"forge-round/{saved['round_id']}/{saved['branch']}"
 
 
-def ready(saved: dict[str, Any], version: str, family: str, operation: str = "work") -> None:
+def _remote_pressure(info: Any) -> str | None:
+    if not isinstance(info, dict):
+        return None
+    from forge import machine
+
+    reading = info.get("memory")
+    if isinstance(reading, dict):
+        free = reading.get("available_bytes")
+        if free is not None and free < machine.memory_floor(reading):
+            return "memory is low"
+    load_avg = info.get("load")
+    cores = info.get("cores") or 2
+    if isinstance(load_avg, list) and load_avg and load_avg[0] / cores >= machine.LOAD_LIMIT:
+        return "machine load is high"
+    return None
+
+
+def ready(saved: dict[str, Any], version: str, family: str, operation: str = "work") -> dict[str, Any]:
     host = saved["host"]
     codex_check = f'''codex login status >/dev/null 2>&1 || exit 2
 probe=$({box_ssh.KIT}/bin/python -c {shlex.quote(box_ssh.codex.PROBE)} 2>/dev/null) || exit 3
@@ -149,14 +269,32 @@ forge lanes --json || exit 5''')
     try:
         status = json.loads(lanes)
         agents = status["agents"]
-        occupied = sum(not run["free"] and not run["waiting"] for run in agents["entries"])
-        busy = status["busy"] or occupied >= agents["size"]
+        entries = agents["entries"]
+        size = int(agents["size"])
+        occupied = sum(not run["free"] and not run["waiting"] for run in entries)
+        active = sorted({
+            Path(run["checkout_root"]).parent.name
+            for run in entries
+            if not run["free"] and not run["waiting"]
+            and run.get("checkout_root") and Path(run["checkout_root"]).name == "worktree"
+        })
+        busy = bool(status["busy"]) or occupied >= size
+        pressure = _remote_pressure(status.get("machine"))
     except (ValueError, KeyError, TypeError) as error:
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
-    if busy:
-        raise box.ProviderError("busy", f"{host} is busy")
+    if not busy and operation == "work":
+        from forge import machine
+
+        outstanding = sum(
+            1 for run in machine.entries(read_only=True)
+            if machine._admitted(run) and run.get("provider") == "ssh"
+            and run.get("host") == host and run.get("remote_reserved")
+            and run.get("round_id") not in active
+        )
+        if occupied + outstanding >= size:
+            busy = True
     if family != "codex":
-        problem, fix = box_ssh.tool_problem(host, saved["clone"], family, cold_read=operation == "read")
+        problem, fix = tool_problem(host, saved["clone"], family, cold_read=operation == "read")
         if problem:
             label = "build" if operation == "work" else TURN_NAMES[operation]
             hint = f". To fix it, {fix}" if operation == "read" and fix else ""
@@ -174,6 +312,20 @@ except (repo.Refused, OSError) as error:
         if done.returncode:
             hint = "; ".join(done.stdout.splitlines()) or "run forge doctor"
             raise box.ProviderError("readiness", f"{host} needs the pinned Autoreview helper. On {host}, {hint}")
+    if busy:
+        error = box.ProviderError("busy", f"{host} is busy")
+        error.wait_reason = pressure or "all worker places are in use"  # type: ignore[attr-defined] -- carries busy reason to queue wait metadata
+        raise error
+    return {"remote_size": size, "remote_occupied": occupied, "remote_active": active}
+
+
+def capacity_watcher(saved: dict[str, Any]) -> box_ssh.CapacityWatch:
+    script = f'{PYTHON}\nexec "$python" -I -c {shlex.quote(CAPACITY)}'
+    admission = {key: saved[key] for key in ("provider", "host", "round_id")}
+    return box_ssh.CapacityWatch(
+        saved["host"], script, admission,
+        wait_reason=saved.get("wait_reason") or "all worker places are in use",
+    )
 
 
 def prepare_review(tree: Path, saved: dict[str, Any], start: str) -> tuple[str, str]:
@@ -194,11 +346,88 @@ git index-pack --stdin >/dev/null
         subprocess.run(["git", "pack-objects", "--revs", "--stdout"], input=(head + "\n").encode(),
                        cwd=tree, stdout=pack, stderr=subprocess.PIPE, check=True)
         pack.seek(0)
-        sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                              stdin=pack, capture_output=True)
-    if sent.returncode:
-        raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
+        box_ssh.send(saved["host"], script, pack)
     return base, head
+
+
+_HEX_COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+_FETCH_FAILED = "FORGE_INCREMENTAL_FETCH_FAILED"
+
+
+def _remote_base_tip(host: str, clone: str, base: str) -> str | None:
+    try:
+        probe = box_ssh.ssh(host, f"git -C {clone} rev-parse --verify -q {shlex.quote(f'{base}^{{commit}}')}")
+    except (box.ProviderError, OSError):
+        return None
+    if probe.returncode:
+        return None
+    candidate = probe.stdout.strip()
+    return candidate if _HEX_COMMIT.fullmatch(candidate) else None
+
+
+def _can_use_incremental(top: Path, base: str, remote_tip: str) -> bool:
+    if repo.run("git", "cat-file", "-e", f"{remote_tip}^{{commit}}", cwd=top).returncode:
+        return False
+    if repo.run("git", "merge-base", "--is-ancestor", remote_tip, base, cwd=top).returncode:
+        return False
+    # Avoid calling git bundle create when HEAD and base are both reachable from remote_tip.
+    ahead = repo.run("git", "rev-list", "-n", "1", "HEAD", base, f"^{remote_tip}", cwd=top)
+    return ahead.returncode == 0 and bool(ahead.stdout.strip())
+
+
+def _bundle_heads(top: Path, bundle: Path) -> dict[str, str]:
+    heads: dict[str, str] = {}
+    for line in repo.git("bundle", "list-heads", str(bundle), cwd=top).splitlines():
+        tip, sep, ref = line.partition(" ")
+        if sep:
+            heads[ref] = tip
+    return heads
+
+
+def _send_bundle(top: Path, saved: dict[str, Any], bundle: Path, base: str,
+                 directory: str, clone: str, branch: str, *, incremental: bool) -> str:
+    heads = _bundle_heads(top, bundle)
+    # Another checkout can fetch while we prepare. Use the actual base sent in this bundle,
+    # or local rev-parse when an incremental bundle omits base because base == remote_tip.
+    has_base = base in heads
+    base_tip = heads[base] if has_base else repo.git("rev-parse", base, cwd=top)
+    fetch_refs = f"HEAD:refs/heads/{branch}"
+    if has_base:
+        fetch_refs += f" {shlex.quote(f'+{base}:{base}')}"
+    if incremental:
+        fetch_cmd = (f'if ! git -C "$clone" fetch -q --atomic "$run/input.bundle" {fetch_refs}; then\n'
+                     f'    rm -rf "$run"\n'
+                     f'    echo {_FETCH_FAILED} >&2\n'
+                     f'    exit 1\n'
+                     f'fi')
+    else:
+        fetch_cmd = f'git -C "$clone" fetch -q --atomic "$run/input.bundle" {fetch_refs}'
+    # Codex finds the linked worktree's project hooks at the clone root.
+    hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
+             "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
+    checkout = f'git -C "$clone" worktree add -q "$run/worktree" {branch}'
+    if saved["operation"] == "read" and saved["tool"] == "antigravity":
+        clean_checkout = shlex.quote("""from pathlib import Path
+import subprocess, sys, tempfile
+from forge import antigravity
+with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=Path(sys.argv[1])):
+    subprocess.run(['git', '-C', sys.argv[1], 'worktree', 'add', '-q', *sys.argv[2:]], check=True)
+""")
+        checkout = f'{PYTHON}\n"$python" -I -c {clean_checkout} "$clone" "$run/worktree" {branch}'
+    script = f'''set -e
+umask 077
+run={directory}; clone={clone}
+mkdir "$run"
+cat > "$run/input.bundle"
+{fetch_cmd}
+rm "$run/input.bundle"
+git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
+{hooks}
+{checkout}
+'''
+    with bundle.open("rb") as source:
+        box_ssh.send(saved["host"], script, source)
+    return base_tip
 
 
 def prepare(top: Path, saved: dict[str, Any]) -> str:
@@ -206,40 +435,22 @@ def prepare(top: Path, saved: dict[str, Any]) -> str:
     clone = shlex.quote(saved["clone"])
     branch = shlex.quote(_branch(saved))
     base = f"refs/remotes/origin/{repo.default_branch(top)}"
+    remote_tip = _remote_base_tip(saved["host"], clone, base)
     with tempfile.TemporaryDirectory(prefix="forge-round-") as temporary:
         bundle = Path(temporary) / "input.bundle"
-        repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
-        # Another checkout can fetch while we prepare. Use the actual base sent in this bundle.
-        base_tip = repo.git("bundle", "list-heads", str(bundle), base, cwd=top).partition(" ")[0]
-        # Codex finds the linked worktree's project hooks at the clone root.
-        hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
-                 "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
-        checkout = f'git -C "$clone" worktree add -q "$run/worktree" {branch}'
-        if saved["operation"] == "read" and saved["tool"] == "antigravity":
-            clean_checkout = shlex.quote("""from pathlib import Path
-import subprocess, sys, tempfile
-from forge import antigravity
-with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=Path(sys.argv[1])):
-    subprocess.run(['git', '-C', sys.argv[1], 'worktree', 'add', '-q', *sys.argv[2:]], check=True)
-""")
-            checkout = f'{PYTHON}\n"$python" -I -c {clean_checkout} "$clone" "$run/worktree" {branch}'
-        script = f'''set -e
-umask 077
-run={directory}; clone={clone}
-mkdir "$run"
-cat > "$run/input.bundle"
-git -C "$clone" fetch -q --atomic "$run/input.bundle" HEAD:refs/heads/{branch} {shlex.quote(f"+{base}:{base}")}
-rm "$run/input.bundle"
-git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
-{hooks}
-{checkout}
-'''
-        with bundle.open("rb") as source:
-            sent = subprocess.run([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                                  stdin=source, capture_output=True)
-    if sent.returncode:
-        raise box.ProviderError("transfer", sent.stderr.decode("utf-8", errors="replace").strip())
-    return base_tip
+        incremental = False
+        if remote_tip and _can_use_incremental(top, base, remote_tip):
+            created = repo.run("git", "bundle", "create", str(bundle), "HEAD", base, f"^{remote_tip}", cwd=top)
+            incremental = created.returncode == 0
+        if not incremental:
+            repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
+        try:
+            return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=incremental)
+        except box.ProviderError as error:
+            if not incremental or _FETCH_FAILED not in str(error):
+                raise
+            repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
+            return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=False)
 
 
 def launch(request: Request, saved: dict[str, Any], started: Callable[[int], None],
@@ -256,21 +467,7 @@ nohup "$python" -I -c {shlex.quote(LAUNCHER)} "$run" {GUEST} \
   </dev/null >>"$run/output.log" 2>&1 &
 exec "$python" -I -c {shlex.quote(RELAY)} "$run" "$!"
 '''
-    with subprocess.Popen([*box_ssh.SSH, saved["host"], box_ssh.PATH + script],
-                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, encoding="utf-8", errors="replace") as process:
-        try:
-            started(process.pid)
-            assert process.stdin is not None and process.stdout is not None
-            with process.stdin:
-                process.stdin.write(json.dumps(asdict(request)) + "\n")
-            for line in process.stdout:
-                emit(line)
-            if status := process.wait():
-                raise box.ProviderError("ssh", f"the connection ended with status {status}")
-        finally:
-            if process.poll() is None:
-                process.terminate()
+    box_ssh.stream(saved["host"], script, json.dumps(asdict(request)), started, emit)
 
 
 def prepared_result(saved: dict[str, Any], retry: str, *, discard: bool = False) -> Result | None:

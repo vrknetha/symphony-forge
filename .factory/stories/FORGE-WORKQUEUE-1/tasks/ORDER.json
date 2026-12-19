@@ -1,0 +1,82 @@
+{
+  "branch": "task/FORGE-WORKQUEUE-1-ORDER",
+  "chat": {
+    "approval": "0afd06a5da40ecd9032b8f7e2e0a2c9bfe728b0dafe76d93b55a55b521c48270",
+    "claude": null,
+    "conversation": "01a26f63-1ada-7601-8496-04bed4ba7637",
+    "head": null,
+    "start": "ef7184776f6be05629b2ffdacd7120404c7ffde8"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 33,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Adding move options to forge next breaks the CLI help golden tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "171d46c156e2bb7bfbeebcbb52b412a12b92efcd48795e516e539cdd6bdc5162",
+    "changed": "52931e2ca88d26586f22bd5ac40f6315ccd9dfd9eb12b585941dbfca5be08805",
+    "commit": "241e7724cc0f212beaeb5398636056e224f32adc",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0f3f3314-e450-4241-bb46-c90f3a3365a5",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T11:37:28.282094+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T12:31:33.220865+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:12:42.570744+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T13:12:57.710351+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:21:14.575122+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T14:05:38.970969+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T14:21:26.336929+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f22dcf21-e201-423a-9765-d4a3021ef0c2",
+    "head": "fd672e1a7ceb8214f558df5e037404b5d9e07d7a",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

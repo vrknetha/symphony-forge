@@ -235,10 +235,19 @@ def test_2_terminal_view_follows_runner_activity(env, tmp_path, monkeypatch, rel
         assert reviewer.wait(timeout=90) == 0, review_output.read_text("utf-8")
 
         monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\nQuestion: May I reuse the basket parser?")
+        # Isolate the second repo's remote to main only: under FORGE-ORPHAN-1 the runner recovers
+        # pushed unfinished branches and start tags from origin, whereas this check verifies that
+        # an isolated repo with only the stopped item exits once its stop is recorded.
+        stop_remote = tmp_path / "owner-stop-remote.git"
+        seeded = subprocess.run(
+            ["git", "clone", "--bare", "-q", "--no-tags", "--single-branch", "--branch", "main",
+             repo.git("remote", "get-url", "origin"), str(stop_remote)],
+            capture_output=True, text=True, encoding="utf-8", timeout=60,
+        )
+        assert seeded.returncode == 0, seeded.stdout + seeded.stderr
         stop_repo_path = tmp_path / "owner-stop-repo"
-        cloned = subprocess.run(["git", "clone", "-q", repo.git("remote", "get-url", "origin"),
-                                 str(stop_repo_path)], capture_output=True, text=True,
-                                encoding="utf-8", timeout=60)
+        cloned = subprocess.run(["git", "clone", "-q", str(stop_remote), str(stop_repo_path)],
+                                capture_output=True, text=True, encoding="utf-8", timeout=60)
         assert cloned.returncode == 0, cloned.stdout + cloned.stderr
         stop_repo = repo.at(stop_repo_path)
         stopped, stop_name = make_work(stop_repo, "Ask about the basket parser")

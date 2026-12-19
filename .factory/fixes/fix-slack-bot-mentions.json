@@ -1,0 +1,137 @@
+{
+  "accounting_since": "2026-12-15T13:17:27.164526+00:00",
+  "base": "85d09571e756be55a117b7195cb5f8980fd9d16a",
+  "branch": "fix/fix-slack-bot-mentions",
+  "done_when": "In src/forge/slack_transport.py and src/forge/slack.py, forge-slack listen resolves its own bot user ID via auth.test at startup (or optional bot_user_id in slack.toml) and wakes the configured coordinator session when a human or listed Forge bot addresses either <@user_id> or <@bot_user_id> (with optional session: prefix), without triggering self-loops or changing team/bot allowlists. Update src/forge/templates/run-reference.md and synced host copies via forge sync. Proved by behavior tests in tests/test_slack_ux.py covering human-to-bot mention, bot-to-bot mention, session targeting on bot mention, multi-machine main=false guard, and unknown-bot/unlisted-human refusal; new and existing clients get this via the installed forge-slack command and forge sync on setup or upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_4_bot_user_mention_routing() in tests/test_slack_ux.py",
+      "file": "tests/test_slack_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1421,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Prove both recipient IDs work together and unrelated bot mentions are ignored",
+      "work": 2
+    },
+    {
+      "area": "config() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 30,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Update the coordinator skill for the new bot_user_id setting",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 25,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Comment out the optional bot_user_id placeholder so copied configurations use discovery",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Clarify which machine's bot must be mentioned in multi-machine setups",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "16b1ecdd9068a6b7a43bfea1ff6f20b81d5377863371548e8b8edadcdcb018d7",
+    "changed": "c49df4447cbb1903c5fe518700b562c3e972869cbf85ab7da008e4bbebea8eda",
+    "commit": "56ba7207ace8486c7caeca9cc6e4cc6adb8bb04d",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "aa809cd7-6ed0-4768-9ed8-34c409d64694",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T13:17:27.149932+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T13:18:30.860203+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:30:31.142191+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T13:30:31.163406+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T13:30:54.826881+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T13:31:20.892586+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:47:30.083884+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T13:30:31.163406+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_slack_ux.py",
+    "reason": "Continue with recommended: comment out optional bot_user_id in example, add short skill.md pointer, clarify multi-machine bot IDs, and strengthen unrelated-bot + person-mention test.",
+    "wait_id": "021056e0-1f89-4919-b251-304e8325e59a",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "46b980b2-9995-42e0-867f-e4916165129c",
+    "head": "afc333488022e26bb754a48bb6af4629f93909fe",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "d442ad44818b65f0d0c11781"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Allow humans and Forge bots in Slack project channels to wake a coordinator by tagging either the person or their Forge bot app",
+  "worker": "antigravity"
+}

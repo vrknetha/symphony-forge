@@ -132,6 +132,8 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             whole = Path(re.search(r"(?i)start a new \w+ subagent with: Read (.+\.fresh\.md) and follow it",
                                    out)[1])
             assert checkout in whole.read_text("utf-8")
+            base = repo.git("rev-parse", "HEAD", cwd=Path(checkout))
+            assert f"forge test --round {base}" in whole.read_text("utf-8")
             number = int(re.search(rf"forge handback {re.escape(item)} --round (\d+) --subagent", out)[1])
             [entry] = lane(item)
             assert entry["native"] is True and entry["kind"] == "work"
@@ -173,8 +175,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         nudged = handback("BOARD/HELP", number, "Report: Built it.")
         assert nudged.returncode == 0, nudged.stdout + nudged.stderr
         assert "Send this to subagent w1, then hand back again:" in nudged.stdout
-        assert ("leave all automated tests to pull request ci."
-                in nudged.stdout.lower())
+        assert f"forge test --round {head}" in nudged.stdout
         assert ("run the change's related tests through `forge test` in the foreground"
                 not in nudged.stdout.lower())
         assert lane("BOARD/HELP")

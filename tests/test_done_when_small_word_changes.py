@@ -16,6 +16,7 @@ STORY = "not-done-fuzzy-match"
      "The form shows the name to the owner in bold", False), (False, "task", "Build a C++ client.", "Build a C client", False), (False, "task", "A shopper can save a basket.", "A shopper can save a basket. but it fails", True)], ids=["missing-the", "case-punctuation", "extra-also", "email", "fix-builder-detail", "task-builder-detail", "task-of-to", "task-cpp", "task-prefix"])
 def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind, owner, wording, blocks):
     setup_client(env, adopted)
+    env.use_local_tests()
     if kind == "fix":
         item, where = env.start_fix(done_when=owner)
     else:
@@ -43,6 +44,7 @@ def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind
 
 def test_2_upgrade_reclassifies_a_saved_fix_not_done_without_another_review(env):
     setup_client(env, True)
+    env.use_local_tests()
     item, _ = env.start_fix()
     note = finding("P2", "Not done: The worker brief uses a separate formatter")
     env.reviews(blocked(note))

@@ -2,23 +2,24 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import re
 import shutil
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
-from forge import autoreview, machine, repo, roles
+from forge import autoreview, machine, repo, review_process, roles
+from forge.adapters import autoreview as transport
+from forge.adapters.autoreview import SPENT, STANDARDS as STANDARDS, _launcher as _launcher
 
-SPENT = "spent"
-STANDARDS = "forge-standards.md"
+command = partial(transport.command, antigravity_script=Path(review_process.__file__))
 
 
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
                   primary: str, family: str) -> str:
-    from forge import antigravity, box_rounds, init
+    from forge import box_rounds
 
     name = roles.FAMILY_NAMES[family]
     retry = f"then forge close {item}"
@@ -37,15 +38,11 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
             return family
         try:
             roles.review_family({**cfg, "reviews": family}, built_by, item)
-            executable = os.environ.get(f"{family.upper()}_BIN") or family
-            if family != "antigravity" and not shutil.which(executable):
-                repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
         except repo.Refused as error:
             reason = str(error).partition("\n")[0].rstrip(".")
             action = f"install {name} or check its installation with forge doctor, {retry}"
         else:
-            signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
-                         else init.signed_in(family, top, executable=executable))
+            signed_in = roles.signed_in(top, family)
             if signed_in is True:
                 return family
             if signed_in is False:
@@ -56,7 +53,8 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
 
 
 def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | None,
-                 skip: dict | None, merge_reviewer: str | None) -> dict:
+                 skip: dict | None, merge_reviewer: str | None,
+                 *, check_installed: bool = True) -> dict:
     family = merge_reviewer or requested or state.get("reviewer")
     if family:
         cfg = {**cfg, "reviews": family}
@@ -68,6 +66,8 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
     built_by = state.get("worker")
     selected = cfg.get("reviews")
     if selected and not (requested or merge_reviewer) and os.environ.get("FORGE_RUNNER") == "1":
+        if not check_installed:
+            return cfg
         builders = roles.earlier_builders(item) | {built_by}
         if selected in builders:
             alternative = _signed_in_family(top, cfg, built_by, item, builders)
@@ -76,13 +76,14 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
                 repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
                              f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
             return {**cfg, "reviews": alternative}
-    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None)
+    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None,
+                        check_installed=check_installed)
     return cfg
 
 
 def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
                       excluded: set[str | None]) -> str:
-    from forge import antigravity, box_rounds, init
+    from forge import box_rounds
 
     for family in repo.FAMILIES:
         if family in excluded or cfg["tools"] not in ("both", family):
@@ -94,9 +95,7 @@ def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
             continue
         if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
             return family
-        signed_in = (antigravity.signed_in(top)[0] if family == "antigravity"
-                     else init.signed_in(family, top, executable=os.environ.get(f"{family.upper()}_BIN")))
-        if signed_in:
+        if roles.signed_in(top, family):
             return family
     return ""
 
@@ -109,67 +108,6 @@ def _model(cfg: dict, engine: str, light: bool, prototype: bool) -> dict[str, st
     if engine == "claude" and not model.get("model"):
         model = {"model": "claude-opus-5-5", "effort": "high"}
     return model
-
-
-def command(helper: Path, tmp: Path, tree: Path, out: Path, review_base: str, top: Path,
-            item: str, engine: str, model: dict[str, str], signoff: bool) -> tuple[list[str], dict[str, str] | None]:
-    argv = [sys.executable, str(helper), "--mode", "branch", "--base", review_base,
-            "--engine", "claude" if engine == "antigravity" else engine,
-            "--max-priority", "P3",  # the P0-only level applies after scoring
-            "--prompt-file", STANDARDS,
-            "--json-output", str(out)]
-    env = launcher = None
-    if engine == "antigravity":
-        argv += ["--claude-bin", sys.executable]
-        env = {"FORGE_REVIEW_ENGINE": engine,
-               "FORGE_REVIEW_CONTEXT": json.dumps({
-                   "top": str(top), "item": item, "spent": str(tmp / SPENT),
-                   "model": model.get("model") or "default", "effort": model.get("effort") or "",
-               })}
-    else:
-        if model.get("model"):
-            argv += ["--model", f"{engine}={model['model']}"]
-        if effort := model.get("effort"):
-            argv += ["--thinking", f"{engine}={effort}"]
-        launcher = _launcher(tmp / "bin", tree, engine)
-        if launcher:
-            argv += [f"--{engine}-bin", str(launcher)]
-    argv[1:1] = [str(Path(__file__).with_name("review_process.py")),
-                 str(tree),
-                 str(top),
-                 str(launcher) if os.name == "nt" and launcher else "",
-                 "parallel" if signoff else "serial"]
-    return argv, env
-
-
-def _launcher(folder: Path, tree: Path, engine: str) -> Path | None:
-    """A `codex` or `claude` for the helper that runs the real one inside the reviewed checkout."""
-    real = shutil.which(os.environ.get(f"{engine.upper()}_BIN") or engine)
-    if not real:
-        return None  # the helper then finds no such engine itself and says so
-    command = [real]
-    if os.name == "nt" and engine == "codex" and Path(real).suffix.lower() == ".cmd":
-        # npm's shim merely runs this entry point with Node. Bypass cmd.exe here too.
-        entry = Path(real).parent / "node_modules/@openai/codex/bin/codex.js"
-        node = Path(real).with_name("node.exe")
-        if entry.is_file():
-            command = [str(node) if node.is_file() else shutil.which("node.exe") or "node.exe", str(entry)]
-    # ponytail: the old launcher also carried the Windows elevated-sandbox setting through the
-    # helper's --ignore-user-config; port it when a Windows review can't run its read-only shell.
-    folder.mkdir()
-    script = folder / f"{engine}_in_tree.py"
-    from forge.codex import QUIET
-    from forge.review_process import LAUNCHER
-    (folder.parent / SPENT).mkdir()
-    quiet = [arg for key, value in QUIET.items() for arg in ("-c", f"{key}={json.dumps(value)}")]
-    script.write_text(LAUNCHER.format(engine=engine, tree=str(tree), real=command, quiet=quiet,
-                                      spent=str(folder.parent / SPENT)), encoding="utf-8")
-    if os.name == "nt":
-        return script
-    launcher = folder / engine
-    launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
-    launcher.chmod(0o755)
-    return launcher
 
 
 def placement(top: Path, cfg: dict, built_by: str | None, item: str, signoff: bool) -> tuple[str, dict | None]:
@@ -196,7 +134,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
         remote: dict | None, source: str, base: str,
         paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
-    from forge import antigravity, box_rounds, checks, review
+    from forge import agent_tools, antigravity, box_rounds, checks, review
 
     backup = None if signoff else cfg.get("review_backup")
     switched, workspace = False, tmp
@@ -257,9 +195,9 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         local_lane.enter_context(machine.agent_slot(top, "review", item))
                         argv, env = command(review.helper(), workspace, tree, out, review_base,
                                             top, item, engine, model, signoff)
-                    return autoreview.findings(*autoreview.capture(
-                        argv, tree, out, selected, top, item, ran["run_id"],
-                        env={**os.environ, **env} if env else None), signoff)
+                    return agent_tools.tool(engine, cli=True).read_only(
+                        top, item, "", review=True, argv=argv, tree=tree, out=out,
+                        selected=selected, run_id=ran["run_id"], env=env, signoff=signoff)
 
                 git_config = (antigravity.clean_git(workspace, checkout=tree)
                               if switched and engine == "antigravity" else contextlib.nullcontext())

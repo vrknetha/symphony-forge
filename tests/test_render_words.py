@@ -24,6 +24,7 @@ import pytest
 
 from conftest import ROOT
 from test_app_constitution import _fixture_git
+from test_ci_review_screens import screen_checks
 from test_close import CLEAN, GREEN, env  # noqa: F401
 from test_sample_setup import ADOPTED, _prepared_client, _settings
 from test_setup import _fresh_client
@@ -130,7 +131,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
         assert "Phone view" not in later.stdout + later.stderr
 
     # A screen change: the worker's brief and the review prompt are what Forge delivers.
-    item, _ = env.start("orders-screen", "fix/orders-screen", ".factory/fixes/orders-screen.json",
+    item, where = env.start("orders-screen", "fix/orders-screen", ".factory/fixes/orders-screen.json",
                         {"kind": "fix", "why": "Show the orders screen", "done_when": "The orders screen opens"},
                         {"apps/web/src/pages/orders.tsx": "export function Orders() { return <main>Orders</main>; }\n"})
     log = install_claude(repo)
@@ -146,7 +147,7 @@ def test_4_new_and_existing_repos_get_the_rendered_check_and_the_phone_question(
     assert "When you add a sample-data prototype's first tests, list every screen" in brief
     env.reviews(CLEAN)
     env.open_pr("")
-    env.checks(GREEN)
+    screen_checks(env, where)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     prompt = " ".join(env.prompt().split())

@@ -47,7 +47,8 @@ def github_read_once(env, monkeypatch, previous):
         assert shown.returncode == 0, shown.stderr
         data = json.loads(shown.stdout)
         assert data["team"]["counts"]["fixes"]["in progress"] == 1
-        # What only GitHub knows is unknown: the pull request, who merged it and the trends.
-        assert row(data, item)["pr"]["number"] is None and row(data, item)["merged_by"] is None
+        # Old contract cleared open PRs on a failed refresh. New contract (FORGE-NOMISS-1/QUEUE) keeps the
+        # last successful open PR snapshot visible while merged history and trends stay unknown.
+        assert row(data, item)["pr"]["number"] == 7 and row(data, item)["merged_by"] is None
         assert data["team"]["trends"] is None and data["team"]["around_forge"] is None
     assert len(lists(env)) - before == 8 + 2

@@ -82,6 +82,7 @@ def client(env, previous):
 @pytest.mark.parametrize("dismiss_before_merge", [False, True], ids=["same-command", "saved"])
 def test_1_close_keeps_review_and_dismissals_when_main_moves(env, previous, dismiss_before_merge):
     client(env, previous)
+    env.use_local_tests()
     env.commit(env.repo.path, "NEWS.md", "Old news\n")
     env.repo.git("push", "-q", "origin", "main")
     item, where = env.start_task()
@@ -180,6 +181,7 @@ def test_3_default_branch_checker_accepts_new_and_reused_reviews(env, review_bef
 
 
 def test_4_diff_order_preferences_do_not_invalidate_same_command_dismissals(env):
+    env.use_local_tests()
     item, where = env.start_task(changes={"app.py": "print('hello')\n", "other.py": "pass\n"})
     env.reviews(blocked(finding("P1", "Greeting is missing")))
     assert env.close(item).returncode == 1

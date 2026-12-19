@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tDirect forge work and land summaries drop pre-review screen CI failures\tFORGE-CIONLY-1/SCREENS-REVIEW",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 741,
+      "text": "Direct forge work and land summaries drop pre-review screen CI failures",
+      "from": "blocking",
+      "item": "FORGE-CIONLY-1/SCREENS-REVIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

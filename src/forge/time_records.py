@@ -11,14 +11,16 @@ from pathlib import Path
 from typing import Any
 
 from forge import owner_touches, repo
-from forge.state.item_records import date_transitions as date_transitions
+from forge.state.item_records import date_transitions as date_transitions, now as now
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
+MANAGED_BLOCK = re.compile(r"<!-- forge:begin -->.*?\n<!-- forge:end -->", re.S)
 HISTORY_SECTION = re.compile(
-    r"## How it went\n.*?(?=\n(?:## |Proof list:|Functional check:|<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
+    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
+    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -659,11 +661,11 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
             if review := state.get("review"):
                 data["clean_reviews"] = list({r.get("id") or r.get("commit"): r
                                               for r in [*data["clean_reviews"], review]}.values())
-    managed = re.search(r"<!-- forge:begin -->.*?<!-- forge:end -->", published, re.S)
+    managed = MANAGED_BLOCK.search(published)
     previous = HISTORY_SECTION.search(managed[0]) if managed else None
     retained = data.get("legacy_text") or ""
     if previous and not from_body(published):
-        text = previous[0].removeprefix("## How it went\n").strip()
+        text = previous["content"].strip()
         marker = re.search(r"\n<!-- forge:history (\{.*\}) -->\s*$", text)
         complete = False
         if marker:
@@ -761,7 +763,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     saved = {name: checkpoint(found) for name, found in records.items()}
     shared = {**base, "clean_reviews": clean, **rows, "summary": summary}
     return "## How it went\n\n" + current.rstrip() + "\n<!-- forge:history " + json.dumps(saved) + " -->" + \
-        "\n<!-- forge:time-record " + json.dumps(shared, separators=(",", ":")) + " -->"
+        "\n<!-- forge:time-record " + record_json(shared) + " -->"
 
 
 TEN_YEARS = 10 * 365 * 86400
@@ -822,7 +824,7 @@ def save_body_validation(top: Path) -> None:
 
 
 def _from_body(body: str) -> dict[str, Any]:
-    block = re.search(r"<!-- forge:begin -->.*?<!-- forge:end -->", body or "", re.S)
+    block = MANAGED_BLOCK.search(body or "")
     match = re.search(r"<!-- forge:time-record (\{.*?\}) -->", block[0], re.S) if block else None
     if not match:
         return {}
@@ -906,6 +908,11 @@ def _settled(row: dict[str, Any], number: int, until: datetime) -> bool:
     return at is not None and at < until
 
 
+def record_json(record: dict[str, Any]) -> str:
+    """Keep quoted comment endings inside the JSON until the reader decodes them."""
+    return json.dumps(record, separators=(",", ":")).replace("-->", r"--\u003e")
+
+
 def _capped(value: Any) -> Any:
     """Free text in a published row has a fixed maximum length."""
     if isinstance(value, dict):
@@ -920,15 +927,14 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
     """Keep the published record under a fixed size: fold the oldest sentences, then
     intervals, then raw rows into the totals."""
     summary = json.loads(json.dumps(data["summary"])) if data.get("summary") else None
-    # Keep only the final progress observation per run; leave stage events intact.
     from forge import item_time
     rows = {"events": [_capped(e) for e in item_time.history_events(data["events"])],
             "timings": [_capped(t) for t in data["timings"]]}
     def kept() -> list[dict[str, Any]]:
         return [r for r in clean if not summary or not _settled(r, summary["round"], when(summary["until"]))]
 
-    while (excess := len(json.dumps({**base, "clean_reviews": kept(), **rows, "summary": summary},
-                                    separators=(",", ":"))) - RECORD_BUDGET) > 0:
+    while (excess := len(record_json({**base, "clean_reviews": kept(), **rows, "summary": summary}))
+           - RECORD_BUDGET) > 0:
         if summary and len(summary["rounds"]) > 2:  # The newest summarised line stays its own.
             summary["rounds"][:2] = [_fold(*summary["rounds"][:2])]
         elif summary and summary["intervals"]:
@@ -951,7 +957,7 @@ def _compact(data: dict[str, Any], base: dict[str, Any], clean: list[dict[str, A
             # Fold the whole review rounds before the newest, each with the CI wait after its
             # review, up to where the newest round's work, tests or review start; when none is
             # left to cut, the newest round folds whole into its own line.
-            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") != "ci" and (
+            starts = sorted(at for name in rows for r in rows[name] if r.get("kind") not in ("ci", "forge") and (
                 r.get("event") in ("run start", "lane joined", "work phase")
                 or r.get("step") in ("worker round", "test run", "review")) and (at := when(r.get("at") or r.get("start"))))
             cuts = [next((at for at in starts if at > end), None) for end in ends]
@@ -1123,11 +1129,8 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
 
 def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
     history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
-    def replace(block: re.Match[str]) -> str:
-        text, count = HISTORY_SECTION.subn(
-            lambda old: history + old[0][len(old[0].rstrip("\n")):], block[0], count=1)
-        return text if count else text.replace("<!-- forge:end -->", history + "\n<!-- forge:end -->", 1)
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", replace, body, count=1, flags=re.S)
+    from forge import pr_block
+    return pr_block.replace_history(body, history)
 
 
 def _claim(intervals: list[dict[str, Any]], fold: dict[str, Any]) -> list[dict[str, Any]]:

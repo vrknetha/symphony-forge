@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import prepared_npm_environment
+from conftest import idle_land_children, prepared_npm_environment
 from test_close import STORY_DOC, approve_story
 from test_close import env as env
 from test_land import ITEM, RUNS, _agent, _fix, _queue, _runs, _workers, land
@@ -220,7 +220,7 @@ def _task_plan_proof(env, monkeypatch, reports_path: Path) -> None:
     output = result.stdout + result.stderr
     assert result.returncode == 1, output
     report = _case_report(output)
-    assert report["complete"] is True and report["unsharded"] is True, report
+    assert report["complete"] is True and report["unsharded"] is False, report
     assert any(case[0] == "playwright" and "browserless saved item assertion" in case[3]
                for case in report["failed"]), report
     assert "Done-when proof:" not in output, output
@@ -264,7 +264,7 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
 
     if case == "matches":
         # The plan run proves a passing named Vitest case and reports an unrelated Playwright
-        # failure in the same unsharded runner invocation.
+        # failure in the same runner invocation.
         land.commit(repo.path, "state.json", proof_state, "Make the plan test pass")
         repo.git("push", "-q", "origin", "main")
         _task_plan_proof(land, monkeypatch, receipts_path)
@@ -334,7 +334,9 @@ def test_2_client_failures_hold_only_when_main_matches_every_case(land, case, mo
         _queue(land, RUNS, *_runs(RED, GREEN))
     if case == "matches":
         _failing(land, *checks, attempts=())
-        done = repo.forge("land", ITEM, "second-change")
+        idle_land_children(repo)
+        # Both branches replay two real npm groups before land can return.
+        done = repo.forge("land", ITEM, "second-change", timeout=300)
         assert done.returncode == 0, done.stdout + done.stderr
         first_state = json.loads((first / ".factory/fixes/tidy-readme.json").read_text("utf-8"))
         second_state = json.loads((second / ".factory/fixes/second-change.json").read_text("utf-8"))

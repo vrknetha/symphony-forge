@@ -18,8 +18,10 @@ STORY = "upgrade-pauses-the-runner"
 pytestmark = pytest.mark.platform
 
 
-@pytest.mark.parametrize("cancel", [False, True], ids=["install", "cancel"])
-def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch, cancel):
+@pytest.mark.parametrize("mode", ["install", "cancel", "sleeping"])
+def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch, mode):
+    cancel = mode == "cancel"
+    sleeping = mode == "sleeping"
     hold_agents(up.env)
     _idle_macos_memory(up.repo)
     bin_dir = up.repo.bin
@@ -40,11 +42,64 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
         '    (here / "sync-started").touch()\n'
         '    while not (here / "sync-go").exists(): time.sleep(0.05)\n',
     ))
-    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "3600" if sleeping else "0.05")
+    monkeypatch.setenv("FORGE_RUNNER_PASS", "3600")
     monkeypatch.delenv("FORGE_NO_RUNNER")
     monkeypatch.delenv("FORGE_WORKER", raising=False)
     processes = []
     try:
+        if sleeping:
+            # Keep the runner alive and asleep on an unchanged held lock with no running child.
+            monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+            second, second_folder = make_work(up.repo, "Second fix")
+            lock_file = up.repo.path / ".git" / "forge" / f"land-{second}.lock"
+            lock_file.parent.mkdir(parents=True, exist_ok=True)
+            lock_file.touch()
+            holder_code = (
+                "import pathlib, sys\n"
+                "f = pathlib.Path(sys.argv[1]).open('ab')\n"
+                "if sys.platform == 'win32':\n"
+                "    import msvcrt; f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)\n"
+                "else:\n"
+                "    import fcntl; fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+                "print('LOCKED', flush=True)\n"
+                "sys.stdin.read()\n"
+            )
+            holder = subprocess.Popen(
+                [sys.executable, "-c", holder_code, lock_file.as_posix()],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            )
+            try:
+                assert holder.stdout.readline().strip() == "LOCKED"
+                monkeypatch.delenv("FORGE_NO_RUNNER")
+                assert up.repo.forge("lanes").returncode == 0
+                runner_info = tmp_path / "config" / "forge" / "runner.json"
+                _until(runner_info.exists, "the sleeping runner to write runner.json")
+                old_runner = json.loads(runner_info.read_text("utf-8"))["pid"]
+                assert alive(old_runner), "The runner exited instead of sleeping on the held lock"
+                lanes_state = json.loads(up.repo.forge("lanes", "--json").stdout)
+                assert not lanes_state["agents"]["entries"] and not lanes_state["tests"]["entries"], lanes_state
+                output = tmp_path / "upgrade.out"
+                with output.open("w", encoding="utf-8") as sink:
+                    upgrade = subprocess.Popen(
+                        [sys.executable, str(bin_dir / "forge"), "upgrade", RELEASE], cwd=up.repo.path,
+                        stdin=subprocess.DEVNULL, stdout=sink, stderr=subprocess.STDOUT)
+                processes.append(upgrade)
+                _until(lambda: (bin_dir / "install-started").exists(),
+                       "upgrade to wake and pause the sleeping runner")
+                assert not alive(old_runner), "The sleeping runner was not stopped before install"
+            finally:
+                if holder.stdin:
+                    holder.stdin.close()
+                holder.wait(timeout=10)
+            (bin_dir / "install-go").touch()
+            _until(lambda: (bin_dir / "sync-started").exists(), "the upgrade to start sync")
+            second_started = bin_dir / f"started-{second_folder}"
+            _until(second_started.exists, f"the restarted runner to start {second}")
+            (bin_dir / "go-all").touch()
+            (bin_dir / "sync-go").touch()
+            assert upgrade.wait(timeout=60) == 0, output.read_text("utf-8")
+            return
         first, first_folder = make_work(up.repo, "First fix")
         _until(lambda: (bin_dir / f"started-{first_folder}").exists(), "the first runner round")
         runner_info = tmp_path / "config" / "forge" / "runner.json"

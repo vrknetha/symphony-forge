@@ -159,6 +159,7 @@ def test_1_a_failed_round_runs_at_top_effort_in_the_same_thread(
 
     first = repo.forge("work", "BOARD/HELP")
     assert first.returncode == 0, first.stdout + first.stderr
+    assert not gh.calls("pr", "checks")
     if family == "claude":
         assert f"Building BOARD/HELP with Claude ({model}, {effort})" in first.stdout
     if failure != "note":

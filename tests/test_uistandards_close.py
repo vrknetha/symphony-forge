@@ -6,7 +6,8 @@ import sys
 
 import pytest
 
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_score_notes import _client_repo as setup_client
 from conftest import _install
 
@@ -63,7 +64,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
             {ui: "<main><h1>New</h1><p>Work</p></main>\n"},
         )
 
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         untouched = env.close(item)
         assert untouched.returncode == 0, untouched.stdout + untouched.stderr
@@ -71,7 +72,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
 
         env.commit(where, old,
                    '<main><h1>Old</h1><div className="p-[13px]">Changed old spacing</div></main>\n')
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         refused = env.close(item)
         output = refused.stdout + refused.stderr
@@ -84,7 +85,7 @@ def test_3_close_checks_only_changed_client_ui_and_reports_design_problems(
             "{/* forge-ui-ignore spacing-scale: Keep this existing measurement */}\n"
             '<main><h1>Old</h1><div className="p-[13px]">Changed old spacing</div></main>\n'
         ))
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         waived = env.close(item)
         assert waived.returncode == 0, waived.stdout + waived.stderr
@@ -149,7 +150,7 @@ sys.exit(2 if findings else 0)
     )
 
     def close():
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         return env.close(item)
 

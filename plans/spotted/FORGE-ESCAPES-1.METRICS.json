@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/escapes.py\tBatch historical PR lookups to avoid hundreds of Git processes per board refresh\tFORGE-ESCAPES-1/METRICS",
+      "kind": "bug",
+      "path": "src/forge/escapes.py",
+      "line": 269,
+      "text": "Batch historical PR lookups to avoid hundreds of Git processes per board refresh",
+      "from": "blocking",
+      "item": "FORGE-ESCAPES-1/METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_escapes.py\tTest: New repositories receive the command options, guide updates, and board summary at setup\tFORGE-ESCAPES-1/METRICS",
+      "kind": "bug",
+      "path": "tests/test_escapes.py",
+      "line": 630,
+      "text": "Test: New repositories receive the command options, guide updates, and board summary at setup",
+      "from": "blocking",
+      "item": "FORGE-ESCAPES-1/METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/escapes.py\tFollow-up: Restrict unattributed wording to the specified whole words",
+      "kind": "edge",
+      "path": "src/forge/escapes.py",
+      "line": 19,
+      "text": "Follow-up: Restrict unattributed wording to the specified whole words",
+      "from": "review",
+      "item": "FORGE-ESCAPES-1/METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/escapes.py\tNot done: The board's machine view reports all-history confirmed reverts, fix-forwards, and failed release promotions separately",
+      "kind": "edge",
+      "path": "src/forge/escapes.py",
+      "line": 233,
+      "text": "Not done: The board's machine view reports all-history confirmed reverts, fix-forwards, and failed release promotions separately",
+      "from": "review",
+      "item": "FORGE-ESCAPES-1/METRICS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

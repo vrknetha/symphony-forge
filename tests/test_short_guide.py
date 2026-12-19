@@ -27,7 +27,8 @@ MOVED = {
         "Background close tries a signed-in reviewer who did not build any round.",
         "If GitHub cancels a check on its second attempt, Forge tries it a third time.",
         "A record-only push waits for published code checks and same-code retries even with a blocked review.",
-        "current review, even if its number changes. Only the human chooses which findings to dismiss.",
+        "current review, even if its number changes.",
+        "A coordinator cannot dismiss a P0 or required finding.",
         "The migration Harm floor applies when the change adds or edits a migration across its commits.",
     ),
     "plan-reference.md": (
@@ -116,7 +117,8 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
         assert "### Working style" in section
         style = " ".join(section.split("### Working style", 1)[1].split())
         for rule in (
-            "one or two lines unless the owner asks for more",
+            # AGENTS.md now owns reply length for both hosts.
+            "AGENTS.md",
             "only for independent work that can run in parallel",
             "a read across many files",
             "Read `forge next`",
@@ -127,6 +129,10 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
         ):
             assert rule in style
         assert not warnings.search(text)
+        assert "--regression-of" in text and "--escape-kind" in text
+        ref_text = (guide.parent / "run-reference.md").read_text("utf-8")
+        assert "## Confirmed regressions" in ref_text
+        assert "--regression-of" in ref_text and "--escape-kind" in ref_text
 
     log = install_claude(repo)
     started = repo.forge("fix", "start", "Check the mechanical brief", "--slug", "mechanical-brief",
@@ -138,6 +144,7 @@ def test_5_delivered_working_style_and_mechanical_brief(repo, client_guides):
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]
     assert "You are the worker." in brief
+    assert "--regression-of" in brief and "--escape-kind" in brief
     assert not warnings.search(brief)
 
 

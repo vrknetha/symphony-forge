@@ -126,6 +126,46 @@ def js_round(check, top, base, setup, kind, part, passthrough):
     return check.execute(command, env, javascript=True)[0]
 
 
+def handback() -> int:
+    """Check committed proof and UI as close does, without recording a test run."""
+    from forge import app_baseline, githooks, story, task
+
+    top = repo.root()
+    if repo.git("status", "--porcelain", cwd=top):
+        raise repo.Refused("Commit your changes, then rerun forge test --handback.", "")
+    cfg = repo.config(top)
+    item, state = task.branch_item(repo.current_branch(top), top) or (None, {})
+    base = githooks.fix_base(top, state, story.landed_ref(top), "HEAD")
+    failed = False
+    if item:
+        passed, lines = proof.check(top, item, base, "", ran=False, head="HEAD")
+        for line in lines:
+            print(line, flush=True)
+        failed = not passed
+
+    files = repo.git("diff", "--name-only", "-z", "--no-renames", base, "HEAD", cwd=top).split("\0")
+    try:
+        app_baseline.check(top, cfg, base, files)
+    except repo.Refused as error:
+        print(str(error).partition("\nNext:")[0], flush=True)
+        failed = True
+
+    steps = quicktest.lint_steps(top, cfg, base)
+    if steps:
+        entry = machine.join("test", top, item, None, None)
+        try:
+            machine.started(entry, os.getpid())
+            for command in steps:
+                if subprocess.run(command, cwd=top, shell=True).returncode:
+                    print(f"Lint failed: {command}", flush=True)
+                    failed = True
+        finally:
+            machine.leave(entry)
+    if failed:
+        print("Fix the reported problems, commit the repairs and rerun forge test --handback.")
+    return int(failed)
+
+
 def run(raw_base: str) -> int:
     top = repo.root()
     if repo.git("status", "--porcelain", cwd=top):

@@ -84,3 +84,75 @@ jobs:
         env:
           FORGE_STARTER_LIVE: '1'
         run: uv run --frozen --python 3.11 pytest ${{ matrix.args }}
+
+  companions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [forge_setup, forge_starters, forge_ui, forge_aws]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: astral-sh/setup-uv@v6
+      - run: uv tool install .
+      - run: uv run --frozen --python 3.11 pytest tests -m "${{ matrix.group }}" -q -n auto --timeout=150 --timeout-method=thread
+        env:
+          FORGE_CONTAINERS: '1'
+
+  wheels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Build and check the four release wheels
+        env:
+          FORGE_TEST_WHEEL_DIR: ${{ runner.temp }}/forge-wheels
+        run: |
+          for project in . companions/starters companions/ui companions/aws; do
+            uv build --wheel --out-dir "$FORGE_TEST_WHEEL_DIR" "$project"
+          done
+          uv run --frozen --python 3.11 pytest tests/test_companion_release.py -m forge_wheels -q
+          cd "$FORGE_TEST_WHEEL_DIR"
+          sha256sum *.whl > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: forge-wheels-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/forge-wheels/*.whl
+            ${{ runner.temp }}/forge-wheels/SHA256SUMS
+          if-no-files-found: error
+
+  result:
+    needs: [smoke, companions, wheels]
+    if: always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: Report companion checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.sha }}
+          SMOKE: ${{ needs.smoke.result }}
+          COMPANIONS: ${{ needs.companions.result }}
+          WHEELS: ${{ needs.wheels.result }}
+          ARTIFACT: ${{ needs.wheels.outputs.artifact }}
+        run: |
+          state=failure
+          if [[ "$SMOKE" == success && "$COMPANIONS" == success && "$WHEELS" == success && -n "$ARTIFACT" ]]; then
+            state=success
+          fi
+          target="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f context=forge-companion-suite -f "state=$state" -f "target_url=$target"
+          test "$state" = success

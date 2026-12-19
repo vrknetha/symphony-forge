@@ -107,14 +107,24 @@ def test_10_doctor_checks_the_selected_tool_instead_of_workers(env, tmp_path, mo
     checked = repo.forge("doctor", cwd=client)
     assert config.read_bytes() == before
     if tools == "claude":
-        # Both apps are installed, so even this Claude session can later coordinate
-        # from Codex and need the Claude driver. Doctor now reports that missing SDK.
-        assert checked.returncode == 1, checked.stdout + checked.stderr
-        assert "forge doctor found 1 problem(s)" in checked.stderr, checked.stdout + checked.stderr
-        assert "Claude Agent SDK" in checked.stdout
+        # Old contract: doctor required the Claude Agent SDK whenever codex was also on PATH.
+        # New contract (FORGE-AGENTEFF-1): a native Claude chat with FORGE_NO_RUNNER=1 needs no
+        # private SDK even with codex on PATH and workers="codex", while background/cross-family
+        # runs still require the Claude Agent SDK and ignore Codex trust/skills.
+        assert checked.returncode == 0, checked.stdout + checked.stderr
+        assert "Claude Agent SDK" not in checked.stdout
         assert "Codex SDK" not in checked.stdout
         assert "trust_level" not in checked.stdout
         assert "worker reads skills" not in checked.stdout
+        with monkeypatch.context() as bg:
+            bg.setenv("FORGE_RUNNER", "1")
+            bg_checked = repo.forge("doctor", cwd=client)
+        assert bg_checked.returncode == 1, bg_checked.stdout + bg_checked.stderr
+        assert "forge doctor found 1 problem(s)" in bg_checked.stderr, bg_checked.stdout + bg_checked.stderr
+        assert "Claude Agent SDK" in bg_checked.stdout
+        assert "Codex SDK" not in bg_checked.stdout
+        assert "trust_level" not in bg_checked.stdout
+        assert "worker reads skills" not in bg_checked.stdout
     else:
         assert checked.returncode == 1, checked.stdout + checked.stderr
         assert "forge doctor found 2 problem(s)" in checked.stderr, checked.stdout + checked.stderr

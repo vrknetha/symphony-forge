@@ -9,6 +9,27 @@ from typing import Any
 from forge.state.settings import REFUSALS, refuse
 
 
+def sections(text: str) -> dict[str, str]:
+    """A story doc's `## ` sections by heading; "#" holds the title."""
+    parts = re.split(r"^## +(.+?) *$", text, flags=re.M)
+    found = {parts[i].strip(): parts[i + 1].strip() for i in range(1, len(parts), 2)}
+    title = re.search(r"^# +(.+?) *$", parts[0], re.M)
+    found["#"] = title[1] if title else ""
+    return found
+
+
+def rows(doc: dict[str, str]) -> dict[str, dict[str, str]]:
+    """The Tasks table's rows by ID, each cell under its column name."""
+    # ponytail: a `|` inside a cell splits it; story docs keep cells to plain words and paths.
+    lines = [line.strip().strip("|") for line in doc.get("Tasks", "").splitlines()
+             if line.lstrip().startswith("|")]
+    if len(lines) < 2:
+        return {}
+    header = [cell.strip() for cell in lines[0].split("|")]
+    table = (dict(zip(header, (cell.strip() for cell in line.split("|")))) for line in lines[2:])
+    return {row.get("ID", "").strip("` "): row for row in table}
+
+
 def roadmap(top: Path) -> list[dict[str, Any]]:
     """The items of plans/roadmap.json (each has a key), or [] when there is no roadmap yet."""
     path = top / "plans" / "roadmap.json"

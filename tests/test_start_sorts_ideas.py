@@ -261,8 +261,10 @@ def test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list(i
     offered = _offer(intake, "Make it wonderful")
     # Lane replies fake the model edge; the delivered instructions own the policy.
     prompt = " ".join(offered["prompt"].split())
-    for policy in ("If you can guess the problem, use your guess and state it in the reason.",
-                   "Ask one question through discovery only when you cannot guess the problem.",
+    # Only safe assumptions can replace discovery, even when a guess is possible.
+    for policy in ("State any safe assumption in the reason.",
+                   "unknown if a guess changes the outcome, authority, risk or a one-way step",
+                   "For an unknown problem, reply with Lane: discovery and a question",
                    'Use the idea list only when the owner says "later".',
                    "Never park an idea because of its size or importance."):
         assert policy in prompt

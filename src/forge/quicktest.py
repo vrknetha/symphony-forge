@@ -1,6 +1,7 @@
 """Advice for repos without fast_test; never edits their settings."""
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -9,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import init, repo
+from forge import docskip, init, repo
 
 
 def group_command(cfg: dict[str, Any]) -> str:
@@ -33,11 +34,14 @@ NPM_VALUE_OPTIONS = ("--package", "-p", "--workspace", "-w", "--cache", "--prefi
 
 
 def _npm_runner_index(words: list[str]) -> int:
-    index = 2
+    return _runner_index(words, 2, NPM_VALUE_OPTIONS)
+
+
+def _runner_index(words: list[str], index: int, value_options: tuple[str, ...]) -> int:
     while index < len(words) and words[index].startswith("-"):
         if words[index] == "--":
             return index + 1
-        index += 2 if words[index] in NPM_VALUE_OPTIONS else 1
+        index += 2 if words[index] in value_options else 1
     return index
 
 
@@ -100,6 +104,55 @@ def _steps(command: str, operators: set[str]) -> list[str]:
             parts.append(command[start:match.start()])
             start = match.end()
     return [*parts, command[start:]]
+
+
+def lint_steps(top: Path, cfg: dict, base: str) -> list[str]:
+    """Keep standalone lint invocations and the directory changes that lead to them."""
+    command = repo.grouped(top, group_command(cfg)).replace("{base}", base)
+    if "\n" in command.strip() or any(match["operator"] != "&&" for match in _operators(command)):
+        return []
+    steps = []
+    directories = []
+    for part in _steps(command, {"&&"}):
+        try:
+            words = shlex.split(part)
+        except ValueError:
+            return []
+        if words[:1] == ["cd"]:
+            if len(words) != 2:
+                return []
+            directories.append(part.strip())
+            top = top / words[1]
+            continue
+        if words[:2] == ["node", "scripts/test.mjs"] and (top / "package.json").is_file():
+            package = json.loads((top / "package.json").read_text("utf-8"))
+            manager = package.get("packageManager", "").partition("@")[0]
+            if manager not in ("pnpm", "yarn", "npm") or not package.get("scripts", {}).get("lint"):
+                continue
+            part = f"corepack {manager} run lint"
+            words = part.split()
+        if words[:1] == ["corepack"]:
+            words = words[1:]
+        package_run = words[:1] in (["npm"], ["pnpm"], ["yarn"], ["bun"])
+        if package_run or words[:1] in (["npx"], ["uv"], ["poetry"]):
+            options = (("--directory", "-C", "--project", "--python", "-p", "--with", "--group", "--package")
+                       if words[0] in ("uv", "poetry") else
+                       NPM_VALUE_OPTIONS + ("--cwd", "--dir", "-C", "--filter", "-F"))
+            index = _runner_index(words, 1, options)
+            if index < len(words) and words[index] in ("run", "run-script", "exec"):
+                index = _runner_index(words, index + 1, options)
+            words = words[index:]
+        if package_run and words[:1] == ["lint"]:
+            scripts = _scripts(top)
+            if any(re.search(r"\b(?:test|pytest|vitest|jest|playwright|cypress)\b", scripts.get(name, ""))
+                   for name in ("prelint", "lint", "postlint")):
+                continue
+        if words and re.fullmatch(r"(?:node|python(?:3(?:\.\d+)?)?)(?:\.exe)?", Path(words[0]).name):
+            words = words[2:] if words[1:2] == ["-m"] else words[1:]
+        if words and (Path(words[0]).stem in {"lint", "eslint", "oxlint", "flake8", "pylint"}
+                      or words[:2] == ["ruff", "check"]):
+            steps.append(" && ".join([*directories, part.strip()]))
+    return steps
 
 
 def _browser_step(part: str, scripts: dict[str, str]) -> bool:
@@ -323,3 +376,158 @@ def suggest(top: Path, cfg: dict[str, Any]) -> None:
             command = cfg["test"].partition("(")[0] + "(" + command + ")"
     print("Suggested quick tests in forge.toml (keep the full test command for CI):", flush=True)
     print(f"fast_test = {json.dumps(command)}", flush=True)
+
+
+def _module_symbol_info(source: str):
+    """Extract top-level imports, symbol definitions and identifier references for helper tracking."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return None
+    lines = source.splitlines(keepends=True)
+    syms: dict[str, str] = {}
+    sym_refs: dict[str, set[str]] = {}
+    other_segs: list[str] = []
+    other_refs: set[str] = set()
+    for node in tree.body:
+        seg = "".join(lines[node.lineno - 1:node.end_lineno])
+        used = ({n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+                | {n.attr for n in ast.walk(node) if isinstance(n, ast.Attribute)})
+        names = (
+            [node.name] if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            else [t.id for t in node.targets if isinstance(t, ast.Name)] if isinstance(node, ast.Assign)
+            else [node.target.id] if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+            else []
+        )
+        if names:
+            for name in names:
+                syms[name] = syms.get(name, "") + seg
+                sym_refs.setdefault(name, set()).update(used)
+        else:
+            other_segs.append(seg)
+            other_refs.update(used)
+    imports = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                imports.append((alias.name.rsplit(".", 1)[-1], None,
+                                alias.asname or alias.name.split(".", 1)[0]))
+        elif isinstance(node, ast.ImportFrom):
+            stem = node.module.rsplit(".", 1)[-1] if node.module else ""
+            for alias in node.names:
+                if stem:
+                    imports.append((stem, None if alias.name == "*" else alias.name,
+                                    alias.asname or alias.name))
+                else:
+                    imports.append((alias.name, None, alias.asname or alias.name))
+    return imports, syms, sym_refs, "".join(other_segs), other_refs
+
+
+def _expand_local_symbols(seed: set[str], sym_refs: dict[str, set[str]]) -> set[str]:
+    expanded = set(seed)
+    while True:
+        added = {name for name, used in sym_refs.items() if name not in expanded and (used & expanded)}
+        if not added:
+            return expanded
+        expanded |= added
+
+
+def guide_readers(files: list[str], tests: list[Path], changed: list[str], root=None) -> set[Path]:
+    """Select tests referencing changed Forge Markdown guide templates directly or via imported helpers."""
+    tokens = set()
+    for name in changed:
+        if not docskip.is_forge_guide_template(name):
+            continue
+        filename = Path(name).name
+        tokens.add(filename)
+        if filename == "skill.md":
+            tokens.update(("SKILL.md", "client_guide", "guide_with_references"))
+        elif filename.endswith("-reference.md"):
+            tokens.add("guide_with_references")
+    if not tokens:
+        return set()
+    test_dirs = {path.parent for path in tests}
+    sources = list(dict.fromkeys(tests + [
+        Path(name) for name in files
+        if name.endswith(".py") and Path(name).is_file()
+        and (Path(name).name == "conftest.py"
+             or Path(name).parent in test_dirs
+             or any(folder != Path(".") and Path(name).is_relative_to(folder)
+                    and "fixtures" not in Path(name).parts
+                    for folder in test_dirs))
+    ]))
+    texts = {path: path.read_text("utf-8-sig") for path in sources}
+    parsed: dict[Path, Any] = {}
+
+    def info_of(path: Path):
+        if path not in parsed:
+            parsed[path] = _module_symbol_info(texts[path])
+        return parsed[path]
+
+    tainted: dict[Path, set[str] | None] = {}
+    for path, src in texts.items():
+        if not any(token in src for token in tokens):
+            continue
+        info = info_of(path)
+        if info is None:
+            tainted[path] = None
+        else:
+            _, syms, sym_refs, other, _ = info
+            if any(token in other for token in tokens):
+                tainted[path] = None
+            else:
+                direct = {name for name, seg in syms.items() if any(token in seg for token in tokens)}
+                tainted[path] = _expand_local_symbols(direct, sym_refs)
+
+    while True:
+        changed_any = False
+        by_stem: dict[str, list[tuple[Path, set[str] | None]]] = {}
+        for path, syms in tainted.items():
+            by_stem.setdefault(path.stem, []).append((path, syms))
+        fixtures = [path.parent for path in tainted if path.name == "conftest.py"]
+        stems = tuple(by_stem)
+        for path in sources:
+            if any(path.is_relative_to(folder) for folder in fixtures):
+                if path not in tainted:
+                    tainted[path] = None
+                    changed_any = True
+                continue
+            if not any(stem in texts[path] for stem in stems):
+                continue
+            info = info_of(path)
+            if info is None:
+                if path not in tainted:
+                    tainted[path] = None
+                    changed_any = True
+                continue
+            imports, _, sym_refs, _, other_refs = info
+            imported_tainted = set()
+            whole = False
+            for stem, name, local in imports:
+                for src_path, src_syms in by_stem.get(stem, ()):
+                    folder = root(src_path) if root else None
+                    if folder is not None and not path.is_relative_to(folder):
+                        continue
+                    if src_syms is None or name is None or name in src_syms:
+                        if name is None and local == "*":
+                            whole = True
+                        else:
+                            imported_tainted.add(local)
+            if not whole and not imported_tainted:
+                continue
+            if whole or (other_refs & imported_tainted):
+                if path not in tainted or tainted[path] is not None:
+                    tainted[path] = None
+                    changed_any = True
+            else:
+                new_syms = _expand_local_symbols(imported_tainted, sym_refs)
+                prev = tainted.get(path)
+                if path not in tainted:
+                    tainted[path] = new_syms
+                    changed_any = True
+                elif prev is not None and not new_syms.issubset(prev):
+                    prev.update(new_syms)
+                    changed_any = True
+        if not changed_any:
+            break
+    return set(tainted)

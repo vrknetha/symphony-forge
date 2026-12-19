@@ -1,0 +1,283 @@
+{
+  "accounting_since": "2026-12-18T13:14:11.380443+00:00",
+  "branch": "task/FORGE-ASKTOOL-1-PROMPTS",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "test_1_stop_messages_and_synced_guides_name_the_host_question_tool() in tests/test_ask_tool.py",
+      "file": "tests/test_ask_tool.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 113,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host",
+      "work": 2
+    },
+    {
+      "area": "test_1_stop_messages_and_synced_guides_name_the_host_question_tool() in tests/test_ask_tool.py",
+      "file": "tests/test_ask_tool.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 207,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The worker prompt proof explicitly accepts the missing Codex confirmation",
+      "work": 2
+    },
+    {
+      "area": "question_options() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 133,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Inline worker choices combine the final two alternatives into one option",
+      "work": 2
+    },
+    {
+      "area": "format_stuck_question() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 107,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Interactive stuck prompts cannot offer the alternative switch builder",
+      "work": 2
+    },
+    {
+      "area": "question_options() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 133,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Inline worker choices split commas inside pipe-separated option labels",
+      "work": 2
+    },
+    {
+      "area": "test_1_stop_messages_and_synced_guides_name_the_host_question_tool() in tests/test_ask_tool.py",
+      "file": "tests/test_ask_tool.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 285,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 2
+    },
+    {
+      "area": "worker_question_instruction() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 165,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Follow-up: Worker questions can exceed Claude's supported option count",
+      "work": 2
+    },
+    {
+      "area": "src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 42,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 7,
+      "security": false,
+      "title": "Follow-up: Worker options following a question on the same line are missed",
+      "work": 2
+    }
+  ],
+  "land": {
+    "conflict": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-18T13:56:06.872855+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "tests/test_ask_tool.py",
+      "reason": "One more round: normalize whitespace before slicing the worker-question paragraph in tests/test_ask_tool.py and assert it across all generated references",
+      "wait_id": "16ab670a-c300-4452-b7fa-f876bff01f2b",
+      "worker_round": 2
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "586b21fbc69b819eff421ed06aa8deebdb7e1a5b65ad8425963d46b6477392bb",
+    "changed": "4efa3f613953f964348e77169d9928bd7d96aed9703f54e39177395646bce9c7",
+    "commit": "bb89a39af19c82e4b32e2b6a3a8d4d4d361a14a7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4625d05b-2ce3-4f63-8396-00c691419616",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d2447495dc4704f5292923fa59f664708ef90d24308c831d91c5d9fc491d449b",
+      "proof": "960589e9e6b0d028e9be76b17a57ced4542a3f7a42f7614abf2441612f3227b4",
+      "requirements": "4c28ac95ba9cd12d1ec70f39b716ae19d75b26427293d87d20c254a93b3e5edc",
+      "review_level": "P1",
+      "tests_workflows": "103106e8d0d3e198140c76696a49d802ac7c0b0fcf76ca9522204143173f3861"
+    },
+    "status": "clean"
+  },
+  "round": 11,
+  "status": "working",
+  "steps": [
+    {
+      "at": "2026-12-18T13:14:11.362955+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T13:14:47.242343+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:35:37.995600+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:35:43.349281+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:56:06.871201+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:56:06.872855+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-18T14:01:01.846141+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-18T14:01:21.051847+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T14:05:48.736692+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T14:46:58.710359+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T16:07:39.172140+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T16:44:39.896663+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T16:52:36.830674+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T17:37:46.936836+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-31",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-18T17:52:11.520694+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-31",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-18T18:20:05.155820+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:21:43.768068+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T19:03:55.287161+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:11:36.637060+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T19:50:37.078183+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:57:31.664213+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T20:01:38.422199+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T20:03:23.212230+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T21:52:35.825008+00:00",
+      "round": 11,
+      "step": "resume"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-18T13:56:06.872855+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_ask_tool.py",
+    "reason": "One more round: normalize whitespace before slicing the worker-question paragraph in tests/test_ask_tool.py and assert it across all generated references",
+    "wait_id": "16ab670a-c300-4452-b7fa-f876bff01f2b",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "25722c57-5f8d-4cfe-9a38-01913f6d5db7",
+    "head": "06f5f36b3be429ce32cc4884391036b84fe9ebae",
+    "keys": {},
+    "round": 10
+  },
+  "touch_ids": [
+    "ed9d3ea13e2c0bb509df71af"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

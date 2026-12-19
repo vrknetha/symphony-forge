@@ -5,6 +5,7 @@ from contextlib import ExitStack, contextmanager
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -15,7 +16,7 @@ import pytest
 from conftest import ROOT
 from test_antigravity_build import install_agy
 from test_close import GREEN, env, run  # noqa: F401
-from test_codex_worker import _codex_repo, _sent, sdk_data  # noqa: F401
+from test_codex_worker import NOW, _codex_repo, _left, _sent, sdk_data  # noqa: F401 -- pytest discovers sdk_data here
 from test_land import ITEM, RUNS, _agent, _fix, _queue, _red_checks, _runs, _workers, land
 from test_tools_native_work import _fresh_client
 from test_tools_session_hold import Session
@@ -41,10 +42,11 @@ def _spawn_forge(repo, tmp_path: Path, name: str, *args: str):
     return process, out, err
 
 
-def _note(repo, command: str, note: str = NOTE):
+def _note(repo, command: str, note: str = NOTE, *, live=False):
     result = repo.forge(command, ITEM, "--note", note)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert result.stdout == f"Note queued for {ITEM}.\n"
+    expected = "Codex received the note" if live else "Note queued"
+    assert result.stdout == f"{expected} for {ITEM}.\n"
     assert not result.stderr
 
 
@@ -67,6 +69,29 @@ def _provider_setup(provider: str, env, monkeypatch, sdk_data: Path, tmp_path: P
         repo.git("push", "-q", "origin", "main")
         return repo.path, log
     raise AssertionError(provider)
+
+
+def _codex_exit_during_note(repo, tmp_path, log, build, steered):
+    note, note_out, note_err = _spawn_forge(repo, tmp_path, "codex-exit-note", "work", ITEM,
+                                            "--note", NOTE)
+    try:
+        _until(steered.exists, "the app server to wait for the steer reply")
+        git_dir = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+        record = git_dir / "forge" / "threads" / "fix" / f"{ITEM}.json"
+        driver_pid = json.loads(record.read_text("utf-8"))["driver"]["pid"]
+        os.kill(driver_pid, signal.SIGTERM)
+        assert note.wait(timeout=180) != 0
+        build.wait(timeout=180)
+        note_error = note_err.read_text("utf-8")
+        assert "Forge could not confirm delivery" in note_error
+        assert "Check the work log" in note_error
+        assert "Note queued" not in note_out.read_text("utf-8")
+        _until(lambda: not _left(git_dir / "forge" / f"work-{ITEM}.log", log),
+               "the app server to stop")
+    finally:
+        if note.poll() is None:
+            note.terminate()
+            note.wait(timeout=30)
 
 
 def _native_round(repo, gh, monkeypatch, tmp_path: Path, claude_session) -> None:
@@ -143,10 +168,19 @@ def test_1_starting_repair_gets_the_note_in_its_first_brief(land, monkeypatch, t
     assert "Note queued for" not in brief
 
 
-@pytest.mark.parametrize("provider", ["codex", "claude", "antigravity", "native"])
+@pytest.mark.parametrize("provider", ["codex", "codex-exit", "codex-rejected", "claude", "antigravity", "native"])
 def test_2_running_builder_gets_the_note_in_the_same_round(
         request, monkeypatch, tmp_path, sdk_data, provider):
-    """A note reaches the same live conversation or native subagent before its round ends."""
+    """Codex now takes the note in the active turn. Other providers keep their queue."""
+    rejected = provider == "codex-rejected"
+    steered = None
+    if rejected:
+        monkeypatch.setenv("STUB_CODEX_REJECT_STEER", "1")
+        provider = "codex"
+    elif provider == "codex-exit":
+        steered = tmp_path / "waiting-for-steer-reply"
+        monkeypatch.setenv("STUB_CODEX_STEER_CLOSE", str(steered))
+        provider = "codex"
     if provider == "native":
         request.getfixturevalue("claude_session")
         _native_round(request.getfixturevalue("repo"), request.getfixturevalue("gh"), monkeypatch,
@@ -173,7 +207,10 @@ def test_2_running_builder_gets_the_note_in_the_same_round(
     process, out, err = _spawn_forge(env.repo, tmp_path, f"{provider}-work", "work", ITEM)
     try:
         _until(marker.exists, f"the {provider} builder's first request")
-        _note(env.repo, note_command, NOTE)
+        if steered:
+            _codex_exit_during_note(env.repo, tmp_path, log, process, steered)
+            return
+        _note(env.repo, note_command, live=provider == "codex" and not rejected)
         if provider == "claude":
             _note(env.repo, note_command, SECOND_NOTE)
         release.touch()
@@ -188,12 +225,23 @@ def test_2_running_builder_gets_the_note_in_the_same_round(
                 process.wait(timeout=30)
 
     if provider == "codex":
-        from test_codex_worker import _sent
-
         turns = _sent(log, "turn/start")
-        assert len(turns) == 2
-        assert turns[0]["threadId"] == turns[1]["threadId"]
-        assert NOTE in str(turns[1]["input"])
+        assert len(turns) == (2 if rejected else 1)
+        if rejected:
+            assert turns[0]["threadId"] == turns[1]["threadId"]
+            assert NOTE in str(turns[1]["input"])
+        steers = _sent(log, "turn/steer")
+        assert len(steers) == 1
+        assert steers[0]["threadId"] == turns[0]["threadId"]
+        assert steers[0]["expectedTurnId"] == "turn-stub-1"
+        assert NOTE in str(steers[0]["input"])
+        work_log = env.repo.path / ".git" / "forge" / f"work-{ITEM}.log"
+        receipts = [line for line in work_log.read_text("utf-8").splitlines() if NOTE in line]
+        if rejected:
+            assert not receipts
+        else:
+            [receipt] = receipts
+            assert steers[0]["expectedTurnId"] in receipt and NOW in receipt
     elif provider == "claude":
         requests = calls(log)
         assert len(requests) == 2
@@ -213,8 +261,9 @@ def test_2_running_builder_gets_the_note_in_the_same_round(
     assert next_round.returncode == 0, next_round.stdout + next_round.stderr
     if provider == "codex":
         turns = _sent(log, "turn/start")
-        assert len(turns) == 3
-        assert NOTE not in str(turns[2]["input"])
+        assert len(turns) == (3 if rejected else 2)
+        assert NOTE not in str(turns[-1]["input"])
+        assert len(_sent(log, "turn/steer")) == 1
     elif provider == "claude":
         requests = calls(log)
         assert len(requests) == 3

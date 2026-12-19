@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_repair_review_focuses_on_open_blockers.py\tTest: Verify settled findings retain their disposition in the review prompt\tfix-repair-review-focus",
+      "kind": "bug",
+      "path": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "line": 54,
+      "text": "Test: Verify settled findings retain their disposition in the review prompt",
+      "from": "blocking",
+      "item": "fix-repair-review-focus",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_repair_review_focuses_on_open_blockers.py\tTest: Verify updated repair-review prompts reach new and upgraded clients\tfix-repair-review-focus",
+      "kind": "bug",
+      "path": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "line": 93,
+      "text": "Test: Verify updated repair-review prompts reach new and upgraded clients",
+      "from": "blocking",
+      "item": "fix-repair-review-focus",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_platform_sensitive_selection.py\tThe platform-sensitive test regex matches 'locking' inside unrelated words like 'blocking'.",
+      "kind": "edge",
+      "path": "tests/test_platform_sensitive_selection.py",
+      "line": 22,
+      "text": "The platform-sensitive test regex matches 'locking' inside unrelated words like 'blocking'.",
+      "from": "worker",
+      "item": "fix-repair-review-focus",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

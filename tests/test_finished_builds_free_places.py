@@ -109,7 +109,8 @@ def test_1_finished_builder_frees_its_place_for_waiting_work(env, tmp_path, monk
             env.open_pr("", state="MERGED")
             ended = env.close(item)
         else:
-            # Keep the checkout for the still-pending builder result after merge.
+            # Lock the checkout so it stays on disk for the still-pending builder result after merge.
+            repo.git("worktree", "lock", str(where))
             (where / "local-notes.txt").write_text("Keep these notes\n", encoding="utf-8")
             ended = repo.forge("merge", item)
         if finish != "handback":

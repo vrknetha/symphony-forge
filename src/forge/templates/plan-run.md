@@ -1,4 +1,5 @@
 Write the plan for <KEY>.
+Within scope, test your assumptions, find the cause of failures and try another approach if the first fails.
 
 Work in this story folder. Read `plans/<KEY>.md`, the relevant repo rules,
 and the code and tests needed to set task scope. If Notes contain a question
@@ -30,7 +31,12 @@ the draft is complete.
 Give each part one demonstrable outcome and 1–3 short Done-when lines that
 describe it. Estimate the number of distinct production files people will edit by
 hand. Use about 4–8 hand-edited production files as a sizing signal. Smaller
-parts are fine. Exclude generated migrations, snapshots and Forge records. When a part needs
+parts are fine. When edits are small and touch the same files or depend directly
+on each other, keep them in one part instead of splitting into extra pull
+requests and CI runs. When adding or planning a new task (or small fix) for a
+story, check already-available unstarted tasks in that story that touch the same
+files or Scope and club them together below `## For the builders` when combined
+size stays within part limits. Exclude generated migrations, snapshots and Forge records. When a part needs
 more than about 250 new hand-written test lines, ask which cases can share setup
 and which already prove the same behaviour. Prefer existing coverage or shared
 setup while keeping proof for each distinct behaviour.
@@ -56,7 +62,12 @@ Done when only when a note requires it.
 Keep each part to one demonstrable outcome and 1–3 short Done-when lines that
 describe it. Estimate the number of distinct production files people will edit by
 hand. Use about 4–8 hand-edited production files as a sizing signal. Smaller
-parts are fine. Exclude generated migrations, snapshots and Forge records. When a part needs
+parts are fine. When edits are small and touch the same files or depend directly
+on each other, keep them in one part instead of splitting into extra pull
+requests and CI runs. When adding or planning a new task (or small fix) for a
+story, check already-available unstarted tasks in that story that touch the same
+files or Scope and club them together below `## For the builders` when combined
+size stays within part limits. Exclude generated migrations, snapshots and Forge records. When a part needs
 more than about 250 new hand-written test lines, ask which cases can share setup
 and which already prove the same behaviour. Prefer existing coverage or shared
 setup while keeping proof for each distinct behaviour.

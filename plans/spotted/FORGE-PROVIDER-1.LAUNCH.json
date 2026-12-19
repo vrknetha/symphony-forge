@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/aws/admit.mjs\tAn unreadable queued job blocks every later job on each timer invocation\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 74,
+      "text": "An unreadable queued job blocks every later job on each timer invocation",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/admit.mjs\tFailed launches permanently consume capacity and can leave paid instances running\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 128,
+      "text": "Failed launches permanently consume capacity and can leave paid instances running",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/admit.mjs\tNot done: a third starts only after AWS confirms that a machine is gone\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 55,
+      "text": "Not done: a third starts only after AWS confirms that a machine is gone",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/admit.mjs\tNot done: each machine takes one job\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 121,
+      "text": "Not done: each machine takes one job",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tStandard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 75,
+      "text": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tTest: With the limit at 2, six queued jobs and a repeated delivery start at most two machines\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 35,
+      "text": "Test: With the limit at 2, six queued jobs and a repeated delivery start at most two machines",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_contracts.py\tTest: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_contracts.py",
+      "line": 354,
+      "text": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/aws/admit.mjs\tFailed launches permanently consume capacity and can leave paid instances running",
+      "kind": "edge",
+      "path": "src/forge/templates/aws/admit.mjs",
+      "line": 173,
+      "text": "Failed launches permanently consume capacity and can leave paid instances running",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

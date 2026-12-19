@@ -1,0 +1,163 @@
+{
+  "accounting_since": "2026-12-14T16:49:10.329576+00:00",
+  "base": "d0bd6c088c4762ab99104a618af170a7bb2bc40f",
+  "branch": "fix/fix-story-key-remote-collision",
+  "done_when": "forge start counts remote story branches (refs/heads/story/*) and remote start tags (refs/tags/forge-start/story/*) in addition to local refs when choosing the next story key so it never reuses a key taken on origin; if creating a story fails mid-way, Forge cleans up any half-created local branch/worktree instead of leaving a broken checkout; and forge start does not silently append a new idea into an already-approved story plan. Covered by behavior tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_taken_story_keys() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 481,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: forge start can reuse remote story keys when the origin lookup fails",
+      "work": 2
+    },
+    {
+      "area": "_story_closed_to_ideas() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 506,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: forge start can append to a story approved on another checkout",
+      "work": 2
+    },
+    {
+      "area": "new_story_worktree() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 537,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: rollback starts after the worktree creation operation can already have failed",
+      "work": 2
+    },
+    {
+      "area": "test_2_failed_story_creation_cleans_up_half_created_branch_and_worktree() in tests/test_start_story_keys_and_cleanup.py",
+      "file": "tests/test_start_story_keys_and_cleanup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 63,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: prove the failure occurs after story creation has started",
+      "work": 2
+    },
+    {
+      "area": "test_1_start_skips_remote_story_branches_and_start_tags() in tests/test_start_story_keys_and_cleanup.py",
+      "file": "tests/test_start_story_keys_and_cleanup.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 29,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: verify local-only keys are counted alongside remote branches and start tags",
+      "work": 2
+    },
+    {
+      "area": "_taken_story_keys() in src/forge/intake.py",
+      "file": "src/forge/intake.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 486,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: enumerate landed story keys instead of the stories directory itself",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "360b97291e180d27c842db879f1631869f95eec8de8f32f0dd8af3956e589524",
+    "changed": "ab08de53ec677133cb4f3724ee375709ca622c12a0ad2acfcefe4d0abf327420",
+    "commit": "774114c6c86a6532ad160b948da4ba354fffca68",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "23e7084a-180f-45fb-a081-f75cdbff2128",
+    "last_finding_number": 6,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T16:49:10.315226+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T16:51:49.767916+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T17:09:37.384134+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T17:09:37.397895+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T17:25:19.819503+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T17:32:44.287535+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T17:49:14.685419+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-14T17:09:37.397895+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/intake.py",
+    "reason": "Owner chose one more round to fix the remote-error, rollback, and test gaps and re-review",
+    "wait_id": "9da9e158-68f9-4023-9b15-18bc50215a72",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "780b5191-b1e1-453a-aedd-e43d41b0a070",
+    "head": "43bf18c2257c409a7f6286c7b2b17f49f9fda210",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "5dcecc0c66cbeddaba42ddd2"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "forge start reuses a story key that is already taken on the remote, and leaves a half-started story (GitHub #561)",
+  "worker": "antigravity"
+}

@@ -41,7 +41,7 @@ def test_4_rejected_record_push_defers_to_the_new_remote_run(env, tmp_path, monk
     hook.chmod(0o755)
     env.checks(GREEN)
     endpoint = f"repos/{{owner}}/{{repo}}/commits/{incoming}/check-runs?per_page=100"
-    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", endpoint, stdout="")
+    env.gh.respond("api", "--paginate", "--jq", ".check_runs[]", "--include", endpoint, stdout="")
     rules = json.loads(env.gh.responses.read_text("utf-8"))
     lines = lambda rows: "".join(json.dumps(row) + "\n" for row in rows)  # noqa: E731
     rules[-1]["then"] = [lines([run("forge-pr-check")])] * 3 + [lines(GREEN)]

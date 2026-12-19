@@ -74,15 +74,16 @@ def _read_family(repo, monkeypatch, tmp_path, sdk_data, case):
         return
     if case == "explicit":
         reader.coordinate("codex")
-        (repo.path / "forge.local.toml").write_text('reviews = "codex"\n', encoding="utf-8")
+        # A conflict stops the read only when tools excludes every independent reader.
+        (repo.path / "forge.local.toml").write_text('reviews = "codex"\ntools = "codex"\n', encoding="utf-8")
     else:
         _no_codex(monkeypatch, tmp_path)
     refused = repo.forge("read", "SHOP")
     assert refused.returncode == 1, refused.stdout + refused.stderr
-    expected = ("Codex wrote this plan, so Forge will not let Codex read it" if case == "explicit" else
+    expected = ("Codex wrote this plan" if case == "explicit" else
                 "Codex SDK, which isn't installed")
     assert expected in refused.stderr
-    assert ("set reviews" if case == "explicit" else "forge doctor --fix") in refused.stderr
+    assert ('tools = "codex"' if case == "explicit" else "forge doctor --fix") in refused.stderr
     assert reader.calls() == 0
     assert not (repo.bin / "claude-calls.jsonl").exists()
 

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_finished_story_and_temporary_chat_cleanup.py\tTest: chat cleanup test misses active/in-use checkouts, .sync leases, and platform temp-folder boundaries\tforge-already-sweeps-finished-worktrees",
+      "kind": "bug",
+      "path": "tests/test_finished_story_and_temporary_chat_cleanup.py",
+      "line": 49,
+      "text": "Test: chat cleanup test misses active/in-use checkouts, .sync leases, and platform temp-folder boundaries",
+      "from": "blocking",
+      "item": "forge-already-sweeps-finished-worktrees",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/codex.py\tChat worktree recovery never prunes .git/worktrees/item* after OS temp cleanup deletes the checkout folder",
+      "kind": "edge",
+      "path": "src/forge/codex.py",
+      "line": 265,
+      "text": "Chat worktree recovery never prunes .git/worktrees/item* after OS temp cleanup deletes the checkout folder",
+      "from": "review",
+      "item": "forge-already-sweeps-finished-worktrees",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/doctor.py\tCompleted-story cleanup deletes worktrees with open PRs when gh fails or when status is only done locally",
+      "kind": "edge",
+      "path": "src/forge/doctor.py",
+      "line": 189,
+      "text": "Completed-story cleanup deletes worktrees with open PRs when gh fails or when status is only done locally",
+      "from": "review",
+      "item": "forge-already-sweeps-finished-worktrees",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

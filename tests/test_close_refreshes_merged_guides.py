@@ -9,14 +9,20 @@ from test_close import env  # noqa: F401
 STORY = "merge-refreshes-guide-copies"
 
 
-@pytest.mark.parametrize("previous", [False], ids=["new"])
-def test_1_close_refreshes_guides_after_merging_templates(env, previous):
+@pytest.mark.parametrize("previous,pre_move", [(False, False), (False, True)],
+                         ids=["new", "pre-move-source"])
+def test_1_close_refreshes_guides_after_merging_templates(env, previous, pre_move):
     # Contract: close publishes guides matching merged templates. A clean Git merge
     # used to leave them stale; sync's existing test never merges main. No new seam.
     repo = env.repo
     repo.git("checkout", "-q", "-b", "fix/setup-guides")
     shutil.copytree(ROOT / "src/forge", repo.path / "src/forge",
                     ignore=shutil.ignore_patterns("__pycache__"))
+    if pre_move:
+        # Simulate a source checkout created before sync moved to workflows/.
+        moved = repo.path / "src/forge/workflows/sync.py"
+        (repo.path / "src/forge/sync.py").write_bytes(moved.read_bytes())
+        moved.unlink()
     settings = (repo.path / "forge.toml").read_text("utf-8") + 'repo = "forge-source"\n'
     repo.write("forge.toml", settings)
     if previous:

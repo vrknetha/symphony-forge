@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tKeep Slack message contents out of the Codex process arguments\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 67,
+      "text": "Keep Slack message contents out of the Codex process arguments",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "src-forge-slack-inbox-py-re-queues-an-al"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tPreserve pending messages when a coordinator changes its binding\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 143,
+      "text": "Preserve pending messages when a coordinator changes its binding",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "src-forge-slack-inbox-py-re-queues-an-al"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tPrevent a stalled Claude channel from blocking every local session\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 198,
+      "text": "Prevent a stalled Claude channel from blocking every local session",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "src-forge-slack-inbox-py-re-queues-an-al"
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tReport re-arm queue overflow instead of silently discarding acknowledged messages\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 212,
+      "text": "Report re-arm queue overflow instead of silently discarding acknowledged messages",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "src-forge-slack-inbox-py-re-queues-an-al"
+    }
+  ]
+}

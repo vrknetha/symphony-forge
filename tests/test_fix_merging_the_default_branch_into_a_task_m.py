@@ -46,7 +46,7 @@ def test_3_close_carries_dismissal_to_same_file_and_title_in_later_review(env):
                         finding("P1", title, line=2)))
     first = env.close(item)
     assert first.returncode == 1
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
+    env.open_pr("Previous review", draft=True)
 
     dismissed = env.close(item, "--dismiss", "1", "--because", reason)
     assert dismissed.returncode == 0, dismissed.stderr

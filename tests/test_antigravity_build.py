@@ -33,12 +33,13 @@ def install_agy(repo, monkeypatch):
     return repo.bin / "agy-calls.jsonl"
 
 
-def setup(repo, gh, monkeypatch, *, local=False):
+def setup(repo, gh, monkeypatch, *, local=False, tools=None, workers="antigravity"):
     log = install_agy(repo, monkeypatch)
     version = repo.forge("--version").stdout.split()[-1]
     settings = (f'version = "{version}"\nrepo = "forge-source"\n'
+                + (f'tools = "{tools}"\n' if tools else "") +
                 'test = "git status --porcelain"\n')
-    models = ('workers = "antigravity"\n'
+    models = (f'workers = "{workers}"\n'
               '[models.build.antigravity]\nmodel = "gemini-4-neon"\neffort = "low"\n'
               '[models.lite.antigravity]\nmodel = "gemini-3.8-flash"\neffort = "medium"\n')
     repo.write("forge.toml", settings if local else settings + models)
@@ -52,6 +53,23 @@ def setup(repo, gh, monkeypatch, *, local=False):
     if local:
         repo.write("forge.local.toml", models)
     return log
+
+
+def test_8_direct_antigravity_setting_builds_standalone_over_saved_claude(
+        repo, gh, monkeypatch):
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    log = setup(repo, gh, monkeypatch, tools="antigravity", workers="claude")
+    monkeypatch.setenv("STUB_AGY_COMMIT", "1")
+    folder = worktree(repo, "task/BOARD-HELP")
+
+    output = work(repo, "BOARD/HELP")
+
+    assert "Building BOARD/HELP with Antigravity (gemini-4-neon, low)" in output
+    assert "because tools = antigravity" in output
+    launch = next(request for request in calls(log) if "argv" in request)
+    assert Path(launch["cwd"]).resolve() == folder.resolve()
+    assert launch["argv"][0:2] == ["acp", "--gemini-dir"]
 
 
 def work(repo, item, *args):

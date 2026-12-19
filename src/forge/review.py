@@ -20,15 +20,17 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from collections import defaultdict, deque
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import autoreview, docskip, machine, noise, proof, read_notes, repo, review_retry, score, spotted
+from forge import ask_tool, autoreview, docskip, machine, merge_review, noise, proof, read_notes, repo, review_retry, score, spotted
 from forge.review_history import (
     _accepted as _accepted, _bullets, _cited_changed as _cited_changed, _history as _history,
-    _previous as _previous, _reworded_dismissal, _rulings as _rulings, _settled as _settled,
+    _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
+    _settled as _settled, _with_declines,
 )
 from forge.task import branch_item, sections
 
@@ -161,8 +163,9 @@ def fingerprint(commit: str, item: str, top: Path, state: dict[str, Any], base: 
                if path and (path in named or path not in omit and not path.startswith(BOOKKEEPING))}
     if findings is None:
         findings = (state.get("review") or {}).get("findings", [])
-    changed |= {str(f["file"]) for f in findings if isinstance(f, dict) and f.get("file")
-                and not f.get("plan_pending")}
+    changed |= {path for f in findings if isinstance(f, dict) and (path := str(f.get("file") or ""))
+                and not f.get("plan_pending")
+                and not path.replace("\\", "/").removeprefix("./").startswith(".factory/")}
     # Close writes the spotted list after the review, so it never makes that review stale.
     changed = {path for path in changed if path != spotted.PATH
                and not path.startswith("plans/spotted/")}
@@ -386,20 +389,15 @@ def plain(title: str, body: str = "") -> str:
 
 
 def question(name: str, delivers: str, flagged: list[str], who: str, accept: str,
-                  parts: str = "Done when") -> str:
+                  parts: str = "Done when", *, can_split: bool = True, target: str = "") -> str:
     """Who decides a stopped read or review loop, then its question, ready to ask as written."""
-    return "\n".join([who, f"{name}: {delivers}" if delivers else name,
-                      *(["It still has these problems:", *flagged] if flagged else []),
-                      "One more round, split or accept?",
-                      f"- One more round: repair these cases in its {parts} and run one more round.",
-                      "- Split: move these cases into a new story or fix of their own; this one goes on "
-                      "without them.",
-                      f"- Accept: {accept}"])
+    return ask_tool.format_stop_question(name, delivers, flagged, who, accept, parts,
+                                         can_split=can_split, target=target)
 
 
 def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = "") -> str:
     """A stopped item's question for the human: what it is, its open serious findings, the choices."""
-    from forge import story as story_  # story imports review
+    from forge import owner_choices, story as story_  # story imports review
 
     name, delivers = plain(state.get("why") or item), plain(state.get("done_when", ""))
     if "/" in item:  # a task: its row in the story's plan, which its worktree holds
@@ -418,19 +416,20 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
               if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
     rows = [(display_number(result, n), plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
-    return question(name, delivers, score.table(rows), score.who(rows, (
-                        "Ask the human to choose one more round, split or accept the remaining findings, "
-                        "in these words:")),
+    can_split = not owner_choices.split_fix(state)
+    choices = "one more round, split or accept" if can_split else "one more round or accept"
+    who = score.who(rows, f"Ask the human to choose {choices} the remaining findings, in these words:")
+    return question(name, delivers, score.table(rows), who,
                                accept or f"the {len(rows)} findings listed become follow-ups in Known issues with "
                                "your reason. Close saves your choice and returns. The next close "
-                               "still requires passing checks before you can merge.")
+                               "still requires passing checks before you can merge.", can_split=can_split, target=item)
 
 
 # --- the instructions ------------------------------------------------------------------
 
 
 def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
-                 base: str, previous: dict[str, Any], tested: str, prototype: bool = False,
+                 base: str, previous: dict[str, Any], tested: str, engine: str, prototype: bool = False,
                  screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
     from forge import antigravity, story, worker  # story imports review indirectly
@@ -441,13 +440,15 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     blocks = {parts[i]: string.Template(parts[i + 1].strip()) for i in range(1, len(parts), 2)}
     changed = repo.git("diff", "--name-only", f"{base}...HEAD", cwd=top).splitlines()
     changed = [path for path in changed if not path.startswith(BOOKKEEPING)]
-    history = _history(top, item, base, previous, state=state)
+    history = _with_declines(top, base, _history(top, item, base, previous, state=state))
     settled = _settled(history)
+    conflict = merge_review.base(top, item, state, base, previous) if previous.get("commit") else None
+    repair = bool(previous.get("commit")) and not conflict
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
               "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
               "allowance": state.get("allow_large") or "No recorded allowance",
               "moving_parts": "New moving parts: none (a fix adds no new moving part)",
-              "previous": ("\n\n".join(_previous(result) for result in history) or "- none")
+              "previous": ("\n\n".join(_previous(result, include_body=not repair) for result in history) or "- none")
                           + "\n\nSettled findings:\n" + _bullets(
                               f"{title} ({file}): {reason}" for (file, title), reason in settled.items()),
               "rulings": _rulings(top, base, history),
@@ -504,7 +505,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
         chosen.append("app-rules")
     chosen += ["review-footer", "design-context"]
     values["design_context"], owned_design = (antigravity.review_design_context(
-        top, cfg, values.get("changes", ""), user_facing) if cfg.get("reviews") == "antigravity"
+        top, cfg, values.get("changes", ""), user_facing) if engine == "antigravity"
         else worker.design_context(top, doc_text, user_facing, review_base=previous.get("commit") or base))
     if owned_design:
         values["design_folder"] = owned_design
@@ -512,22 +513,21 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     if user_facing:
         values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
         chosen.append("design-theme")
-    prompt = (string.Template((Path(__file__).parent / "templates" / "review-light.md").read_text(
-        encoding="utf-8")).substitute(values) if prototype else
-        "\n\n".join(blocks[name].substitute(values) for name in chosen))
-    if prototype and "screens" in chosen:
-        prompt += "\n\n" + blocks["screens"].substitute(values)
-    prompt += "\n\n" + blocks["approach"].substitute(values)
+    if prototype:
+        light = Path(__file__).parent / "templates" / "review-light.md"
+        blocks["prototype"] = string.Template(light.read_text(encoding="utf-8"))
+        chosen = ["prototype"] + (["screens"] if "screens" in chosen else [])
+    chosen.append("approach")
+    prompt = "\n\n".join(blocks[name].substitute(values) for name in chosen)
     settings = repo.review_settings(top)
     if "added_work_min_gain" in settings:
         prompt += "\n\n" + blocks["added-work"].substitute(minimum=settings["added_work_min_gain"])
     if "always_block" in settings:
         prompt += "\n\n" + blocks["always-block"].substitute(kinds=_bullets(settings["always_block"]))
     if previous.get("commit"):
-        from forge import merge_review
-        mode = "conflict-review" if merge_review.base(top, item, state, base, previous) else "repair-review"
-        prompt += "\n\n" + blocks[mode].substitute(
-            reviewed=previous["commit"], findings=_previous(previous))
+        prompt += "\n\n" + blocks["conflict-review" if conflict else "repair-review"].substitute(
+            reviewed=previous["commit"],
+            findings=_previous(previous) if conflict else _open_blocking(_with_declines(top, base, [previous])[0]))
     return prompt
 
 
@@ -568,17 +568,15 @@ def pull_request_branch(top: Path) -> str:
 
 
 def test_run(top: Path, command: str, base: str, *, always: bool = False,
-             closing: bool = True, case_capture: bool = False) -> tuple[int, str]:
+             closing: bool = True, case_capture: bool = False, timing_item: str | None = None) -> tuple[int, str]:
     """Run or skip tests; report a bounded tail, failed tests and the log path."""
     template, command = command, repo.grouped(top, command)
     branch = pull_request_branch(top) or "HEAD"
     tracked = branch_item(branch, top)
     item = tracked[0] if tracked else branch
+    timing_item = timing_item or item
     note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
     js_note_proof = closing and proof.js_note_tests(top, item, note_head)
-    # Group 1 runs the complete selected JavaScript tests when a plan check names one.
-    sharded = bool(js_note_proof and int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                   and os.environ.get("FORGE_GROUP", "1") != "1")
     proof_base = base
     if closing:
         _, recorded_base = proof._proof(top, item, "HEAD")
@@ -627,14 +625,14 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             results.write_text(passed.read_text("utf-8"), "utf-8")
             if closing:
                 valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                           head=note_head, sharded=sharded)
+                                           head=note_head)
                 if valid:
                     valid, lines = proof.replay(top, item, proof_base)
                 if not valid:
                     return 1, "\n".join(lines)
                 skipped = "\n".join([skipped, *lines])
             return 0, skipped
-        entry = machine.join("test", top, item, None, None)
+        entry = machine.join("test", top, timing_item, None, None)
         preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
         try:
             if (passed and passed.exists()  # the close this one waited for passed the same files
@@ -642,7 +640,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 results.write_text(passed.read_text("utf-8"), "utf-8")
                 if closing:
                     valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                               head=note_head, sharded=sharded)
+                                               head=note_head)
                     if valid:
                         machine.leave(entry)  # the old-code run asks for a place of its own
                         valid, lines = proof.replay(top, item, proof_base)
@@ -672,15 +670,17 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
             env.pop("FORGE_WORKER_TESTS", None)
             if not closing:
                 env["FORGE_WORKER_TESTS"] = "1"
-            with repo.record_run(top, item, "test", test_branch=branch if tracked else "") as ran:
+            start, clock = repo.now(), time.monotonic()
+            with repo.record_run(top, timing_item, "test", lane_id=entry["id"],
+                                 test_branch=branch if tracked else "") as ran:
                 # Worker tests establish the product; close keeps that binding if it still fits.
                 product = (records.tested_product(top, clean=True) if not closing else
                            receipt.get("product", "") if isinstance(receipt, dict) else "")
                 log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
-                entry.update(output_path=log.as_posix())
                 flaky = []
                 grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
                 for attempt in range(2):
+                    entry.update(output_path=log.as_posix(), run_id=ran["run_id"])
                     workers = machine.test_cpus(entry)
                     cap = f" --maxprocesses={workers}" if fasttest.XDIST.search(command) else ""
                     env.update(FORGE_TEST_LANE=entry["id"], FORGE_TEST_CPUS=workers,
@@ -688,7 +688,8 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                                PYTEST_ADDOPTS=f"{os.environ.get('PYTEST_ADDOPTS', '')} -rs{cap}".strip())
                     with contextlib.chdir(top):
                         capped = fasttest.narrow_command(command, [], workers, [], launchers=False)
-                    done, case_reports = fasttest.test_process(top, item, capped, env, entry, ran, log)
+                    done, case_reports = fasttest.test_process(top, timing_item, capped, env, entry, ran, log)
+                    entry["ended_at"] = repo.now()
                     evidence = results.read_text("utf-8") if results.is_file() else ""
                     invocations = [json.loads(line[len(fasttest.INVOCATION_HEADER):])
                                    for line in evidence.splitlines()
@@ -707,8 +708,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                         break  # A command failure without named tests cannot be retried by file.
                     # A test lane belongs to its command, which has now exited.
                     machine.leave(entry)
-                    entry = machine.join("test", top, item, None, None)
-                    entry.update(output_path=log.as_posix())
+                    entry = machine.join("test", top, timing_item, None, None)
                     with results.open("a", encoding="utf-8") as sink:
                         sink.write(fasttest.RETRY_HEADER)
                     env["FORGE_RETRY_FILES"] = str(results)
@@ -718,7 +718,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
                                               results.read_text("utf-8") if results.is_file() else "",
-                                              head=note_head, sharded=sharded)
+                                              head=note_head)
                     done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
                                                        done.stdout + "\n" + "\n".join(lines))
                 outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
@@ -751,10 +751,10 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                                              template, case_reports)
         return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
     except BaseException:
-        outcome = "failed"
+        outcome = "interrupted"
         raise
     finally:
-        repo.record_timing(top, item, "test run", start, clock, outcome)
+        repo.record_timing(top, timing_item, "test run", start, clock, outcome)
 
 
 def docs_only(top: Path, base: str, *, proof_base: str | None = None) -> bool:
@@ -868,32 +868,18 @@ def round_number(top: Path, item: str, state: dict[str, Any]) -> int | None:
 def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         base: str, selected: dict[str, str], previous: dict[str, Any],
         signoff_prompt: str = "", light: bool = False, tested: str = "",
-        images: set[str] | None = None, only: set[str] | None = None) -> dict[str, Any]:
+        images: set[str] | None = None, only: set[str] | None = None,
+        screen_run: tuple[int, str, dict[str, Any]] | None = None,
+        cause: str = "", after_clean: bool = False) -> dict[str, Any]:
     """Review the branch head and recover from an unfinished review when possible."""
     engine, remote = review_retry.placement(top,
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
         state.get("worker"), item, bool(signoff_prompt))
-    from forge import antigravity, design, records, story  # story imports review indirectly
+    from forge import antigravity, design, records, review_screens, story  # story imports review indirectly
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     head = repo.git("rev-parse", "HEAD", cwd=top)
     base_tip = repo.git("rev-parse", base, cwd=top) if remote is not None else ""
-    screenshots = ()
-    if not signoff_prompt and cfg["repo"] == "client":
-        folder = top / ".forge" / "screens"
-        if folder.is_dir() and folder.resolve() == top.resolve() / ".forge" / "screens":
-            # shortcut: timestamps approximate the reviewed version; record the commit if review needs exact provenance.
-            committed = int(repo.git("log", "-1", "--format=%ct", head, cwd=top))
-            screenshots = tuple(path for path in sorted(folder.glob("*.png"))
-                                if not path.is_symlink() and path.is_file() and path.stat().st_mtime > committed)
-    prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, prototype, screenshots)
-    block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
-    if rules := story.agents_section(top, "Review rules"):
-        own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
-        prompt += "\n\n" + string.Template(own.strip()).substitute(review_rules=rules)
-    if constitution := records.constitution(top):
-        own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
-        prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
     product = ([name for name in repo.git("ls-files", "-z", f"--with-tree={head}", cwd=top).split("\0")
                 if name and not name.startswith((*BOOKKEEPING, "docs/decisions/"))]
                if signoff_prompt else [])
@@ -905,6 +891,19 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     with (tempfile.TemporaryDirectory(prefix="forge-review-", ignore_cleanup_errors=True) as folder,
           antigravity.clean_git(Path(folder)) if engine == "antigravity" else contextlib.nullcontext() as hooks):
         tmp = Path(folder)
+        screenshots = ()
+        if screen_run and screen_run[1] == head:
+            screenshots = review_screens.download(top, item, *screen_run, tmp)
+        elif not signoff_prompt and cfg["repo"] == "client" and repo.test_place(cfg) == "local":
+            screenshots = review_screens.local(top, head)
+        prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, engine, prototype, screenshots)
+        block = (Path(__file__).parent / "templates" / "review.md").read_text(encoding="utf-8")
+        if rules := story.agents_section(top, "Review rules"):
+            own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
+            prompt += "\n\n" + string.Template(own.strip()).substitute(review_rules=rules)
+        if constitution := records.constitution(top):
+            own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
+            prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
         tree, out = tmp / "tree", tmp / "review.json"
         saved = repo.forge_dir(top) / f"review-{item.replace('/', '-')}.json"
         saved.unlink(missing_ok=True)
@@ -1082,12 +1081,13 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                         finding.pop("follow_up")
                 bound_review(top, item, state, result)
         serious = blocking(result)
-        identity = repo.record_event(top, item, "review result", commit=head,
-            review_round=round_number(top, item, state),
-            outcome="failed" if reason else "blocked" if serious else "clean",
-            findings=None if reason else [{"title": finding["title"],
-                                          "priority": finding["priority"],
-                                          "file": finding["file"]} for finding in findings])
+        if signoff_prompt or reason:
+            identity = repo.record_event(top, item, "review result", commit=head, review_round=round_number(top, item, state),
+                outcome="failed" if reason else "blocked" if serious else "clean",
+                findings=None if reason else score.event_findings(result, {n for n, _ in serious}),
+                **({"signoff": True} if signoff_prompt else {"cause": cause, "after_clean": after_clean, "mechanical": False}))
+        else:
+            identity = str(uuid.uuid4())
         if signoff_prompt:
             if reason:
                 problem, action = "The sign-off review did not finish: " + reason + ".", "check Autoreview"
@@ -1102,9 +1102,16 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
                 return {"commit": head, **result}
             repo.refuse((problem, f'{action}, then forge decision accept client-signoff --by "<name>"'))
     base = repo.resolve_commit(top, base)
-    return {"id": identity, "commit": head, "family": engine, **result,
+    return {"id": identity, "commit": head, "family": engine, **result, **({"event_recorded": True} if reason else {}),
             **{key: fingerprint(head, item, top, state, base, "P0" if light else "P1", findings,
                                 branch_diff=key == "branch_diff") for key in ("changed", "branch_diff")}}
+
+
+def record_event(top: Path, item: str, result: dict[str, Any], serious: list[tuple[int, dict[str, Any]]],
+                 *, deferred: tuple[int | None, dict[str, Any]] | None = None) -> None:
+    """Record a finalized review result or a disposition update on a reused review."""
+    kind, fields = score.review_event(result, {n for n, _ in serious}, deferred=deferred)
+    repo.record_event(top, item, kind, **fields)
 
 
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],
@@ -1126,6 +1133,9 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             if finding.pop("required_done_when", False):
                 changed = True
             continue
+        if finding.get("follow_up") == score.RARE_REASON and score.floored(finding):
+            finding.pop("follow_up")
+            changed = True
         if score.holds(finding, "P0"):
             if finding.pop("follow_up", None):
                 changed = True
@@ -1154,26 +1164,15 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
             changed = True
         if finding.get("follow_up") == autoreview.REPAIR_FOLLOWUP:
             continue
-        reason = ""
-        if score.RARE.search(finding["body"]):
-            reason = "Rare case outside normal use"
-        elif missed and not approved_missed:
-            reason = "Not done names no owner-approved Done-when item; builder details are guidance."
-        elif score.below_added_work_minimum(finding, minimum):
-            reason = f"{score.ADDED_WORK_REASON}{minimum}."
-        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASON):
+        reason = score.follow_up_reason(finding, missed=bool(missed), approved_missed=bool(approved_missed),
+                                        minimum=minimum)
+        if not reason and finding.get("follow_up", "").startswith(score.ADDED_WORK_REASONS):
             finding.pop("follow_up")
             changed = True
         if reason and finding.get("follow_up") != reason:
             finding["follow_up"] = reason
             changed = True
-    kept = [d for d in result.get("dismissals", []) if not (
-        d.get("carried") and score.holds(findings[d["finding"] - 1], "P0")
-        and d["because"].startswith(("known:", "fixed:", "accepted by the owner:")) or
-        not d.get("accepted") and d["because"].startswith("known:") and not d["because"].startswith("known: Split into")
-        and (findings[d["finding"] - 1].get("required_done_when")
-             or (d["because"].startswith("known: " + score.ADDED_WORK_REASON)
-                 and not findings[d["finding"] - 1].get("follow_up"))))]
+    kept = [d for d in result.get("dismissals", []) if not score.clear_dismissal(d, findings[d["finding"] - 1])]
     if kept != result.get("dismissals", []):
         result["dismissals"] = kept
         changed = True

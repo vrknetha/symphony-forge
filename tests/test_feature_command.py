@@ -182,11 +182,6 @@ def _assert_python_api_output(
     assert "z.object(" in contract_source
     schema_test = (client / "apps/api/tests/test_module_schemas.py").read_text("utf-8")
     assert f'"{plural}.{one.replace("-", "_")}"' in schema_test
-    filters = [
-        re.search(rf"{owner}_schema\.nspname IN \(([^)]*)\)", schema_test)
-        for owner in ("source", "target")
-    ]
-    assert all(filter_match and repr(plural) in filter_match[1] for filter_match in filters)
     revisions = {}
     migration_dir = client / "apps/api/migrations/versions"
     # Dated revisions also belong to the ancestry, but not the feature sequence.
@@ -408,6 +403,16 @@ def require_feature_cases(cases: list[str], report: str, expected) -> None:
             f"no passing case {name!r} in {report}; cases: {cases}")
 
 
+def _legacy_schema_check(source):
+    for owner in ("source", "target"):
+        column = f"{owner}_schema.nspname"
+        source = source.replace(
+            f"{column} NOT IN ('core', 'information_schema') AND {column} !~ '^pg_'",
+            f"{column} IN ('history', 'mcp', 'notifications', 'projects')",
+        )
+    return source
+
+
 @pytest.mark.platform
 @pytest.mark.timeout(1800)
 @pytest.mark.parametrize("starter", ["typescript", "python"])
@@ -423,6 +428,9 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     else:
         client, initialized = _fresh_client(repo, gh, tmp_path, "--starter", starter_name)
         assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    if starter == "python":
+        schema_path = client / "apps/api/tests/test_module_schemas.py"
+        original = schema_path.read_text("utf-8")
     web_before = {path.relative_to(client): path.read_bytes()
                   for path in (client / "apps/web").rglob("*") if path.is_file()}
     lock_before = (client / "pnpm-lock.yaml").read_text("utf-8")
@@ -442,6 +450,21 @@ def test_2_the_new_feature_works_like_projects(repo, gh, tmp_path, tmp_path_fact
     assert web_importer((client / "pnpm-lock.yaml").read_text("utf-8")) == web_importer(lock_before)
     if starter == "python":
         _assert_python_api_output(client, "jobs", "job", written)
+        generated = schema_path.read_text("utf-8")
+        start = original.index("FROM pg_constraint")
+        query = original[start:original.index(";", start)]
+        assert "source_schema.nspname NOT IN" in query
+        assert query in generated
+
+        # Older clients need both fixed lists updated as well as the inventory.
+        schema_path.write_text(_legacy_schema_check(generated), encoding="utf-8")
+        added = repo.forge(*_feature_args("invoices", "invoice", ["name:text"]), cwd=client)
+        assert added.returncode == 0, added.stdout + added.stderr
+        legacy = schema_path.read_text("utf-8")
+        assert '"invoices.invoice"' in legacy
+        for owner in ("source", "target"):
+            schemas = re.search(rf"{owner}_schema\.nspname IN \(([^)]*)\)", legacy)
+            assert schemas and "'invoices'" in schemas[1]
     else:
         _assert_api_output(client, "jobs", "job", written)
     if starter == "earlier adopted":
@@ -829,7 +852,9 @@ def test_6_unsupported_apps_refuse_without_changing_the_worktree(repo, gh, tmp_p
             (None, "Missing apps/api/tests/test_module_schemas.py"),
             (original.replace("EXPECTED_TABLE_SCHEMAS =", "OLD_TABLE_SCHEMAS ="),
              "The expected table inventory is missing"),
-            (original.replace("target_schema.nspname IN", "target_schema.nspname NOT IN"),
+            (original.replace("target_schema.nspname !~", "target_schema.nspname ~"),
+             "The schema ownership check is missing"),
+            (_legacy_schema_check(original).replace("target_schema.nspname IN", "source_schema.nspname IN"),
              "The schema ownership check is missing"),
         ):
             if contents is None:
@@ -842,6 +867,8 @@ def test_6_unsupported_apps_refuse_without_changing_the_worktree(repo, gh, tmp_p
             assert refused.returncode != 0 and expected in message, message
             assert "Next: build this feature by hand in this app." in message, message
             assert repo.git("status", "--porcelain", cwd=client) == before
+            if contents is not None:
+                assert inventory.read_text("utf-8") == contents
             inventory.write_text(original, "utf-8")
         # A real formatter configuration error must report that files were already written
         # and give a recovery command. The successful format check cannot cover this lifecycle.

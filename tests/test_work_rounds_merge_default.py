@@ -6,6 +6,7 @@ at close's conflict refusal and does not inspect the worker round that follows i
 """
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -80,7 +81,9 @@ def test_1_every_work_round_merges_the_latest_default(rounds):
     for round_number in (1, 2):
         path = f"default-{round_number}.txt"
         moved = _advance(environment, remote, path, f"Default change {round_number}\n")
-        number, _ = _handout(host)
+        number, brief = _handout(host)
+        base = repo.git("rev-parse", "HEAD", cwd=where)
+        assert f"forge test --round {base}" in brief
         assert repo.git("merge-base", moved, "HEAD", cwd=where) == moved
         assert (where / path).read_text("utf-8") == f"Default change {round_number}\n"
         assert repo.git("diff", "--name-status", "origin/main...HEAD", cwd=where).splitlines() == [
@@ -101,7 +104,7 @@ def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continu
                             input="Report: The worker needs an answer.\n\nQuestion:\nShould I keep the item's text?")
         assert handed.returncode == 0, handed.stdout + handed.stderr
     environment.commit(where, "shared.txt", "The item's text\n")
-    _advance(environment, remote, "shared.txt", "The default's text\n")
+    incoming = _advance(environment, remote, "shared.txt", "The default's text\n")
     if not continued:
         refused = repo.forge("close", ITEM)
         assert refused.returncode != 0
@@ -110,8 +113,12 @@ def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continu
         assert "resolve-only" not in refused.stderr.lower()
     number, brief = _handout(host, "--note", "Keep the item's text and add the default's text.")
     assert brief.splitlines()[0] == (
-        "First, finish the merge of origin/main: run git merge origin/main, resolve conflicts, "
+        f"First, finish the merge of origin/main: run git merge {incoming}, resolve conflicts, "
         "and commit it before other work.")
+    before = repo.git("rev-parse", "HEAD", cwd=where)
+    assert f"first merge on the first-parent history after {before}" in brief
+    assert f"with {incoming} as its other parent" in brief
+    assert "forge test --round <resolution-commit>" in brief
     assert "The item keeps its work" in brief
     # A non-UI fix's full brief includes standards; Functional check is for user-facing tasks.
     assert "## Standards" in brief
@@ -123,6 +130,23 @@ def test_2_conflicts_keep_the_full_brief_and_coordinator_answers(rounds, continu
     assert repo.git("status", "--porcelain", cwd=where) == ""
     # Work aborts its trial before handing out a round, so its records can commit.
     assert not (where / repo.git("rev-parse", "--git-path", "MERGE_HEAD", cwd=where)).exists()
+    if continued:
+        # The reminder must identify the same resolution even after later builder commits.
+        with pytest.raises(subprocess.CalledProcessError):
+            repo.git("merge", "--no-edit", incoming, cwd=where)
+        assert repo.git("rev-parse", "MERGE_HEAD", cwd=where) == incoming
+        resolution = environment.commit(where, "shared.txt", "The item's text\nThe default's text\n")
+        environment.commit(where, "item.txt", "More work\n")
+        (where / "item.txt").write_text("Finish the repair\n", encoding="utf-8")
+        reminder = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
+                              input="Report: One edit remains.")
+        assert reminder.returncode == 0, reminder.stderr
+        assert f"first merge on the first-parent history after {before}" in reminder.stdout
+        assert f"with {incoming} as its other parent" in reminder.stdout
+        assert "forge test --round <resolution-commit>" in reminder.stdout
+        assert repo.git("log", "--first-parent", "--merges", "--reverse", "--format=%H %P",
+                        f"{before}..HEAD", cwd=where) == f"{resolution} {before} {incoming}"
+        environment.commit(where, "item.txt", "Finish the repair\n")
     handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1",
                         input="Report: The full build contract was delivered.")
     assert handed.returncode == 0, handed.stdout + handed.stderr

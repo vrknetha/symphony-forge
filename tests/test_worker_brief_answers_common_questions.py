@@ -58,9 +58,10 @@ def flat(text):
 
 def test_1_brief_answers_worker_questions_and_ends_with_the_reviewers_checklist(brief):
     text = flat(brief)
-    assert ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
-            "everything a worker needs. Start from the files and tests this brief names, and "
-            "search the rest of the repo only for what they call or what calls them.") in text
+    # A resumed worker may trace affected paths beyond direct calls, within the same scope.
+    assert "Do not read the coordinator guide (the forge skill's `SKILL.md`)" in text
+    assert "Start from the files and tests this brief names" in text
+    assert "search only affected paths" in text
     assert "`src/api/**`" in text and "`tests/test_api.py`" in text
     assert "`tests/test_existing_api.py`" in text
     assert ("Ordinary open findings become named follow-ups at the limit. "

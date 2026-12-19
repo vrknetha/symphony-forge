@@ -84,6 +84,11 @@ def test_1_close_from_a_worktree_keeps_cached_lists_until_the_minute_expires(env
     # list and this week's merged list refill: eight initial calls plus two.
     assert len(lists(env)) == 10
     assert row(json.loads(refreshed.stdout), item)["pr"]["number"] == 7
+    # The worktree must also see the refreshed list without another GitHub read.
+    shared = env.repo.forge("board", "--json", cwd=where)
+    assert shared.returncode == 0, shared.stderr
+    assert row(json.loads(shared.stdout), item)["pr"]["number"] == 7
+    assert len(lists(env)) == 10
 
 
 @pytest.mark.parametrize("previous", [False], ids=["new"])

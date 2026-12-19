@@ -403,6 +403,6 @@ def test_7_live_status_in_both_machine_views(env, monkeypatch, request, case):
     assert len(board["events"]) <= 20
     if case.startswith("review"):
         assert {"time": "2026-10-06T12:00:00+00:00", "item": item,
-                "line": "Review clean"} in board["events"]
+                "line": "Review clean (first review)"} in board["events"]
     if case == "claude":
         assert board["events"][-1]["line"] == question

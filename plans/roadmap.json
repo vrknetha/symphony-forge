@@ -1098,6 +1098,131 @@
       "key": "FORGE-HEAVYMERGES-1",
       "title": "See which recent merges used the most tokens",
       "order": 140
+    },
+    {
+      "key": "FORGE-RUNAGE-1",
+      "title": "Keep older approved work moving",
+      "order": 137
+    },
+    {
+      "key": "FORGE-HOST-ACCESS",
+      "title": "Show what each Forge tool can access",
+      "order": 140
+    },
+    {
+      "key": "FORGE-DB-BOUNDARIES-1",
+      "title": "Enforce module database boundaries at close",
+      "order": 140
+    },
+    {
+      "key": "FORGE-AGY-APPROVAL",
+      "title": "Approve story plans in Antigravity chat",
+      "order": 141
+    },
+    {
+      "key": "FORGE-LEANINSTR-1",
+      "title": "Give Forge agents leaner instructions",
+      "order": 141
+    },
+    {
+      "key": "FORGE-MERGEBATCH-1",
+      "title": "Check ready pull requests together before merging",
+      "order": 141
+    },
+    {
+      "key": "FORGE-LANDOUTCOME-1",
+      "title": "Send routine stops back to the builder",
+      "order": 137
+    },
+    {
+      "key": "FORGE-LOCAL-RETENTION-1",
+      "title": "Keep local Forge state small and fast",
+      "order": 141
+    },
+    {
+      "key": "FORGE-ORPHAN-1",
+      "title": "Forge finds and finishes missing work automatically",
+      "order": 137
+    },
+    {
+      "key": "FORGE-PRTESTS-1",
+      "title": "Run only related tests on pull requests",
+      "order": 138
+    },
+    {
+      "key": "FORGE-PR-READABILITY",
+      "title": "Make Forge pull requests easier to read",
+      "order": 142
+    },
+    {
+      "key": "FORGE-CI-BUILD-1",
+      "title": "Build Forge once per CI run",
+      "order": 137
+    },
+    {
+      "key": "FORGE-DBPR-1",
+      "title": "Run related database tests before merging client pull requests",
+      "order": 143
+    },
+    {
+      "key": "FORGE-SLACK-UX-1",
+      "title": "Polished Symphony Forge Slack collaboration across Antigravity, T3 Code, Codex, Claude Code, and Slack",
+      "order": 144
+    },
+    {
+      "key": "FORGE-SLACK-UX-2",
+      "title": "Make Slack setup, threads, shared channels, status, and merge cards effortless",
+      "order": 145
+    },
+    {
+      "key": "FORGE-RUNNER-EVENTS-1",
+      "title": "Keep Forge work moving without polling",
+      "order": 143
+    },
+    {
+      "key": "FORGE-SIMPLICITY-1",
+      "title": "Enforce simplicity in code reviews and repair rounds",
+      "order": 146
+    },
+    {
+      "key": "FORGE-REVIEWCAUSE-1",
+      "title": "Explain why reviewed work needs another review",
+      "order": 145
+    },
+    {
+      "key": "FORGE-DISPATCH-1",
+      "title": "Keep ready work moving when one machine is full",
+      "order": 143
+    },
+    {
+      "key": "FORGE-ESCAPES-1",
+      "title": "Connect confirmed regressions to their originating changes",
+      "order": 145
+    },
+    {
+      "key": "FORGE-SLACK-WIN-1",
+      "title": "Support forge-slack natively on Windows",
+      "order": 147
+    },
+    {
+      "key": "FORGE-SLACK-DELIVERY-1",
+      "title": "Deliver Slack broadcasts and tracked replies",
+      "order": 147
+    },
+    {
+      "key": "FORGE-SLACK-FILES-1",
+      "title": "Read Slack text and Markdown file attachments in forge-slack",
+      "order": 148
+    },
+    {
+      "key": "FORGE-THROUGHPUT-1",
+      "title": "Faster client repo merges, CI runs, and build boxes",
+      "order": 149
+    },
+    {
+      "key": "FORGE-ASKTOOL-1",
+      "title": "Ask owner decisions with the host question tool",
+      "order": 148
     }
   ],
   "epics": [

@@ -92,7 +92,7 @@ def test_3_user_facing_task_uses_design_claude_with_split_workers(repo, monkeypa
     # The round before ran on Codex, so this one starts a fresh Claude session with the whole
     # brief (it used to continue the first round's session).
     assert "because its last round ran on Codex" in custom.stdout
-    assert "## Tests first" in calls(claude_log)[-1]["brief"]
+    assert "## Test instructions" in calls(claude_log)[-1]["brief"]
     assert not calls(claude_log)[-1]["options"].get("resume")
     assert len(_sent(codex_log, "turn/start")) == 1
 
@@ -172,7 +172,7 @@ def test_4_missing_or_cleanly_failed_claude_falls_back_to_sol(repo, monkeypatch,
     # conversation with the whole brief (it used to resume the first fallback's).
     assert _sent(codex_log, "thread/resume") == []
     assert len(_sent(codex_log, "thread/start")) == 2
-    assert "## Tests first" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
+    assert "## Test instructions" in _sent(codex_log, "turn/start")[-1]["input"][0]["text"]
     assert len(_sent(codex_log, "turn/start")) == 2
 
     # If Claude leaves a file behind, the same failure must stay with Claude.

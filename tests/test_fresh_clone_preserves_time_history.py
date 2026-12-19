@@ -113,11 +113,11 @@ def test_28_fresh_clone_preserves_published_rounds_findings_and_durations(
         if command == "merge":
             # Supply the fetched body independently to guard merge's own refresh path.
             # The resumed close above produced the real ready receipt in the fresh clone.
-            github_merge(env, f"fix/{item}", body=published,
-                         merged_at=datetime.now(timezone.utc).isoformat())
+            last_edit = github_merge(env, f"fix/{item}", body=published,
+                                     merged_at=datetime.now(timezone.utc).isoformat())
             merged = env.repo.forge("merge", item)
             assert merged.returncode == 0, merged.stdout + merged.stderr
-            refreshed = body(env.gh_calls("pr", "edit")[-1])
+            refreshed = last_edit()
             committed = env.repo.git("log", "-1", "--format=%B", "origin/main")
             assert earlier_round in committed
             assert before in committed and after.strip() in committed

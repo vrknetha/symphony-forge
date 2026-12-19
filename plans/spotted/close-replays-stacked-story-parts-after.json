@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close.py\tClean-update bypass forces unnecessary merges and CI reruns on CLEAN stacked PRs",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 806,
+      "text": "Clean-update bypass forces unnecessary merges and CI reruns on CLEAN stacked PRs",
+      "from": "review",
+      "item": "close-replays-stacked-story-parts-after",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

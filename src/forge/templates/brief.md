@@ -6,6 +6,9 @@ You are the worker. Build only this brief in `$checkout`, even if all checks pas
 
 $start_here
 
+Within scope, test your assumptions, find the cause of failures and try another approach if the first fails.
+Never dismiss a finding yourself. If it is wrong, leave the code alone and give the coordinator file:line evidence.
+
 $design_context
 
 <!-- if user-facing -->
@@ -25,7 +28,9 @@ only when a person presses Promote in Mainline. Never deploy or promote producti
 
 $review_loop
 
-At the review limit, an open P1 `Test:` finding needs the owner's choice of one more round, split or accept.
+Repair open P1 `Test:` or `Simpler:` findings after a fix's first blocked review.
+If they stay open, the owner decides after the second blocked review or at a story part's limit.
+For a fix split from review or sign-off findings, the owner can choose `more` or `accept`.
 
 Follow an approved `docs/product/CONSTITUTION.md`. Fix blockers in scope.
 From round two, fix past blockers and new P0s in normal use. A round-one repair that breaks the main
@@ -36,17 +41,14 @@ If today's tests pass when the code fails, the finding keeps its score.
 Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
 It blocks at any score, even in rare cases and light reviews.
 
-If Forge starts your build on a Linux machine, run `forge test` and commit your proof in the
-supplied checkout there. Forge returns those commits and proof to the laptop.
+On a remote Linux build, follow this round's test instructions and commit your proof there; Forge returns it to the laptop.
 
 $story_files
 
 Fix and commit merge conflicts from `forge land`. Ask the owner if you need a product decision.
 
-In the Forge source repo, resolve guide body conflicts in `src/forge/templates/skill.md`.
-Body-only edits reach both hosts immediately. If the generated entries conflict or need refreshing,
-run `uv run --frozen forge sync` and stage the refreshed entries before committing.
-If `docs/guide.md` conflicts, resolve its public text to match the merged rule.
+In the Forge source repo, resolve guide conflicts in `src/forge/templates/skill.md`, run
+`uv run --frozen forge sync` if generated entries conflict, and align `docs/guide.md` if it conflicts.
 
 $delegation
 - Edit files only inside this checkout.
@@ -54,9 +56,8 @@ $delegation
 - $settings
 - Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
   covered by the task (including its Done-when details) names `forge.toml`.
-  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
-  passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial migration and adoption keep their new settings until their first pull request merges.
+  Fixes use `forge fix amend`; version-pin-only edits pass. During an open merge, restore uses and
+  may commit the incoming side unchanged. Initial adoption keeps its settings until its first PR merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -70,30 +71,36 @@ $delegation
 - Never amend or rebase a commit that is already pushed.
 - Land saves local commits before it replays a fix.
 - If Git leaves a merge open, resolve the conflicts, commit the merge and run the checks for this round.
+<!-- if automated -->
 - `forge close` pushes the committed branch and runs CI on every platform.
   CI output reaches you in your next round. CI is the merge gate.
 - If you need CI evidence, commit and stop instead of asking the coordinator to push or run CI.
   Commit your local proof in the `Proof list:` without waiting for CI results or timings.
+<!-- end -->
 - Run any test command you start in the foreground and wait for it to finish. Never end your turn
   while a command you started still runs in the background. Commit your work before your turn ends:
   the review reads only what is committed.
 - Follow the test-place instructions below to decide which tests to run.
   Never poll `forge lanes --json` or `forge board --json` and never tail test logs while you wait.
 - In generated Windows CI, use `pwsh -File "<path>"` to run a PowerShell script.
+<!-- if automated -->
 - When you change text the program prints (messages, pull request text, board lines), include tests
   for that text in the change's related tests and follow the test-place instructions below.
-- For reversible choices, pick the reading closer to Done-when and commit
-  `Ruling: <what> - <why>`. Stop only for a one-way step, a security question, a new moving part,
-  or Done-when items that contradict each other. Say what is wrong and what you need.
+<!-- end -->
+- Ask only when the answer changes the approved outcome, authority, risk or a one-way step.
+  Otherwise decide, record `Ruling: <what> - <why>` in the commit body and continue.
 - You may change a file outside your Scope that the change needs, such as a caller, a type or an
   existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - End your final message with any choice you need. Start each paragraph with `Question:` on
-  its own line. Ask one plain question under 300 characters with no other commands. On Codex
-  and Claude, Forge records it and stops work and close until the coordinator answers with
+  its own line. Ask one plain question under 300 characters with no other commands. List choices
+  on `- <option>` lines for the host question tool. On Codex,
+  Claude and Antigravity, Forge records it and stops work and close until the coordinator answers with
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.
   A recorded allowance or amendment also clears a second question in the same paragraph.
+
+The coordinator can send a note during your turn. Follow it within the item's Scope.
 
 <!-- if coordinator -->
 ## From the coordinator
@@ -180,10 +187,11 @@ Other agent-recorded allowances must match the whole diff.
 
 Every `Not done:` finding blocks a fix, including one about builder details.
 An unmet Done-when item blocks even below the score bar or in a light review.
-If close prints a `forge fix amend` step, wait for the coordinator to update Done when before
-more work. Leave dropping or restoring the fix to the owner and coordinator. A dropped fix
-must be restored before its checkout can be used for another fix. Leave the files Forge kept
-until the owner decides what to do with them.
+If close prints `forge fix amend`, wait for the coordinator to update Done when. For a confirmed
+regression, the coordinator links it with `--regression-of <origin>` and `--escape-kind` on
+`forge fix start` or `fix amend`. Only the owner and coordinator drop or restore a fix (restore
+before reusing its checkout). Confirmed merges save local work under `.git/forge/recovery/<item>/`;
+leave kept files for the owner (see `run-reference.md`).
 
 Never run `forge fix allow-large`. After the owner agrees, the coordinator can record the fix allowance during an open round.
 If the commit hook refuses a fix that exceeds five files, stop and report the refusal in your last message.
@@ -198,19 +206,24 @@ or tests. Do not wait for a commit refusal. An existing allowance covers this ch
 A fix's tests go in their own file with the fix's own STORY key, never into a story's test file:
 a test there takes a number the story's own criterion needs.
 
-A fix's new or changed pytest test that the Proof list names must fail on the code before the fix.
-Close runs it there, in a temporary copy of the repo, and refuses when it passes; when it cannot
-start there, close warns and the review judges it.
+A fix's named pytest test must fail before the fix; close runs it in a temp copy and refuses if it
+passes, or warns for review if it cannot start.
 
 You may also update an existing test your intended change breaks, even outside Scope; name each
 such test and why it changed in your handoff, and never weaken a test to hide a defect.
 
 <!-- end -->
-## Tests first
+## Test instructions
 
-Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
-New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
-or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
+Use the test-audit skill whenever you write or change a test.
+This round's test mode decides which tests to write and run. Before handback, $test_step
+
+<!-- if automated -->
+Git refuses new always-true checks and warns on assertion-free pytest tests.
+New `skip`, `skipIf`, `xfail`, `test.skip` and env-gated skips need a reason in the call
+or nearby `# reason: ...` / `// reason: ...` comment.
+Before committing, run each new or changed test against pre-change code (or a reverted copy)
+and confirm it fails for the intended reason, then passes with it.
 
 One command-level test per rule is enough.
 
@@ -232,35 +245,21 @@ Report both results without guessing the cause.
 
 Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-In local-test repos, see each test fail before the fix and pass after. Leave CI-test repos' tests to
-pull request CI. Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
-Use the test-audit skill whenever you write or change a test. Before you stop, $test_step
-JS and TS test-only changes use one CI group when `fast_test` uses `{base}` with Vitest
-`--changed` or Playwright `--only-changed`. Forge reads paths and settings, skips its records
-and loads no tests. No change command or a name filter (`--testNamePattern`, `--grep`, `-t`,
-`-g`) keeps all groups. But the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
+Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
+For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
 
-In CI-test repos, local `forge test --change` runs separate lint and type checks without a
-test slot. Pull request CI runs tests and sends failures to the next build round.
-CI selects source changes from `base...HEAD` and tests added or changed by merges from main.
-The one-group rule counts only the pull request's changes.
-Local-test repos include all incoming changes and keep all groups after a merge.
-
-An explicit `test_place` wins. Otherwise close runs tests locally unless `checks` names a
-check other than the review-only `forge-pr-check`. Keep the full nightly suite in `test`
-and change selection in `fast_test`. Doctor warns if `test` looks like change selection.
-Init, upgrade and sync supply these rules.
+In CI-test repos, local `forge test --change` runs separate lint and type checks.
+Pull request CI runs tests and sends failures to the next build round.
+Keep the full nightly suite in `test` and change selection in `fast_test`.
+Run `forge test --full` only on the default branch after merge, never on a worker branch (it refuses worker branches and commits that differ from the default branch). To prove the full suite on a worker branch, run `forge.toml`'s configured `test` command directly alongside your normal test step.
 
 During adoption review, name cheap whole-repo checks that read shared files without imports,
 such as rule checks, file inventories and configuration checks. Changed-only selection can miss
 them. Report their pytest files or node IDs for Python `always_test`, or their commands for
 TypeScript `fast_test` beside changed-test selection, through the normal settings fix with the
 owner's agreement. Give the coordinator the list when asked. Keep `test` as the full suite.
-New repos get the review at setup. Upgrade and sync give existing repos the guidance and keep
-their settings until the fix.
-
-In pytest repos, set `fast_test` to `forge test --pytest <base>`. It runs the repo's test
-command without a project install of Forge. Workers run bare `forge test`.
+For pytest, recommend `forge test --pytest <base>` as `fast_test`. Local-test workers run bare `forge test`.
+<!-- end -->
 <!-- if browser -->
 On Windows, a builder's own bare run skips separate Playwright or Cypress steps, directly or
 through one package script. A step that reaches the browser runner through another file still runs.
@@ -269,28 +268,18 @@ Pull request checks, close and full runs keep their configured browser steps.
 <!-- if browser-reference -->
 For browser test rules, open `$conventions/testing.md`.
 <!-- end -->
+<!-- if automated -->
 Forge accepts permission requests in full-access Codex worker turns, including for
 `forge test`. Read-only turns decline them.
-Root dependency changes select the full suite. Nested ones select their project's tests
-and tests that name those paths. The pytest picker treats a test module named by another
-test or `conftest.py` as shared setup, even in comments and `pytest_plugins` strings. It
-includes all direct and indirect readers and tests below a referencing `conftest.py`.
-Shared modules keep their CI groups and Windows coverage. Only modules without readers
-get the independent-test CI shortcut.
+Broad pytest selections can leave tests to the nightly full run. Name the tests you need in
+the part's Tests column and the Proof list. With `test_select = "small"`, close and CI use
+the Proof list instead of the Tests column.
 
-If pytest selection exceeds a third of test files, including due to shared fixtures,
-bare `forge test` runs the part's Tests column or the fix's touched tests, plus `always_test`.
-With no named tests it runs only `always_test`. It says "The nightly full run covers the rest."
-With default `test_select = "related"`, `forge test --pytest <base>` keeps full related selection.
+List required pytest files or node IDs in `.forge/always-tests.txt`, one per line.
+They join `always_test` even for broad selections and docs-only changes.
 
-With `test_select = "small"`, bare `forge test` runs the part's Tests column, touched tests
-and basic tests. Close and CI use the Proof list instead of the Tests column. CI uses one
-group for estimates under eight minutes in `.test_durations` and normal groups otherwise.
-Init, upgrade and sync supply this rule.
-
-List required pytest files or node IDs in `.forge/always-tests.txt`, one per line. They join
-`always_test` for related selection, including broad worker selections. Docs-only changes
-run the list in one CI group and in the local picker. Without the file, selection stays the same.
+With `.forge/database-tests.toml`, PR and merge queue CI runs only changed database groups in
+sequence against a temporary database, and main runs the full suite.
 
 You may update tests when Done-when deliberately changes behaviour: explain the old and new contract in
 the test and handoff, and never weaken a test to hide a defect. Call a test failure
@@ -305,14 +294,17 @@ many cases, never an item's only proof. Review reports an item proven only by un
 Reserve browser specs for user journeys and screen behaviour. When an API or unit test can prove
 the entire case, use that layer for data rules, validation, permissions and edge cases. Review
 reports new browser specs that can be replaced this way as advisory P2 findings.
+<!-- end -->
 <!-- if browser -->
 When changing a user-facing flow, add or update its Playwright test, including an old flow a story
 touches for the first time.
 <!-- end -->
 
+<!-- if automated -->
 Add every test in the task's Tests column, even for docs changes. The pytest picker reads paths
 and node IDs, skips prose and annotations, and takes `::test_name` from the preceding file.
 Selection respects pytest filters and does not set `always_test`.
+<!-- end -->
 
 <!-- if user-facing -->
 ## Functional check
@@ -361,10 +353,8 @@ reference (`.claude/skills/forge/prototype-reference.md` or
 Follow the motion rules in the Frontend section of `$standards`.
 
 <!-- end -->
-When your work needs a choice only the client can make, do not guess and do not stop. Build with
-a sensible default, and name it in your handback as an open question: what it touches, why it is
-asked, the default, why you picked it and what happens if it stands. The coordinator adds it to
-the open-decisions list.
+For a client choice that can wait, give the coordinator an entry for the open-decisions list.
+Include what it touches, why it is asked, the default, why you picked it and what happens if it stands.
 Build the screens marked `Build: now` in SCREENS.md. Build a `Build: later` screen only when the plan names it.
 In a client repo with a web app, build each person-facing API's screen in the client's design
 with the API, without waiting for a request, unless the screen is marked `Build: later`.
@@ -377,17 +367,15 @@ When you build a basic screen, remove its name from `pendingScreens` so its rule
 ## Fix round
 
 Close stopped on these. Before you change anything, open each finding's cited line and the code it
-calls. If a finding is wrong, change nothing for it and name the file:line that proves it wrong,
-so the coordinator can dismiss it. If it is right, fix every place the same rule applies, unless
+calls. If it is right, fix every place the same rule applies, unless
 the coordinator's note says the part was narrowed and follow-up fixes own these findings: then
-remove what goes beyond the Done-when lines instead of fixing them here. Add a test only where
-the finding is a behaviour bug (not for a `Simpler:` or `Promote:` finding), and make it fail without your fix; the review's test audit reports a test that proves nothing.
+remove what goes beyond the Done-when lines instead of fixing them here. When the mode calls for
+tests, add a regression test only for a behaviour bug, never for a `Simpler:` or `Promote:` finding.
 If a finding is not worth the code, change nothing for it and write this line in a commit body,
 with its exact title and file: `Declined: <title> (<file>): not worth the code - <reason>`.
 An empty commit is fine. Close applies declines on every run, including a reused review, and
 records them as follow-ups. A P0 or `Not done` on this item's own Done-when stays open.
 An owner-required `Must:` kind also stays open.
-Only the human dismisses findings.
 Forge records findings below the bar as follow-ups or lived with; leave those alone.
 
 ### Open serious findings
@@ -442,7 +430,7 @@ Simplest option: <the first rung of the ladder that works, and why; for each che
 Existing code reused: <the existing code you will use, or none and why>
 
 Use `git commit --allow-empty` with that paragraph in the commit body. Keep the original
-three lines. Forge copies them into the pull request summary and gives them to the reviewer.
+three lines. Forge puts them in Forge run details and gives them to the reviewer.
 Answer these principles in the three lines:
 
 Four principles govern every change.
@@ -463,9 +451,9 @@ If evidence changes your approach, explain the change in a later commit instead 
 the original lines. Add an abstraction layer only at the edge to an outside service.
 Keep business logic in the existing domain services and pure computation in helpers.
 
-Reproduce the bug before you change the code. Find the first place the code goes wrong.
-Fix it in the shared function that every affected caller uses. Check sibling callers for the
-same fault. A guard is a fix only when it handles a valid state.
+Reproduce the bug before you change the code. Find the cause with evidence and fix it where it lives.
+Check every affected path through callers, callees, config, schemas and tests. Show that each passes.
+A guard is a fix only when it handles a valid state.
 
 Do not hard-code expected values to make tests pass. Do not add a branch that detects a test.
 Do not add a silent default that hides a broken rule.
@@ -574,12 +562,9 @@ beside the app's browser tests. Add one `checkScreen(page, { name, path })` call
 includes it. Set `phone: true` when the brief's `## Answers` has `Phone view: desktop and phone`
 (or `yes`). For any other answer, leave it out. The light and dark checks fail on overflow, cut
 text, low contrast or a wrong address. To waive one kind, add `waive: { '<kind>': '<the reason>' }`.
-Use only test data in screenshots. In CI-test repos, leave required tests to pull request CI.
+Use only test data in screenshots. In CI-test repos, leave tests outside the round check to pull request CI.
 Review can use screenshots from that run for the reviewed commit. In local-test repos with browser
 tests, run them after your last commit for the review screenshots.
-On Windows, a builder's own bare `forge test` run skips separate Playwright or Cypress steps.
-A step that reaches Playwright through another file still runs. Pull request checks and close
-keep their configured browser steps.
 The rendered check runs with browser tests in the full test command and nightly full run.
 For Forge's separate browser job, follow this default.
 Keep all browser projects in the nightly full command and outside `fast_test`.
@@ -612,7 +597,7 @@ Existing code needs no conversion.
 
 In an app with a database, follow the database skill (.codex/skills/database/SKILL.md) for each
 table, column, index, constraint, migration or extension that you add. Existing tables stay as
-they are. A review holds new schema that breaks the skill.
+they are. A review holds new schema that breaks the skill. See the skill for close checks and waivers.
 Every migration must work with the previous release: expand, then contract. Add a new table or
 column before code uses it. Keep the old table or column for two releases, and remove it only
 when no live release uses it. Close checks only migrations added by the change and skips the
@@ -622,7 +607,7 @@ table or column, or changes a column's type, add a `-- Contract: ...` comment to
 column; close allows the migration when the line is present, and review reads the explanation.
 <!-- end -->
 <!-- if database-reference -->
-For database work, follow the database skill (.codex/skills/database/SKILL.md).
+See .codex/skills/database/SKILL.md for close checks and waivers.
 <!-- end -->
 
 <!-- if browser -->
@@ -694,6 +679,7 @@ lines that name its ID in the same change.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
+Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; the accuracy and completeness of the prose remain the author's responsibility, and required tests and pull-request checks still run.
 
 Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
 Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries
@@ -750,11 +736,8 @@ This replaces the broader test and proof requirements above. The full proof is d
 For a working prototype, the sign-off Proof section lists each demo step and its test; a screenshot
 may be added as evidence. The full
 run on main must be green.
-Light reviews check only demo breakage, security and data loss. Forge uses `[models.light_review]`
-or the configured review model at medium effort. With neither Claude entry set, Forge uses
-`claude-sonnet-5-5` at high effort.
 
 <!-- sample-data-proof -->
 ## Sample-data proof
 While `forge.toml` has `sample_data = true`, walk each demo step in a browser and record its result in the `Proof list:`.
-Do not add or run automated tests or CI. This replaces the test and proof instructions above.
+Do not add or run automated tests or CI. Browser proof replaces all automated test requirements. Keep the handback check.

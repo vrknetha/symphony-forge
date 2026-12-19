@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_polish_parts import _new_app, _read
 from test_score_notes import _client_repo as setup_client
 
@@ -63,11 +64,12 @@ def test_1_close_refuses_a_changed_screen_with_bold_caps_gradient_hex_or_slow_mo
         {**starter, **NOT_SCREENS, CARD: ".card { --accent: #fff; }\n",
          SCREEN: "".join(f"{line}\n" for _, line in BAD + [("", line) for line in GOOD])},
     )
-    env.checks(GREEN)
     env.reviews(CLEAN)
     refused = env.close(item)
     output = refused.stdout + refused.stderr
     assert refused.returncode == 1, output
+    assert not env.gh_calls("pr", "create")
+    assert not env.repo.git("ls-remote", "--heads", "origin", "refs/heads/fix/owner-rules")
     for number, (rule, _) in enumerate(BAD, 1):
         assert f"{SCREEN}:{number} {rule}:" in output, (number, rule)
         assert f"forge-ui-ignore {rule}: <reason>" in output
@@ -80,6 +82,7 @@ def test_1_close_refuses_a_changed_screen_with_bold_caps_gradient_hex_or_slow_mo
     # A comment with a reason sets each rule aside; the card's own comment sets its rule aside.
     env.commit(where, CARD, "/* forge-ui-ignore raw-hex: Brand mark */\n.card { --accent: #fff; }\n")
     env.commit(where, SCREEN, WAIVERS + "".join(f"{line}\n" for _, line in BAD + [("", g) for g in GOOD]))
+    screen_checks(env, where)
     waived = env.close(item)
     assert waived.returncode == 0, waived.stdout + waived.stderr
 

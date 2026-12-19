@@ -114,7 +114,10 @@ def watch(page):
     page.evaluate('''async () => {
       const { Board } = await import(new URL('app.js' + location.search, location.href));
       window.__version = 0; window.__reads = []; window.__loading = [];
-      Board.onSnapshot((snapshot) => { window.__version = snapshot.snapshot.version; });
+      Board.onSnapshot((snapshot) => {
+        window.__version = snapshot.snapshot.version;
+        window.__snapshot = snapshot;
+      });
       new PerformanceObserver((list) => list.getEntries().forEach((e) => window.__reads.push(e.name))).observe({ type: 'resource' });
       new MutationObserver(() => {
         for (const one of document.querySelectorAll('.quiet, .note')) {
@@ -162,7 +165,7 @@ def shown(script, url, teammate, client, *more):
     # Its own process group, so a stop also ends uv's Python and the browser it started.
     process = subprocess.Popen([REAL_UV or "uv", "run", "--no-project", "--python", "3.11", "--with",
                                 "playwright==1.55.0", "python", "-c", PRELUDE + script, url,
-                                str(teammate.path), str(client.path), *more], stdout=subprocess.PIPE,
+                                str(teammate.path) if teammate else "", str(client.path), *more], stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                start_new_session=os.name != "nt")
     try:
@@ -467,9 +470,11 @@ with sync_playwright() as p:
         expect(page.get_by_role('status')).to_have_text('Live', timeout=60000)
         row = page.get_by_role('region', name='Needs you').get_by_role('button', name='Fix Full test run ' + sys.argv[5])
         expect(row).to_be_visible()
+        # Only the run address changes. Wait for the board's own refresh to deliver it before clicking.
         watch(page)
         newest.append(again)
-        refresh(page, [])
+        page.wait_for_function('''address => window.__snapshot.team.needs_you.some(
+            entry => entry.kind === 'run' && entry.url === address)''', arg=again, timeout=60000)
         with context.expect_page() as opened:
             row.click()
         opened.value.wait_for_load_state()
@@ -480,7 +485,7 @@ with sync_playwright() as p:
 
 
 @pytest.mark.timeout(300)
-def test_7_a_failed_run_row_opens_the_newest_failed_run_after_a_refresh(client, gh, tmp_path):
+def test_7_a_failed_run_row_opens_the_newest_failed_run_after_a_refresh(client, gh):
     busy = [{"id": 1000 + n, "workflow_id": 9, "name": "backup", "event": "schedule", "conclusion": "success",
              "head_branch": "main", "path": ".github/workflows/backup.yml",
              "created_at": f"2025-01-0{1 + n // 24}T{n % 24:02d}:30:00Z"} for n in range(100)]
@@ -491,9 +496,8 @@ def test_7_a_failed_run_row_opens_the_newest_failed_run_after_a_refresh(client, 
     gh.respond(*FORGE_RUNS, "event=schedule", stdout=json.dumps({"workflow_runs": [failed]}))
     gh.respond(*FORGE_RUNS, "event=workflow_dispatch", stdout=json.dumps({"workflow_runs": []}))
     gh.respond("run", "view", "41", stdout="full suite\tRun tests\t2030-01-01T03:40:00Z FAILED tests/test_a.py::test_one - boom")
-    teammate = clone(client, tmp_path)
-    with live(client, FORGE_BOARD_FETCH_WAIT="3600") as url:
-        shown(FAILED_AGAIN, url, teammate, client, AGAIN, TITLE)
+    with live(client, FORGE_BOARD_FETCH_WAIT="1") as url:
+        shown(FAILED_AGAIN, url, None, client, AGAIN, TITLE)
 
 
 # The shipped rendered check opens each changed screen in light and dark. A measured merge keeps the new figure

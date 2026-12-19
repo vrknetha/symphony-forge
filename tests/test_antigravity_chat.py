@@ -17,16 +17,26 @@ STORY = "FORGE-AGYCHAT-1"
 def test_1_init_adopt_and_sync_install_antigravity_chat(repo, gh, tmp_path):
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    # A teammate's clone has only the tracked attributes to protect Git's shell script.
+    clone = tmp_path / "windows"
+    repo.git("clone", "-q", "-c", "core.autocrlf=true", str(client), str(clone))
+    assert b"\r\n" not in (clone / ".forge/hooks.sh").read_bytes()
     hooks = client / ".agents/hooks.json"
     skills = client / ".agents/skills.json"
     assert json.loads(skills.read_text("utf-8")) == {"entries": [{"path": ".codex/skills"}]}
     group = json.loads(hooks.read_text("utf-8"))["forge-chat"]
     assert len(group["SessionStart"]) == 1
+    [approval] = group["PreInvocation"]
+    assert "forge hook approval" in approval["command"]
+    guide = (client / ".codex/skills/forge/plan-reference.md").read_text("utf-8")
+    assert "ask_question" in guide and "Recorded the approval" in guide
+    assert "approve <KEY> <code>" in guide and "forge story approve <KEY>" in guide
     assert [entry["matcher"] for entry in group["PreToolUse"]] == ["run_command", "manage_task"]
 
     repo.git("switch", "-c", "fix/antigravity-chat-setup", cwd=client)
     user_hook = {"type": "command", "command": "echo client"}
-    original = {"forge": {"SessionStart": [user_hook]}, "forge-chat": {"SessionStart": [user_hook]}}
+    original = {"forge": {"SessionStart": [user_hook]},
+                "forge-chat": {"SessionStart": [user_hook], "PreInvocation": [user_hook]}}
     original_skills = {"entries": [{"path": "tools/client-skills"}]}
     _live_app(repo)
     repo.write(".agents/hooks.json", json.dumps(original))
@@ -41,6 +51,7 @@ def test_1_init_adopt_and_sync_install_antigravity_chat(repo, gh, tmp_path):
     }
     expected_hooks = {**original, "forge-chat": {
         **group, "SessionStart": [user_hook, *group["SessionStart"]],
+        "PreInvocation": [user_hook, approval],
     }}
     assert json.loads(repo.git("show", f"{BRANCH}:.agents/hooks.json")) == expected_hooks
 

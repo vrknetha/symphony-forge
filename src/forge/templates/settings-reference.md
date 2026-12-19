@@ -7,7 +7,7 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 
 | The human says | Run |
 |---|---|
-| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` continues the last conversation in the same checkout and model family. Use `--new` or switch model families to start fresh. Every ask is read-only. |
+| "Ask Codex, Claude or Gemini" | `forge ask "<question>" [--model <model>] [--effort <level>] [--new]` continues the last conversation in the same checkout and model family. Use `--new` or switch model families to start fresh. Every ask is read-only and runs immediately on demand without joining the worker queue. |
 | "Read the plan cold by hand" | `forge read <KEY>`; a started story is read and updated by the runner. Use `forge read <slug>` for a spec or decision |
 | "I've amended a plan" | Commit the story plan and record for the runner. For a spec or decision, use `forge read <slug>` |
 | "Name this fix" | `forge fix start "<why>" --done "<done when>" --kind <kind> --slug <name>` |
@@ -48,12 +48,21 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 
 ## Set up or repair Forge
 
+At setup, show the user the exact Host access block from `forge init` or `forge doctor`.
+
 | The human says | Run |
 |---|---|
 | "Is my setup healthy?" or "Fix my setup" | `forge doctor`, then `forge doctor --fix` for what it can repair. On the default branch, repairs to Forge's files need a clean checkout at `origin/<default>` and use a dated fix `forge-files-<YYYYMMDD-HHMM>`: `forge close <name>`, then merge it like any other. An existing `fix/forge-files-*` branch with no merged or closed pull request blocks another repair, record or not; follow doctor's finish-or-remove step. Finished-work cleanup skips only the open doctor fix. If a repair already used this minute's name, run `forge doctor --fix` in the next minute. A file it holds back as changed by hand: move that change out of the file, then `forge doctor --fix` again. In AGENTS.md, only hand edits inside the `forge:begin` and `forge:end` lines hold the file; your rules outside them stay as written when doctor refreshes Forge's block |
 | "Set up a new repo" | Before `forge init`, answer "Does this repo run GitHub Actions?" from the repo's settings: `gh api repos/{owner}/{repo}/actions/permissions` gives `enabled`. Ask the human only if the settings do not answer it. Pass `--actions yes` or `--actions no`; yes uses CI checks, while no selects laptop tests with `checks = []`. Then use `forge init --starter` for a new React app, `forge init --starter python` for a new app whose owner asks for a Python backend, or `forge init` for another stack. Propose a `fast_test` as in step 9 of [Adopt a live app](adopt-reference.md) |
 
+In Husky repos, `npm install` can rebuild `.husky/_` without removing Forge's checks.
+The team's commands run first in a child shell; successful `exit` or `exec` cannot skip
+Forge, both pre-push checks receive Git's input, and a team hook failure still blocks Git.
+
 ## Change tests, tools or reviewers
+
+After a tool change takes effect, run `forge doctor`.
+Show the user the exact Host access block from that run.
 
 | The human says | Run |
 |---|---|
@@ -66,6 +75,7 @@ In a prototype repo, `--kind <kind>` means `--kind ui`, `--kind backend`, or `--
 | "Change who builds just for me" | Edit `forge.local.toml` beside `forge.toml` in the main checkout. Git ignores it. Every worktree of that clone uses it. |
 | "Close takes too long running every test" | In a local-test repo, ask, then start a settings fix with `--done` naming `forge.toml` to set `fast_test`, a command close runs instead of `test`, with `{base}` replaced by the merge base with the default branch (for example `npx vitest run --changed {base}` plus the app's lint command, such as `oxlint` or `eslint`). In a CI-test repo, its pull request check runs the tests that import the changed source files, not only the changed test files (see step 9 of [Adopt a live app](adopt-reference.md)); the nightly full run covers the rest. For browser tests, parallel groups and small pytest selections, see [Slow CI](slow-ci-reference.md) |
 | "Change who reviews or cold reads just for me" | Set `reviews` to `codex`, `claude` or `antigravity` in that clone's `forge.local.toml`. Choose a family that did not build the change or write the plan. |
+| "Turn an SSH build box on or off just for me" | Set `boxes` to `ssh` or `off` in that clone's `forge.local.toml`. |
 | "Choose a reviewer for this task or fix" | Run `forge close <item> --reviewer <family>`. Forge saves the choice for this item. |
 | "Upgrade Forge" | Ask which release, then `forge upgrade <release>`. See [Upgrade Forge](SKILL.md#upgrade-forge). |
 
@@ -150,7 +160,7 @@ For a fix, run `forge fix amend <item> --done "<done when naming forge.toml>" --
 For a task part, name `forge.toml` in the plan's covered Done-when details in the task checkout
 and commit the plan there. These details do not change the approved numbered result.
 Then run `forge close <item>` again. A version-pin-only difference still passes.
-Initial migration and adoption keep their new settings until their first pull request merges.
+Initial adoption keeps its new settings until its first pull request merges.
 The worker brief permits edits to `forge.toml` when the fix's Done-when or the story part's
 covered Done-when, including its details, names the file.
 
@@ -161,7 +171,7 @@ on the same machine and raise effort after a failed check or blocking finding. F
 its command guard and skills path in a separate profile for each worktree. Sign in with Google,
 a Gemini API key or Vertex AI.
 
-A developer's own `tools`, `workers`, `reviews` and `[models.<kind>]` choices go in the git-ignored
+A developer's own `tools`, `workers`, `reviews`, `boxes` and `[models.<kind>]` choices go in the git-ignored
 `forge.local.toml` instead, which you edit directly when they ask; Forge refuses any other key there.
 When Forge picks a plan reviewer, an explicit `reviews` choice takes priority over `tools`,
 the coordinator's tool and the previous reader. Set `reviews` in `forge.toml` or override it
@@ -213,7 +223,9 @@ The `Not fixed:` prefix does not change a title match. A change to the dismissal
 ends that dismissal.
 Forge ignores settled repeats, so they cannot block or start another round.
 After a merge of main, close applies a requested dismissal to the same title and file in the
-current review, even if its number changes. Only the human chooses which findings to dismiss.
+current review, even if its number changes. A coordinator cannot dismiss a P0 or required finding.
+The owner decides those cases. For other findings, the coordinator may dismiss only with
+`file:line` proof that the finding is wrong or outside the review boundary.
 Reviewers do not check the recorded "Prototype before sign-off" allowance against the diff.
 They check that the reasons for other agent-recorded allowances match the whole diff.
 
@@ -229,9 +241,10 @@ Close and land retry failed CI test jobs once after confirmed runner loss, cance
 They wait for that attempt. If it also ends in a confirmed interruption, the check stays pending
 until fresh checks arrive for the same revision. Assertion failures get no retry.
 For other test timeouts, rerun the tests job
-or split the suite. Generated pull request and nightly test jobs
-each get 60 minutes. The nightly run uses the repo's groups and records one
-combined result for the default branch after all groups finish.
+or split the suite. Generated pull request test jobs get 60 minutes,
+while the nightly full-suite job has no hardcoded Forge timeout. The nightly
+run uses the repo's groups and records one combined result for the default
+branch after all groups finish.
 
 Close saves its review before pushing. A record-only push waits for published code checks and
 same-code retries even with a blocked review. Without a pull request or active run, close publishes
@@ -247,7 +260,7 @@ does not support Ubuntu 26.04. Sync preserves explicit runner settings.
 Optional `test_runner` selects a different label for pull-request and nightly full-suite test jobs,
 with one group or several groups. All other jobs use `runner`.
 Without `test_runner`, all jobs use `runner`. Set the label in `forge.toml` in a settings fix whose `--done` names `forge.toml`, then run `forge sync`.
-`runners` names the CI runner provider: `"off"` (the default) or `"aws"`, for private repos with Linux tests only. To turn it on, ask the owner; a first settings fix whose `--done` names `forge.toml` sets `runners = "aws"`, `aws_account = "<12-digit account>/<region>"` and optionally `aws_spend_stop = <dollars>` to stop new machines. A person then runs `forge lanes --runners setup` (first run `--budget` and `--email`, whose email later runs keep; `--max-machines` 1-4, default 2; not with `--box`). It checks the repo, Node, AWS sign-in, quota and IT ops' policy (`forge/templates/aws/forge-setup-policy.json`), makes the AWS stack and prints the cost and budget email step. `forge lanes --runners status` and `forge lanes --runners off` name this clone's stack; with `runners = "off"`, all three refuse. Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account. Only after setup reports verified does a second settings fix set `test_runner = "forge-aws"`. Forge refuses the retired `aws_runners` setting, even empty, and the `forge lanes --aws` flag: before you upgrade, remove `aws_runners` in a settings fix, keeping its account and region for `aws_account` if wanted; if the newer release is already installed, start that fix from the default checkout, which pins the older release.
+`runners` names the CI runner provider: `"off"` (the default) or `"aws"`, for private repos with Linux tests only. To turn it on, ask the owner; a first settings fix whose `--done` names `forge.toml` sets `runners = "aws"`, `aws_account = "<12-digit account>/<region>"` and optionally `aws_spend_stop = <dollars>` to stop new machines. A person then runs `forge lanes --runners setup` (first run `--budget` and `--email`, whose email later runs keep; `--max-machines` 1-4, default 2; not with `--box`). It checks the repo, Node, AWS sign-in, quota and IT ops' policy (`symphony_forge_aws/templates/aws/forge-setup-policy.json`), makes the AWS stack and prints the cost and budget email step. `forge lanes --runners status` and `forge lanes --runners off` name this clone's stack; with `runners = "off"`, all three refuse. Before a settings fix changes `aws_account`, run `forge lanes --runners off` in the old account. Only after setup reports verified does a second settings fix set `test_runner = "forge-aws"`. Forge refuses the retired `aws_runners` setting, even empty, and the `forge lanes --aws` flag: before you upgrade, remove `aws_runners` in a settings fix, keeping its account and region for `aws_account` if wanted; if the newer release is already installed, start that fix from the default checkout, which pins the older release.
 For self-hosted Linux runners, initialise with
 `forge init --runner self-hosted`, or set `runner = "self-hosted"` (or a custom label) in an
 existing repo's fix whose `--done` names `forge.toml`, then run `forge sync`. The jobs set up uv and Python, and install
@@ -337,7 +350,7 @@ subagent role. It uses the explore entry in `forge.toml`.
 To ask Codex, Claude or Gemini, run `forge ask "<question>" [--model <model>] [--effort <level>] [--new]`.
 Forge continues the last conversation in the same checkout and model family. Use `--new` to start a fresh conversation.
 Switch model families to start a fresh conversation in the selected family.
-Every ask runs one read-only turn in an agent place and prints the answer.
+Every ask runs one read-only turn immediately on demand without joining the worker queue and prints the answer.
 The model name picks the family (`--model` wins over `[models.ask]`), and with no model Forge asks the other family of the session.
 Use `--effort low|medium|high|xhigh|max` to replace the configured thinking level for that question only.
 If Gemini does not offer the requested level, Forge refuses to send the question and lists the available levels.

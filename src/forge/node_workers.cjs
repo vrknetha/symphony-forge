@@ -44,7 +44,7 @@ const runsTests = vitest && (!runnerArgs[0] || runnerArgs[0] === 'run' || runner
   !vitestInfo.has(runnerArgs[0])) ||
   playwright && runnerArgs[0] === 'test';
 let caseFile = '';
-let unsharded = false;
+const unsharded = false;
 
 function writeCaseReport(report) {
   if (!caseFile) return;
@@ -88,16 +88,6 @@ if (captureCases && runsTests && process.env.FORGE_CASE_REPORT_DIR) {
   caseFile = path.join(dir, `${vitest ? 'vitest' : 'playwright'}-${process.pid}.json`);
   writeCaseReport({ runner: vitest ? 'vitest' : 'playwright', attached: false,
     complete: false, unsharded, cases: [] });
-  if (noteProof && Number(process.env.FORGE_GROUPS) > 1 && process.env.FORGE_GROUP === '1') {
-    let removedShard = false;
-    for (let index = 2; index < process.argv.length; index++) {
-      if (process.argv[index] === '--shard') process.argv.splice(index, 2), index--, removedShard = true;
-      else if (process.argv[index].startsWith('--shard=')) process.argv.splice(index--, 1), removedShard = true;
-    }
-    unsharded = removedShard;
-    if (unsharded) writeCaseReport({ runner: vitest ? 'vitest' : 'playwright', attached: false,
-      complete: false, unsharded: true, cases: [] });
-  }
   if (playwright) {
     if (!process.env.PW_TEST_REPORTER) process.env.PW_TEST_REPORTER = __filename;
     else legacyProofReporter();

@@ -62,6 +62,18 @@ if args[:2] == ["pr", "merge"]:
     _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code
              + GH_STUB.format(python=sys.executable).split("\n", 1)[1])
 
+    # The merge above consumes the squash message itself. The shared gh stub
+    # records the PR edits as sent, before Forge removes the local draft.
+    edits = len(env.gh_calls("pr", "edit"))
+
+    def last_edit():
+        updates = env.gh_calls("pr", "edit")[edits:]
+        assert any("--body-file" in call for call in updates), "Merge did not update the pull request"
+        sent = (env.repo.bin / "gh-bodies.jsonl").read_text("utf-8").splitlines()
+        return json.loads(sent[-1])
+
+    return last_edit
+
 
 @pytest.mark.parametrize("history,outcome,already_done,command", [("new", None, False, "merge"), ("new", 'Shoppers keep "their" baskets.\nThey return later.', False, "merge"), ("current", "Leave the original outcome alone.", True, "merge"), ("current", None, False, "land"), ("queued-first", "Shoppers return for their baskets.", False, "merge")])
 def test_1_last_task_merge_records_story_done_without_another_pull_request(

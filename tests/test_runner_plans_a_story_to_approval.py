@@ -32,9 +32,7 @@ from test_runner_moves_approved_work_to_merge import (
     _approve,
 )
 from test_runner_stops_one_item_and_tells_the_owner import _install_notifier, _notices
-from test_start_sorts_ideas import _plan
 from test_story import DOC, approved_constitution, worktree
-from test_tools_session_hold import Session
 
 STORY = "FORGE-PLANQUEUE-1"
 READ_NOTE = (
@@ -307,13 +305,22 @@ def test_5_runner_resumes_planning_after_a_committed_change(
         assert "Person added: Keep this edit." in doc.read_text("utf-8")
     if source == "owner_answer":
         question = "Which parser should the plan use?"
+        monkeypatch.setenv("FORGE_NO_RUNNER", "1")
+
+        def board_questions():
+            board = land.repo.forge("board", "--json")
+            assert board.returncode == 0, board.stderr
+            return [entry.get("question") for entry in json.loads(board.stdout)["team"]["needs_you"]]
+
         content = doc.read_text("utf-8")
         assert f"### Question for the owner\n\n{question}" in content
+        assert question in board_questions()
         answer = content.replace(f"### Question for the owner\n\n{question}",
                                  f"### Question for the owner\n\n{question}\n\nUse the existing parser.")
         doc.write_text(answer, encoding="utf-8")
         land.repo.git("add", "plans/PLAN.md", ".factory/stories/PLAN/story.json", cwd=folder)
         land.repo.git("commit", "-q", "-m", "Answer the plan question", cwd=folder)
+        assert question not in board_questions()  # Refresh before the runner sees the commit.
         state_path = folder / ".factory/stories/PLAN/story.json"
         wake(lambda: json.loads(state_path.read_text("utf-8"))["human_touches"] == 1)
         assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
@@ -323,18 +330,15 @@ def test_5_runner_resumes_planning_after_a_committed_change(
     if source == "renewed":
         monkeypatch.setenv("FORGE_NO_RUNNER", "1")
         _approve(land, folder, doc.read_text("utf-8"), claude_payload, monkeypatch)
-        monkeypatch.setenv("CLAUDE_SESSION_ID", "intake-session")
-        owner = Session(land.repo, tmp_path / "intake-host", "claude-intake-session")
-        try:
-            offered = owner.forge("start", "Share saved baskets")
-            assert offered.returncode == 0, offered.stdout + offered.stderr
-            turn = json.loads(offered.stdout)
-            joined = owner.forge("handback", turn["target"], "--round", str(turn["round"]),
-                                 "--subagent", "idea-explorer", "--text", _plan("PLAN"))
-        finally:
-            owner.close()
-        assert joined.returncode == 0, joined.stdout + joined.stderr
-        assert "Added the idea to the story PLAN" in joined.stdout
+        # forge start no longer appends into an already-approved story plan;
+        # a direct committed edit on the approved plan's branch still renews planning.
+        edited = doc.read_text("utf-8").replace(
+            "## Risks\n",
+            "2. **A shopper can share a saved basket.**\n\n"
+            "<!-- Update the tasks and evidence for the added idea. -->\n\n"
+            "## Risks\n",
+        )
+        land.commit(folder, "plans/PLAN.md", edited)
         notes = folder / "plans/PLAN.read.md"
         wake(lambda: "## Round 2" in notes.read_text("utf-8"))
         steps = [json.loads(line)["step"] for line in turns.read_text("utf-8").splitlines()]
@@ -345,7 +349,7 @@ def test_5_runner_resumes_planning_after_a_committed_change(
 
 
 @pytest.mark.platform
-def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch, claude_payload):
+def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch, claude_payload, fake_clock):
     approved_constitution(land.repo)
     _install_multi_gh(land, tmp_path)
     _install_process_tracker(land, tmp_path)
@@ -433,12 +437,24 @@ def test_1_runner_plans_a_started_story_to_approval(land, tmp_path, monkeypatch,
     assert len((bin_dir / "plan-turns.jsonl").read_text("utf-8").splitlines()) == turns_before
     assert len((bin_dir / "claude-sdk-calls.jsonl").read_text("utf-8").splitlines()) == calls_before
 
+    # Carry a day of fake time into a fresh runner's wall clock as well as its monotonic clock.
+    if os.name != "nt":
+        with (tmp_path / "clock/sitecustomize.py").open("a", encoding="utf-8") as startup:
+            startup.write("\nwall = time.time\ntime.time = lambda: wall() + 86400 + float(offset.read_text())\n")
+        prior_runners = _runner_pids(tmp_path)
+        assert land.repo.forge("next").returncode == 0
+        _wait_for(lambda: len(_runner_pids(tmp_path)) > len(prior_runners)
+                  and not _process_running(_runner_pids(tmp_path)[-1]) and _runner_exited(tmp_path))
+        assert len(_notices(notice_log)) == 2
+        assert "ready for your approval" in " ".join(_notices(notice_log)[-1])
+
     assert not task_folder.exists()
     _approve(land, folder, plan, claude_payload, monkeypatch)
     assert json.loads((folder / ".factory/stories/PLAN/story.json").read_text("utf-8")).get("approval")
     _wait_for(task_folder.is_dir, timeout=45)
     # The worker asks its owner a question so this crossing proof does not run an unrelated build.
     _wait_for(lambda: _runner_exited(tmp_path), timeout=45)
+    assert not any("ready for your approval" in " ".join(args) for args in _notices(notice_log)[2:])
 
 
 @pytest.mark.platform

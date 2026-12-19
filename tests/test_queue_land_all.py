@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import GH_STUB, ROOT, _install, machine_cores, patient
+from conftest import GH_STUB, ROOT, _install, idle_land_children, machine_cores
 from test_close import CLEAN, GREEN, blocked, env, finding, run  # noqa: F401
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_setup import _fresh_client
@@ -225,10 +225,7 @@ SHARED = "".join(f"line {n}\n" for n in range(1, 8))
 @pytest.fixture(params=["new"])
 def client(env):
     repo = env.repo
-    # Land's direct Python children bypass the command shim's idle-machine override.
-    patient(lambda: (repo.bin / "sitecustomize.py").write_text(
-        "import os\nif hasattr(os, 'getloadavg'):\n"
-        "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n", encoding="utf-8"))
+    idle_land_children(repo)
     config = (repo.path / "forge.toml").read_text("utf-8") + 'merge = "agent"\n'
     path, made = _fresh_client(repo, env.gh, env.tmp)
     assert made.returncode == 0, made.stderr
@@ -359,7 +356,7 @@ def _confirm_queue_removal(env, number: str, head: str) -> None:
 def _confirm_github_merge(env, number: str, head: str) -> None:
     """Let GitHub merge before Forge handles its result."""
     body = json.loads((env.repo.bin / f"pr-{number}.json").read_text("utf-8"))["body"]
-    command = [str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
+    command = [sys.executable, str(env.repo.bin / "gh"), "pr", "merge", number, "--squash", "--subject",
                "Merged on GitHub", "--body-file", "-", "--match-head-commit", head]
     done = subprocess.run(command, cwd=env.repo.path, input=body, text=True, capture_output=True,
                           env={**os.environ, "PATH": str(env.repo.bin) + os.pathsep + os.environ["PATH"]})
@@ -510,6 +507,8 @@ def test_3_a_failed_check_naming_none_of_the_files_runs_again_once(client, monke
             "name": "tests", "bucket": "fail", "link": f"https://github.com/acme/shop/actions/runs/{run_id}/job/9{run_id}"}]))
         env.gh.respond("run", "view", "--job", f"9{run_id}", stdout="ConnectionResetError: the runner lost its network\n")
     (env.repo.bin / "heal-5").write_text("checks-fix-flaky.txt", "utf-8")  # only flaky's re-run passes
+    # The GitHub fixture reports both outcomes immediately, so the queue need not wait for fresh checks.
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
     done = _all(env)
     assert done.returncode == 1, done.stdout + done.stderr
     lines = done.stdout.splitlines()
@@ -572,6 +571,11 @@ def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
     assert "Saving loses the name" in tail and "One more round, split or accept?" in tail
     assert '  Next: forge close loop --resolve <more|split|accept> --reason "<human\'s choice>"\n- worn: ' in tail
     assert ("Ask the human:\nWorn keeps failing the same test. Switch, same, narrow or split?\n"
+            "In Codex Default chat, ask the owner to reply with `resolve worn <switch|same|narrow|split>` "
+            "(or `resolve worn switch <claude|codex|antigravity>` for another builder); "
+            'in Codex Plan Mode, use request_user_input (id "resolve_worn", '
+            'prompt "How should Forge handle this stuck item?", '
+            'options: "Switch to Codex", "Keep Claude for one more round", "Narrow", "Split").\n'
             '  Next: forge close worn --resolve <switch|same|narrow|split> --reason "<human\'s choice>"\n'
             "- late: ") in tail, done.stdout
     assert 'forge close late --resolve <more|split|accept>' in tail
@@ -684,10 +688,12 @@ def test_7_batches_leave_merged_worktrees_with_local_files_alone(client, monkeyp
     assert closed.returncode == 0, closed.stdout + closed.stderr
     note = where / "local.txt"
     note.write_text("Keep my work\n", encoding="utf-8")
+    # Lock the worktree so it stays on disk after merge (which now saves verified local work).
+    env.repo.git("worktree", "lock", str(where))
     if merger == "agent":
         merged = env.repo.forge("merge", "kept")
         assert merged.returncode == 0, merged.stdout + merged.stderr
-        assert "uncommitted local files" in merged.stdout
+        assert "Saved local work to " in merged.stdout
     else:
         head = env.repo.git("rev-parse", "HEAD", cwd=where)
         _confirm_github_merge(env, _number("fix/kept"), head)
