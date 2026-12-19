@@ -2,8 +2,81 @@
   "accounting_since": "2026-12-19T23:39:47.581069+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-REPOINT-LEAVES",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "record() in src/forge/workflows/codex.py",
+      "file": "src/forge/workflows/codex.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 86,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Finish redirecting workflow helper calls to their leaf owners",
+      "work": 2
+    },
+    {
+      "area": "unfinished() in src/forge/workflows/work_queue.py",
+      "file": "src/forge/workflows/work_queue.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 401,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: Move the removed-part check to plan_records and reuse it",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "83843c27fb73d670668ef676a5f834068afc326c8d74f99ff5cbcbf4599146f6",
+    "changed": "e67842470677608fba77d984f5b12ad6392241536923c26e5d90065774d5b344",
+    "commit": "3f56ad7acb6bbb2d392a881efc4c2e4a7d9ee43f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 2, Harm 1\nThe refactor leaves several explicitly targeted calls on their original hubs. `codex.py:85\u201386` still uses `story.KEY` and `story.show`, with further `story.show` calls in `preserve_chats`. `antigravity.py:136\u2013138` and `runner_questions.py:23` retain story record reads, and `native.py:398` still calls `codex._json(codex._item_file(...))`. Redirect these reads to their canonical owners as the adjacent changes already do. This completes the requested dependency cleanup while preserving the compatibility exports.",
+        "file": "src/forge/workflows/codex.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 86,
+        "priority": "P2",
+        "title": "Follow-up: Finish redirecting workflow helper calls to their leaf owners",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 1\n`unfinished` replaces `task.part_removed` with an inline plan lookup and table-membership check, while the original helper remains defined in `task.py:625`. This leaves two implementations responsible for determining whether a task was removed and introduces a plan lookup before the existing landed and retired checks can short-circuit. Move the shared decision to `plan_records`, re-export it from `task`, and call it from `unfinished` in the original conditional.",
+        "file": "src/forge/workflows/work_queue.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 401,
+        "priority": "P2",
+        "title": "Simpler: Move the removed-part check to plan_records and reuse it",
+        "work": 2
+      }
+    ],
+    "id": "bd4443eb-d251-41e9-84db-8515cf10156b",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "634dbace9026c47aa8cf26cb391c95a31d4b5fc623e96ee188642b3f5ee49059",
+      "product": "d77d2af074aa5e70755a4644422a4380958cfe108f4673dadcbf0d5ac1bfb170",
+      "proof": "d9787ce9b3f82ca8bc8f9152ec1ed86ba24eebe7c17dc9cdc9bf1f688a8228c6",
+      "requirements": "b8326ccf5039784b235bd4966e08155340391e7dbba88e522ce24ede61ca52c0",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T23:39:47.564446+00:00",
@@ -13,6 +86,10 @@
       "at": "2026-12-19T23:40:15.366617+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T23:51:48.312318+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
