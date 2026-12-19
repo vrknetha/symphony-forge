@@ -14,6 +14,7 @@ from forge import repo
 EVENT = "usage attempt"
 ACTIVITIES = ("build", "read", "review")
 BILLING_MODES = ("plan", "api_key", "unknown")
+CLAUDE_API_KEY_SOURCES = frozenset({"ANTHROPIC_API_KEY", "apiKeyHelper", "/login managed key"})
 MAX_TOKENS = (1 << 53) - 1
 MAX_DURATION_SECONDS = 315_360_000  # 10 years, matching Forge's duration bound.
 TOKEN_FIELDS = (
@@ -62,8 +63,25 @@ def normalize_codex_billing(account: Any = None, auth_mode: Any = None) -> str:
     return "unknown"
 
 
+def normalize_claude_billing(api_key_source: Any) -> str:
+    """Classify Claude SDK's SystemInitData.apiKeySource without guessing plan billing.
+
+    apiKeySource == "none" can mean either a claude.ai login or a third-party cloud provider.
+    """
+    return "api_key" if isinstance(api_key_source, str) and api_key_source in CLAUDE_API_KEY_SOURCES else "unknown"
+
+
 def empty_tokens() -> dict[str, None]:
     return dict.fromkeys(TOKEN_FIELDS)
+
+
+def _sum_tokens(items: Iterable[dict[str, int | None]]) -> dict[str, int | None]:
+    total: dict[str, int | None] = empty_tokens()
+    for item in items:
+        for field in TOKEN_FIELDS:
+            if (count := valid_tokens(item.get(field))) is not None:
+                total[field] = (total[field] or 0) + count
+    return total
 
 
 def normalize_tokens(raw: dict[str, Any] | None) -> dict[str, int | None]:
@@ -135,27 +153,9 @@ def antigravity_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]
         "cache_read_tokens": valid_tokens(reported.get("cachedReadTokens")),
         "cache_write_5m_tokens": None,
         "cache_write_1h_tokens": None,
-        "cache_write_tokens": None,
+        "cache_write_tokens": valid_tokens(reported.get("cachedWriteTokens")),
         "output_tokens": valid_tokens(reported.get("outputTokens")),
         "reasoning_tokens": valid_tokens(reported.get("thoughtTokens")),
-    }
-
-
-def antigravity_tokens_from_run(ran: dict[str, Any] | None) -> dict[str, int | None]:
-    """Recover Antigravity receipt token fields from the legacy run dict written by transport.turn."""
-    if not isinstance(ran, dict):
-        return empty_tokens()
-    inp = valid_tokens(ran.get("input_tokens"))
-    cached = valid_tokens(ran.get("cached_input_tokens"))
-    uncached = max(0, inp - cached) if inp is not None and cached is not None else inp
-    return {
-        "uncached_input_tokens": uncached,
-        "cache_read_tokens": cached,
-        "cache_write_5m_tokens": None,
-        "cache_write_1h_tokens": None,
-        "cache_write_tokens": None,
-        "output_tokens": valid_tokens(ran.get("output_tokens")),
-        "reasoning_tokens": valid_tokens(ran.get("reasoning_output_tokens")),
     }
 
 
@@ -628,6 +628,7 @@ class AttemptTracker:
         self.started_at = repo.now()
         self._clock = time.monotonic()
         self.tokens: dict[str, int | None] = empty_tokens()
+        self._results: dict[str, dict[str, int | None]] = {}
         self._helpers: dict[str, dict[str, Any]] = {}
         self._task_helpers: dict[str, str] = {}
         self._closed = False
@@ -702,12 +703,7 @@ class AttemptTracker:
     def _helper_tokens(entry: dict[str, Any]) -> dict[str, int | None]:
         if entry["result_tokens"] is not None:
             return normalize_tokens(entry["result_tokens"])
-        total: dict[str, int | None] = empty_tokens()
-        for msg_tokens in entry["messages"].values():
-            for field in TOKEN_FIELDS:
-                if (count := valid_tokens(msg_tokens.get(field))) is not None:
-                    total[field] = (total[field] or 0) + count
-        return total
+        return _sum_tokens(entry["messages"].values())
 
     def _write_helper(self, entry: dict[str, Any], *, status: str) -> None:
         ended_at = entry["ended_at"]
@@ -774,7 +770,10 @@ class AttemptTracker:
         if kind == "system":
             subtype = event.get("subtype")
             if subtype == "init":
-                self.update(model=event.get("model"))
+                self.update(
+                    model=event.get("model"),
+                    billing=normalize_claude_billing(event.get("apiKeySource")),
+                )
             elif subtype == "task_started":
                 task_type = _clean_text(event.get("task_type"))
                 if task_type is None or "agent" in task_type or "teammate" in task_type:
@@ -806,6 +805,8 @@ class AttemptTracker:
             if not isinstance(usage, dict):
                 return
             tokens = claude_tokens(usage)
+            # AssistantMessage.usage.output_tokens is a message_start placeholder, not final output.
+            tokens["output_tokens"] = None
             if not has_usage(tokens):
                 return
             msg_id = (_clean_text(msg.get("id")) or _clean_text(event.get("message_id"))
@@ -828,11 +829,17 @@ class AttemptTracker:
                 entry["status"] = "failed" if event.get("is_error") else "completed"
                 self._write_helper(entry, status=entry["status"])
                 return
+            result_tokens = None
+            if isinstance(usage, dict):
+                normalized = claude_tokens(usage)
+                if has_usage(normalized):
+                    key = _clean_text(event.get("uuid")) or f"anon:{len(self._results)}"
+                    self._results[key] = normalized
+                    result_tokens = _sum_tokens(self._results.values())
             self.update(
                 model=model,
-                billing=event.get("billing"),
                 thread_id=event.get("session_id"),
-                tokens=claude_tokens(usage) if isinstance(usage, dict) else None,
+                tokens=result_tokens,
             )
 
     def finish(self, status: str) -> None:

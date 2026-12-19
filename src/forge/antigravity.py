@@ -563,12 +563,13 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 resume=resume, group=group, probe=probe, extract_json=extract_json, exact_effort=exact_effort,
                 log=log, kind=ran.pop("model_kind", "build"), profile=lambda: profile(top, mode, top if probe else cwd),
                 worker_env=machine.worker_env, agent_process=machine.agent_process, worker_step=repo.worker_step,
+                on_usage=(lambda usage: tracker.update(tokens=run_usage.antigravity_tokens(usage)))
+                if tracker is not None else None,
             )
             if tracker is not None:
                 tracker.update(
                     model=ran.get("model"),
                     thread_id=ran.get("chat"),
-                    tokens=run_usage.antigravity_tokens_from_run(ran),
                 )
                 tracker.finish("completed")
             return result
@@ -577,7 +578,6 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 tracker.update(
                     model=ran.get("model"),
                     thread_id=ran.get("chat"),
-                    tokens=run_usage.antigravity_tokens_from_run(ran),
                 )
             if activity is not None and ran.get("model") is None and saved_model is not None:
                 ran["model"] = saved_model
