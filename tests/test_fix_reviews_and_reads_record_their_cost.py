@@ -1,4 +1,5 @@
 """Every review and plan read records its model, effort, chat and token use when it ends."""
+import json
 import subprocess
 import sys
 
@@ -155,3 +156,319 @@ def test_1_reviews_and_reads_record_model_effort_chat_and_tokens(env, monkeypatc
         end = run_end(repo, 'read')
         assert_read_usage(repo)
         assert (end['model'], end['effort']) == ('opus', 'high')
+
+
+def test_2_headless_claude_receipts_record_cache_split_nudges_and_failures(env, monkeypatch):
+    """Done-when 1: headless Claude builds, helpers, nudges, billing and failures emit receipts."""
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    repo = env.repo
+    setup(repo)
+    where = new_story(repo, 'SHOP')
+    (where / 'plans' / 'SHOP.md').write_text(DOC, 'utf-8')
+    repo.enable_claude_sdk()
+    edge = repo.bin / 'claude_agent_sdk/__init__.py'
+    edge.write_text(
+        edge.read_text('utf-8')
+        .replace(
+            'class AssistantMessage:\n    content: list\n    model: str',
+            'class AssistantMessage:\n    content: list\n    model: str\n'
+            '    parent_tool_use_id: str | None = None\n'
+            '    usage: dict | None = None\n'
+            '    message_id: str | None = None\n'
+            '    session_id: str | None = None',
+        )
+        .replace(
+            '    usage: dict = dataclasses.field(default_factory=lambda: {\n'
+            '        "input_tokens": 10, "output_tokens": 5})',
+            '    usage: dict | None = dataclasses.field(default_factory=lambda: {\n'
+            '        "input_tokens": 10, "output_tokens": 5})\n'
+            '    model_usage: dict | None = None\n'
+            '    uuid: str | None = None',
+        )
+        .replace(
+            '    yield SystemMessage("init", {"session_id": session, "model": options.model})',
+            '    yield SystemMessage("init", {\n'
+            '        "session_id": session,\n'
+            '        "model": options.model,\n'
+            '        "apiKeySource": os.environ.get("STUB_CLAUDE_API_KEY_SOURCE", "none"),\n'
+            '    })',
+        )
+        .replace(
+            '    yield ResultMessage(session_id=session, result=os.environ.get(\n'
+            '        "STUB_CLAUDE_RESULT", "stub claude: built it\\n"))',
+            '    n = len(log.read_text("utf-8").splitlines())\n'
+            '    if n == int(os.environ.get("STUB_CLAUDE_EVENTS_CALL", "1")):\n'
+            '        for extra in json.loads(os.environ.get("STUB_CLAUDE_EVENTS", "[]")):\n'
+            '            if extra["kind"] == "system":\n'
+            '                yield SystemMessage(extra["subtype"], extra["data"])\n'
+            '            elif extra["kind"] == "assistant":\n'
+            '                yield AssistantMessage(\n'
+            '                    [TextBlock(extra.get("text", "helper"))],\n'
+            '                    extra.get("model", options.model),\n'
+            '                    parent_tool_use_id=extra.get("parent_tool_use_id"),\n'
+            '                    usage=extra.get("usage"),\n'
+            '                    message_id=extra.get("message_id"),\n'
+            '                    session_id=extra.get("session_id"),\n'
+            '                )\n'
+            '    extra_results = json.loads(os.environ.get("STUB_CLAUDE_RESULTS", "[]")) if n == 1 else []\n'
+            '    is_error = bool(int(os.environ.get("STUB_CLAUDE_EXIT", "0")))\n'
+            '    text = os.environ.get("STUB_CLAUDE_RESULT", "stub claude: built it\\n")\n'
+            '    if extra_results:\n'
+            '        for item in extra_results:\n'
+            '            yield ResultMessage(session_id=session, result=text, usage=item.get("usage"),\n'
+            '                                uuid=item.get("uuid"), is_error=is_error)\n'
+            '    else:\n'
+            '        usage_seq = json.loads(os.environ.get("STUB_CLAUDE_USAGES", "[]"))\n'
+            '        if os.environ.get("STUB_CLAUDE_NO_USAGE"):\n'
+            '            picked = None\n'
+            '        else:\n'
+            '            picked = usage_seq[min(n - 1, len(usage_seq) - 1)] if usage_seq else '
+            '{"input_tokens": 10, "output_tokens": 5}\n'
+            '        yield ResultMessage(session_id=session, result=text, usage=picked,\n'
+            '                            uuid=f"res-{n}", is_error=is_error)',
+        ),
+        encoding='utf-8')
+
+    # Plan read with explicit 5m and 1h cache-write split plus unsplit remainder.
+    # apiKeySource="none" is inconclusive (claude.ai login or third-party cloud provider), so billing stays unknown.
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'none')
+    monkeypatch.setenv('STUB_CLAUDE_USAGES', json.dumps([{
+        'input_tokens': 10,
+        'cache_read_input_tokens': 800,
+        'cache_creation_input_tokens': 110,
+        'cache_creation': {'ephemeral_5m_input_tokens': 30, 'ephemeral_1h_input_tokens': 60},
+        'output_tokens': 120,
+    }]))
+    read = repo.forge('read', 'SHOP')
+    assert read.returncode == 0, read.stdout + read.stderr
+    read_receipts = usage_attempts(repo, 'SHOP')
+    assert len(read_receipts) == 1
+    r = read_receipts[0]
+    assert (r['item'], r['activity'], r['family'], r['model'], r['role'], r['billing'], r['status']) == (
+        'SHOP', 'read', 'claude', 'opus', 'primary', 'unknown', 'completed')
+    assert r['run_id'] and r['starter'] and r['duration_seconds'] is not None and r['thread_id']
+    assert {k: r[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 10,
+        'cache_read_tokens': 800,
+        'cache_write_5m_tokens': 30,
+        'cache_write_1h_tokens': 60,
+        'cache_write_tokens': 20,
+        'output_tokens': 120,
+        'reasoning_tokens': None,
+    }
+
+    # Build with unspecified cache write, ANTHROPIC_API_KEY in env with apiKeySource="none" (must stay unknown),
+    # two helper agents (one with a duplicate parallel message_id, placeholder output_tokens and a second turn;
+    # one failing with only placeholder output_tokens), one ignored bash task, two distinct parent ResultMessages
+    # (plus a duplicate uuid replay), then a commit nudge reporting measured zero usage.
+    item, folder = env.start_fix()
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'none')
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-test-not-proof')
+    monkeypatch.setenv('STUB_CLAUDE_LEAVE', str(folder / 'dirty.txt'))
+    monkeypatch.setenv('STUB_CLAUDE_COMMIT_FROM', '2')
+    monkeypatch.setenv('STUB_CLAUDE_EVENTS', json.dumps([
+        {'kind': 'system', 'subtype': 'task_started',
+         'data': {'task_id': 't1', 'tool_use_id': 'toolu_h1', 'task_type': 'local_agent',
+                  'description': 'Explore'}},
+        {'kind': 'system', 'subtype': 'task_started',
+         'data': {'task_id': 'tb', 'tool_use_id': 'toolu_bash', 'task_type': 'local_bash',
+                  'description': 'Shell'}},
+        {'kind': 'assistant', 'model': 'sonnet', 'parent_tool_use_id': 'toolu_h1',
+         'message_id': 'msg_h1_1', 'session_id': 'helper-sess',
+         'usage': {'input_tokens': 40, 'cache_read_input_tokens': 100,
+                   'cache_creation_input_tokens': 20,
+                   'cache_creation': {'ephemeral_5m_input_tokens': 12,
+                                      'ephemeral_1h_input_tokens': 8},
+                   'output_tokens': 999}},
+        # Duplicate parallel block for the same message_id must count once.
+        {'kind': 'assistant', 'model': 'sonnet', 'parent_tool_use_id': 'toolu_h1',
+         'message_id': 'msg_h1_1', 'session_id': 'helper-sess',
+         'usage': {'input_tokens': 40, 'cache_read_input_tokens': 100,
+                   'cache_creation_input_tokens': 20,
+                   'cache_creation': {'ephemeral_5m_input_tokens': 12,
+                                      'ephemeral_1h_input_tokens': 8},
+                   'output_tokens': 999}},
+        {'kind': 'assistant', 'model': 'sonnet', 'parent_tool_use_id': 'toolu_h1',
+         'message_id': 'msg_h1_2', 'session_id': 'helper-sess',
+         'usage': {'input_tokens': 10, 'output_tokens': 555}},
+        {'kind': 'system', 'subtype': 'task_notification',
+         'data': {'task_id': 't1', 'tool_use_id': 'toolu_h1', 'status': 'completed',
+                  'usage': {'total_tokens': 999, 'tool_uses': 2, 'duration_ms': 1500}}},
+        {'kind': 'system', 'subtype': 'task_notification',
+         'data': {'task_id': 'tb', 'tool_use_id': 'toolu_bash', 'status': 'completed'}},
+        {'kind': 'system', 'subtype': 'task_started',
+         'data': {'task_id': 't2', 'tool_use_id': 'toolu_h2', 'task_type': 'local_agent',
+                  'description': 'Check'}},
+        # Only provisional output_tokens on AssistantMessage must not count as measured usage.
+        {'kind': 'assistant', 'model': 'sonnet', 'parent_tool_use_id': 'toolu_h2',
+         'message_id': 'msg_h2_1', 'session_id': 'helper-sess-2',
+         'usage': {'output_tokens': 77}},
+        {'kind': 'system', 'subtype': 'task_notification',
+         'data': {'task_id': 't2', 'status': 'failed'}},
+    ]))
+    monkeypatch.setenv('STUB_CLAUDE_RESULTS', json.dumps([
+        {'uuid': 'res-1', 'usage': {'input_tokens': 100, 'cache_creation_input_tokens': 50, 'output_tokens': 20}},
+        {'uuid': 'res-1', 'usage': {'input_tokens': 100, 'cache_creation_input_tokens': 50, 'output_tokens': 20}},
+        {'uuid': 'res-2', 'usage': {'input_tokens': 25, 'cache_read_input_tokens': 40, 'output_tokens': 15}},
+    ]))
+    monkeypatch.setenv('STUB_CLAUDE_USAGES', json.dumps([
+        {'input_tokens': 100, 'cache_creation_input_tokens': 50, 'output_tokens': 20},
+        {'input_tokens': 0, 'output_tokens': 0},
+    ]))
+    repo.write('forge.local.toml', 'workers = "claude"\n')
+    monkeypatch.delenv('CLAUDECODE', raising=False)
+    monkeypatch.delenv('CODEX_THREAD_ID', raising=False)
+    monkeypatch.setenv('FORGE_RUNNER', '1')
+    built = repo.forge('work', item)
+    assert built.returncode == 0, built.stdout + built.stderr
+    build_receipts = usage_attempts(repo, item)
+    assert len(build_receipts) == 4
+    assert [b['role'] for b in build_receipts] == ['primary', 'helper', 'helper', 'nudge']
+    primary, helper_ok, helper_failed, nudge = build_receipts
+    assert all(b['item'] == item and b['activity'] == 'build' and b['family'] == 'claude'
+               and b['billing'] == 'unknown' and b['run_id'] and b['starter']
+               for b in build_receipts)
+    assert helper_ok['parent_attempt_id'] == primary['attempt_id']
+    assert helper_failed['parent_attempt_id'] == primary['attempt_id']
+    assert helper_ok['status'] == 'completed' and helper_ok['model'] == 'sonnet'
+    assert helper_ok['duration_seconds'] == 1.5 and helper_ok['thread_id'] == 'helper-sess'
+    assert {k: helper_ok[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 50,
+        'cache_read_tokens': 100,
+        'cache_write_5m_tokens': 12,
+        'cache_write_1h_tokens': 8,
+        'cache_write_tokens': None,
+        'output_tokens': None,
+        'reasoning_tokens': None,
+    }
+    assert helper_failed['status'] == 'failed' and not has_usage(helper_failed)
+    assert {k: primary[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 125,
+        'cache_read_tokens': 40,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': 50,
+        'output_tokens': 35,
+        'reasoning_tokens': None,
+    }
+    assert nudge['uncached_input_tokens'] == 0 and nudge['output_tokens'] == 0
+    assert has_usage(nudge)
+    assert sum(1 for b in build_receipts if has_usage(b)) == 3
+    assert sum(1 for b in build_receipts if not has_usage(b)) == 1
+    assert {
+        field: (sum(b[field] for b in build_receipts if type(b[field]) is int)
+                if any(type(b[field]) is int for b in build_receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        'uncached_input_tokens': 175,
+        'cache_read_tokens': 140,
+        'cache_write_5m_tokens': 12,
+        'cache_write_1h_tokens': 8,
+        'cache_write_tokens': 50,
+        'output_tokens': 35,
+        'reasoning_tokens': None,
+    }
+
+    # Failed Claude invocation with confirmed apiKeySource billing and no usage stays visible and unknown.
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'ANTHROPIC_API_KEY')
+    monkeypatch.setenv('STUB_CLAUDE_NO_USAGE', '1')
+    monkeypatch.setenv('STUB_CLAUDE_EXIT', '1')
+    monkeypatch.delenv('STUB_CLAUDE_RESULTS', raising=False)
+    monkeypatch.delenv('STUB_CLAUDE_LEAVE', raising=False)
+    monkeypatch.delenv('STUB_CLAUDE_COMMIT_FROM', raising=False)
+    monkeypatch.setenv('STUB_CLAUDE_EVENTS_CALL', '3')
+    monkeypatch.setenv('STUB_CLAUDE_EVENTS', json.dumps([
+        {'kind': 'system', 'subtype': 'task_started',
+         'data': {'task_id': 't3', 'tool_use_id': 'toolu_h3', 'task_type': 'local_agent',
+                  'description': 'Helper'}},
+    ]))
+    failed = repo.forge('work', item)
+    assert failed.returncode != 0
+    failed_receipts = usage_attempts(repo, item)[-2:]
+    failed_receipt, failed_helper = failed_receipts
+    assert (failed_receipt['item'], failed_receipt['activity'], failed_receipt['family'],
+            failed_receipt['role'], failed_receipt['billing'], failed_receipt['status']) == (
+        item, 'build', 'claude', 'primary', 'api_key', 'failed')
+    assert not has_usage(failed_receipt)
+    assert failed_helper['role'] == 'helper' and failed_helper['billing'] == 'api_key'
+    assert failed_helper['parent_attempt_id'] == failed_receipt['attempt_id']
+
+    # Invalid provider apiKeySource value is never persisted verbatim.
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'sk-secret-value')
+    monkeypatch.setenv('STUB_CLAUDE_EXIT', '0')
+    monkeypatch.delenv('STUB_CLAUDE_NO_USAGE', raising=False)
+    monkeypatch.delenv('STUB_CLAUDE_COMMIT_FROM', raising=False)
+    monkeypatch.delenv('STUB_CLAUDE_EVENTS', raising=False)
+    monkeypatch.delenv('STUB_CLAUDE_EVENTS_CALL', raising=False)
+    sanitized = repo.forge('work', item)
+    assert sanitized.returncode == 0, sanitized.stdout + sanitized.stderr
+    assert usage_attempts(repo, item)[-1]['billing'] == 'unknown'
+
+
+@pytest.mark.platform
+def test_3_antigravity_plan_read_records_receipt_and_skips_ask(env, tmp_path, monkeypatch):
+    """Done-when 1: Antigravity grill reads emit receipts; ask does not; failed resume keeps a gap."""
+    from test_antigravity_build import setup as agy_setup
+    from test_review_runs_keep_partial_token_counts import use_real_autoreview
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    repo = env.repo
+    log = agy_setup(repo, env.gh, monkeypatch)
+    use_real_autoreview(repo, tmp_path, monkeypatch)
+    settings = (repo.path / 'forge.toml').read_text('utf-8')
+    repo.write('forge.toml', 'reviews = "antigravity"\n' + settings)
+    repo.git('add', 'forge.toml')
+    repo.git('commit', '-qm', 'Use Antigravity for reads')
+    repo.git('push', '-q', 'origin', 'main')
+    monkeypatch.setenv('STUB_AGY_REVIEW', 'No findings.')
+
+    asked = repo.forge('ask', 'What changed?', '--model', 'gemini-4-argon')
+    assert asked.returncode == 0, asked.stdout + asked.stderr
+    assert usage_attempts(repo, 'BOARD') == []
+
+    monkeypatch.setenv('STUB_AGY_CACHE_WRITE', '50')
+    read = repo.forge('read', 'BOARD', cwd=worktree(repo, 'task/BOARD-API'))
+    assert read.returncode == 0, read.stdout + read.stderr
+    read_receipts = usage_attempts(repo, 'BOARD')
+    assert len(read_receipts) == 1
+    first = read_receipts[0]
+    assert (first['item'], first['activity'], first['family'], first['role'],
+            first['model'], first['billing'], first['status']) == (
+        'BOARD', 'read', 'antigravity', 'primary', 'gemini-4-argon', 'unknown', 'completed')
+    assert first['run_id'] and first['starter'] and first['duration_seconds'] is not None
+    assert first['thread_id']
+    assert {k: first[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 200,
+        'cache_read_tokens': 1000,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': 50,
+        'output_tokens': 300,
+        'reasoning_tokens': 120,
+    }
+
+    monkeypatch.delenv('STUB_AGY_CACHE_WRITE', raising=False)
+    monkeypatch.setenv('STUB_AGY_FORGET', '1')
+    monkeypatch.setenv('STUB_AGY_NO_CACHE', '1')
+    reread = repo.forge('read', 'BOARD', cwd=worktree(repo, 'task/BOARD-API'))
+    assert reread.returncode == 0, reread.stdout + reread.stderr
+    all_receipts = usage_attempts(repo, 'BOARD')
+    assert len(all_receipts) == 3
+    failed_resume, replacement = all_receipts[1], all_receipts[2]
+    assert (failed_resume['activity'], failed_resume['role'], failed_resume['status'],
+            failed_resume['model'], failed_resume['thread_id']) == (
+        'read', 'primary', 'failed', None, None)
+    assert not has_usage(failed_resume)
+    assert replacement['activity'] == 'read' and replacement['status'] == 'completed'
+    assert replacement['thread_id'] and replacement['thread_id'] != first['thread_id']
+    assert {k: replacement[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 200,
+        'cache_read_tokens': None,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': None,
+        'output_tokens': 300,
+        'reasoning_tokens': 120,
+    }
+    assert sum(1 for r in calls(log) if r.get('method') == 'session/prompt') == 3

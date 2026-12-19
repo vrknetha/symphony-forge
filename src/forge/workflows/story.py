@@ -734,8 +734,12 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
         selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
         request = {"prompt": text, "cwd": str(top), **selection,
                    "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
+        from forge import run_usage
+
         with read_notes.record_run(top, target, kind, read_result, family="claude",
-                                   round=round_number, **selection) as ran:
+                                   round=round_number, **selection) as ran, \
+                run_usage.track(top, target, "read" if kind == "read" else None,
+                                family="claude", ran=ran) as tracker:
             with log.open("a", encoding="utf-8", buffering=1) as output, \
                     tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
                                   command,
@@ -754,8 +758,8 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
                     except ValueError:
                         event = None
                     if isinstance(event, dict):
-                        line = repo.claude_output(top, target, ran, event)
-                        if event.get("type") == "result":
+                        line = repo.claude_output(top, target, ran, event, tracker=tracker)
+                        if event.get("type") == "result" and not event.get("parent_tool_use_id"):
                             final = line + "\n".join(event.get("errors") or [])
                     lines.append(line)
                     if line and isinstance(event, dict) and event.get("type") == "assistant":

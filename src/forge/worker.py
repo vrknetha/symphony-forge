@@ -15,7 +15,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, antigravity, ask_tool, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import agent_tools, antigravity, ask_tool, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, run_usage, story, task
 from forge import fasttest, fullrun, round_notes
 from forge.repo import git, refuse
 
@@ -514,7 +514,8 @@ def _work(args: argparse.Namespace) -> bool:
                     while follow or (notes := round_notes.take(top, item, finish=True)):
                         prompt = follow or round_notes.text(notes)
                         try:
-                            reply = driver.resume(top, item, prompt, saved["id"], **options)
+                            reply = driver.resume(top, item, prompt, saved["id"],
+                                                  usage_role="nudge" if follow else "primary", **options)
                             replies.append(reply)
                         finally:
                             codex._record(codex._item_file(top, item, ".json", kind),
@@ -1053,14 +1054,14 @@ def _existing_tests(top: Path, item: str, scope: list[str]) -> str:
     return listed or "none found"
 
 
-def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str],
-              kind: str, resume: str | None, session: dict[str, Any] | None = None) -> str:
+def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str], kind: str,
+              resume: str | None, session: dict[str, Any] | None = None, *, usage_role: str = "primary") -> str:
     with repo.record_run(top, item, "worker", family="antigravity", **chosen) as ran:
         ran["model_kind"] = kind.lower()
         try:
-            result = antigravity.turn(top, item, brief, cwd=top, mode="full",
-                                      model=chosen["model"], effort=chosen["effort"],
-                                      again=f"forge work {item}", ran=ran, resume=resume)
+            result = antigravity.turn(top, item, brief, cwd=top, mode="full", model=chosen["model"],
+                                      effort=chosen["effort"], again=f"forge work {item}", ran=ran,
+                                      resume=resume, usage_activity="build", usage_role=usage_role)
         finally:
             if session is not None and ran.get("chat"):
                 session["id"] = ran["chat"]
@@ -1130,7 +1131,7 @@ def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, mo
 
 
 def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, str],
-         *, resume: str | None = None, session_id: str | None = None) -> str:
+         *, resume: str | None = None, session_id: str | None = None, usage_role: str = "primary") -> str:
     """Drive the isolated Claude SDK; stream its messages to the terminal and the log."""
     log = repo.work_log(top, item)
     if problem := agent_tools.tool("claude").health():
@@ -1152,6 +1153,7 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
     with repo.record_run(top, item, "worker", family="claude",
                          model=models[models.index("--model") + 1],
                          effort=models[models.index("--effort") + 1]) as ran, \
+            run_usage.track(top, item, "build", family="claude", role=usage_role, ran=ran) as tracker, \
             log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
             command, cwd=top, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
@@ -1168,10 +1170,10 @@ def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, 
             if isinstance(event, dict):
                 if event.get("type") == "buffer_limit":
                     buffer_limit = event["mib"]
-                line = repo.claude_output(top, item, ran, event)
+                line = repo.claude_output(top, item, ran, event, tracker=tracker)
                 # A result after no model turn (the prompt used up before the model ran) is no round.
-                if (event.get("type") == "result" and event.get("num_turns") != 0
-                        and (event.get("result") or event.get("errors"))):
+                if (event.get("type") == "result" and not event.get("parent_tool_use_id")
+                        and event.get("num_turns") != 0 and (event.get("result") or event.get("errors"))):
                     final_result = line.rstrip("\n")
             if line and (not isinstance(event, dict) or event.get("type") == "result"
                          or os.environ.get("FORGE_BOX_GUEST") == "1"):

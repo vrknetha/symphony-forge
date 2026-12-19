@@ -309,6 +309,8 @@ for line in sys.stdin:
         if (not os.environ.get("STUB_AGY_NO_CACHE") and not (
                 os.environ.get("STUB_AGY_OMIT_CACHE_AFTER_FIRST_PROMPT") and prompt_count > 1)):
             usage["cachedReadTokens"] = 1000
+        if cache_write := os.environ.get("STUB_AGY_CACHE_WRITE"):
+            usage["cachedWriteTokens"] = int(cache_write)
         result = {"stopReason": "end_turn", "usage": usage}
     else:
         send(id=identifier, error={"code": -32601, "message": "Unknown method"})

@@ -491,7 +491,8 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         clone_for_reading(top, cwd, paths, set(json.loads(sensitive.stdout)))
         ran["model_kind"] = kind
         kwargs = dict(cwd=cwd, mode="read", model=models["model"], effort=models["effort"],
-                      again=again or f"forge read {target}", ran=ran, exact_effort=exact_effort)
+                      again=again or f"forge read {target}", ran=ran, exact_effort=exact_effort,
+                      usage_activity="read" if kind == "grill" else None)
         try:
             result = turn(top, target, (prompt if resume else fresh) + suffix, resume=resume, **kwargs)
         except NoSession:
@@ -535,20 +536,48 @@ def ready(cfg: dict, kind: str, design: bool) -> dict:
 def turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
          effort: str, again: str, ran: dict, resume: str | None = None, group: bool = True,
          probe: bool = False, extract_json: Callable[[str], dict] | None = None,
-         exact_effort: bool = False) -> dict:
+         exact_effort: bool = False, usage_activity: str | None = None,
+         usage_role: str = "primary") -> dict:
     with _profile_lock(again):
         return _turn(top, item, prompt, cwd=cwd.resolve(), mode=mode, model=model, effort=effort,
                      again=again, ran=ran, resume=resume, group=group, probe=probe,
-                     extract_json=extract_json, exact_effort=exact_effort)
+                     extract_json=extract_json, exact_effort=exact_effort,
+                     usage_activity=usage_activity, usage_role=usage_role)
 
 
 def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str,
           effort: str, again: str, ran: dict, resume: str | None, group: bool,
-          probe: bool, extract_json: Callable[[str], dict] | None, exact_effort: bool) -> dict:
+          probe: bool, extract_json: Callable[[str], dict] | None, exact_effort: bool,
+          usage_activity: str | None = None, usage_role: str = "primary") -> dict:
+    from forge import run_usage
+
     log = cwd / "agy.log" if probe else repo.work_log(top, item)
-    return transport.turn(
-        item, prompt, cwd=cwd, mode=mode, model=model, effort=effort, again=again, ran=ran,
-        resume=resume, group=group, probe=probe, extract_json=extract_json, exact_effort=exact_effort,
-        log=log, kind=ran.pop("model_kind", "build"), profile=lambda: profile(top, mode, top if probe else cwd),
-        worker_env=machine.worker_env, agent_process=machine.agent_process, worker_step=repo.worker_step,
-    )
+    activity = None if probe else usage_activity
+    saved_model = ran.get("model") if activity is not None else None
+    if activity is not None:
+        ran["model"] = None
+    with run_usage.track(top, item, activity, family="antigravity", role=usage_role, ran=ran) as tracker:
+        try:
+            result = transport.turn(
+                item, prompt, cwd=cwd, mode=mode, model=model, effort=effort, again=again, ran=ran,
+                resume=resume, group=group, probe=probe, extract_json=extract_json, exact_effort=exact_effort,
+                log=log, kind=ran.pop("model_kind", "build"), profile=lambda: profile(top, mode, top if probe else cwd),
+                worker_env=machine.worker_env, agent_process=machine.agent_process, worker_step=repo.worker_step,
+                on_usage=(lambda usage: tracker.update(tokens=run_usage.antigravity_tokens(usage)))
+                if tracker is not None else None,
+            )
+            if tracker is not None:
+                tracker.update(
+                    model=ran.get("model"),
+                    thread_id=ran.get("chat"),
+                )
+                tracker.finish("completed")
+            return result
+        finally:
+            if tracker is not None:
+                tracker.update(
+                    model=ran.get("model"),
+                    thread_id=ran.get("chat"),
+                )
+            if activity is not None and ran.get("model") is None and saved_model is not None:
+                ran["model"] = saved_model

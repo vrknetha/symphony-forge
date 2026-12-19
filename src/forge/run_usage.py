@@ -1,9 +1,11 @@
 """Token and duration receipt contract stored in the Forge event log."""
 from __future__ import annotations
 
+import os
 import time
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +14,7 @@ from forge import repo
 EVENT = "usage attempt"
 ACTIVITIES = ("build", "read", "review")
 BILLING_MODES = ("plan", "api_key", "unknown")
+CLAUDE_API_KEY_SOURCES = frozenset({"ANTHROPIC_API_KEY", "apiKeyHelper", "/login managed key"})
 MAX_TOKENS = (1 << 53) - 1
 MAX_DURATION_SECONDS = 315_360_000  # 10 years, matching Forge's duration bound.
 TOKEN_FIELDS = (
@@ -60,8 +63,25 @@ def normalize_codex_billing(account: Any = None, auth_mode: Any = None) -> str:
     return "unknown"
 
 
+def normalize_claude_billing(api_key_source: Any) -> str:
+    """Classify Claude SDK's SystemInitData.apiKeySource without guessing plan billing.
+
+    apiKeySource == "none" can mean either a claude.ai login or a third-party cloud provider.
+    """
+    return "api_key" if isinstance(api_key_source, str) and api_key_source in CLAUDE_API_KEY_SOURCES else "unknown"
+
+
 def empty_tokens() -> dict[str, None]:
     return dict.fromkeys(TOKEN_FIELDS)
+
+
+def _sum_tokens(items: Iterable[dict[str, int | None]]) -> dict[str, int | None]:
+    total: dict[str, int | None] = empty_tokens()
+    for item in items:
+        for field in TOKEN_FIELDS:
+            if (count := valid_tokens(item.get(field))) is not None:
+                total[field] = (total[field] or 0) + count
+    return total
 
 
 def normalize_tokens(raw: dict[str, Any] | None) -> dict[str, int | None]:
@@ -93,6 +113,52 @@ def codex_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
     }
 
 
+def claude_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
+    """Normalize Claude structured usage into receipt token fields, splitting 5m and 1h cache writes.
+
+    When neither duration bucket is reported, cache_creation_input_tokens stays in cache_write_tokens.
+    Any positive remainder above reported 5m + 1h buckets also stays in cache_write_tokens.
+    """
+    if not isinstance(reported, dict) or not reported:
+        return empty_tokens()
+    creation = reported.get("cache_creation")
+    split = creation if isinstance(creation, dict) else {}
+    write_5m = valid_tokens(split.get("ephemeral_5m_input_tokens"))
+    write_1h = valid_tokens(split.get("ephemeral_1h_input_tokens"))
+    write_total = valid_tokens(reported.get("cache_creation_input_tokens"))
+    if write_5m is None and write_1h is None:
+        write_unspecified = write_total
+    elif write_total is not None:
+        remainder = write_total - (write_5m or 0) - (write_1h or 0)
+        write_unspecified = remainder if remainder > 0 else None
+    else:
+        write_unspecified = None
+    return {
+        "uncached_input_tokens": valid_tokens(reported.get("input_tokens")),
+        "cache_read_tokens": valid_tokens(reported.get("cache_read_input_tokens")),
+        "cache_write_5m_tokens": write_5m,
+        "cache_write_1h_tokens": write_1h,
+        "cache_write_tokens": write_unspecified,
+        "output_tokens": valid_tokens(reported.get("output_tokens")),
+        "reasoning_tokens": None,
+    }
+
+
+def antigravity_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
+    """Normalize Antigravity ACP session/prompt usage into receipt token fields."""
+    if not isinstance(reported, dict) or not reported:
+        return empty_tokens()
+    return {
+        "uncached_input_tokens": valid_tokens(reported.get("inputTokens")),
+        "cache_read_tokens": valid_tokens(reported.get("cachedReadTokens")),
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": valid_tokens(reported.get("cachedWriteTokens")),
+        "output_tokens": valid_tokens(reported.get("outputTokens")),
+        "reasoning_tokens": valid_tokens(reported.get("thoughtTokens")),
+    }
+
+
 def has_usage(receipt: dict[str, Any]) -> bool:
     """Whether at least one token category was measured (including zero)."""
     return any(valid_tokens(receipt.get(field)) is not None for field in TOKEN_FIELDS)
@@ -109,7 +175,9 @@ def starter(top: Path) -> str | None:
     """The person who started the run, from the repo's git user.name."""
     def _read() -> str | None:
         done = repo.run("git", "config", "user.name", cwd=top)
-        return _clean_text(done.stdout) if done.returncode == 0 else None
+        name = _clean_text(done.stdout) if done.returncode == 0 else None
+        # clean_git clears GIT_CONFIG_GLOBAL for Antigravity reads and keeps user.name in GIT_AUTHOR_NAME.
+        return name or _clean_text(os.environ.get("GIT_AUTHOR_NAME"))
     return repo.command_fact("starter", top, _read)
 
 
@@ -525,3 +593,318 @@ class CodexTracker:
             entry["raw_usage"] = dict(helper["usage"]) if isinstance(helper["usage"], dict) else None
         status = _clean_text(helper.get("status")) or "completed"
         self._close_helper_entry(entry, status, helper.get("duration_seconds"))
+
+
+class AttemptTracker:
+    """Record one provider attempt receipt from start through terminal status."""
+
+    def __init__(
+        self,
+        top: Path,
+        item: str,
+        activity: str,
+        *,
+        family: str,
+        role: str = "primary",
+        run_id: str | None = None,
+        round_number: int | None = None,
+        model: str | None = None,
+        starter_name: str | None = None,
+        billing: str = "unknown",
+        thread_id: str | None = None,
+    ) -> None:
+        self.top = top
+        self.item = item
+        self.activity = activity
+        self.family = family
+        self.role = _clean_text(role) or "primary"
+        self.run_id = _clean_text(run_id)
+        self.round_number = round_number if type(round_number) is int else None
+        self.model = _clean_text(model)
+        self.starter_name = starter_name if starter_name is not None else starter(top)
+        self.billing = normalize_billing(billing)
+        self.thread_id = _clean_text(thread_id)
+        self.attempt_id = new_attempt_id()
+        self.started_at = repo.now()
+        self._clock = time.monotonic()
+        self.tokens: dict[str, int | None] = empty_tokens()
+        self._results: dict[str, dict[str, int | None]] = {}
+        self._helpers: dict[str, dict[str, Any]] = {}
+        self._task_helpers: dict[str, str] = {}
+        self._closed = False
+
+    def start(self) -> AttemptTracker:
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.attempt_id,
+            run_id=self.run_id,
+            family=self.family,
+            model=self.model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.started_at,
+            status="started",
+            role=self.role,
+            thread_id=self.thread_id,
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+        return self
+
+    def update(
+        self,
+        *,
+        model: Any = None,
+        billing: Any = None,
+        thread_id: Any = None,
+        tokens: dict[str, int | None] | None = None,
+    ) -> None:
+        if self._closed:
+            return
+        if cleaned := _clean_text(model):
+            self.model = cleaned
+        if billing is not None:
+            new_billing = normalize_billing(billing)
+            if new_billing != "unknown":
+                self.billing = new_billing
+        if cleaned := _clean_text(thread_id):
+            self.thread_id = cleaned
+        if isinstance(tokens, dict):
+            self.tokens = normalize_tokens(tokens)
+
+    def _helper_entry(self, key: str, *, model: Any = None, thread_id: Any = None) -> dict[str, Any]:
+        entry = self._helpers.get(key)
+        if entry is None:
+            entry = {
+                "key": key,
+                "attempt_id": new_attempt_id(),
+                "started_at": repo.now(),
+                "ended_at": None,
+                "duration_seconds": None,
+                "clock": time.monotonic(),
+                "model": _clean_text(model),
+                "thread_id": _clean_text(thread_id) or self.thread_id,
+                "billing": self.billing,
+                "status": "started",
+                "messages": {},
+                "result_tokens": None,
+                "closed": False,
+            }
+            self._helpers[key] = entry
+            self._write_helper(entry, status="started")
+        else:
+            if cleaned := _clean_text(model):
+                entry["model"] = cleaned
+            if cleaned := _clean_text(thread_id):
+                entry["thread_id"] = cleaned
+        return entry
+
+    @staticmethod
+    def _helper_tokens(entry: dict[str, Any]) -> dict[str, int | None]:
+        if entry["result_tokens"] is not None:
+            return normalize_tokens(entry["result_tokens"])
+        return _sum_tokens(entry["messages"].values())
+
+    def _write_helper(self, entry: dict[str, Any], *, status: str) -> None:
+        ended_at = entry["ended_at"]
+        duration = entry["duration_seconds"]
+        if status in TERMINAL_STATUSES:
+            if not ended_at:
+                ended_at = repo.now()
+                entry["ended_at"] = ended_at
+            if duration is None:
+                duration = time.monotonic() - entry["clock"]
+                entry["duration_seconds"] = duration
+        if self.billing != "unknown":
+            entry["billing"] = self.billing
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=entry["attempt_id"],
+            run_id=self.run_id,
+            family=self.family,
+            model=entry["model"],
+            starter_name=self.starter_name,
+            billing=entry["billing"],
+            started_at=entry["started_at"],
+            ended_at=ended_at,
+            duration_seconds=duration,
+            status=status,
+            role="helper",
+            thread_id=entry["thread_id"],
+            parent_attempt_id=self.attempt_id,
+            tokens=self._helper_tokens(entry),
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+    @staticmethod
+    def _claude_task_status(raw: Any) -> str:
+        return {
+            "stopped": "interrupted",
+            "killed": "interrupted",
+            "failed": "failed",
+            "completed": "completed",
+        }.get(_clean_text(raw) or "", "completed")
+
+    def _close_claude_helper(self, event: dict[str, Any], raw_status: Any) -> None:
+        task_id = _clean_text(event.get("task_id"))
+        key = ((self._task_helpers.get(task_id) if task_id else None)
+               or _clean_text(event.get("tool_use_id"))
+               or _clean_text(event.get("parent_tool_use_id")))
+        entry = self._helpers.get(key) if key else None
+        if entry is None:
+            return
+        usage = event.get("usage")
+        if (not entry["closed"] and isinstance(usage, dict)
+                and type(usage.get("duration_ms")) in (int, float) and usage["duration_ms"] >= 0):
+            entry["duration_seconds"] = usage["duration_ms"] / 1000.0
+        if cleaned := _clean_text(event.get("session_id")):
+            entry["thread_id"] = cleaned
+        entry["closed"] = True
+        entry["status"] = self._claude_task_status(raw_status)
+        self._write_helper(entry, status=entry["status"])
+
+    def record_claude_event(self, event: dict[str, Any]) -> None:
+        """Capture provider-reported model, session, billing, helper and token split from a Claude event."""
+        kind = event.get("type")
+        if kind == "system":
+            subtype = event.get("subtype")
+            if subtype == "init":
+                self.update(
+                    model=event.get("model"),
+                    billing=normalize_claude_billing(event.get("apiKeySource")),
+                )
+            elif subtype == "task_started":
+                task_type = _clean_text(event.get("task_type"))
+                if task_type is None or "agent" in task_type or "teammate" in task_type:
+                    key = _clean_text(event.get("tool_use_id")) or _clean_text(event.get("parent_tool_use_id"))
+                    if key:
+                        if task_id := _clean_text(event.get("task_id")):
+                            self._task_helpers[task_id] = key
+                        self._helper_entry(key, model=event.get("model"), thread_id=event.get("session_id"))
+            elif subtype == "task_notification":
+                self._close_claude_helper(event, event.get("status"))
+            elif subtype == "task_updated":
+                patch = event.get("patch") if isinstance(event.get("patch"), dict) else {}
+                raw_status = _clean_text(patch.get("status")) or _clean_text(event.get("status"))
+                if raw_status in ("completed", "failed", "stopped", "killed"):
+                    self._close_claude_helper(event, raw_status)
+        elif kind == "control_response":
+            response = event.get("response") or {}
+            if response.get("request_id") == "forge-live-settings":
+                applied = (response.get("response") or {}).get("applied") or {}
+                self.update(model=applied.get("model"))
+        elif kind == "assistant":
+            parent_id = _clean_text(event.get("parent_tool_use_id"))
+            if not parent_id:
+                return
+            msg = event.get("message") if isinstance(event.get("message"), dict) else {}
+            entry = self._helper_entry(
+                parent_id, model=msg.get("model") or event.get("model"), thread_id=event.get("session_id"))
+            usage = msg.get("usage") if isinstance(msg.get("usage"), dict) else event.get("usage")
+            if not isinstance(usage, dict):
+                return
+            tokens = claude_tokens(usage)
+            # AssistantMessage.usage.output_tokens is a message_start placeholder, not final output.
+            tokens["output_tokens"] = None
+            if not has_usage(tokens):
+                return
+            msg_id = (_clean_text(msg.get("id")) or _clean_text(event.get("message_id"))
+                      or _clean_text(event.get("uuid")) or f"anon:{len(entry['messages'])}")
+            if entry["messages"].get(msg_id) != tokens:
+                entry["messages"][msg_id] = tokens
+                self._write_helper(entry, status=entry["status"])
+        elif kind == "result":
+            model = _clean_text(event.get("model"))
+            model_usage = event.get("modelUsage") or event.get("model_usage")
+            if not model and isinstance(model_usage, dict) and len(model_usage) == 1:
+                model = _clean_text(next(iter(model_usage)))
+            usage = event.get("usage")
+            parent_id = _clean_text(event.get("parent_tool_use_id"))
+            if parent_id:
+                entry = self._helper_entry(parent_id, model=model, thread_id=event.get("session_id"))
+                if isinstance(usage, dict):
+                    entry["result_tokens"] = claude_tokens(usage)
+                entry["closed"] = True
+                entry["status"] = "failed" if event.get("is_error") else "completed"
+                self._write_helper(entry, status=entry["status"])
+                return
+            result_tokens = None
+            if isinstance(usage, dict):
+                normalized = claude_tokens(usage)
+                if has_usage(normalized):
+                    key = _clean_text(event.get("uuid")) or f"anon:{len(self._results)}"
+                    self._results[key] = normalized
+                    result_tokens = _sum_tokens(self._results.values())
+            self.update(
+                model=model,
+                thread_id=event.get("session_id"),
+                tokens=result_tokens,
+            )
+
+    def finish(self, status: str) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        final_status = _clean_text(status) or "completed"
+        for entry in self._helpers.values():
+            if not entry["closed"]:
+                entry["closed"] = True
+                entry["status"] = final_status
+                self._write_helper(entry, status=final_status)
+            elif self.billing != "unknown" and entry["billing"] != self.billing:
+                self._write_helper(entry, status=entry["status"])
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.attempt_id,
+            run_id=self.run_id,
+            family=self.family,
+            model=self.model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.started_at,
+            ended_at=repo.now(),
+            duration_seconds=time.monotonic() - self._clock,
+            status=final_status,
+            role=self.role,
+            thread_id=self.thread_id,
+            tokens=self.tokens,
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+
+@contextmanager
+def track(
+    top: Path,
+    item: str,
+    activity: str | None,
+    *,
+    family: str,
+    role: str = "primary",
+    ran: dict[str, Any] | None = None,
+) -> Iterator[AttemptTracker | None]:
+    """Emit start and terminal receipts for an attempt when activity is set."""
+    if activity is None:
+        yield None
+        return
+    meta = ran if isinstance(ran, dict) else {}
+    tracker = AttemptTracker(
+        top,
+        item,
+        activity,
+        family=family,
+        role=role,
+        run_id=meta.get("run_id"),
+        round_number=meta.get("round"),
+    ).start()
+    try:
+        yield tracker
+    except KeyboardInterrupt:
+        tracker.finish("interrupted")
+        raise
+    except BaseException:
+        tracker.finish("failed")
+        raise
+    else:
+        tracker.finish(_clean_text(meta.get("outcome")) or "completed")
