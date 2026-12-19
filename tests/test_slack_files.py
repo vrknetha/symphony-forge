@@ -1050,3 +1050,24 @@ def test_8_captionless_file_share_routing_in_tracked_threads(monkeypatch):
         with h["req_lock"]:
             ignored_hits = [r for r in h["requests"] if r["path"] == "/ignored.txt"]
         assert ignored_hits == []
+
+
+def test_9_manifest_includes_files_read():
+    # Test-audit:
+    # 1. Protects the shipped Slack app manifest contract including files:read.
+    # 2. Removing files:read from slack-app-manifest.json breaks new app setup.
+    # 3. Closest existing test: none in test_slack_files.py; new cross-platform manifest test.
+    # 4. No production seam needed; invokes the real forge-slack CLI entry point.
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(SOURCE) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    proc = subprocess.run(
+        [sys.executable, "-m", "forge.slack", "manifest"],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    manifest = json.loads(proc.stdout)
+    assert "files:read" in manifest["oauth_config"]["scopes"]["bot"]
