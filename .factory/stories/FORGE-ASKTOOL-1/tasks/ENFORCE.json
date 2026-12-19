@@ -168,7 +168,7 @@
     },
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -241,6 +241,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-19T00:50:18.372498+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -253,13 +258,12 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "d8e2ee1d-c416-4971-bf4a-1b267e7cdd64",
-    "head": "9879486a76b8975c60fba9c4e1742b75be0f70ff",
+    "close": "84e7f1dc-a5f6-4c80-8b38-7e61d2667d9e",
+    "head": "556526dd13bcf9f0b9220611d9c3697510ed5481",
     "keys": {
-      "the open P0 an ambiguous answer becomes usable for another stop after one matching stop closes in src/forge/ask_tool.py": 2,
-      "the open P0 not done: resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified choices in src/forge/ask_tool.py": 2
+      "the open P0 an ambiguous answer becomes usable for another stop after one matching stop closes in src/forge/ask_tool.py": 3
     },
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "86aa016bc7a75151a94d82d5",
