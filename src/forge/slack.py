@@ -413,6 +413,12 @@ def _build_status(directory: Path, data: dict) -> dict:
             else (None if status_unavailable else False)
         ),
         "pid": live.get("pid") if live is not None else None,
+        "dropped_unlisted_mentions": (
+            live.get("dropped_unlisted_mentions")
+            if live is not None and isinstance(live.get("dropped_unlisted_mentions"), int)
+            and not isinstance(live.get("dropped_unlisted_mentions"), bool)
+            else (None if (status_unavailable or live is not None) else 0)
+        ),
         "projects": projects,
         "sessions": sessions,
     }
@@ -446,6 +452,14 @@ def _format_status(report: dict) -> str:
             f"Slack listener: running (pid {report['pid']})",
             f"Slack connection: {'connected' if report['connected'] else 'disconnected'}",
         ]
+        dropped_unlisted = report.get("dropped_unlisted_mentions")
+        if dropped_unlisted is None:
+            lines.append(
+                "Dropped unlisted bot mentions: unavailable (older listener; "
+                "restart with: forge-slack stop && forge-slack listen --background)"
+            )
+        else:
+            lines.append(f"Dropped unlisted bot mentions: {int(dropped_unlisted)}")
     else:
         lines = [
             "Slack listener: stopped",
