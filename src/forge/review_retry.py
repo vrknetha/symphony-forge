@@ -11,9 +11,10 @@ import time
 from functools import partial
 from pathlib import Path
 
-from forge import autoreview, machine, repo, review_process, roles
+from forge import autoreview, machine, repo, review_process, roles, run_usage
 from forge.adapters import autoreview as transport
 from forge.adapters.autoreview import SPENT, STANDARDS as STANDARDS, _launcher as _launcher
+from forge.state.run_files import write_record
 
 command = partial(transport.command, antigravity_script=Path(review_process.__file__))
 
@@ -199,6 +200,19 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         local_lane.enter_context(machine.agent_slot(top, "review", item))
                         argv, env = command(review.helper(), workspace, tree, out, review_base,
                                             top, item, engine, model, signoff)
+                    if engine != "antigravity" and (workspace / SPENT).is_dir():
+                        # Pass owning run metadata via file because Autoreview strips unknown env vars.
+                        write_record(
+                            workspace / SPENT / "context.json",
+                            forge_dir=str(repo.forge_dir(top)),
+                            item=item,
+                            run_id=ran["run_id"],
+                            round=round_number if type(round_number) is int else (
+                                (repo.read_state(item, top) or {}).get("round", 0)),
+                            role=role,
+                            starter=run_usage.starter(top),
+                            src_root=str(Path(autoreview.__file__).resolve().parents[1]),
+                        )
                     attempt_env = (
                         {**env, "FORGE_REVIEW_CONTEXT": json.dumps({
                             **json.loads(env["FORGE_REVIEW_CONTEXT"]),
@@ -231,6 +245,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         shutil.copyfile(out, saved)
                     ran["outcome"] = "failed" if reason else "completed"
                 finally:
+                    (workspace / SPENT / "context.json").unlink(missing_ok=True)
                     usage, attempts = autoreview.collect(workspace / SPENT)
                     add_usage(usage)
                     autoreview.record_attempts(

@@ -289,10 +289,14 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert runs[-1]["family"] == "antigravity" and runs[-1]["model"] == "gemini-4-neon"
     assert runs[-1]["input_tokens"] == 1200 and runs[-1]["output_tokens"] == 300
     from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+    review_events = records(repo, "events.jsonl")
     review_receipts = [r for r in usage_attempts(repo, item) if r["activity"] == "review"]
-    assert any(r["status"] in ("started", "interrupted", "failed") and not has_usage(r) for r in review_receipts)
+    assert len(review_receipts) == 4
+    unknown_receipts = [r for r in review_receipts if not has_usage(r)]
+    assert len(unknown_receipts) == 1
+    assert unknown_receipts[0]["status"] in ("started", "interrupted", "failed")
     completed = [r for r in review_receipts if r["status"] == "completed"]
-    assert completed
+    assert len(completed) == 3
     done_receipt = completed[-1]
     assert (done_receipt["family"], done_receipt["model"], done_receipt["billing"]) == (
         "antigravity", "gemini-4-neon", "unknown")
@@ -307,19 +311,38 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
         "output_tokens": 300,
         "reasoning_tokens": 120,
     }
-    assert {
-        field: (sum(r[field] for r in review_receipts if type(r[field]) is int)
-                if any(type(r[field]) is int for r in review_receipts) else None)
-        for field in TOKEN_FIELDS
-    } == {
-        "uncached_input_tokens": 200 * len(completed),
-        "cache_read_tokens": 1000 * len(completed),
-        "cache_write_5m_tokens": None,
-        "cache_write_1h_tokens": None,
-        "cache_write_tokens": None,
-        "output_tokens": 300 * len(completed),
-        "reasoning_tokens": 120 * len(completed),
+    receipt_runs = {r["run_id"] for r in review_receipts if r.get("run_id")}
+    # forge stop may interrupt a retry before the engine launches; that run has no receipt or tokens.
+    unlaunched = [e for e in runs if e.get("run_id") not in receipt_runs]
+    assert all(e["outcome"] == "failed" and e.get("input_tokens") is None for e in unlaunched)
+    expected_totals = {
+        "attempts": 4 + len(unlaunched),
+        "with_usage": 3,
+        "unknown": 1 + len(unlaunched),
+        "tokens": {
+            "uncached_input_tokens": 600,
+            "cache_read_tokens": 3000,
+            "cache_write_5m_tokens": None,
+            "cache_write_1h_tokens": None,
+            "cache_write_tokens": None,
+            "output_tokens": 900,
+            "reasoning_tokens": 360,
+        },
     }
+    computed = json.loads(subprocess.run(
+        [sys.executable, "-c",
+         "import json, sys; from forge import run_usage; "
+         "rows = json.load(sys.stdin); "
+         "print(json.dumps([run_usage.totals(rows, item=sys.argv[1]), "
+         "run_usage.totals(rows + rows, item=sys.argv[1])]))",
+         item],
+        input=json.dumps(review_events), capture_output=True, text=True, check=True, cwd=repo.path,
+    ).stdout)
+    assert computed == [expected_totals, expected_totals], "\n" + "\n".join(
+        json.dumps([r.get("event"), r.get("kind") or r.get("activity"), r.get("run_id"),
+                    r.get("attempt_id"), r.get("status") or r.get("outcome"), r.get("input_tokens")])
+        for r in review_events if r.get("item") == item and r.get("event") in ("run end", "usage attempt")
+    )
     assert review_copy.parts[-3:] == ("review", item, "1")
     assert Path(launch["argv"][2]).name == "read-profile"
     assert "--dangerously-skip-permissions" not in launch["argv"]

@@ -85,12 +85,44 @@ attempt_id = str(uuid.uuid4())
 clock = time.monotonic()
 status = "interrupted"
 code = 1
+started_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+context = {{}}
+if is_review:
+    context_path = Path({spent!r}) / "context.json"
+    if context_path.is_file():
+        try:
+            loaded = json.loads(context_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                context = loaded
+        except (OSError, ValueError):
+            context = {{}}
 with log.open("ab", buffering=0) as spent:
     if is_review:
         start = {{"type": "forge.attempt", "event": "start", "attempt_id": attempt_id,
-                  "family": {engine!r},
-                  "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}}
+                  "family": {engine!r}, "started_at": started_at}}
+        if context.get("run_id") and context.get("item"):
+            start.update(run_id=context["run_id"], item=context["item"])
         spent.write((json.dumps(start) + "\\n").encode("utf-8"))
+        if context.get("forge_dir") and context.get("item") and context.get("run_id"):
+            src_root = context.get("src_root")
+            if isinstance(src_root, str) and src_root and sys.path[:1] != [src_root]:
+                sys.path.insert(0, src_root)
+            from forge.run_usage import build_receipt
+            from forge.state.event_log import append as append_event
+            receipt = build_receipt(
+                context["item"], "review",
+                attempt_id=attempt_id, run_id=context["run_id"],
+                family={engine!r}, starter_name=context.get("starter"),
+                started_at=started_at, status="started",
+                role=context.get("role") or "primary",
+            )
+            fields = {{key: value for key, value in receipt.items() if key != "item"}}
+            if type(context.get("round")) is int:
+                fields["round"] = context["round"]
+            append_event(Path(context["forge_dir"]), {{
+                "id": str(uuid.uuid4()), "item": context["item"],
+                "event": "usage attempt", "at": started_at, **fields,
+            }})
     try:
         with subprocess.Popen([*{real!r}, *argv], cwd={tree!r}, stdout=subprocess.PIPE) as engine:
             for line in engine.stdout:
