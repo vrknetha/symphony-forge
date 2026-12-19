@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T12:03:52.469945+00:00",
+  "branch": "task/FORGE-LAYERS-1-PLAN-COMMANDS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c88e28b5-0dd1-49ed-a603-d2402e57d5c2"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512580+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "152059fe-9124-4506-be3d-862daa412013"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512606+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "26c912e6-d337-487a-b3a7-4d2c49c1d855"
+    },
+    {
+      "at": "2026-12-19T12:03:52.455510+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
