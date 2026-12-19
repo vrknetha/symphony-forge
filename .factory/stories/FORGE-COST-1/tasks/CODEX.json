@@ -116,8 +116,8 @@
     },
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
@@ -140,16 +140,18 @@
     {
       "at": "2026-12-17T16:41:27.904129+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T08:25:42.476592+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "665e5633-a838-4305-b4ad-ec04c07ba11f",
-    "head": "ba08f896fff3bcea5b65949bb731682bb91f6d8c",
-    "keys": {
-      "the open P0 not done: retries, commit nudges and helper threads each count once. in src/forge/adapters/codex_turn.py": 1,
-      "the open P0 preserve started helpers when the parent turn is interrupted in src/forge/adapters/codex_turn.py": 1
-    },
-    "round": 1
+    "close": "30a13d38-f4b0-4c00-8d20-101fbfb75371",
+    "head": "96d5da075a8d662ef8e350081547b91b0e06829d",
+    "keys": {},
+    "round": 2
   },
   "touch_tracking": true,
   "worker": "antigravity"
