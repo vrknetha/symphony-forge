@@ -14,13 +14,26 @@
     "origin": "99e29f0b8",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T03:39:03.770357+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T03:39:17.210846+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a6845ec344d39c898455258f6637942f4fea2b1c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Commit 99e29f0b8 (FORGE-THROUGHPUT-1/MERGES) returned early in runner_batch.order_ready when len(visible) <= 1 before reading forge.queueOrder (breaking test_next_reuses_command_work.py::test_2, test_3, and test_4) and sorted unstarted to_start items with age (0, item) ahead of local worktrees."
+  "why": "Commit 99e29f0b8 (FORGE-THROUGHPUT-1/MERGES) returned early in runner_batch.order_ready when len(visible) <= 1 before reading forge.queueOrder (breaking test_next_reuses_command_work.py::test_2, test_3, and test_4) and sorted unstarted to_start items with age (0, item) ahead of local worktrees.",
+  "worker": "antigravity"
 }
