@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T22:38:39.828827+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-BOARD-RUNNER",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -47,7 +48,19 @@
     {
       "at": "2026-12-19T22:38:39.815606+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T22:39:01.746679+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "96714b5198870eeefb865550bb3e20297d4306d8",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
