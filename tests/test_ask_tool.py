@@ -1013,7 +1013,7 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     # 2. Complete-identifier conflict check (`cart` vs `cart-tax`) and arbitrary question refusal.
     cart_item, cart_tree = land.start(
         "cart", "fix/cart", ".factory/fixes/cart.json",
-        {"kind": "fix", "why": "Cart", "done_when": "Cart done",
+        {"kind": "fix", "why": "Cart", "done_when": "Cart done", "split_fix": True,
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"cart.txt": "c\n"})
     _cart_tax_item, cart_tax_tree = land.start(
@@ -1021,6 +1021,7 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
         {"kind": "fix", "why": "Cart", "done_when": "Cart tax done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"cart_tax.txt": "t\n"})
+    nosplit_opts = ["One more round", "Accept"]
     _set_host(monkeypatch, "codex")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
     _clear_store(repo.path)
@@ -1033,22 +1034,38 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
                     qid="resolve_cart_tax", question=q_text, options=review_opts, answer="Accept")
         bad = land.close(_cart_tax_item, "--resolve", "accept", "--reason", "Wrong target", verify=False)
         assert bad.returncode == 1 and "Cannot verify owner's resolve choice" in bad.stderr, (ev_id, bad.stderr)
+    # Unbound Claude question from repo root about cart offering Split while cart cannot split
+    # and cart-tax (titled "Cart") can split must remain unusable after cart closes separately.
+    _set_host(monkeypatch, "claude")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-cart")
+    _claude_hook(repo, cwd=repo.path, session_id="claude-sess-cart", event_id="cl-cart-unbound",
+                 question="How should Forge handle cart?", options=review_opts, answer="Split")
+    bad_unbound = land.close(_cart_tax_item, "--resolve", "split", "--reason", "Unbound conflict", verify=False)
+    assert bad_unbound.returncode == 1 and "Cannot verify owner's resolve choice" in bad_unbound.stderr, bad_unbound.stderr
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
     for ev_id, q_text in (
         ("cx-cart-sub", "How should Forge handle cart-tax?"),
         ("cx-cart-free", "Should we approve cart-tax?"),
         ("cx-cart-arb", "Pick one option please?"),
     ):
         _codex_hook(repo, cwd=cart_tree, session_id="thr-cart", event_id=ev_id,
-                    qid="resolve_cart", question=q_text, options=review_opts, answer="Accept")
+                    qid="resolve_cart", question=q_text, options=nosplit_opts, answer="Accept")
         bad = land.close(cart_item, "--resolve", "accept", "--reason", "Wrong target", verify=False)
         assert bad.returncode == 1 and "Cannot verify owner's resolve choice" in bad.stderr, (ev_id, bad.stderr)
     _codex_hook(repo, cwd=cart_tree, session_id="thr-cart", event_id="cx-cart-ok",
-                qid="resolve_cart", question="How should Forge handle cart?", options=review_opts, answer="Accept")
+                qid="resolve_cart", question="How should Forge handle cart?", options=nosplit_opts, answer="Accept")
     ok_cart = land.close(cart_item, "--resolve", "accept", "--reason", "Exact cart", verify=False)
     assert ok_cart.returncode == 0, ok_cart.stdout + ok_cart.stderr
-    # Conflicting cart-tax receipts must stay unusable after cart closes separately.
+    # Conflicting cart-tax receipts (bound Codex and unbound Claude) must stay unusable after cart closes separately.
     reused_cart_tax = land.close(_cart_tax_item, "--resolve", "accept", "--reason", "Reuse conflicting cart-tax", verify=False)
     assert reused_cart_tax.returncode == 1 and "more than one open stop" in reused_cart_tax.stderr, reused_cart_tax.stderr
+    _set_host(monkeypatch, "claude")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-cart")
+    reused_unbound = land.close(_cart_tax_item, "--resolve", "split", "--reason", "Reuse unbound cart-tax", verify=False)
+    assert reused_unbound.returncode == 1 and "more than one open stop" in reused_unbound.stderr, reused_unbound.stderr
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
 
     # 3. Ambiguous duplicate-title fixes remain unusable after one matching stop closes (note 3).
     dup_a, dup_a_tree = land.start(

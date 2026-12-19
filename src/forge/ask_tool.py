@@ -340,7 +340,7 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
         if rec_item and stop["kind"] in ("review", "stuck") and _target_matches(rec_item, stop["target"])
     }
     bound_targets = id_targets | cwd_targets
-    if len(bound_targets) >= 2:
+    if len(bound_targets) > 1:
         return True
     question = _clean_text(rec.get("question"))
     if not question:
@@ -353,30 +353,24 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
         target for stop in pending
         if (target := stop["target"].strip().lower()) and _contains_ident(text, target)
     }
-    if len(bound_targets | text_targets) >= 2:
+    if len(bound_targets | text_targets) > 1:
         return True
     exact_titles = (
         {title for stop in pending for title in _stop_names(stop)[1] if subject == title}
         if subject is not None else set()
     )
-    title_hits: set[tuple[tuple[str, str, str], str]] = set()
-    for stop in pending:
-        s_target = stop["target"].strip().lower()
-        s_key = (s_target, stop["kind"], stop.get("identity") or "")
-        for title in _stop_names(stop)[1]:
-            if exact_titles and title not in exact_titles and any(title in ex for ex in exact_titles):
-                continue
-            if _contains_phrase(text, title):
-                title_hits.add((s_key, title))
-    if len({key for key, _ in title_hits}) >= 2 and len({title for _, title in title_hits}) >= 2:
-        return True
-    if text_targets and any(
-        key[0] not in text_targets and title not in text_targets
-        for key, title in title_hits
-    ):
-        return True
-    return bool(bound_targets and not text_targets and title_hits
-                and all(key[0] not in bound_targets for key, _ in title_hits))
+    title_targets = {
+        stop["target"].strip().lower()
+        for stop in pending
+        if any(
+            not (exact_titles and title not in exact_titles and any(title in ex for ex in exact_titles))
+            and _contains_phrase(text, title)
+            for title in _stop_names(stop)[1]
+        )
+    }
+    if not bound_targets:
+        return len(text_targets | title_targets) > 1
+    return bool(not text_targets and title_targets and not (bound_targets & title_targets))
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
