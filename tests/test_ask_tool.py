@@ -1098,14 +1098,14 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     assert reused_ambig.returncode == 1 and "more than one open stop" in reused_ambig.stderr
 
     # 3b. Multi-target question mentioning two pending fixes stays unusable after one closes.
-    alpha_item, _alpha_tree = land.start(
+    alpha_item, alpha_tree = land.start(
         "alpha", "fix/alpha", ".factory/fixes/alpha.json",
         {"kind": "fix", "why": "Alpha fix", "done_when": "Alpha done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"alpha.txt": "a\n"})
     beta_item, beta_tree = land.start(
         "beta", "fix/beta", ".factory/fixes/beta.json",
-        {"kind": "fix", "why": "Beta fix", "done_when": "Beta done",
+        {"kind": "fix", "why": "Payment retries", "done_when": "Beta done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"beta.txt": "b\n"})
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-multi")
@@ -1114,6 +1114,8 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
                 question="What should we do about alpha and beta?", options=review_opts, answer="Accept")
     _codex_hook(repo, cwd=repo.path, session_id="thr-multi", event_id="cx-alpha-beta-dot", qid="multi_q_dot",
                 question="What about alpha. And beta?", options=review_opts, answer="Accept")
+    _codex_hook(repo, cwd=alpha_tree, session_id="thr-multi", event_id="cx-alpha-beta-title", qid="resolve_alpha",
+                question="What should we do about alpha and Payment retries?", options=review_opts, answer="Accept")
     assert land.close(alpha_item, "--resolve", "accept", "--reason", "Multi while open", verify=False).returncode == 1
     _codex_hook(repo, cwd=beta_tree, session_id="thr-multi", event_id="cx-beta-only", qid="resolve_beta",
                 question="How should Forge handle beta?", options=review_opts, answer="Accept")
@@ -1224,7 +1226,7 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     ok_agy = land.close(agy_item, "--resolve", "accept", "--reason", "Accepted in agy", verify=False)
     assert ok_agy.returncode == 0, ok_agy.stdout + ok_agy.stderr
 
-    # 7. Real Slack listener fallback + duplicate read stem across worktrees (notes 2 & 15).
+    # 7. Real Slack listener fallback + duplicate read stem + relative doc path + cross-session correction.
     setup_story(repo)
     story_tree = new_story(repo, "ENFREAD")
     _write_read_stop(repo, story_tree, "enf", "Enforce spec", stop_iso)
@@ -1232,6 +1234,36 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     shared_b = new_story(repo, "SHRB")
     _write_read_stop(repo, shared_a, "shared", "Shared spec version A", stop_iso)
     _write_read_stop(repo, shared_b, "shared", "Shared spec version B", stop_iso)
+    path_tree = new_story(repo, "PATHREAD")
+    _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
+    _write_read_stop(repo, path_tree, "payments", "Checkout", stop_iso)
+    # Unbound question citing docs/specs/checkout.md must not match payments (titled "Checkout").
+    _set_host(monkeypatch, "claude")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-path")
+    _clear_store(repo.path)
+    _claude_hook(repo, cwd=repo.path, session_id="claude-sess-path", event_id="cl-path-unbound",
+                 question="Should we accept docs/specs/checkout.md?", options=review_opts, answer="Accept")
+    wrong_path = repo.forge("read", "payments", "--resolve", "accept", "--reason", "Wrong doc", cwd=path_tree)
+    assert wrong_path.returncode == 1 and "Cannot verify owner's resolve choice" in wrong_path.stderr, wrong_path.stderr
+    ok_path_unbound = repo.forge("read", "checkout", "--resolve", "accept", "--reason", "Exact path", cwd=path_tree)
+    assert ok_path_unbound.returncode == 0, ok_path_unbound.stdout + ok_path_unbound.stderr
+    # Bound read question invoked from a pending review checkout must not conflict with checkout cwd.
+    _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-path")
+    _codex_hook(repo, cwd=alpha_tree, session_id="thr-path", event_id="cx-path-in-review-cwd",
+                qid="resolve_checkout", question="Should we accept docs/specs/checkout.md?",
+                options=review_opts, answer="One more round")
+    ok_path_cwd = repo.forge("read", "checkout", "--resolve", "more", "--reason", "Bound read from task cwd", cwd=path_tree)
+    assert ok_path_cwd.returncode == 0, ok_path_cwd.stdout + ok_path_cwd.stderr
+    # Explicit Codex typed reply using full relative document path.
+    _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
+    _codex_typed_hook(repo, cwd=path_tree, session_id="thr-path", turn_id="typed-path-1",
+                      prompt="resolve docs/specs/checkout.md more")
+    assert repo.forge("read", "payments", "--resolve", "more", "--reason", "Wrong typed doc", cwd=path_tree).returncode == 1
+    ok_path_typed = repo.forge("read", "checkout", "--resolve", "more", "--reason", "Typed path", cwd=path_tree)
+    assert ok_path_typed.returncode == 0, ok_path_typed.stdout + ok_path_typed.stderr
+    _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
     _set_host(monkeypatch, "codex")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-typed")
     _clear_store(repo.path)
@@ -1280,16 +1312,19 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
             bad_slack = repo.forge("read", "enf", "--resolve", "more", "--reason", "Stale/bare/broadcast", cwd=story_tree)
             assert bad_slack.returncode == 1 and "Cannot verify owner's resolve choice" in bad_slack.stderr
 
-            # Ambiguous reply across two distinct same-stem read stops + fresh unique reply for enf.
+            # Ambiguous reply across two distinct same-stem read stops + fresh unique reply for enf
+            # + explicit document path reply + older Slack answer for alpha (superseded below by Codex).
             _send_slack(proc, "204", text="<@U1> resolve shared more", ts=f"{fresh_epoch}.000204", thread_ts=thread_ts, user="U1")
             _send_slack(proc, "205", text="<@U1> resolve enf more", ts=f"{fresh_epoch}.000205", thread_ts=thread_ts, user="U1")
+            _send_slack(proc, "206", text="<@U1> resolve docs/specs/checkout.md more", ts=f"{fresh_epoch}.000206", thread_ts=thread_ts, user="U1")
+            _send_slack(proc, "207", text="<@U1> resolve alpha accept", ts=f"{fresh_epoch - 10}.000207", thread_ts=thread_ts, user="U1")
             _wait_until(
-                lambda: {"204", "205"}.issubset({rec.get("event_id") for rec in _store_files(repo.path).values()}),
+                lambda: {"204", "205", "206", "207"}.issubset({rec.get("event_id") for rec in _store_files(repo.path).values()}),
                 timeout=5.0,
                 message="expected ambiguous and fresh Slack replies to be recorded",
             )
             _wait_until(
-                lambda: all(f"env-{eid}" in acks.read_text(encoding="utf-8") for eid in ("204", "205")),
+                lambda: all(f"env-{eid}" in acks.read_text(encoding="utf-8") for eid in ("204", "205", "206", "207")),
                 timeout=5.0,
                 message="expected remaining Slack events to be acked",
             )
@@ -1313,6 +1348,24 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     assert amb_b.returncode == 1 and "more than one open stop" in amb_b.stderr
     ok_enf = repo.forge("read", "enf", "--resolve", "more", "--reason", "Owner slack", cwd=story_tree)
     assert ok_enf.returncode == 0, ok_enf.stdout + ok_enf.stderr
+    assert repo.forge("read", "payments", "--resolve", "more", "--reason", "Wrong slack doc", cwd=path_tree).returncode == 1
+    ok_path_slack = repo.forge("read", "checkout", "--resolve", "more", "--reason", "Slack path", cwd=path_tree)
+    assert ok_path_slack.returncode == 0, ok_path_slack.stdout + ok_path_slack.stderr
+    # Newer Codex correction supersedes older Slack reply even when resolved from Claude or no-host.
+    _codex_typed_hook(repo, cwd=alpha_tree, session_id="thr-corr", turn_id="corr-1", prompt="resolve alpha more")
+    _set_host(monkeypatch, "claude")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-corr")
+    sup_claude = land.close(alpha_item, "--resolve", "accept", "--reason", "Outdated Slack", verify=False)
+    assert sup_claude.returncode == 1 and "supersedes" in sup_claude.stderr, sup_claude.stderr
+    steal_claude = land.close(alpha_item, "--resolve", "more", "--reason", "Cross-session consume", verify=False)
+    assert steal_claude.returncode == 1 and "Cannot verify owner's resolve choice" in steal_claude.stderr, steal_claude.stderr
+    _set_host(monkeypatch, "none")
+    sup_none = land.close(alpha_item, "--resolve", "accept", "--reason", "Outdated Slack no-host", verify=False)
+    assert sup_none.returncode == 1 and "supersedes" in sup_none.stderr, sup_none.stderr
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-corr")
+    ok_corr = land.close(alpha_item, "--resolve", "more", "--reason", "Owner Codex correction", verify=False)
+    assert ok_corr.returncode == 0, ok_corr.stdout + ok_corr.stderr
 
     # 8. Real client sign-off: verification-specific refusal, cross-worktree ambiguity, verified retry.
     so_origin = tmp_path / "so-origin.git"

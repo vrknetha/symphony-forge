@@ -328,16 +328,14 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     if _clean_text(rec.get("source")) != "tool" or len(pending) < 2:
         return False
     rec_id = _clean_text(rec.get("id"))
-    id_targets = {
-        stop["target"].strip().lower()
-        for stop in pending
-        if rec_id and rec_id.startswith("resolve_") and rec_id == resolve_id(stop["target"])
-    }
+    id_stops = [s for s in pending if rec_id and rec_id.startswith("resolve_") and _stop_id_matches(rec_id, s)]
+    id_targets = {s["target"].strip().lower() for s in id_stops}
     rec_item = _clean_text(rec.get("item"))
-    cwd_targets = {
-        stop["target"].strip().lower()
-        for stop in pending
-        if rec_item and stop["kind"] in ("review", "stuck") and _target_matches(rec_item, stop["target"])
+    id_non_checkout = bool(id_stops) and all(s["kind"] in ("read", "signoff") for s in id_stops)
+    cwd_targets = set() if id_non_checkout else {
+        s["target"].strip().lower()
+        for s in pending
+        if rec_item and s["kind"] in ("review", "stuck") and _target_matches(rec_item, s["target"])
     }
     bound_targets = id_targets | cwd_targets
     if len(bound_targets) > 1:
@@ -350,27 +348,27 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     subject = _norm_name(m.group(1)) if m else None
     text = subject if subject is not None else q_low
     text_targets = {
-        target for stop in pending
-        if (target := stop["target"].strip().lower()) and _contains_ident(text, target)
+        s["target"].strip().lower()
+        for s in pending
+        if any(_contains_ident(text, ident) for ident in _stop_idents(s))
     }
     if len(bound_targets | text_targets) > 1:
         return True
+    title_text = _strip_doc_paths(text, pending)
     exact_titles = (
-        {title for stop in pending for title in _stop_names(stop)[1] if subject == title}
+        {t for s in pending for t in _stop_names(s)[1] if subject == t}
         if subject is not None else set()
     )
-    title_targets = {
-        stop["target"].strip().lower()
-        for stop in pending
-        if any(
-            not (exact_titles and title not in exact_titles and any(title in ex for ex in exact_titles))
-            and _contains_phrase(text, title)
-            for title in _stop_names(stop)[1]
-        )
-    }
+    def _matched_titles(stop: dict[str, Any]) -> set[str]:
+        return {
+            t for t in _stop_names(stop)[1]
+            if not (exact_titles and t not in exact_titles and any(t in ex for ex in exact_titles))
+            and _contains_phrase(title_text, t)
+        }
     if not bound_targets:
-        return len(text_targets | title_targets) > 1
-    return bool(not text_targets and title_targets and not (bound_targets & title_targets))
+        return len(text_targets | {s["target"].strip().lower() for s in pending if _matched_titles(s)}) > 1
+    bound_titles = {t for s in pending if s["target"].strip().lower() in bound_targets for t in _stop_names(s)[1]}
+    return any(s["target"].strip().lower() not in bound_targets and (_matched_titles(s) - bound_titles) for s in pending)
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
@@ -875,16 +873,40 @@ def _norm_name(text: str) -> str:
     return _clean_text(text).lower().rstrip(".?!").strip()
 
 
+def _ident_pattern(ident: str) -> str:
+    return rf"(?<![a-z0-9._/-]){re.escape(ident.lower())}(?![a-z0-9_/-]|\.[a-z0-9_/-])"
+
+
 def _contains_ident(text: str, ident: str) -> bool:
-    if not text or not ident:
-        return False
-    return bool(re.search(rf"(?<![a-z0-9._/-]){re.escape(ident.lower())}(?![a-z0-9_/-]|\.[a-z0-9_/-])", text))
+    return bool(text and ident and re.search(_ident_pattern(ident), text))
 
 
 def _contains_phrase(text: str, phrase: str) -> bool:
-    if not text or not phrase:
-        return False
-    return bool(re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text))
+    return bool(text and phrase and re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text))
+
+
+def _stop_idents(stop: dict[str, Any]) -> list[str]:
+    rel = _clean_text(stop.get("rel")).replace("\\", "/").lower()
+    tgt = _clean_text(stop.get("target")).lower()
+    return [rel, tgt] if rel and tgt and rel != tgt else ([rel] if rel else ([tgt] if tgt else []))
+
+
+def _stop_target_matches(candidate: str, stop: dict[str, Any]) -> bool:
+    cand = _clean_text(candidate).replace("\\", "/")
+    rel = _clean_text(stop.get("rel")).replace("\\", "/")
+    return _target_matches(cand, stop["target"]) or bool(rel and _target_matches(cand, rel))
+
+
+def _stop_id_matches(rec_id: str, stop: dict[str, Any]) -> bool:
+    rel = _clean_text(stop.get("rel")).replace("\\", "/")
+    return bool(rec_id and (rec_id == resolve_id(stop["target"]) or (rel and rec_id == resolve_id(rel))))
+
+
+def _strip_doc_paths(text: str, pending: list[dict[str, Any]]) -> str:
+    rels = sorted({_clean_text(s.get("rel")).replace("\\", "/").lower() for s in pending if s.get("rel")}, key=len, reverse=True)
+    for rel in rels:
+        text = re.sub(_ident_pattern(rel), " ", text)
+    return text
 
 
 def _stop_names(stop: dict[str, Any]) -> tuple[set[str], set[str]]:
@@ -916,18 +938,17 @@ def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[di
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     _, own_titles = _stop_names(stop)
-    own_target = stop["target"].strip().lower()
+    own_idents = _stop_idents(stop)
     own_ident = stop.get("identity") or ""
 
     if subject is not None:
-        if subject == own_target:
+        if subject in own_idents:
             return True
         for other in pending:
             if _same_stop(other, stop["target"], stop["kind"], own_ident):
                 continue
             _, other_titles = _stop_names(other)
-            other_target = other["target"].strip().lower()
-            if other_target != own_target and (subject == other_target or _contains_ident(subject, other_target)):
+            if any(oid not in own_idents and (subject == oid or _contains_ident(subject, oid)) for oid in _stop_idents(other)):
                 return False
             if subject in (other_titles - own_titles):
                 return False
@@ -935,18 +956,18 @@ def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[di
             return True
         return bound and subject in ("this stop", "this stuck item")
 
+    title_text = _strip_doc_paths(q_low, pending)
     for other in pending:
         if _same_stop(other, stop["target"], stop["kind"], own_ident):
             continue
         _, other_titles = _stop_names(other)
-        other_target = other["target"].strip().lower()
-        if other_target != own_target and _contains_ident(q_low, other_target):
+        if any(oid not in own_idents and _contains_ident(q_low, oid) for oid in _stop_idents(other)):
             return False
-        if any(_contains_phrase(q_low, ot) for ot in (other_titles - own_titles)):
+        if any(_contains_phrase(title_text, ot) for ot in (other_titles - own_titles)):
             return False
-    if _contains_ident(q_low, own_target):
+    if any(_contains_ident(q_low, ident) for ident in own_idents):
         return True
-    return any(_contains_phrase(q_low, nm) for nm in own_titles)
+    return any(_contains_phrase(title_text, nm) for nm in own_titles)
 
 
 def _tool_record_matches_stop(rec: dict[str, Any], stop: dict[str, Any], pending: list[dict[str, Any]]) -> bool:
@@ -957,12 +978,11 @@ def _tool_record_matches_stop(rec: dict[str, Any], stop: dict[str, Any], pending
         return False
     rec_item = _clean_text(rec.get("item"))
     rec_id = _clean_text(rec.get("id"))
-    if rec_id and rec_id.startswith("resolve_") and rec_id != resolve_id(stop["target"]):
+    if rec_id and rec_id.startswith("resolve_") and not _stop_id_matches(rec_id, stop):
         return False
     if rec_item and stop["kind"] in ("review", "stuck") and not _target_matches(rec_item, stop["target"]):
         return False
-    bound = bool(rec_item and _target_matches(rec_item, stop["target"])) or (
-        bool(rec_id) and rec_id == resolve_id(stop["target"]))
+    bound = bool(rec_item and _target_matches(rec_item, stop["target"])) or _stop_id_matches(rec_id, stop)
     return _question_matches_stop(_clean_text(rec.get("question")), stop, pending, bound=bound)
 
 
@@ -970,7 +990,7 @@ def _typed_or_slack_matches_stop(rec: dict[str, Any], stop: dict[str, Any]) -> b
     if not _is_fresh(rec.get("at"), stop.get("stop_at")):
         return False
     rec_target = _clean_text(rec.get("target"))
-    if not rec_target or not _target_matches(rec_target, stop["target"]):
+    if not rec_target or not _stop_target_matches(rec_target, stop):
         return False
     rec_item = _clean_text(rec.get("item"))
     if rec_item and stop["kind"] in ("review", "stuck") and not _target_matches(rec_item, stop["target"]):
@@ -1052,7 +1072,7 @@ def verify_resolve(
     }
     pending = _pending_stops(top, fallback_stop=current_stop)
     store = _store_dir(top)
-    candidates: list[tuple[float, str, Path, dict[str, Any]]] = []
+    candidates: list[tuple[float, str, Path, dict[str, Any], bool]] = []
     ambiguous = False
     conflict_note = ""
     if store.is_dir():
@@ -1066,46 +1086,43 @@ def verify_resolve(
             runtime = _clean_text(rec.get("runtime"))
             source = _clean_text(rec.get("source"))
             if source == "tool":
-                if is_worker or not host or runtime != host or not session:
-                    continue
-                if _clean_text(rec.get("session")) != session:
-                    continue
+                eligible = (not is_worker and bool(host) and runtime == host and bool(session)
+                            and _clean_text(rec.get("session")) == session)
                 matched = [s for s in pending if _tool_record_matches_stop(rec, s, pending)]
             elif source == "typed":
-                if is_worker or host != "codex" or runtime != "codex" or not session:
-                    continue
-                if _clean_text(rec.get("session")) != session:
-                    continue
+                eligible = (not is_worker and host == "codex" and runtime == "codex" and bool(session)
+                            and _clean_text(rec.get("session")) == session)
                 matched = [s for s in pending if _typed_or_slack_matches_stop(rec, s)]
             elif source == "slack" or runtime == "slack":
+                eligible = True
                 matched = [s for s in pending if _typed_or_slack_matches_stop(rec, s)]
             else:
                 continue
             if rec.get("ambiguous"):
-                if any(_same_stop(s, target, kind, identity) for s in matched):
+                if eligible and any(_same_stop(s, target, kind, identity) for s in matched):
                     ambiguous = True
                 continue
             if len(matched) > 1:
                 _mark_ambiguous(path, rec)
-                if any(_same_stop(s, target, kind, identity) for s in matched):
+                if eligible and any(_same_stop(s, target, kind, identity) for s in matched):
                     ambiguous = True
                 continue
             if len(matched) != 1 or not _same_stop(matched[0], target, kind, identity):
-                if (source == "tool" and not conflict_note and _is_fresh(rec.get("at"), stop_at)
+                if (eligible and source == "tool" and not conflict_note and _is_fresh(rec.get("at"), stop_at)
                         and frozenset(rec.get("options") or ()) in _valid_option_sets(kind, can_split=can_split, stop_tool=stop_tool)):
                     conflict_note = "a recorded answer had a conflicting identifier for this stop."
                 continue
-            candidates.append((_parse_at(rec.get("at"), 0.0), path.name, path, rec))
+            candidates.append((_parse_at(rec.get("at"), 0.0), path.name, path, rec, eligible))
     if not candidates:
-        if ambiguous:
-            msg = "the recorded answer matches more than one open stop; identify this stop explicitly."
-        elif conflict_note:
-            msg = conflict_note
-        else:
-            msg = "no fresh, unconsumed owner answer matches this stop."
+        msg = ("the recorded answer matches more than one open stop; identify this stop explicitly." if ambiguous
+               else conflict_note or "no fresh, unconsumed owner answer matches this stop.")
         repo.refuse(_refusal_message(target, kind, msg, can_split=can_split, stop_tool=stop_tool, title=title, tool=tool))
     candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    _, _, path, latest = candidates[0]
+    _, _, path, latest, latest_eligible = candidates[0]
+    if not latest_eligible:
+        msg = ("a newer verified owner answer in another session supersedes the earlier choice; resolve from that session."
+               if any(item[4] for item in candidates[1:]) else "no fresh, unconsumed owner answer matches this stop.")
+        repo.refuse(_refusal_message(target, kind, msg, can_split=can_split, stop_tool=stop_tool, title=title, tool=tool))
     source = _clean_text(latest.get("source"))
     runtime = _clean_text(latest.get("runtime"))
     if source == "tool":
