@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T04:59:00.668585+00:00",
+  "branch": "task/FORGE-LAYERS-1-SETUP",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/COMMANDS",
+      "ended_at": "2026-12-19T04:11:26Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "020c8a74-8977-4e37-88e1-988d67bfe661"
+    },
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "ended_at": "2026-12-19T04:54:42.609226+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f98195df-0c8c-4c6f-8fea-e0a1470750bc"
+    },
+    {
+      "at": "2026-12-19T04:59:00.653608+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
