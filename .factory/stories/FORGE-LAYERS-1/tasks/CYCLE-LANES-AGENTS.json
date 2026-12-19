@@ -2,8 +2,130 @@
   "accounting_since": "2026-12-19T20:23:44.857976+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-LANES-AGENTS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "join() in src/forge/workflows/machine.py",
+      "file": "src/forge/workflows/machine.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 141,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/workflows/machine.py",
+      "file": "src/forge/workflows/machine.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 18,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "work": 2
+    },
+    {
+      "area": "join() in src/forge/workflows/machine.py",
+      "file": "src/forge/workflows/machine.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 141,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "_branch_item() in src/forge/workflows/stop_records.py",
+      "file": "src/forge/workflows/stop_records.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 49,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: Reuse the canonical branch and remote admission helpers",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "568b7f4eb4b4f87c2a6e84994a588f5d9120602fc84fee95e236f3840b9a30fc",
+    "changed": "e7782f0bc1375bff99244af0c667e16507114ba401e99e049c9364692feac61d",
+    "commit": "1aed446221e150e0523fa7591422a5f917cdcafe",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller joins a lane using the previous keyword arguments.\nThe compatibility wrapper renames `machine.join`'s `repo` parameter to `repo_path`, so a previously valid call with `repo=...` raises `TypeError`. The move also removes `machine._agent_entry` without forwarding access to the live value in `lane_state.py:37`. Preserve the original wrapper signature and forward access to the active entry without copying its initial value.",
+        "file": "src/forge/workflows/machine.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 141,
+        "priority": "P1",
+        "title": "Not done: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a reorganized import breaks command startup or an installed client's upgrade.\nThe only proofs mapped to item 4 are `test_4_one_test_per_rule` and `test_5_forge_stays_small`. The supplied standards describe these as rule-label and size checks. Both can pass with broken command imports, excessive startup imports, or failed init, adoption and upgrade flows. Map the existing behavior, startup and client lifecycle checks to this item so their results establish the promised outcome.",
+        "file": "src/forge/workflows/machine.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 18,
+        "priority": "P1",
+        "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - existing integrations call the lane API after upgrading Forge.\nAll four test files explicitly listed for this part are marked reuse, and the branch changes none of them. The proof list identifies no compatibility check for the moved entry points. The changed `machine.join` signature provides a concrete regression to cover. Extend the existing lane coverage with a caller using the previous API and verify that the admitted run remains visible through the compatibility path.",
+        "file": "src/forge/workflows/machine.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 141,
+        "priority": "P1",
+        "title": "Test: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\n`stop_records._branch_item` introduces another branch resolver even though `task.py:16` identifies `forge.git.item_records.branch_item` as the existing lower-level owner and `stop_records` already imports that module. Likewise, `lane_state` adds `pending`, `admit_remote` and `update_wait_state` while the diff leaves the corresponding `box_rounds` implementations in place. Use the existing Git resolver and forward the remote helpers from their canonical owner. This keeps stop targeting and SSH reservation rules in one place.",
+        "file": "src/forge/workflows/stop_records.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 49,
+        "priority": "P2",
+        "title": "Simpler: Reuse the canonical branch and remote admission helpers",
+        "work": 2
+      }
+    ],
+    "id": "17bff128-6808-4012-9c3d-9eec33cd4851",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "5de14917d389fda793ca5c55a058a780ee9a532ea646804e798de686d1a20b1e",
+      "product": "22cc756851d7daad8484e57183fe3741c1d83032b9f2f7b27e244919284c4a61",
+      "proof": "063ba0ec09e09518193c1aaf2160b5f9d1fca3f524910f78e2f5ccafbdde2de0",
+      "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -29,6 +151,10 @@
       "at": "2026-12-19T20:25:14.771119+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T20:48:18.954726+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
