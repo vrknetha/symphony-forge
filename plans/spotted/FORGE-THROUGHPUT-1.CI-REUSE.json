@@ -1,12 +1,45 @@
 {
   "items": [
     {
+      "key": "bug\ttests/test_ci_waits_for_busy_runners.py\tThe runner exits before merging green-ready, failing identically on origin/main (5dfe28ef9).",
+      "kind": "bug",
+      "path": "tests/test_ci_waits_for_busy_runners.py",
+      "line": 287,
+      "text": "The runner exits before merging green-ready, failing identically on origin/main (5dfe28ef9).",
+      "from": "worker",
+      "item": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_record_only_failed_results.py\tTest: Prove that a reused failure skips the matrix and fails the required tests check\tFORGE-THROUGHPUT-1/CI-REUSE",
       "kind": "bug",
       "path": "tests/test_record_only_failed_results.py",
       "line": 413,
       "text": "Test: Prove that a reused failure skips the matrix and fails the required tests check",
       "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe parked repair test fails identically on origin/main (5dfe28ef9) after the runner parks default-branch-repair with \"Forge could not read the result\".",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 90,
+      "text": "The parked repair test fails identically on origin/main (5dfe28ef9) after the runner parks default-branch-repair with \"Forge could not read the result\".",
+      "from": "worker",
+      "item": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tBoth test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel cases failed locally with \"the companion was loaded from another installation\".",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 276,
+      "text": "Both test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel cases failed locally with \"the companion was loaded from another installation\".",
+      "from": "worker",
       "item": "FORGE-THROUGHPUT-1/CI-REUSE",
       "status": "open",
       "closed_by": null
