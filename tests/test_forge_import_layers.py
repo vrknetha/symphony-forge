@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from conftest import ROOT
 
 STORY = "FORGE-LAYERS-1-CHECK"
@@ -63,6 +65,7 @@ def test_2_nested_upward_import_fails(tmp_path):
     assert "state -> workflows" in result.stdout
 
 
+@pytest.mark.platform
 def test_3_three_module_cycle_fails_with_path(tmp_path):
     pkg = _write_pkg(tmp_path, {
         "__init__.py": "",
@@ -80,6 +83,7 @@ def test_3_three_module_cycle_fails_with_path(tmp_path):
     assert "forge.workflows.a -> forge.workflows.b -> forge.workflows.c -> forge.workflows.a" in result.stdout
 
 
+@pytest.mark.platform
 def test_4_violation_through_old_import_path_fails(tmp_path):
     pkg = _write_pkg(tmp_path, {
         "__init__.py": "",
