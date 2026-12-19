@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import functools
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,37 @@ def _timestamp(value: str) -> datetime | None:
         return parsed if parsed.tzinfo else None
     except (AttributeError, TypeError, ValueError):
         return None
+
+
+def parsed_when(text: Any) -> datetime | None:
+    return _parsed_time(str(text))
+
+
+@functools.lru_cache(maxsize=8192)
+def _parsed_time(text: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(text).astimezone(timezone.utc)
+    except ValueError:
+        return None
+
+
+def rollup(pr: Item) -> list[Item]:
+    try:
+        commit = pr["commits"]["nodes"][-1]["commit"]
+        if not pr.get("headRefOid") or commit.get("oid") != pr["headRefOid"]:
+            return []
+        nodes = commit["statusCheckRollup"]["contexts"]["nodes"]
+        return [{**n, "startedAt": n.get("createdAt")} if n.get("__typename") == "StatusContext" else n
+                for n in nodes if isinstance(n, dict)] if isinstance(nodes, list) else []
+    except (KeyError, TypeError, IndexError):
+        return []
+
+
+def branch_tips(top: Path) -> dict[str, str]:
+    return repo.command_fact(("commits", "ref tips"), top, lambda: dict(
+        line.split("\0", 1) for line in repo.git(
+            "for-each-ref", "--format=%(refname)%00%(objectname)",
+            "refs/heads", "refs/remotes", cwd=top).splitlines()))
 
 
 def event_history(top: Path) -> tuple[list[Item], dict[str, list[Item]]]:

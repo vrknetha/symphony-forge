@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import board_trends, fullrun, releases, story, task, time_records
+from forge.workflows import board_trends, fullrun, releases, status_facts, story, task, time_records
 
 Item = dict[str, Any]
 
@@ -157,7 +157,7 @@ CHECKS_QUERY = """query($owner: String!, $name: String!) {
 
 def machine_prs(top: Path) -> list[Item]:
     """One request for the newest 25 open PRs, cached across command invocations for 60s."""
-    from forge.board import _rollup, _when
+    _rollup, _when = status_facts.rollup, status_facts.parsed_when
 
     cache = repo.forge_dir(top) / "checks-cache.json"
     fetched_at = repo.now()
@@ -909,19 +909,19 @@ def busy(check: Item) -> bool:
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
               best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
-              maps: list[Item] | None = None, history: Item | None = None) -> list[Item]:
+              maps: list[Item] | None = None, history: Item | None = None,
+              story_waits: Any = None) -> list[Item]:
     """Every item waiting on a person, oldest first, as `nextstep.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
-    from forge import nextstep  # nextstep imports this module
-
     found = []
     for row in rows:
         waits = []
         if row["kind"] == "story":
             blocker = readiness.get(row["id"], {}).get("blocker")
             if blocker or row.get("state") == "waiting for approval":
-                waits = nextstep.person_waits(top, row["id"], {}, row["state"], blocker=blocker)
+                waits = (story_waits(row["id"], row["state"], blocker)
+                         if story_waits is not None else list(person_waits.get(row["id"], [])))
         elif row.get("state") in ("in progress", "ready to merge"):
             waits = list(person_waits.get(row["id"], []))
             ci = row["gates"]["ci"]  # red whatever the stage; idle and settled, as `blocked` counts idle
@@ -1067,7 +1067,8 @@ def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, h
 
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
-         person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
+         person_waits: dict[str, list[Item]], names: dict | None = None,
+         story_waits: Any = None) -> Item:
     """Give every row its `state` and return the board's `team` facts."""
     stories = "\0".join(rel for rel in best if rel.startswith(".factory/stories/"))
     approvals: dict[str, list[Any]] = {}
@@ -1164,7 +1165,7 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
     waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
-                        failed_runs(top, items, best, now), maps, history)
+                        failed_runs(top, items, best, now), maps, history, story_waits=story_waits)
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]
