@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-19T16:52:26.898439+00:00",
+  "branch": "task/FORGE-LAYERS-1-STATUS-BOARD",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-FACTS",
+      "ended_at": "2026-12-19T16:48:05.620051+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f8c34272-1335-4fd0-8e99-6dea80ba3f4e"
+    },
+    {
+      "at": "2026-12-19T16:52:26.880693+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
