@@ -441,6 +441,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert "message.channels" in manifest_data["settings"]["event_subscriptions"]["bot_events"]
     assert "channels:history" in manifest_data["oauth_config"]["scopes"]["bot"]
     assert "reactions:write" in manifest_data["oauth_config"]["scopes"]["bot"]
+    assert "files:read" in manifest_data["oauth_config"]["scopes"]["bot"]
 
 
 pytestmark = pytest.mark.platform
@@ -796,6 +797,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
             assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
+            assert "`files:read`" in guide
             assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
@@ -843,6 +845,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "Shared repo `[slack]` defaults in `forge.toml`",
                 'name = "Ukti"', "app display name shown in Slack card footers",
                 "[slack.bots]", "[slack.people]", "Live config hot-reload",
+                "files:read", "files.info", "meta.attachments", "attachment_tip",
+                "7 days, 200 files, and 50 MiB",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))

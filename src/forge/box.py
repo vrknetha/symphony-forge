@@ -35,8 +35,12 @@ def command(top: Path, args: Any) -> int:
         repo.check_pin(top, words="lanes")
         cfg = repo.config(top)
         if cfg["boxes"] == "off":
+            if "boxes" in cfg.get("local", {}):
+                raise repo.Refused("This clone's forge.local.toml has boxes = \"off\", so Forge runs no work on another machine.",
+                                   "set boxes = \"ssh\" in forge.local.toml, or remove boxes there to use forge.toml")
             raise repo.Refused("This repo's forge.toml has boxes = \"off\", so Forge runs no work on another machine.",
-                               "ask the owner, then turn it on in a settings fix: boxes = \"ssh\" for a machine you own")
+                               "set boxes = \"ssh\" in forge.local.toml for this clone, or ask the owner to turn it on "
+                               "in a settings fix: boxes = \"ssh\" for a machine you own")
         return provider(cfg["boxes"]).setup(top, args)
     saved = record(top)
     if saved is None:

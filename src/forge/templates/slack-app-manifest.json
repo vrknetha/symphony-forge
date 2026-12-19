@@ -18,7 +18,8 @@
         "channels:history",
         "channels:read",
         "users:read",
-        "reactions:write"
+        "reactions:write",
+        "files:read"
       ]
     }
   },
