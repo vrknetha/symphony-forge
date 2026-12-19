@@ -14,13 +14,26 @@
     "origin": "FORGE-LAYERS-1/STATE-EXTRA",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T05:12:51.272935+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T05:13:14.241263+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "2091681fd08551e37f07d1f7aa7bfb38e183df6a",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix wheel packaging of state/design_payload.py broken by FORGE-LAYERS-1/STATE-EXTRA"
+  "why": "Fix wheel packaging of state/design_payload.py broken by FORGE-LAYERS-1/STATE-EXTRA",
+  "worker": "antigravity"
 }
