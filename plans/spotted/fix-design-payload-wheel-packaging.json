@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tpyproject.toml\tRequire watchdog 7.1.1 for the runner's event imports\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 11,
+      "text": "Require watchdog 7.1.1 for the runner's event imports",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-design-payload-wheel-packaging"
+    }
+  ]
+}
