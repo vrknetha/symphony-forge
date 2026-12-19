@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T12:52:19.775235+00:00",
   "branch": "task/FORGE-COST-1-HEADLESS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -63,7 +64,19 @@
     {
       "at": "2026-12-19T12:52:19.761649+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T12:52:42.320194+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "2343de108efa37168732bf94b605e92817dd1484",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
