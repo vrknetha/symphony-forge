@@ -176,7 +176,7 @@ class LocalInbox:
     def __init__(self, directory: Path, user: str, allowed_sessions: dict[str, list[str]],
                  *, session_checkouts: dict[tuple[str, str], str] | None = None,
                  on_delivered=None, on_failed=None, pid: int | None = None,
-                 is_connected=None, on_before_request=None) -> None:
+                 is_connected=None, on_before_request=None, status_extra=None) -> None:
         self._directory = directory
         self._bindings_path = bindings_file(directory, user)
         self._pending_path = pending_file(directory, user)
@@ -189,8 +189,7 @@ class LocalInbox:
         self._on_before_request = on_before_request
         self._lock = Lock()
         self._logger = logging.getLogger("forge.slack")
-        self._on_delivered = on_delivered
-        self._on_failed = on_failed
+        self._on_delivered, self._on_failed, self._status_extra = on_delivered, on_failed, status_extra
         self._waiters: dict[tuple[str, str], dict] = {}
         self._rearming: set[tuple[str, str]] = set()
         self._queues: dict[tuple[str, str], deque] = {}
@@ -369,39 +368,16 @@ class LocalInbox:
         queued = len(self._queues.get(key, ()))
         waiter = self._waiters.get(key)
         if waiter is not None:
-            return {
-                "channel": channel,
-                "session": session,
-                "mode": waiter["mode"],
-                "armed": True,
-                "queued": queued,
-            }
+            return {"channel": channel, "session": session, "mode": waiter["mode"], "armed": True, "queued": queued}
         codex = self._codex.get(key)
         if codex is not None:
             return {
-                "channel": channel,
-                "session": session,
-                "mode": "codex",
-                "armed": True,
-                "thread": codex[0],
-                "checkout": codex[1],
-                "queued": queued,
+                "channel": channel, "session": session, "mode": "codex",
+                "armed": True, "thread": codex[0], "checkout": codex[1], "queued": queued,
             }
         if key in self._rearming:
-            return {
-                "channel": channel,
-                "session": session,
-                "mode": "rearming",
-                "armed": False,
-                "queued": queued,
-            }
-        return {
-            "channel": channel,
-            "session": session,
-            "mode": "unarmed",
-            "armed": False,
-            "queued": queued,
-        }
+            return {"channel": channel, "session": session, "mode": "rearming", "armed": False, "queued": queued}
+        return {"channel": channel, "session": session, "mode": "unarmed", "armed": False, "queued": queued}
 
     def status_snapshot(self) -> dict:
         with self._lock:
@@ -424,13 +400,12 @@ class LocalInbox:
                 connected = bool(probe())
             except Exception:
                 connected = False
-        return {
-            "ok": True,
-            "running": True,
-            "connected": connected,
-            "pid": self._pid,
-            "sessions": sessions,
-        }
+        snapshot = {"ok": True, "running": True, "connected": connected, "pid": self._pid, "sessions": sessions}
+        if callable(self._status_extra):
+            extra = self._status_extra()
+            if isinstance(extra, dict):
+                snapshot.update(extra)
+        return snapshot
 
     def _notify(self, callback, message: dict) -> None:
         if callback is None or message.get("via") == "channel_all":
