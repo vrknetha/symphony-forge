@@ -1016,13 +1016,23 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
         {"kind": "fix", "why": "Cart", "done_when": "Cart done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"cart.txt": "c\n"})
-    _cart_tax_item, _cart_tax_tree = land.start(
+    _cart_tax_item, cart_tax_tree = land.start(
         "cart-tax", "fix/cart-tax", ".factory/fixes/cart-tax.json",
-        {"kind": "fix", "why": "Cart tax", "done_when": "Cart tax done",
+        {"kind": "fix", "why": "Cart", "done_when": "Cart tax done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"cart_tax.txt": "t\n"})
     _set_host(monkeypatch, "codex")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
+    for ev_id, q_text in (
+        ("cx-cart-tax-title", "How should Forge handle cart?"),
+        ("cx-cart-tax-dot", "Should we approve cart."),
+        ("cx-cart-tax-comma", "Should we approve cart, please?"),
+    ):
+        _clear_store(repo.path)
+        _codex_hook(repo, cwd=cart_tax_tree, session_id="thr-cart", event_id=ev_id,
+                    qid="resolve_cart_tax", question=q_text, options=review_opts, answer="Accept")
+        bad = land.close(_cart_tax_item, "--resolve", "accept", "--reason", "Wrong target", verify=False)
+        assert bad.returncode == 1 and "Cannot verify owner's resolve choice" in bad.stderr, (ev_id, bad.stderr)
     _clear_store(repo.path)
     for ev_id, q_text in (
         ("cx-cart-sub", "How should Forge handle cart-tax?"),
@@ -1066,6 +1076,31 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     # cx-ambig must NOT become usable for dup-b now that dup-a is closed.
     reused_ambig = land.close(dup_b, "--resolve", "accept", "--reason", "Reuse ambig", verify=False)
     assert reused_ambig.returncode == 1 and "more than one open stop" in reused_ambig.stderr
+
+    # 3b. Multi-target question mentioning two pending fixes stays unusable after one closes.
+    alpha_item, _alpha_tree = land.start(
+        "alpha", "fix/alpha", ".factory/fixes/alpha.json",
+        {"kind": "fix", "why": "Alpha fix", "done_when": "Alpha done",
+         "review": {"findings": [], "dismissals": [], "status": "blocked"},
+         "stop": {"round": 2, "at": stop_iso}}, {"alpha.txt": "a\n"})
+    beta_item, beta_tree = land.start(
+        "beta", "fix/beta", ".factory/fixes/beta.json",
+        {"kind": "fix", "why": "Beta fix", "done_when": "Beta done",
+         "review": {"findings": [], "dismissals": [], "status": "blocked"},
+         "stop": {"round": 2, "at": stop_iso}}, {"beta.txt": "b\n"})
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-multi")
+    _clear_store(repo.path)
+    _codex_hook(repo, cwd=repo.path, session_id="thr-multi", event_id="cx-alpha-beta", qid="multi_q",
+                question="What should we do about alpha and beta?", options=review_opts, answer="Accept")
+    _codex_hook(repo, cwd=repo.path, session_id="thr-multi", event_id="cx-alpha-beta-dot", qid="multi_q_dot",
+                question="What about alpha. And beta?", options=review_opts, answer="Accept")
+    assert land.close(alpha_item, "--resolve", "accept", "--reason", "Multi while open", verify=False).returncode == 1
+    _codex_hook(repo, cwd=beta_tree, session_id="thr-multi", event_id="cx-beta-only", qid="resolve_beta",
+                question="How should Forge handle beta?", options=review_opts, answer="Accept")
+    ok_beta = land.close(beta_item, "--resolve", "accept", "--reason", "Close beta separately", verify=False)
+    assert ok_beta.returncode == 0, ok_beta.stdout + ok_beta.stderr
+    reused_multi = land.close(alpha_item, "--resolve", "accept", "--reason", "Reuse multi", verify=False)
+    assert reused_multi.returncode == 1 and "more than one open stop" in reused_multi.stderr, reused_multi.stderr
 
     # 4. Isolated Codex Default-mode typed verification (no eligible tool receipts in store).
     typed_item, typed_tree = land.start(

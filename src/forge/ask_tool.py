@@ -324,13 +324,50 @@ def _mark_ambiguous(path: Path, rec: dict[str, Any]) -> None:
         return
 
 
+def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]) -> bool:
+    if _clean_text(rec.get("source")) != "tool" or len(pending) < 2:
+        return False
+    question = _clean_text(rec.get("question"))
+    if not question:
+        return False
+    q_low = question.lower()
+    m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
+    subject = _norm_name(m.group(1)) if m else None
+    text = subject if subject is not None else q_low
+    matched_targets = {
+        target for stop in pending
+        if (target := stop["target"].strip().lower()) and _contains_ident(text, target)
+    }
+    if len(matched_targets) >= 2:
+        return True
+    exact_titles = (
+        {title for stop in pending for title in _stop_names(stop)[1] if subject == title}
+        if subject is not None else set()
+    )
+    title_hits: set[tuple[tuple[str, str, str], str]] = set()
+    for stop in pending:
+        s_target = stop["target"].strip().lower()
+        s_key = (s_target, stop["kind"], stop.get("identity") or "")
+        for title in _stop_names(stop)[1]:
+            if exact_titles and title not in exact_titles and any(title in ex for ex in exact_titles):
+                continue
+            if _contains_phrase(text, title):
+                title_hits.add((s_key, title))
+    if len({key for key, _ in title_hits}) >= 2 and len({title for _, title in title_hits}) >= 2:
+        return True
+    return bool(matched_targets) and any(
+        key[0] not in matched_targets and title not in matched_targets
+        for key, title in title_hits
+    )
+
+
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
     now_ts = _now_ts()
     if _parse_at(record.get("at"), now_ts) < now_ts - _MAX_AGE_SECONDS:
         return None
     try:
         pending = _pending_stops(top)
-        if len(_record_matches_pending(record, pending)) > 1:
+        if len(_record_matches_pending(record, pending)) > 1 or _is_multi_target_question(record, pending):
             record = {**record, "ambiguous": True}
     except (repo.Refused, OSError):
         pass
@@ -823,7 +860,7 @@ def _norm_name(text: str) -> str:
 def _contains_ident(text: str, ident: str) -> bool:
     if not text or not ident:
         return False
-    return bool(re.search(rf"(?<![a-z0-9._/-]){re.escape(ident.lower())}(?![a-z0-9._/-])", text))
+    return bool(re.search(rf"(?<![a-z0-9._/-]){re.escape(ident.lower())}(?![a-z0-9_/-]|\.[a-z0-9_/-])", text))
 
 
 def _contains_phrase(text: str, phrase: str) -> bool:
@@ -860,22 +897,24 @@ def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[di
     q_low = question.lower().strip()
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
-    own_names, own_titles = _stop_names(stop)
+    _, own_titles = _stop_names(stop)
     own_target = stop["target"].strip().lower()
     own_ident = stop.get("identity") or ""
 
     if subject is not None:
-        if subject in own_names:
+        if subject == own_target:
             return True
         for other in pending:
             if _same_stop(other, stop["target"], stop["kind"], own_ident):
                 continue
-            other_names, other_titles = _stop_names(other)
+            _, other_titles = _stop_names(other)
             other_target = other["target"].strip().lower()
             if other_target != own_target and (subject == other_target or _contains_ident(subject, other_target)):
                 return False
             if subject in (other_titles - own_titles):
                 return False
+        if subject in own_titles:
+            return True
         return bound and subject in ("this stop", "this stuck item")
 
     for other in pending:
