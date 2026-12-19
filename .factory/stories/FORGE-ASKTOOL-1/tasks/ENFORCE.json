@@ -168,7 +168,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -262,6 +262,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-19T00:59:40.724822+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -274,12 +279,12 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "84e7f1dc-a5f6-4c80-8b38-7e61d2667d9e",
-    "head": "556526dd13bcf9f0b9220611d9c3697510ed5481",
+    "close": "fecdd4d0-7a0f-4598-ab78-a542a1c02a15",
+    "head": "0dba44ce01610088127eb7613e604f23819603dd",
     "keys": {
-      "the open P0 an ambiguous answer becomes usable for another stop after one matching stop closes in src/forge/ask_tool.py": 3
+      "the open P0 an ambiguous answer becomes usable for another stop after one matching stop closes in src/forge/ask_tool.py": 4
     },
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "263984a1bb34ebdcad1c9591",
