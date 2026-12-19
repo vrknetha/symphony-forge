@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 524,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 3,
       "harm": 3,
       "line": 1079,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 1027,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -45,63 +45,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5515aac6a38200d87827c08b718dd9eae35d0d1b870ab49d4c6efb15e2a2a783",
-    "changed": "9b6e39ddce5ba1c195fd2f3635f87de2f5465267e1f9b698ec1fce17e0a790f5",
-    "commit": "58e7f3287703b0aa4f5dcd40f2f55c1de4342295",
+    "branch_diff": "9571467db9d5ed33a094be87e828f9adede218d94ba4cf9f757ba4c3d193ed32",
+    "changed": "b7556596f42bc6481d6fc7582ef33e93645b6a37a666a997d58c198130a53308",
+    "commit": "91e1126454269882f5d380292f13e940a95b9b92",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done. At src/forge/slack_transport.py:524, a completely unlisted bot with a valid envelope is checked only against its recipient list. An envelope addressed to another user with `<@UBOT1>` in its body therefore produces no warning or count, even though lines 639\u2013645 recognize that body mention for a bot listed elsewhere. The same omission occurs at line 625 when one recipient is authorized and another explicitly targets the bot in an unauthorized project. The successful recipient bypasses the entire counting branch. Account for both dropped mentions within the existing event deduplication gate and cover them in test_4.\nCase: normal use - A teammate's bot mentions the listener in a message addressed to another teammate, or addresses sessions across projects with different bot lists.",
-        "file": "src/forge/slack_transport.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 524,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: A bot mention dropped because the sender is unlisted produces a warning and increments a count shown by `forge-slack status`.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. At tests/test_upgrade_to_installed_release.py:1079 the upgraded repository proves that status displays the configured delivery mode. The only running listener exercised afterward is a stub returning a fixed legacy response. The new-repository guide test checks documentation. These assertions still pass if the upgraded listener reads the old private configuration but fails to apply the repository's delivery mode after restart. Exercise the installed listener against the upgraded checkout and existing private configuration, then verify actual delivery through the CLI with the offline Slack fixture.\nCase: normal use - An existing repository enables `deliver = \"all\"` and restarts its listener after upgrading.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 1079,
-        "priority": "P1",
-        "title": "Test: New and upgraded repos receive the same delivery behavior and synced guides.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate. The Windows checklist says \u201cTests never assume a drive letter or a '/' separator.\u201d The new upgrade check at tests/test_upgrade_to_installed_release.py:1027 explicitly requires `/tmp` to exist. On a Windows machine without that directory, temporary-directory creation fails before the upgrade assertions run. Use the platform temporary directory on Windows and retain the short Unix path where socket length requires it.\nCase: normal use - Running the upgrade test on a Windows checkout with the standard per-user temporary directory.",
-        "file": "tests/test_upgrade_to_installed_release.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 1027,
-        "priority": "P1",
-        "title": "Standard: Keep the upgrade test independent of Unix temporary directories",
-        "work": 1
-      }
-    ],
-    "id": "ef678d37-5a5e-4574-b6b2-80a1dacf1056",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5f77cf7a-b90b-4466-bcd8-bf64d7dd1366",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "b01959301f182f59c4588f1529a76b41d94408e20e508bba45b30f23d2235849",
-      "product": "f69c91e280fe49c1cc322c07a49c12fed56b96f72964382ba58347709ddcd67f",
-      "proof": "bfcbf4c399197a9ae71f7697bfed845b03948e4032bbd82ff7251a78b44a20b3",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "911f5ee9bdb7656873025de95e97941cbc142f9945d024de62c3787c8fd67eb0",
+      "proof": "b51436aed3a730d33394ff4d06b85f23c19edba4aff98f0f4ffbb63fb4d776e3",
       "requirements": "139ecd7171e363e9102f50a3b3dcc22ae2146917ee23231a3dd6cbc92cfea314",
       "review_level": "P1",
-      "tests_workflows": "2902f014118fdac9bd78d1a2697cecb6a2c744d81a9f49a01b881133ab06f075"
+      "tests_workflows": "d4e4095d124c00a5c0d51d4f1854e8cd139341ce47009b2e76f8c483fd7af0f4"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T16:06:21.166298+00:00",
@@ -232,6 +196,10 @@
       "at": "2026-12-19T01:44:19.518608+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T01:52:34.772643+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
