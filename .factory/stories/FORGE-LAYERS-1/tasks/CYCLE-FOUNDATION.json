@@ -3,8 +3,9 @@
   "base": "71f260b3250ccaa368da8f9b572fcd4a6a94c2b9",
   "branch": "task/FORGE-LAYERS-1-CYCLE-FOUNDATION",
   "human_touches": 0,
+  "round": 1,
   "stacked_on": "FORGE-LAYERS-1/LAYER-UPWARD",
-  "status": "started",
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -17,7 +18,19 @@
     {
       "at": "2026-12-19T19:40:14.347423+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T19:40:39.039474+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "0b92bc83e17760171146e677a9f5ac2821aaa367",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
