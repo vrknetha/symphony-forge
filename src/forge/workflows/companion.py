@@ -51,7 +51,7 @@ def _load(target: Path, name: str, *, probe: bool = False) -> ModuleType:
 def load(name: str, *, install: bool = True) -> ModuleType | None:
     module, payload = MODULES[name]
     root = Path(__file__).parents[1]
-    owner = {"starters": "workflows.feature_build", "aws": "adapters.aws"}.get(name, module)
+    owner = {"starters": "workflows.feature_build", "ui": "state.design_payload", "aws": "adapters.aws"}.get(name, module)
     if (root / payload).exists() and root.joinpath(*owner.split(".")).with_suffix(".py").is_file():
         return importlib.import_module(f"forge.{owner}")
     target = sdk_env.data_root() / "companions" / name / __version__
