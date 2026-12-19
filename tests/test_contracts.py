@@ -627,13 +627,16 @@ signal.pause()
 def _commands() -> dict[str, bool]:
     """Each declared command and whether it changes state."""
     commands = {}
-    for path in SOURCE.glob("*.py"):
-        for node in ast.parse(path.read_text(encoding="utf-8")).body:
-            if not isinstance(node, ast.Assign) or [getattr(t, "id", "") for t in node.targets] != ["COMMANDS"]:
-                continue
-            for row in node.value.elts:
-                fields = {key.value: value for key, value in zip(row.keys, row.values)}
-                commands[fields["words"].value] = fields["changes_state"].value
+    for folder in (SOURCE / "workflows", SOURCE):
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("*.py")):
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                if not isinstance(node, ast.Assign) or [getattr(t, "id", "") for t in node.targets] != ["COMMANDS"]:
+                    continue
+                for row in node.value.elts:
+                    fields = {key.value: value for key, value in zip(row.keys, row.values)}
+                    commands.setdefault(fields["words"].value, fields["changes_state"].value)
     return commands
 
 
@@ -732,6 +735,7 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     released = repo.forge("release", "v1.4.0")
     assert released.returncode == 0, released.stdout + released.stderr
     changing = {words for words, changes in commands.items() if changes}
+    assert changing, "expected at least one state-changing command"
     assert not changing - ran, f"state-changing commands not run: {sorted(changing - ran)}"
 
 

@@ -11,12 +11,12 @@ from test_ci_waits_for_busy_runners import _client
 STORY = "sync-before-close"
 
 
-@pytest.mark.parametrize("history", ["source", "new"])
+@pytest.mark.parametrize("history", ["source", "pre-move-source", "new"])
 def test_1_close_stops_stale_branch_guides(env, history):
     # Audit: a worker forgets sync after a template edit. Sync delivery and merge
     # coverage do not close worker template edits. Real commands need no new seam.
     repo = env.repo
-    if history != "source":
+    if history == "new":
         # Init or a text fixture from the earlier release supplies the client.
         # With no Forge source in the client, close must use the installed package.
         _client(env, history, "ubuntu-latest")
@@ -24,12 +24,12 @@ def test_1_close_stops_stale_branch_guides(env, history):
         item, where = env.start_fix()
         env.commit(where, ".codex/skills/forge/SKILL.md", "An earlier guide.\n")
     else:
-        item, where, expected = _source(env)
+        item, where, expected = _source(env, pre_move=history == "pre-move-source")
 
     closed = env.close(item)  # The coordinator stays in the main checkout.
 
     assert closed.returncode == 1, closed.stdout + closed.stderr
-    sync_cmd = "uv run --frozen forge sync" if history == "source" else "forge sync"
+    sync_cmd = "uv run --frozen forge sync" if history != "new" else "forge sync"
     assert closed.stderr.endswith(
         f"Next: in {where.as_posix()}, run {sync_cmd}, then commit the generated guides and run close again.\n")
     assert not env.review_calls()
@@ -59,11 +59,16 @@ def test_2_close_keeps_unrelated_work_moving_with_inherited_guides(env, history)
     assert (where / guide).read_text("utf-8") == "An inherited guide.\n"
 
 
-def _source(env):
+def _source(env, *, pre_move=False):
     repo = env.repo
     repo.git("checkout", "-q", "-b", "fix/setup-guides")
     shutil.copytree(ROOT / "src/forge", repo.path / "src/forge",
                     ignore=shutil.ignore_patterns("__pycache__"))
+    if pre_move:
+        # Simulate an outstanding source worktree created before sync moved to workflows/.
+        moved = repo.path / "src/forge/workflows/sync.py"
+        (repo.path / "src/forge/sync.py").write_bytes(moved.read_bytes())
+        moved.unlink()
     repo.write("forge.toml", (repo.path / "forge.toml").read_text("utf-8") + 'repo = "forge-source"\n')
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
@@ -81,6 +86,7 @@ def _source(env):
     # The synced guide is the template plus the release's open known issues.
     guide = (repo.path / ".codex/skills/forge/SKILL.md").read_text("utf-8")
     item, where = env.start_fix({rel: expected, ".codex/skills/forge/SKILL.md": "An earlier guide.\n"})
-    (repo.bin / "forge").write_text(
-        FORGE_SHIM.format(python=sys.executable, src=str(where / "src")), encoding="utf-8")
+    if not pre_move:
+        (repo.bin / "forge").write_text(
+            FORGE_SHIM.format(python=sys.executable, src=str(where / "src")), encoding="utf-8")
     return item, where, guide

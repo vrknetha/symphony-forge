@@ -113,6 +113,26 @@ class _RootParser(_Parser):
         return super().format_help() + "\n" + self.commands.format_root_help(self._get_formatter())
 
 
+def declaration_path(owner: str) -> Path:
+    """Resolve an owner's declaration file in workflows/ or root without importing workflows."""
+    root = Path(__file__).resolve().parent
+    moved = root / "workflows" / f"{owner}.py"
+    if moved.is_file() and re.search(r"^(?:COMMANDS|GROUP_HELP)\s*=",
+                                     moved.read_text(encoding="utf-8"), re.M):
+        return moved
+    return root / f"{owner}.py"
+
+
+def load_declarations(owner: str, source: Path | None = None) -> dict[str, Any]:
+    """Evaluate COMMANDS and GROUP_HELP from source without importing the owner module."""
+    path = declaration_path(owner) if source is None else source
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    return {
+        target.id: eval(compile(ast.Expression(node.value), str(path), "eval"))
+        for node in tree.body if isinstance(node, ast.Assign) for target in node.targets
+        if isinstance(target, ast.Name) and target.id in ("COMMANDS", "GROUP_HELP")}
+
+
 @functools.cache
 def _parser() -> _Parser:
     parser = _RootParser(prog="forge", usage="%(prog)s [-h] [--version] command ...",
@@ -122,13 +142,8 @@ def _parser() -> _Parser:
 
     def load(owner: str) -> dict[str, Any]:
         if owner not in declarations:
-            source = Path(__file__).with_name(f"{owner}.py")
             # Evaluate only declarations, without importing the owner's runtime dependencies.
-            tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
-            declarations[owner] = {
-                target.id: eval(compile(ast.Expression(node.value), str(source), "eval"))
-                for node in tree.body if isinstance(node, ast.Assign) for target in node.targets
-                if isinstance(target, ast.Name) and target.id in ("COMMANDS", "GROUP_HELP")}
+            declarations[owner] = load_declarations(owner)
         return declarations[owner]
 
     parser.commands = parser.add_subparsers(action=_Commands, prog=parser.prog, required=True,
@@ -208,7 +223,7 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         holding.enter_context(stop_signals(args))
     if args.words == "sync":
         # The user-scoped mod follows installed Forge; repo adapters follow its pin.
-        from forge.sync import install_mod
+        from forge.workflows.sync import install_mod
         install_mod(repo.root())
     if args.words == "close" and getattr(args, "show", False):  # reads the saved review only, so no pin check
         from forge import review_skip
@@ -227,10 +242,12 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
                   words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
+    moved = Path(__file__).resolve().parent / "workflows" / f"{module}.py"
+    target = f"forge.workflows.{module}" if moved.is_file() else f"forge.{module}"
     try:
-        function = getattr(importlib.import_module(f"forge.{module}"), name, None)
+        function = getattr(importlib.import_module(target), name, None)
     except ModuleNotFoundError as exc:
-        if exc.name != f"forge.{module}":
+        if exc.name != target:
             raise
         function = None
     if function is None:
