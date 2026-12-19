@@ -46,10 +46,17 @@ def note(args: Any) -> None:
         raise Refused("Invalid item. Use a task, fix, plan name or ask.", "forge next")
 
     top = repo.root().resolve()
-    folder = repo.forge_dir(top)
-    events = (state_event_log.read(folder, lambda open_runs: [
-        start for start in open_runs if process_control._alive(start.get("process")) is False
-    ]) if folder.is_dir() else [])
+    folder = repo._common_path(top) / "forge"
+
+    def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            start for start in open_runs
+            if (process_control.identity(start["process"]["pid"]) is None
+                if "started" not in start["process"]
+                else process_control._alive(start["process"]) is False)
+        ]
+
+    events = state_event_log.read(folder, interrupted) if folder.is_dir() else []
     ended = {e.get("run_id") for e in events if e.get("event") == "run end"}
     runs = [e for e in events if e.get("event") == "run start" and e["id"] not in ended
             and isinstance(e.get("process"), dict) and isinstance(e["process"].get("pid"), int)]
