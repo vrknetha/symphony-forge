@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T22:03:05.641165+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-CLOSE-MERGE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -39,7 +40,19 @@
     {
       "at": "2026-12-19T22:03:05.623919+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T22:03:23.943884+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "003e3b1c8bd361abe36be35b6891796252162a36",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
