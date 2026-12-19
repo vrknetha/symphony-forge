@@ -2,8 +2,54 @@
   "accounting_since": "2026-12-19T14:17:45.557151+00:00",
   "branch": "task/FORGE-LAYERS-1-RUN-ORCHESTRATION",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "track_refusal() in src/forge/workflows/stops.py",
+      "file": "src/forge/workflows/stops.py",
+      "gain": null,
+      "harm": null,
+      "line": 89,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Break the circular dependency between the stop and worker workflows",
+      "work": null
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b9f479e9352162ebc471a8517e42bcbb9869357c5d7070f7f806e44bae970c79",
+    "changed": "73ec663e9edd23f62dd0ee15c8626eaf7c1e2f9add50c307bc4abeae127812ca",
+    "commit": "85d5c5608438ca6b144294e2abe3e0603a4261f7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "chunk 2/2:\n\n`stops.track_refusal()` imports `worker` to read `_failing()` and `REFUSALS[\"question\"]`, while `worker.prepare()` and `_work()` import `stops` to read and clear stops. This leaves a direct import cycle between two workflows moved by this change. Function-local imports defer loading but still count under the planned dependency check. Move the shared failure lookup and question refusal into a common owner, preserving the existing worker exports.",
+        "file": "src/forge/workflows/stops.py",
+        "line": 89,
+        "priority": "P2",
+        "title": "Break the circular dependency between the stop and worker workflows"
+      }
+    ],
+    "id": "0ad32658-0762-40b5-a00e-e8872ad75281",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "dc368708fe399b88c11db84c9c65b4ab136473429df445558ca291f2f18de0d7",
+      "product": "04e354d013a8ca62bb7b41243d9ce9f4dfcf387327693427b32e4ab426cb2002",
+      "proof": "332bf4c17c4acdf9144563064ad585a4b2c801ceb8f15d1c929d7ce789d85bed",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -37,6 +83,10 @@
       "at": "2026-12-19T14:18:11.359679+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:36:43.726634+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
