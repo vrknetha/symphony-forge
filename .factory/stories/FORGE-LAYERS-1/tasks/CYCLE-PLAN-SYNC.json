@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T21:06:18.193043+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-PLAN-SYNC",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "ended_at": "2026-12-19T21:01:57.390498+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d5d9489b-a95f-4e18-bebf-206439ac8d6e"
+    },
+    {
+      "at": "2026-12-19T19:09:31.111148+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ce1c674f-2007-4da5-a72e-2acc7795c791"
+    },
+    {
+      "at": "2026-12-19T19:40:22.450238+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "ended_at": "2026-12-19T20:23:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "71e45ce2-08f5-4103-bd58-3507d7a01247"
+    },
+    {
+      "at": "2026-12-19T21:06:18.178984+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
