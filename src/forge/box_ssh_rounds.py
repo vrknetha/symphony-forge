@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 import shlex
 import subprocess
 import tempfile
@@ -349,42 +350,107 @@ git index-pack --stdin >/dev/null
     return base, head
 
 
-def prepare(top: Path, saved: dict[str, Any]) -> str:
-    directory = shlex.quote(folder(saved))
-    clone = shlex.quote(saved["clone"])
-    branch = shlex.quote(_branch(saved))
-    base = f"refs/remotes/origin/{repo.default_branch(top)}"
-    with tempfile.TemporaryDirectory(prefix="forge-round-") as temporary:
-        bundle = Path(temporary) / "input.bundle"
-        repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
-        # Another checkout can fetch while we prepare. Use the actual base sent in this bundle.
-        base_tip = repo.git("bundle", "list-heads", str(bundle), base, cwd=top).partition(" ")[0]
-        # Codex finds the linked worktree's project hooks at the clone root.
-        hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
-                 "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
-        checkout = f'git -C "$clone" worktree add -q "$run/worktree" {branch}'
-        if saved["operation"] == "read" and saved["tool"] == "antigravity":
-            clean_checkout = shlex.quote("""from pathlib import Path
+_HEX_COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
+_FETCH_FAILED = "FORGE_INCREMENTAL_FETCH_FAILED"
+
+
+def _remote_base_tip(host: str, clone: str, base: str) -> str | None:
+    try:
+        probe = box_ssh.ssh(host, f"git -C {clone} rev-parse --verify -q {shlex.quote(f'{base}^{{commit}}')}")
+    except (box.ProviderError, OSError):
+        return None
+    if probe.returncode:
+        return None
+    candidate = probe.stdout.strip()
+    return candidate if _HEX_COMMIT.fullmatch(candidate) else None
+
+
+def _can_use_incremental(top: Path, base: str, remote_tip: str) -> bool:
+    if repo.run("git", "cat-file", "-e", f"{remote_tip}^{{commit}}", cwd=top).returncode:
+        return False
+    if repo.run("git", "merge-base", "--is-ancestor", remote_tip, base, cwd=top).returncode:
+        return False
+    # Avoid calling git bundle create when HEAD and base are both reachable from remote_tip.
+    ahead = repo.run("git", "rev-list", "-n", "1", "HEAD", base, f"^{remote_tip}", cwd=top)
+    return ahead.returncode == 0 and bool(ahead.stdout.strip())
+
+
+def _bundle_heads(top: Path, bundle: Path) -> dict[str, str]:
+    heads: dict[str, str] = {}
+    for line in repo.git("bundle", "list-heads", str(bundle), cwd=top).splitlines():
+        tip, sep, ref = line.partition(" ")
+        if sep:
+            heads[ref] = tip
+    return heads
+
+
+def _send_bundle(top: Path, saved: dict[str, Any], bundle: Path, base: str,
+                 directory: str, clone: str, branch: str, *, incremental: bool) -> str:
+    heads = _bundle_heads(top, bundle)
+    # Another checkout can fetch while we prepare. Use the actual base sent in this bundle,
+    # or local rev-parse when an incremental bundle omits base because base == remote_tip.
+    has_base = base in heads
+    base_tip = heads[base] if has_base else repo.git("rev-parse", base, cwd=top)
+    fetch_refs = f"HEAD:refs/heads/{branch}"
+    if has_base:
+        fetch_refs += f" {shlex.quote(f'+{base}:{base}')}"
+    if incremental:
+        fetch_cmd = (f'if ! git -C "$clone" fetch -q --atomic "$run/input.bundle" {fetch_refs}; then\n'
+                     f'    rm -rf "$run"\n'
+                     f'    echo {_FETCH_FAILED} >&2\n'
+                     f'    exit 1\n'
+                     f'fi')
+    else:
+        fetch_cmd = f'git -C "$clone" fetch -q --atomic "$run/input.bundle" {fetch_refs}'
+    # Codex finds the linked worktree's project hooks at the clone root.
+    hooks = (f"git -C \"$clone\" restore --source={shlex.quote(base_tip)} --worktree "
+             "-- .codex/hooks.json .codex/config.toml") if saved.get("tool", "codex") == "codex" else ""
+    checkout = f'git -C "$clone" worktree add -q "$run/worktree" {branch}'
+    if saved["operation"] == "read" and saved["tool"] == "antigravity":
+        clean_checkout = shlex.quote("""from pathlib import Path
 import subprocess, sys, tempfile
 from forge import antigravity
 with tempfile.TemporaryDirectory() as tmp, antigravity.clean_git(Path(tmp), checkout=Path(sys.argv[1])):
     subprocess.run(['git', '-C', sys.argv[1], 'worktree', 'add', '-q', *sys.argv[2:]], check=True)
 """)
-            checkout = f'{PYTHON}\n"$python" -I -c {clean_checkout} "$clone" "$run/worktree" {branch}'
-        script = f'''set -e
+        checkout = f'{PYTHON}\n"$python" -I -c {clean_checkout} "$clone" "$run/worktree" {branch}'
+    script = f'''set -e
 umask 077
 run={directory}; clone={clone}
 mkdir "$run"
 cat > "$run/input.bundle"
-git -C "$clone" fetch -q --atomic "$run/input.bundle" HEAD:refs/heads/{branch} {shlex.quote(f"+{base}:{base}")}
+{fetch_cmd}
 rm "$run/input.bundle"
 git -C "$clone" symbolic-ref refs/remotes/origin/HEAD {shlex.quote(base)}
 {hooks}
 {checkout}
 '''
-        with bundle.open("rb") as source:
-            box_ssh.send(saved["host"], script, source)
+    with bundle.open("rb") as source:
+        box_ssh.send(saved["host"], script, source)
     return base_tip
+
+
+def prepare(top: Path, saved: dict[str, Any]) -> str:
+    directory = shlex.quote(folder(saved))
+    clone = shlex.quote(saved["clone"])
+    branch = shlex.quote(_branch(saved))
+    base = f"refs/remotes/origin/{repo.default_branch(top)}"
+    remote_tip = _remote_base_tip(saved["host"], clone, base)
+    with tempfile.TemporaryDirectory(prefix="forge-round-") as temporary:
+        bundle = Path(temporary) / "input.bundle"
+        incremental = False
+        if remote_tip and _can_use_incremental(top, base, remote_tip):
+            created = repo.run("git", "bundle", "create", str(bundle), "HEAD", base, f"^{remote_tip}", cwd=top)
+            incremental = created.returncode == 0
+        if not incremental:
+            repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
+        try:
+            return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=incremental)
+        except box.ProviderError as error:
+            if not incremental or _FETCH_FAILED not in str(error):
+                raise
+            repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
+            return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=False)
 
 
 def launch(request: Request, saved: dict[str, Any], started: Callable[[int], None],
