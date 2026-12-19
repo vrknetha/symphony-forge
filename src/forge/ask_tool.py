@@ -327,6 +327,21 @@ def _mark_ambiguous(path: Path, rec: dict[str, Any]) -> None:
 def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]) -> bool:
     if _clean_text(rec.get("source")) != "tool" or len(pending) < 2:
         return False
+    rec_id = _clean_text(rec.get("id"))
+    id_targets = {
+        stop["target"].strip().lower()
+        for stop in pending
+        if rec_id and rec_id.startswith("resolve_") and rec_id == resolve_id(stop["target"])
+    }
+    rec_item = _clean_text(rec.get("item"))
+    cwd_targets = {
+        stop["target"].strip().lower()
+        for stop in pending
+        if rec_item and stop["kind"] in ("review", "stuck") and _target_matches(rec_item, stop["target"])
+    }
+    bound_targets = id_targets | cwd_targets
+    if len(bound_targets) >= 2:
+        return True
     question = _clean_text(rec.get("question"))
     if not question:
         return False
@@ -334,11 +349,11 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     text = subject if subject is not None else q_low
-    matched_targets = {
+    text_targets = {
         target for stop in pending
         if (target := stop["target"].strip().lower()) and _contains_ident(text, target)
     }
-    if len(matched_targets) >= 2:
+    if len(bound_targets | text_targets) >= 2:
         return True
     exact_titles = (
         {title for stop in pending for title in _stop_names(stop)[1] if subject == title}
@@ -355,10 +370,13 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
                 title_hits.add((s_key, title))
     if len({key for key, _ in title_hits}) >= 2 and len({title for _, title in title_hits}) >= 2:
         return True
-    return bool(matched_targets) and any(
-        key[0] not in matched_targets and title not in matched_targets
+    if text_targets and any(
+        key[0] not in text_targets and title not in text_targets
         for key, title in title_hits
-    )
+    ):
+        return True
+    return bool(bound_targets and not text_targets and title_hits
+                and all(key[0] not in bound_targets for key, _ in title_hits))
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:

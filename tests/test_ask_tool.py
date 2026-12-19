@@ -1023,17 +1023,16 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
          "stop": {"round": 2, "at": stop_iso}}, {"cart_tax.txt": "t\n"})
     _set_host(monkeypatch, "codex")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
+    _clear_store(repo.path)
     for ev_id, q_text in (
         ("cx-cart-tax-title", "How should Forge handle cart?"),
         ("cx-cart-tax-dot", "Should we approve cart."),
         ("cx-cart-tax-comma", "Should we approve cart, please?"),
     ):
-        _clear_store(repo.path)
         _codex_hook(repo, cwd=cart_tax_tree, session_id="thr-cart", event_id=ev_id,
                     qid="resolve_cart_tax", question=q_text, options=review_opts, answer="Accept")
         bad = land.close(_cart_tax_item, "--resolve", "accept", "--reason", "Wrong target", verify=False)
         assert bad.returncode == 1 and "Cannot verify owner's resolve choice" in bad.stderr, (ev_id, bad.stderr)
-    _clear_store(repo.path)
     for ev_id, q_text in (
         ("cx-cart-sub", "How should Forge handle cart-tax?"),
         ("cx-cart-free", "Should we approve cart-tax?"),
@@ -1047,6 +1046,9 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
                 qid="resolve_cart", question="How should Forge handle cart?", options=review_opts, answer="Accept")
     ok_cart = land.close(cart_item, "--resolve", "accept", "--reason", "Exact cart", verify=False)
     assert ok_cart.returncode == 0, ok_cart.stdout + ok_cart.stderr
+    # Conflicting cart-tax receipts must stay unusable after cart closes separately.
+    reused_cart_tax = land.close(_cart_tax_item, "--resolve", "accept", "--reason", "Reuse conflicting cart-tax", verify=False)
+    assert reused_cart_tax.returncode == 1 and "more than one open stop" in reused_cart_tax.stderr, reused_cart_tax.stderr
 
     # 3. Ambiguous duplicate-title fixes remain unusable after one matching stop closes (note 3).
     dup_a, dup_a_tree = land.start(
