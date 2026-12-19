@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-19T02:02:50.723346+00:00",
   "branch": "task/FORGE-THROUGHPUT-1-SSH-BUNDLE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T02:02:50.707091+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:03:50.979322+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "365006f9d0464226a49029d49ae6513803481d63",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
