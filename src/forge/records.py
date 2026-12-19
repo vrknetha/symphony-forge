@@ -495,7 +495,8 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
             repo.refuse(("Record the owner's choice only after sign-off stops, with a reason.", next_step))
         resolve_token = ask_tool.verify_resolve(
             top, "client-signoff", choice, kind="signoff",
-            stop_at=(saved.get("owner_wait") or {}).get("at"), title="Client sign-off")
+            stop_at=(saved.get("owner_wait") or {}).get("at"), title="Client sign-off",
+            identity=ask_tool.signoff_identity(saved))
         if choice != "more":
             item, state = review.branch_item(repo.current_branch(top), top)
             opened = score.open_findings(previous)

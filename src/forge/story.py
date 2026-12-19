@@ -196,7 +196,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if choice or reason is not None:
         if not choice or not reason or not reason.strip() or not read_notes.legacy_stop(record, findings, limit):
             repo.refuse(REFUSALS["bad_choice"], target=target)
-        resolve_token = ask_tool.verify_resolve(top, target, choice, kind="read", stop_at=record.get("read_at"), title=review.plain(m[1]) if (m := re.search(r"^# (.+)$", _text(doc), re.M)) else target)
+        resolve_token = ask_tool.verify_resolve(top, target, choice, kind="read", stop_at=record.get("read_at"), title=review.plain(m[1]) if (m := re.search(r"^# (.+)$", _text(doc), re.M)) else target, rel=rel, identity=ask_tool.read_identity(rel, record))
         if is_story:
             plan_scope.say(_text(doc), top)
         folder = design.check(top, _text(doc)) if choice == "accept" and is_story else None

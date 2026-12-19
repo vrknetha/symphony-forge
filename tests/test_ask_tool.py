@@ -33,6 +33,7 @@ from test_agy_chat_approval import _answer as _agy_answer
 from test_agy_chat_approval import _event as _agy_event
 from test_close import ROOT, STORY_DOC, env  # noqa: F401 -- pytest fixture
 from test_land import land  # noqa: F401 -- pytest fixture
+from test_proto_signoff import _client as _so_client, _decision as _so_decision
 from test_setup import _fresh_client
 from test_slack_wake import (
     _open_channel,
@@ -880,30 +881,6 @@ def _codex_typed_hook(repo: Repo, *, cwd: Path, session_id: str, turn_id: str, p
     assert res.returncode == 0, res.stdout + res.stderr
 
 
-def _write_slack_receipt(repo: Repo, *, event_id: str, target: str, choice: str,
-                         at_iso: str, tool: str = "") -> Path:
-    store = repo.path / ".git/forge/resolve-exchanges"
-    store.mkdir(parents=True, exist_ok=True)
-    path = store / f"slack-{event_id}.json"
-    path.write_text(json.dumps({
-        "runtime": "slack",
-        "source": "slack",
-        "session": "C1",
-        "item": "",
-        "at": at_iso,
-        "consumed": False,
-        "target": target,
-        "choice": choice,
-        "tool": tool,
-        "channel": "C1",
-        "event_id": event_id,
-        "sender": "U1",
-        "ts": "1760000000.000001",
-        "thread_ts": "",
-    }), encoding="utf-8")
-    return path
-
-
 def _set_stop(tree: Path, rel: str, stop: dict) -> None:
     path = tree / rel
     state = json.loads(path.read_text(encoding="utf-8"))
@@ -911,17 +888,66 @@ def _set_stop(tree: Path, rel: str, stop: dict) -> None:
     path.write_text(json.dumps(state), encoding="utf-8")
 
 
+def _clear_store(repo_path: Path) -> None:
+    store = repo_path / ".git/forge/resolve-exchanges"
+    if store.is_dir():
+        for path in store.glob("*.json"):
+            path.unlink()
+
+
+def _write_read_stop(repo: Repo, tree: Path, stem: str, body: str, read_at: str) -> None:
+    doc = tree / f"docs/specs/{stem}.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text(f"# {body}\n\n## Why\nVerify.\n\n## Behaviour\n{body}.\n", encoding="utf-8")
+    doc_hash = repo.git("hash-object", "--", f"docs/specs/{stem}.md", cwd=tree)
+    (tree / f"docs/specs/{stem}.read.md").write_text(
+        f"---\nreader: codex\nread_at: {read_at}\nread_hash: {doc_hash}\n"
+        "round: 2\npassed: no\n---\n\n## Round 1\n\n1. Issue.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n"
+        "## Round 2\n\n2. Still open.\n   Gain 4, Work 1, Harm 4\n", encoding="utf-8")
+
+
+def assert_hook_configs(root: Path, label: str = "") -> None:
+    def _has_approval(hooks: object) -> bool:
+        return isinstance(hooks, list) and any(
+            isinstance(h, dict) and h.get("type") == "command"
+            and re.search(r"\bforge hook approval\b", str(h.get("command", "")))
+            for h in hooks
+        )
+
+    def _event_has_approval(events: dict, event: str, tool: str | None = None) -> bool:
+        groups = events.get(event)
+        if not isinstance(groups, list):
+            return False
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            if tool is not None and tool not in str(group.get("matcher", "")).split("|"):
+                continue
+            if _has_approval(group.get("hooks")):
+                return True
+        return False
+
+    claude_hooks = json.loads((root / ".claude/settings.json").read_text(encoding="utf-8")).get("hooks", {})
+    assert _event_has_approval(claude_hooks, "PostToolUse", "AskUserQuestion"), label
+    codex_hooks = json.loads((root / ".codex/hooks.json").read_text(encoding="utf-8")).get("hooks", {})
+    assert _event_has_approval(codex_hooks, "UserPromptSubmit"), label
+    assert _event_has_approval(codex_hooks, "PostToolUse", "request_user_input"), label
+    agy_hooks = json.loads((root / ".agents/hooks.json").read_text(encoding="utf-8")).get("forge-chat", {})
+    assert _has_approval(agy_hooks.get("PreInvocation")), label
+
+
 @pytest.mark.platform
 def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks(land, tmp_path, monkeypatch):
     repo = land.repo
     review_opts = ["One more round", "Split", "Accept"]
     now = datetime.now(timezone.utc)
-    past_iso = (now - timedelta(hours=1)).isoformat()
+    past_epoch = int((now - timedelta(hours=1)).timestamp())
     stop_iso = (now - timedelta(minutes=5)).isoformat()
     future_iso = (now - timedelta(minutes=1)).isoformat()
+    fresh_epoch = int((now - timedelta(minutes=1)).timestamp())
 
-    # 1. Task review stop: unverified refusals, Claude session isolation (note 14),
-    #    corrected answer precedence (note 13), preserved exchange on refusal,
+    # 1. Task review stop: unverified refusals, Claude session isolation and missing session ID
+    #    (note 14), corrected answer precedence (note 13), preserved exchange on refusal,
     #    clean checkout Split (note 5), and replay refusal.
     _set_host(monkeypatch, "codex")
     item, task_tree = land.start_approved_task(STORY_DOC)
@@ -936,18 +962,20 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     assert unverified.returncode == 1 and "Cannot verify owner's resolve choice" in unverified.stderr
     assert "AskUserQuestion" in unverified.stderr and "forge-slack" in unverified.stderr
 
-    # Cross-session Claude answer refused (note 14).
+    # Cross-session and missing-session-ID Claude answers refused (note 14).
     _claude_hook(repo, cwd=task_tree, session_id="claude-sess-A", event_id="cl-cross-1",
                  question="How should Forge handle Save a basket?", options=review_opts, answer="Split")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-B")
     cross = land.close(item, "--resolve", "split", "--reason", "Cross session", verify=False)
     assert cross.returncode == 1 and "Cannot verify owner's resolve choice" in cross.stderr
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    no_sess = land.close(item, "--resolve", "split", "--reason", "No Claude session ID", verify=False)
+    assert no_sess.returncode == 1 and "Cannot verify owner's resolve choice" in no_sess.stderr
 
     # Corrected answer cannot be overridden by earlier answer (note 13).
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-A")
     _claude_hook(repo, cwd=task_tree, session_id="claude-sess-A", event_id="cl-correct-1",
                  question="How should Forge handle Save a basket?", options=review_opts, answer="Split")
-    # Ensure earlier record has an older timestamp than the corrected record.
     for path in (repo.path / ".git/forge/resolve-exchanges").glob("*.json"):
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("answer") == "Split":
@@ -955,10 +983,8 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
             path.write_text(json.dumps(data), encoding="utf-8")
     _claude_hook(repo, cwd=task_tree, session_id="claude-sess-A", event_id="cl-correct-2",
                  question="How should Forge handle Save a basket?", options=review_opts, answer="One more round")
-    # Earlier "Split" must NOT override newer "One more round".
     stale_choice = land.close(item, "--resolve", "split", "--reason", "Old choice", verify=False)
     assert stale_choice.returncode == 1 and "latest recorded answer is 'more'" in stale_choice.stderr
-    # Refused attempt preserved the unconsumed answer -> retrying with "more" succeeds immediately.
     assert repo.git("status", "--porcelain", cwd=task_tree) == ""
     ok_more = land.close(item, "--resolve", "more", "--reason", "Owner corrected to more", verify=False)
     assert ok_more.returncode == 0, ok_more.stdout + ok_more.stderr
@@ -968,20 +994,15 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
               {"round": 2, "at": future_iso, "wait_id": "t1-stop-2"})
     land.commit(task_tree, ".factory/stories/SHOP/tasks/T1.json",
                 (task_tree / ".factory/stories/SHOP/tasks/T1.json").read_text(encoding="utf-8"))
-    # Clear older unconsumed records from prior step.
-    for path in (repo.path / ".git/forge/resolve-exchanges").glob("*.json"):
-        path.unlink()
+    _clear_store(repo.path)
     _claude_hook(repo, cwd=task_tree, session_id="claude-sess-A", event_id="cl-split-clean",
                  question="How should Forge handle Save a basket?", options=review_opts, answer="Split")
     assert repo.git("status", "--porcelain", cwd=task_tree) == ""
-    # Wrong choice fails without consuming the exchange.
     wrong = land.close(item, "--resolve", "accept", "--reason", "Wrong choice", verify=False)
     assert wrong.returncode == 1
     assert any(not rec.get("consumed") for rec in _store_files(repo.path).values())
-    # Retrying with Split succeeds.
     ok_split = land.close(item, "--resolve", "split", "--reason", "Repair separately", verify=False)
     assert ok_split.returncode == 0, ok_split.stdout + ok_split.stderr
-    # Replay after success is refused.
     _set_stop(task_tree, ".factory/stories/SHOP/tasks/T1.json",
               {"round": 2, "at": future_iso, "wait_id": "t1-stop-3"})
     land.commit(task_tree, ".factory/stories/SHOP/tasks/T1.json",
@@ -989,7 +1010,35 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     replay = land.close(item, "--resolve", "split", "--reason", "Replay", verify=False)
     assert replay.returncode == 1 and "Cannot verify owner's resolve choice" in replay.stderr
 
-    # 2. Ambiguous duplicate-title fixes & conflicting identifier refusal (note 3).
+    # 2. Complete-identifier conflict check (`cart` vs `cart-tax`) and arbitrary question refusal.
+    cart_item, cart_tree = land.start(
+        "cart", "fix/cart", ".factory/fixes/cart.json",
+        {"kind": "fix", "why": "Cart", "done_when": "Cart done",
+         "review": {"findings": [], "dismissals": [], "status": "blocked"},
+         "stop": {"round": 2, "at": stop_iso}}, {"cart.txt": "c\n"})
+    _cart_tax_item, _cart_tax_tree = land.start(
+        "cart-tax", "fix/cart-tax", ".factory/fixes/cart-tax.json",
+        {"kind": "fix", "why": "Cart tax", "done_when": "Cart tax done",
+         "review": {"findings": [], "dismissals": [], "status": "blocked"},
+         "stop": {"round": 2, "at": stop_iso}}, {"cart_tax.txt": "t\n"})
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-cart")
+    _clear_store(repo.path)
+    for ev_id, q_text in (
+        ("cx-cart-sub", "How should Forge handle cart-tax?"),
+        ("cx-cart-free", "Should we approve cart-tax?"),
+        ("cx-cart-arb", "Pick one option please?"),
+    ):
+        _codex_hook(repo, cwd=cart_tree, session_id="thr-cart", event_id=ev_id,
+                    qid="resolve_cart", question=q_text, options=review_opts, answer="Accept")
+        bad = land.close(cart_item, "--resolve", "accept", "--reason", "Wrong target", verify=False)
+        assert bad.returncode == 1 and "Cannot verify owner's resolve choice" in bad.stderr, (ev_id, bad.stderr)
+    _codex_hook(repo, cwd=cart_tree, session_id="thr-cart", event_id="cx-cart-ok",
+                qid="resolve_cart", question="How should Forge handle cart?", options=review_opts, answer="Accept")
+    ok_cart = land.close(cart_item, "--resolve", "accept", "--reason", "Exact cart", verify=False)
+    assert ok_cart.returncode == 0, ok_cart.stdout + ok_cart.stderr
+
+    # 3. Ambiguous duplicate-title fixes remain unusable after one matching stop closes (note 3).
     dup_a, dup_a_tree = land.start(
         "dup-a", "fix/dup-a", ".factory/fixes/dup-a.json",
         {"kind": "fix", "why": "Duplicate title", "done_when": "First done",
@@ -1000,66 +1049,87 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
         {"kind": "fix", "why": "Duplicate title", "done_when": "Second done",
          "review": {"findings": [], "dismissals": [], "status": "blocked"},
          "stop": {"round": 2, "at": stop_iso}}, {"dupb.txt": "b\n"})
-    _set_host(monkeypatch, "codex")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-dup")
-    # Unbound Codex hook (no id, root cwd) matches both dup-a and dup-b -> refused as ambiguous.
+    _clear_store(repo.path)
     _codex_hook(repo, cwd=repo.path, session_id="thr-dup", event_id="cx-ambig", qid="dup_question",
                 question="How should Forge handle Duplicate title?", options=review_opts, answer="Accept")
     ambig = land.close(dup_a, "--resolve", "accept", "--reason", "Ambiguous", verify=False)
     assert ambig.returncode == 1 and "more than one open stop" in ambig.stderr
-
-    # Conflicting id -> refused.
     _codex_hook(repo, cwd=dup_a_tree, session_id="thr-dup", event_id="cx-conflict", qid="resolve_dup_b",
                 question="How should Forge handle Duplicate title?", options=review_opts, answer="Accept")
     conflict = land.close(dup_a, "--resolve", "accept", "--reason", "Conflict", verify=False)
     assert conflict.returncode == 1 and "Cannot verify owner's resolve choice" in conflict.stderr
-
-    # Explicit matching id -> succeeds for dup-a.
     _codex_hook(repo, cwd=dup_a_tree, session_id="thr-dup", event_id="cx-exact-a", qid="resolve_dup_a",
                 question="How should Forge handle Duplicate title?", options=review_opts, answer="Accept")
     ok_a = land.close(dup_a, "--resolve", "accept", "--reason", "Accept A", verify=False)
     assert ok_a.returncode == 0, ok_a.stdout + ok_a.stderr
+    # cx-ambig must NOT become usable for dup-b now that dup-a is closed.
+    reused_ambig = land.close(dup_b, "--resolve", "accept", "--reason", "Reuse ambig", verify=False)
+    assert reused_ambig.returncode == 1 and "more than one open stop" in reused_ambig.stderr
 
-    # Codex Default-mode typed reply works in matching thread, refused in wrong thread or Claude.
-    _codex_typed_hook(repo, cwd=dup_b_tree, session_id="thr-dup", turn_id="typed-b-1",
-                      prompt=f"resolve {dup_b} accept")
+    # 4. Isolated Codex Default-mode typed verification (no eligible tool receipts in store).
+    typed_item, typed_tree = land.start(
+        "typed-fix", "fix/typed-fix", ".factory/fixes/typed-fix.json",
+        {"kind": "fix", "why": "Typed fix", "done_when": "Typed done",
+         "review": {"findings": [], "dismissals": [], "status": "blocked"},
+         "stop": {"round": 2, "at": stop_iso}}, {"typed.txt": "y\n"})
+    _clear_store(repo.path)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-typed")
+    assert land.close(typed_item, "--resolve", "accept", "--reason", "No typed", verify=False).returncode == 1
+    _codex_typed_hook(repo, cwd=typed_tree, session_id="thr-typed", turn_id="typed-only-1",
+                      prompt=f"resolve {typed_item} accept")
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-other")
-    bad_thr = land.close(dup_b, "--resolve", "accept", "--reason", "Wrong thread", verify=False)
-    assert bad_thr.returncode == 1
+    assert land.close(typed_item, "--resolve", "accept", "--reason", "Wrong thread", verify=False).returncode == 1
     _set_host(monkeypatch, "claude")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-A")
-    bad_host = land.close(dup_b, "--resolve", "accept", "--reason", "Wrong host", verify=False)
-    assert bad_host.returncode == 1
+    assert land.close(typed_item, "--resolve", "accept", "--reason", "Wrong host", verify=False).returncode == 1
     _set_host(monkeypatch, "codex")
-    monkeypatch.setenv("CODEX_THREAD_ID", "thr-dup")
-    ok_b = land.close(dup_b, "--resolve", "accept", "--reason", "Accept B via typed", verify=False)
-    assert ok_b.returncode == 0, ok_b.stdout + ok_b.stderr
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-typed")
+    ok_typed = land.close(typed_item, "--resolve", "accept", "--reason", "Typed accept", verify=False)
+    assert ok_typed.returncode == 0, ok_typed.stdout + ok_typed.stderr
+    assert all(rec.get("consumed") for rec in _store_files(repo.path).values())
 
-    # 3. Stuck-worker switch destination binding & non-default builder (notes 4 & 17).
+    # Isolated typed stuck switch verification (no eligible tool receipts).
+    typed_sw, typed_sw_tree = land.start(
+        "typed-sw", "fix/typed-sw", ".factory/fixes/typed-sw.json",
+        {"kind": "fix", "why": "Typed switch", "done_when": "Typed switch done",
+         "stop": {"question": "Typed switch is stuck.\nChoose one.", "tool": "claude", "at": stop_iso}},
+        {"tsw.txt": "w\n"})
+    _clear_store(repo.path)
+    _codex_typed_hook(repo, cwd=typed_sw_tree, session_id="thr-typed", turn_id="typed-sw-default",
+                      prompt=f"resolve {typed_sw} switch")
+    wrong_typed = land.close(typed_sw, "--resolve", "switch", "--tool", "antigravity",
+                             "--reason", "Wrong typed dest", verify=False)
+    assert wrong_typed.returncode == 1 and "destination is 'codex', not 'antigravity'" in wrong_typed.stderr
+    assert "Switch to Antigravity" in wrong_typed.stderr
+    assert any(not rec.get("consumed") for rec in _store_files(repo.path).values())
+    _codex_typed_hook(repo, cwd=typed_sw_tree, session_id="thr-typed", turn_id="typed-sw-agy",
+                      prompt=f"resolve {typed_sw} switch antigravity")
+    ok_typed_sw = land.close(typed_sw, "--resolve", "switch", "--tool", "antigravity",
+                             "--reason", "Typed Gemini switch", verify=False)
+    assert ok_typed_sw.returncode == 0, ok_typed_sw.stdout + ok_typed_sw.stderr
+    assert sum(1 for rec in _store_files(repo.path).values() if rec.get("consumed")) == 1
+
+    # 5. Stuck-worker switch destination binding & non-default prompt offer (notes 4 & 17).
     stuck_item, stuck_tree = land.start(
         "stuck-sw", "fix/stuck-sw", ".factory/fixes/stuck-sw.json",
         {"kind": "fix", "why": "Stuck fix", "done_when": "Stuck fixed",
          "stop": {"question": "Stuck fix is stuck.\nChoose one.", "tool": "claude", "at": stop_iso}},
         {"stuck.txt": "s\n"})
-    # Unverified stuck resolve refused.
-    assert land.close(stuck_item, "--resolve", "switch", "--tool", "antigravity",
-                      "--reason", "Try Gemini", verify=False).returncode == 1
-    # Selecting "Switch to Codex" is refused for --resolve switch --tool antigravity (note 4).
-    _codex_hook(repo, cwd=stuck_tree, session_id="thr-dup", event_id="cx-sw-codex", qid="resolve_stuck_sw",
+    _clear_store(repo.path)
+    unverified_sw = land.close(stuck_item, "--resolve", "switch", "--tool", "antigravity",
+                               "--reason", "Try Gemini", verify=False)
+    assert unverified_sw.returncode == 1
+    assert "Switch to Antigravity" in unverified_sw.stderr and "--tool antigravity" in unverified_sw.stderr
+    _codex_hook(repo, cwd=stuck_tree, session_id="thr-typed", event_id="cx-sw-codex", qid="resolve_stuck_sw",
                 question="How should Forge handle Stuck fix?",
                 options=["Switch to Codex", "Keep Claude for one more round", "Narrow", "Split"],
                 answer="Switch to Codex")
     wrong_dest = land.close(stuck_item, "--resolve", "switch", "--tool", "antigravity",
                             "--reason", "Wrong dest", verify=False)
     assert wrong_dest.returncode == 1 and "destination is 'codex', not 'antigravity'" in wrong_dest.stderr
-    # Typed `resolve stuck-sw switch` (defaults to codex) is refused for --tool antigravity.
-    _codex_typed_hook(repo, cwd=stuck_tree, session_id="thr-dup", turn_id="typed-sw-default",
-                      prompt=f"resolve {stuck_item} switch")
-    wrong_typed = land.close(stuck_item, "--resolve", "switch", "--tool", "antigravity",
-                             "--reason", "Wrong typed dest", verify=False)
-    assert wrong_typed.returncode == 1 and "destination is 'codex', not 'antigravity'" in wrong_typed.stderr
-    # Non-default builder option "Switch to Antigravity" succeeds (note 17).
-    _codex_hook(repo, cwd=stuck_tree, session_id="thr-dup", event_id="cx-sw-agy", qid="resolve_stuck_sw",
+    assert "Switch to Antigravity" in wrong_dest.stderr
+    _codex_hook(repo, cwd=stuck_tree, session_id="thr-typed", event_id="cx-sw-agy", qid="resolve_stuck_sw",
                 question="How should Forge handle Stuck fix?",
                 options=["Switch to Antigravity", "Keep Claude for one more round", "Narrow", "Split"],
                 answer="Switch to Antigravity")
@@ -1067,7 +1137,7 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
                        "--reason", "Try Gemini", verify=False)
     assert ok_sw.returncode == 0, ok_sw.stdout + ok_sw.stderr
 
-    # 4. Antigravity ask_question verification (wrong session refused, matching succeeds).
+    # 6. Antigravity ask_question verification (wrong session refused, matching succeeds).
     agy_item, agy_tree = land.start(
         "agy-fix", "fix/agy-fix", ".factory/fixes/agy-fix.json",
         {"kind": "fix", "why": "Agy fix", "done_when": "Agy done",
@@ -1098,39 +1168,149 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     ok_agy = land.close(agy_item, "--resolve", "accept", "--reason", "Accepted in agy", verify=False)
     assert ok_agy.returncode == 0, ok_agy.stdout + ok_agy.stderr
 
-    # 5. Cold-read and client-signoff unverified refusals + Slack fallback (notes 2 & 15).
+    # 7. Real Slack listener fallback + duplicate read stem across worktrees (notes 2 & 15).
     setup_story(repo)
     story_tree = new_story(repo, "ENFREAD")
-    spec = story_tree / "docs/specs/enf.md"
-    spec.parent.mkdir(parents=True, exist_ok=True)
-    spec.write_text("# Enforce spec\n\n## Why\nVerify.\n\n## Behaviour\nRefuses unverified.\n", encoding="utf-8")
-    spec_hash = repo.git("hash-object", "--", "docs/specs/enf.md", cwd=story_tree)
-    (story_tree / "docs/specs/enf.read.md").write_text(
-        f"---\nreader: codex\nread_at: {stop_iso}\nread_hash: {spec_hash}\n"
-        "round: 2\npassed: no\n---\n\n## Round 1\n\n1. Issue.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n"
-        "## Round 2\n\n2. Still open.\n   Gain 4, Work 1, Harm 4\n", encoding="utf-8")
+    _write_read_stop(repo, story_tree, "enf", "Enforce spec", stop_iso)
+    shared_a = new_story(repo, "SHRA")
+    shared_b = new_story(repo, "SHRB")
+    _write_read_stop(repo, shared_a, "shared", "Shared spec version A", stop_iso)
+    _write_read_stop(repo, shared_b, "shared", "Shared spec version B", stop_iso)
     _set_host(monkeypatch, "codex")
-    monkeypatch.setenv("CODEX_THREAD_ID", "thr-dup")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-typed")
+    _clear_store(repo.path)
     assert repo.forge("read", "enf", "--resolve", "more", "--reason", "No proof", cwd=story_tree).returncode == 1
-    # Stale Slack catch-up message (before stop_at) must be refused (note 15).
-    _write_slack_receipt(repo, event_id="stale-1", target="enf", choice="more", at_iso=past_iso)
-    assert repo.forge("read", "enf", "--resolve", "more", "--reason", "Stale slack", cwd=story_tree).returncode == 1
-    # Fresh unambiguous owner Slack reply succeeds (note 2).
-    _write_slack_receipt(repo, event_id="fresh-1", target="enf", choice="more", at_iso=future_iso)
-    assert repo.forge("read", "enf", "--resolve", "more", "--reason", "Owner slack", cwd=story_tree).returncode == 0
 
-    signoff_path = repo.path / ".factory/client-signoff.json"
-    signoff_path.parent.mkdir(parents=True, exist_ok=True)
-    signoff_path.write_text(json.dumps({
-        "stop": True,
-        "owner_wait": {"wait_id": "sw-1", "at": stop_iso},
-        "review": {"findings": [{"title": "Gap", "priority": "P1", "file": "app.py", "line": 1,
-                                 "body": "Gain 5, Work 2, Harm 4\nCase: normal use - Missing."}]},
+    tmp_dir = "/tmp" if os.name == "posix" and Path("/tmp").is_dir() else None
+    thread_ts = f"{fresh_epoch - 30}.0"
+    with tempfile.TemporaryDirectory(prefix="slk-", dir=tmp_dir) as temporary:
+        slack_root = Path(temporary)
+        s_home, _unused_checkout, s_cfg, s_fake = _setup_workspace(slack_root)
+        toml_path = s_cfg / "forge" / "slack.toml"
+        toml_path.write_text(
+            toml_path.read_text(encoding="utf-8").replace(
+                json.dumps(str(_unused_checkout.resolve())),
+                json.dumps(str(repo.path.resolve())),
+            ),
+            encoding="utf-8",
+        )
+        os.chmod(toml_path, 0o600)
+        ch_procs: list = []
+        ch_readers: list = []
+        ch_env = {
+            **os.environ,
+            "HOME": str(s_home),
+            "XDG_CONFIG_HOME": str(s_cfg),
+            "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), os.environ.get("PYTHONPATH", ""))),
+        }
+        proc, _out_q, _err, _lock, threads = _start_listener(slack_root, s_home, repo.path, s_cfg, s_fake)
+        try:
+            _open_channel(repo.path, ch_env, "main", ch_procs, ch_readers)
+            # Bare choice, broadcast, and stale catch-up (ts before stop_at) via real listener.
+            _send_slack(proc, "201", text="<@U1> more", ts=f"{fresh_epoch}.000201", thread_ts=thread_ts, user="U1")
+            _send_slack(proc, "202", text="forge-all resolve enf more", ts=f"{fresh_epoch}.000202", thread_ts=thread_ts, user="U1")
+            _send_slack(proc, "203", text="<@U1> resolve enf more", ts=f"{past_epoch}.000203", thread_ts=thread_ts, user="U1")
+            acks = slack_root / "acks.log"
+            _wait_until(
+                lambda: acks.is_file() and all(f"env-{eid}" in acks.read_text(encoding="utf-8") for eid in ("201", "202", "203")),
+                timeout=5.0,
+                message="expected bare, broadcast, and stale Slack events to be acked",
+            )
+            _wait_until(
+                lambda: any(rec.get("event_id") == "203" for rec in _store_files(repo.path).values()),
+                timeout=5.0,
+                message="expected stale Slack event to be recorded with original ts",
+            )
+            bad_slack = repo.forge("read", "enf", "--resolve", "more", "--reason", "Stale/bare/broadcast", cwd=story_tree)
+            assert bad_slack.returncode == 1 and "Cannot verify owner's resolve choice" in bad_slack.stderr
+
+            # Ambiguous reply across two distinct same-stem read stops + fresh unique reply for enf.
+            _send_slack(proc, "204", text="<@U1> resolve shared more", ts=f"{fresh_epoch}.000204", thread_ts=thread_ts, user="U1")
+            _send_slack(proc, "205", text="<@U1> resolve enf more", ts=f"{fresh_epoch}.000205", thread_ts=thread_ts, user="U1")
+            _wait_until(
+                lambda: {"204", "205"}.issubset({rec.get("event_id") for rec in _store_files(repo.path).values()}),
+                timeout=5.0,
+                message="expected ambiguous and fresh Slack replies to be recorded",
+            )
+            _wait_until(
+                lambda: all(f"env-{eid}" in acks.read_text(encoding="utf-8") for eid in ("204", "205")),
+                timeout=5.0,
+                message="expected remaining Slack events to be acked",
+            )
+        finally:
+            for ch_proc in ch_procs:
+                if ch_proc.stdin:
+                    ch_proc.stdin.close()
+                if ch_proc.poll() is None:
+                    ch_proc.terminate()
+                ch_proc.wait(timeout=5)
+                for stream in (ch_proc.stdout, ch_proc.stderr):
+                    if stream:
+                        stream.close()
+            for reader in ch_readers:
+                reader.join(timeout=5)
+                assert not reader.is_alive()
+            _stop_listener(proc, threads)
+    amb_a = repo.forge("read", "shared", "--resolve", "more", "--reason", "Ambig A", cwd=shared_a)
+    assert amb_a.returncode == 1 and "more than one open stop" in amb_a.stderr
+    amb_b = repo.forge("read", "shared", "--resolve", "more", "--reason", "Ambig B", cwd=shared_b)
+    assert amb_b.returncode == 1 and "more than one open stop" in amb_b.stderr
+    ok_enf = repo.forge("read", "enf", "--resolve", "more", "--reason", "Owner slack", cwd=story_tree)
+    assert ok_enf.returncode == 0, ok_enf.stdout + ok_enf.stderr
+
+    # 8. Real client sign-off: verification-specific refusal, cross-worktree ambiguity, verified retry.
+    so_origin = tmp_path / "so-origin.git"
+    so_dir = tmp_path / "so-client"
+    so_dir.mkdir()
+    so_repo = Repo(so_dir, repo.bin)
+    so_repo.git("init", "-q", "--bare", str(so_origin))
+    so_repo.git("init", "-q", "-b", "main")
+    so_repo.git("config", "user.email", "owner@example.com")
+    so_repo.git("config", "user.name", "Owner")
+    so_repo.git("remote", "add", "origin", str(so_origin))
+    so_repo.write("README.md", "# Sign-off app\n")
+    so_repo.git("add", "README.md")
+    so_repo.git("commit", "-qm", "init")
+    so_repo.git("push", "-q", "-u", "origin", "main")
+    so_fix, so_answers, so_queue = _so_client(so_repo, tmp_path / "so-tools", monkeypatch)
+    _so_decision(so_fix, so_answers)
+    so_queue.write_text(json.dumps([
+        {"report": {"review_status": "findings", "findings": [{
+            "priority": "P1", "title": "Order gap",
+            "body": "Gain 5, Work 2, Harm 4\nNormal save fails.",
+            "code_location": {"file_path": "app.py", "line": 1}}]}},
+    ]), encoding="utf-8")
+    for _ in range(2):
+        stopped = so_repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=so_fix)
+        assert stopped.returncode == 1, stopped.stdout + stopped.stderr
+    assert "One more round, split or accept?" in stopped.stderr
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-so")
+    so_unverified = so_repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
+                                  "--resolve", "accept", "--reason", "No proof", cwd=so_fix)
+    assert so_unverified.returncode == 1 and "Cannot verify owner's resolve choice for client-signoff" in so_unverified.stderr
+    # Distinct second sign-off stop in another worktree makes typed reply ambiguous.
+    so_other = tmp_path / "so-other"
+    so_repo.git("worktree", "add", "-q", "-b", "fix/so-other", str(so_other), "main")
+    (so_other / ".factory/client-signoff.json").parent.mkdir(parents=True, exist_ok=True)
+    (so_other / ".factory/client-signoff.json").write_text(json.dumps({
+        "stop": True, "owner_wait": {"wait_id": "sw-other", "at": stop_iso},
+        "review": {"findings": [{"title": "Other gap", "priority": "P1", "file": "other.py", "line": 1}]},
     }), encoding="utf-8")
-    assert repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
-                      "--resolve", "accept", "--reason", "No proof").returncode == 1
+    _codex_typed_hook(so_repo, cwd=so_fix, session_id="thr-so", turn_id="so-typed-amb",
+                      prompt="resolve client-signoff accept")
+    so_amb = so_repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
+                           "--resolve", "accept", "--reason", "Ambiguous signoff", cwd=so_fix)
+    assert so_amb.returncode == 1 and "more than one open stop" in so_amb.stderr
+    so_repo.git("worktree", "remove", "--force", str(so_other))
+    # Verified retry against the same waiting sign-off succeeds with a fresh tool exchange.
+    _codex_hook(so_repo, cwd=so_fix, session_id="thr-so", event_id="cx-so-ok", qid="resolve_client_signoff",
+                question="How should Forge handle Client sign-off?", options=review_opts, answer="Accept")
+    so_ok = so_repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
+                          "--resolve", "accept", "--reason", "Owner accepted", cwd=so_fix)
+    assert so_ok.returncode == 0, so_ok.stdout + so_ok.stderr
 
-    # 6. Terminal fallback: non-TTY refused, POSIX PTY succeeds.
+    # 9. Terminal fallback: non-TTY refused, POSIX PTY succeeds.
     _set_host(monkeypatch, "none")
     term_item, _ = land.start(
         "term-fix", "fix/term-fix", ".factory/fixes/term-fix.json",
@@ -1177,12 +1357,7 @@ def test_4_init_and_adoption_deliver_hooks_templates_and_verification(land, gh, 
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-client")
 
     def _assert_client_delivery(client_dir: Path, label: str) -> None:
-        claude_cfg = (client_dir / ".claude/settings.json").read_text(encoding="utf-8")
-        assert "AskUserQuestion" in claude_cfg and "approval" in claude_cfg, label
-        codex_cfg = (client_dir / ".codex/hooks.json").read_text(encoding="utf-8")
-        assert "UserPromptSubmit" in codex_cfg and "request_user_input" in codex_cfg and "approval" in codex_cfg, label
-        agy_cfg = (client_dir / ".agents/hooks.json").read_text(encoding="utf-8")
-        assert "PreInvocation" in agy_cfg and "approval" in agy_cfg, label
+        assert_hook_configs(client_dir, label)
         for rel in ("AGENTS.md", ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
                     ".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):
             text = (client_dir / rel).read_text(encoding="utf-8")

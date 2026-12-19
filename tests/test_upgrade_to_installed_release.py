@@ -1009,10 +1009,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         guide = (upgrade.repo.path / rel).read_text(encoding="utf-8")
         for token in ("ask_question", "AskUserQuestion", "request_user_input", "--resolve", "forge-slack"):
             assert token in guide, (rel, token)
-    assert "AskUserQuestion" in (upgrade.repo.path / ".claude/settings.json").read_text(encoding="utf-8")
-    assert "UserPromptSubmit" in (upgrade.repo.path / ".codex/hooks.json").read_text(encoding="utf-8")
-    assert "request_user_input" in (upgrade.repo.path / ".codex/hooks.json").read_text(encoding="utf-8")
-    assert "PreInvocation" in (upgrade.repo.path / ".agents/hooks.json").read_text(encoding="utf-8")
+    from test_ask_tool import assert_hook_configs
+    assert_hook_configs(upgrade.repo.path, "upgrade")
     assert "request_user_input" in stopped_review.stderr
     unverified_review = installed_repo.forge("close", item, "--resolve", "more", "--reason", "No proof")
     assert unverified_review.returncode == 1 and "Cannot verify owner's resolve choice" in unverified_review.stderr
