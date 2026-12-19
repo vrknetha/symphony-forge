@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T03:39:03.789324+00:00",
+  "base": "99e29f0b8082b4831240c09a20200f5119ba09a6",
+  "branch": "fix/fix-order-ready-queue-order-read",
+  "done_when": "runner_batch.order_ready reads forge.queueOrder before returning early on <=1 items and keeps local worktrees ahead of unstarted to_start items, so test_next_reuses_command_work.py::test_2/3/4 and test_runner_batch_order.py all pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "99e29f0b8082b4831240c09a20200f5119ba09a6",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "99e29f0b8",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T03:39:03.770357+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Commit 99e29f0b8 (FORGE-THROUGHPUT-1/MERGES) returned early in runner_batch.order_ready when len(visible) <= 1 before reading forge.queueOrder (breaking test_next_reuses_command_work.py::test_2, test_3, and test_4) and sorted unstarted to_start items with age (0, item) ahead of local worktrees."
+}
