@@ -3,6 +3,13 @@
   "base": "492a2d1b48c61db3d18d832462afe82e51fafa2f",
   "branch": "fix/the-default-branch-fails-these-tests-tes-34",
   "done_when": "These tests pass on the default branch: tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs[new]",
+  "drop": {
+    "at": "2026-12-19T18:57:31.377367+00:00",
+    "because": "Duplicate of fix-upgrade-test-pr-database-path (PR #728), already merged to main.",
+    "by": "vrknetha <vrknetha@gmail.com> 1797706651 +0530",
+    "pull_request": 729,
+    "status": "waiting for checks"
+  },
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
@@ -30,7 +37,7 @@
     "status": "clean"
   },
   "round": 1,
-  "status": "waiting for checks",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-19T18:41:30.818925+00:00",
@@ -44,6 +51,10 @@
     {
       "at": "2026-12-19T18:48:04.666224+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T18:57:31.377530+00:00",
+      "step": "drop"
     }
   ],
   "stuck": {
