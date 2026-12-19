@@ -16,7 +16,7 @@ from typing import Any
 
 from forge import repo, run_usage
 from forge.adapters import live_note
-from forge.workflows import machine, read_notes, routing, sync
+from forge.workflows import lane_state as machine, read_notes, routing, sync
 from forge.adapters import codex as transport
 from forge.adapters.codex import (
     GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,

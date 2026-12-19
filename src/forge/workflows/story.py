@@ -28,10 +28,10 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, claude_sdk, codex, machine, repo
+from forge import agent_tools, claude_sdk, codex, repo
 from forge.git.transport import landed_ref as landed_ref
 from forge.state import score
-from forge.workflows import design, plan_records, plan_scope, read_notes
+from forge.workflows import design, lane_state as machine, plan_records, plan_scope, read_notes
 from forge.workflows.plan_records import (
     APPROVED as APPROVED,
     BUILDERS as BUILDERS,
@@ -302,7 +302,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
         ask_tool.consume_resolve(top, resolve_token)
         if is_story:
-            from forge import stops
+            from forge.workflows import stop_records as stops
 
             stops.lift(top, target, keep_stop=True)
         print(f"Recorded the human's choice: {choice}. " + (

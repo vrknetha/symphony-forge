@@ -395,7 +395,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     repo.refuse(REFUSALS["owner_merges" if item == ENABLE else "disabled"], item=item)
                 if nightly := red(top, item=item):
                     repo.refuse(REFUSALS["red_default"], run=nightly)
-                from forge import stops
+                from forge.workflows import stop_records as stops
                 if stops.stopped(top, item):
                     raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
