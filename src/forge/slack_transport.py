@@ -5,7 +5,6 @@ import json
 import logging
 import os
 from pathlib import Path
-import re
 import signal
 import threading
 from threading import Event, Lock, Thread
@@ -17,54 +16,8 @@ from slack_sdk.socket_mode.response import SocketModeResponse
 
 from forge import ask_tool, slack, slack_files, slack_format, slack_inbox, slack_platform, slack_post
 
-HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
-HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
-_BOT_RECIPIENT = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):)?")
-_BOT_ADDR_EXPR = (
-    r"(?:forge-all|<@[^>|\s]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?"
-    r"(?:[ \t]+<@[^>|\s]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?)*)"
-)
-BOT_ADDRESS = re.compile(rf"^{_BOT_ADDR_EXPR}$")
-BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
-BOT_FLAT_ENVELOPE = re.compile(
-    rf"^({_BOT_ADDR_EXPR})[ \t]+From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$",
-)
-BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$")
-_BOT_MALFORMED_ENVELOPE = re.compile(
-    r"^(?:forge-all|<@[^>|\s]+(?:\|[^>\s]*)?>).*[ \t]+From [UW][A-Za-z0-9]+ [^\s:]+",
-)
 HISTORY_CATCHUP_LIMIT = 100
 CONFIG_POLL_INTERVAL = 0.25
-
-
-def _parse_bot_recipients(addr: str) -> list[tuple[str, str | None]] | None:
-    if addr == "forge-all":
-        return None
-    return [(match.group(1), match.group(2)) for match in _BOT_RECIPIENT.finditer(addr)]
-
-
-def _parse_bot_envelope(
-    text: str,
-) -> tuple[list[tuple[str, str | None]] | None, str, str, str] | None:
-    lines = text.splitlines()
-    if not lines:
-        return None
-    first = lines[0].strip()
-    if BOT_ADDRESS.match(first):
-        if len(lines) < 2:
-            return None
-        origin = BOT_FROM.match(lines[1].strip())
-        if not origin:
-            return None
-        from_user, sender_session = origin.groups()
-        return _parse_bot_recipients(first), from_user, sender_session, "\n".join(lines[2:])
-    flat = BOT_FLAT_ENVELOPE.match(first)
-    if not flat:
-        return None
-    addr, from_user, sender_session, first_body = flat.groups()
-    tail = "\n".join(lines[1:])
-    body = f"{first_body}\n{tail}" if first_body and tail else (first_body or tail)
-    return _parse_bot_recipients(addr), from_user, sender_session, body
 
 
 def _file_stamp(path: Path) -> tuple[int, int, int] | None:
@@ -120,6 +73,7 @@ def _build_routing_state(
         "project_auth": project_auth,
         "channel_projects": channel_projects,
         "targets": targets,
+        "eff_bot_user": eff_bot_user,
         "project_paths": tuple(cfg["projects"].keys()),
     }
 
@@ -185,6 +139,7 @@ def listen(directory: Path, config: dict) -> None:
     seen = OrderedDict()
     seen_ts: OrderedDict[tuple[str, str], None] = OrderedDict()
     outcomes: OrderedDict[tuple[str, str], dict] = OrderedDict()
+    dropped_unlisted = [0]
     lock = Lock()
     reload_lock = Lock()
     catchup_lock = Lock()
@@ -412,14 +367,17 @@ def listen(directory: Path, config: dict) -> None:
         if delivered_snapshot is not None:
             _persist_delivered(delivered_snapshot)
 
+    def _dropped_unlisted_count() -> int:
+        with lock:
+            return dropped_unlisted[0]
+
     local = slack_inbox.LocalInbox(
-        directory,
-        user,
-        routing[0]["projects"],
+        directory, user, routing[0]["projects"],
         session_checkouts=routing[0]["session_checkouts"],
         on_delivered=lambda ch, ts: _resolve_delivery(ch, ts, delivered=True),
         on_failed=lambda ch, ts: _resolve_delivery(ch, ts, delivered=False),
         on_before_request=_maybe_reload_config,
+        status_extra=lambda: {"dropped_unlisted_mentions": _dropped_unlisted_count()},
     )
     for pending in local.pending_receipts():
         p_ch, p_ts, p_id = pending.get("channel"), pending.get("ts"), pending.get("event_id")
@@ -432,12 +390,7 @@ def listen(directory: Path, config: dict) -> None:
                 continue
             state = outcomes.get(p_key)
             if state is None:
-                outcomes[p_key] = {
-                    "remaining": 1,
-                    "delivered": False,
-                    "reacted": False,
-                    "warned": True,
-                }
+                outcomes[p_key] = {"remaining": 1, "delivered": False, "reacted": False, "warned": True}
             else:
                 state["remaining"] += 1
 
@@ -486,16 +439,23 @@ def listen(directory: Path, config: dict) -> None:
         is_bot = bool(message.get("bot_id") or message.get("subtype") == "bot_message")
         ts_key = (channel, timestamp)
 
-        def _record_event_once() -> bool:
+        def _record_event_once(*, init_reactions: int = 0, count_unlisted: bool = False) -> bool:
             with lock:
                 if event_id in seen or ts_key in seen_ts:
                     return False
                 seen[event_id] = None
+                # shortcut: recent IDs only, expand if Slack retries outlive this window.
                 if len(seen) > 4096:
                     seen.popitem(last=False)
                 seen_ts[ts_key] = None
                 if len(seen_ts) > 4096:
                     seen_ts.popitem(last=False)
+                if init_reactions:
+                    outcomes[ts_key] = {"remaining": init_reactions, "delivered": False, "reacted": False, "warned": False}
+                    if len(outcomes) > 4096:
+                        outcomes.popitem(last=False)
+                if count_unlisted:
+                    dropped_unlisted[0] += 1
             return True
 
         def _clear_tracked_once(session_filter: str | None = None) -> None:
@@ -509,14 +469,38 @@ def listen(directory: Path, config: dict) -> None:
         via: str | None = None
         is_broadcast = False
         track_explicit = False
+        dropped_partial: str | None = None
         deliveries: list[tuple[str, str | None, bool, bool, str]] | None = None
         configured = rt["projects"][channel]
         session_checkouts = rt["session_checkouts"]
         project_auth = rt["project_auth"]
         ch_projects = rt["channel_projects"].get(channel, ())
         targets = rt["targets"]
+        eff_bot_user = rt.get("eff_bot_user")
         channel_main = rt["channel_main"]
         channel_tokens = rt["channel_tokens"]
+
+        def _mentions_bot(msg_text: str) -> bool:
+            return bool(eff_bot_user) and any(
+                m.group(1) == eff_bot_user for m in slack_format.HUMAN_MENTION.finditer(msg_text)
+            )
+
+        def _routable_bot(msg_text: str) -> bool:
+            return slack_format.mentions_routable_bot(
+                msg_text, eff_bot_user, channel_main[channel], channel_tokens[channel],
+            )
+
+        def _warn_unlisted(sender_label: str, where: str) -> None:
+            logger.warning("Dropped bot mention on channel %s from unlisted %s. Add under %s.", channel, sender_label, where)
+
+        def _drop_unlisted(sender_label: str, where: str, *, untrack_auth: set[str] | None = None) -> None:
+            if not _record_event_once(count_unlisted=True):
+                return
+            if untrack_auth is not None:
+                tracked = local.tracked_thread_session(channel, thread)
+                if tracked is not None and session_checkouts.get((channel, tracked)) in untrack_auth:
+                    local.untrack_thread(channel, thread)
+            _warn_unlisted(sender_label, where)
 
         def _ordinary_deliveries(eligible: set[str], tracked_name: str | None, *, owner_of, skip_bot_self: bool):
             tracked_proj = session_checkouts.get((channel, tracked_name)) if (is_thread_reply and tracked_name) else None
@@ -541,26 +525,38 @@ def listen(directory: Path, config: dict) -> None:
                 if (o := project_auth[p]["owners"].get(bot_id))
             }
             if not bot_owners:
+                env = slack_format.parse_bot_envelope(text)
+                if env is not None and env[0] is not None:
+                    hits_bot = (
+                        slack_format.bot_recipients_hit_unlisted(
+                            env[0], eff_bot_user, channel_main[channel], channel_tokens[channel],
+                        )
+                        or (channel_main[channel] is not None and _mentions_bot(env[3]))
+                    )
+                else:
+                    hits_bot = _routable_bot(text)
+                if hits_bot:
+                    _drop_unlisted(f"bot {bot_id or 'unknown'}", "[bots]/[slack.bots]")
                 return
             lines = text.splitlines()
             if not lines and not (is_thread_reply and (is_file_share or has_files)):
                 return
-            envelope = _parse_bot_envelope(text) if lines else None
+            envelope = slack_format.parse_bot_envelope(text) if lines else None
             if envelope is None:
                 first_line = lines[0].strip() if lines else ""
-                unaddr_origin = BOT_FROM_PREFIX.match(first_line) if lines else None
+                unaddr_origin = slack_format.BOT_FROM_PREFIX.match(first_line) if lines else None
                 is_malformed_envelope = bool(
                     lines and (
-                        _BOT_MALFORMED_ENVELOPE.match(first_line)
+                        slack_format.BOT_MALFORMED_ENVELOPE.match(first_line)
                         or (
                             len(lines) >= 2
                             and first_line.startswith(("<@", "forge-all"))
-                            and BOT_FROM.match(lines[1].strip())
+                            and slack_format.BOT_FROM.match(lines[1].strip())
                         )
                     )
                 )
                 if not is_malformed_envelope and any(
-                    match.group(1) in targets for match in HUMAN_MENTION.finditer(text)
+                    match.group(1) in targets for match in slack_format.HUMAN_MENTION.finditer(text)
                 ):
                     if unaddr_origin:
                         orig_user, orig_session, first_body = unaddr_origin.groups()
@@ -586,6 +582,9 @@ def listen(directory: Path, config: dict) -> None:
                         sessions = [main_target]
                         track_explicit = True
                     else:
+                        if (_mentions_bot(text) and main_target is not None
+                                and session_checkouts.get((channel, main_target)) not in bot_owners):
+                            _drop_unlisted(f"bot {bot_id}", "[bots]/[slack.bots]")
                         return
                 else:
                     if is_malformed_envelope or slack_format.starts_with_address(text):
@@ -634,17 +633,34 @@ def listen(directory: Path, config: dict) -> None:
                                     and session_checkouts.get((channel, resolved)) in authorized_projects
                                     and resolved not in sessions):
                                 sessions.append(resolved)
+                        has_unlisted_bot = slack_format.bot_recipients_hit_unlisted(
+                            matched_targets, eff_bot_user, channel_main[channel], channel_tokens[channel],
+                            session_checkouts=session_checkouts, channel=channel,
+                            authorized_projects=authorized_projects,
+                        )
                         if not sessions:
-                            if sender != user or any(s is not None for _, s in matched_targets):
-                                _clear_tracked_if_authorized(authorized_projects)
+                            untrack_auth = (
+                                authorized_projects
+                                if (sender != user or any(s is not None for _, s in matched_targets))
+                                else None
+                            )
+                            if has_unlisted_bot:
+                                _drop_unlisted(f"bot {bot_id}", "[bots]/[slack.bots]", untrack_auth=untrack_auth)
+                            elif untrack_auth is not None:
+                                _clear_tracked_if_authorized(untrack_auth)
                             return
+                        if has_unlisted_bot:
+                            dropped_partial = f"bot {bot_id}"
                         track_explicit = True
                     elif (sender != user
-                            and any(match.group(1) in targets for match in HUMAN_MENTION.finditer(body))):
+                            and any(match.group(1) in targets for match in slack_format.HUMAN_MENTION.finditer(body))):
                         main_target = channel_main[channel]
                         if (main_target is None
                                 or session_checkouts.get((channel, main_target)) not in authorized_projects):
-                            _clear_tracked_if_authorized(authorized_projects)
+                            if main_target is not None and _mentions_bot(body):
+                                _drop_unlisted(f"bot {bot_id}", "[bots]/[slack.bots]", untrack_auth=authorized_projects)
+                            else:
+                                _clear_tracked_if_authorized(authorized_projects)
                             return
                         sessions = [main_target]
                         track_explicit = True
@@ -673,7 +689,9 @@ def listen(directory: Path, config: dict) -> None:
                 deliveries = [d for d in deliveries if not (d[4] == user and d[0] == sender_session)]
                 sessions = [d[0] for d in deliveries]
             if not sessions:
-                if is_broadcast and _can_mark_ambiguous(authorized_projects):
+                if dropped_partial:
+                    _drop_unlisted(dropped_partial, "[bots]/[slack.bots]")
+                elif is_broadcast and _can_mark_ambiguous(authorized_projects):
                     _mark_ambiguous_once()
                 return
         else:
@@ -685,9 +703,11 @@ def listen(directory: Path, config: dict) -> None:
                 p for p in ch_projects if sender in project_auth[p]["humans"]
             }
             if not authorized_projects:
+                if _routable_bot(text):
+                    _drop_unlisted(f"user {sender}", "[people]/[slack.people]")
                 return
             is_builtin, broadcast_body = slack_format.match_builtin_broadcast(text)
-            address = HUMAN_ADDRESS.match(text)
+            address = slack_format.HUMAN_ADDRESS.match(text)
             if (address and address.group(1) is None) or is_builtin:
                 is_broadcast = True
                 body = text[address.end():] if (address and address.group(1) is None) else broadcast_body
@@ -699,11 +719,14 @@ def listen(directory: Path, config: dict) -> None:
                 body = text[address.end():]
                 target, session = address.groups()
                 if target not in targets:
-                    if any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text)):
+                    if any(match.group(1) in targets for match in slack_format.HUMAN_MENTION.finditer(text)):
                         main_target = channel_main[channel]
                         if (main_target is None
                                 or session_checkouts.get((channel, main_target)) not in authorized_projects):
-                            _clear_tracked_if_authorized(authorized_projects)
+                            if main_target is not None and _mentions_bot(text):
+                                _drop_unlisted(f"user {sender}", "[people]/[slack.people]", untrack_auth=authorized_projects)
+                            else:
+                                _clear_tracked_if_authorized(authorized_projects)
                             return
                         body = text
                         sessions = [main_target]
@@ -729,10 +752,12 @@ def listen(directory: Path, config: dict) -> None:
                         if session_checkouts.get((channel, name)) in authorized_projects
                     ]
                     if not sessions:
+                        if target == eff_bot_user:
+                            _drop_unlisted(f"user {sender}", "[people]/[slack.people]")
                         return
                     track_explicit = True
             else:
-                has_mention = any(match.group(1) in targets for match in HUMAN_MENTION.finditer(text))
+                has_mention = any(match.group(1) in targets for match in slack_format.HUMAN_MENTION.finditer(text))
                 starts_addr = slack_format.starts_with_address(text)
                 tracked = (
                     local.tracked_thread_session(channel, thread)
@@ -748,6 +773,8 @@ def listen(directory: Path, config: dict) -> None:
                         main_target = channel_main[channel]
                         if (main_target is None
                                 or session_checkouts.get((channel, main_target)) not in authorized_projects):
+                            if main_target is not None and _mentions_bot(text):
+                                _drop_unlisted(f"user {sender}", "[people]/[slack.people]")
                             return
                         body = text
                         sessions = [main_target]
@@ -765,25 +792,10 @@ def listen(directory: Path, config: dict) -> None:
         if deliveries is None:
             deliveries = [(name, via, not is_broadcast, True, sender) for name in sessions]
         tracked_reactions = sum(1 for d in deliveries if d[3])
-        with lock:
-            if event_id in seen or ts_key in seen_ts:
-                return
-            seen[event_id] = None
-            # shortcut: recent IDs only, expand if Slack retries outlive this window.
-            if len(seen) > 4096:
-                seen.popitem(last=False)
-            seen_ts[ts_key] = None
-            if len(seen_ts) > 4096:
-                seen_ts.popitem(last=False)
-            if tracked_reactions:
-                outcomes[ts_key] = {
-                    "remaining": tracked_reactions,
-                    "delivered": False,
-                    "reacted": False,
-                    "warned": False,
-                }
-                if len(outcomes) > 4096:
-                    outcomes.popitem(last=False)
+        if not _record_event_once(init_reactions=tracked_reactions, count_unlisted=bool(dropped_partial)):
+            return
+        if dropped_partial:
+            _warn_unlisted(dropped_partial, "[bots]/[slack.bots]")
         if is_broadcast:
             if _can_mark_ambiguous(authorized_projects):
                 local.mark_thread_ambiguous(channel, thread)
