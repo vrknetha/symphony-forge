@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-19T22:03:05.641165+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-CLOSE-MERGE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "ended_at": "2026-12-19T21:54:49.052162+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "86ad2acd-faa0-428a-af36-da5dbd2d83f0"
+    },
+    {
+      "at": "2026-12-19T19:09:31.111369+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ac71e055-6e07-4339-a84f-e7d007bab32f"
+    },
+    {
+      "at": "2026-12-19T19:40:22.451036+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "ended_at": "2026-12-19T20:23:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c6659643-b720-4a7b-be60-21e1a9cc481f"
+    },
+    {
+      "at": "2026-12-19T20:24:46.685678+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "ended_at": "2026-12-19T21:05:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2f6b64e7-fe9a-40f7-8665-e4257994c161"
+    },
+    {
+      "at": "2026-12-19T22:03:05.623919+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
