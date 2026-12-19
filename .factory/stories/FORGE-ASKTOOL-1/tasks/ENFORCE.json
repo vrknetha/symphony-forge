@@ -152,7 +152,7 @@
       "gain": 5,
       "harm": 4,
       "line": 373,
-      "outcome": "open",
+      "outcome": "fixed in round 7",
       "reason": "",
       "round": 6,
       "security": true,
@@ -165,7 +165,7 @@
       "gain": 5,
       "harm": 4,
       "line": 1075,
-      "outcome": "open",
+      "outcome": "fixed in round 7",
       "reason": "",
       "round": 6,
       "security": true,
@@ -184,78 +184,68 @@
       "security": false,
       "title": "A pending checkout review blocks explicitly targeted read and sign-off hook answers",
       "work": 2
+    },
+    {
+      "area": "_is_multi_target_question() in src/forge/ask_tool.py",
+      "file": "src/forge/ask_tool.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 371,
+      "outcome": "open",
+      "reason": "",
+      "round": 7,
+      "security": true,
+      "title": "Not done: Plan check 3: The host exchange does not uniquely identify the decision",
+      "work": 3
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1f144ace5b40580a21b0ce33422b7cd2ada3d0b190c1ba3eeb32f7aa4d3442ab",
-    "changed": "1ff5fff5f27fed23df585a8ff503c5ff4de980f600f3dcb7551b7a6d86bc88d8",
-    "commit": "29ab9fe24a90bef2093ddff6c4e121f03fde5dad",
+    "branch_diff": "bcc8c9049ac4a35c39c78595d8366519923b9aee4fb35ab6a78ba3212e436738",
+    "changed": "a17309cf7e32232a9b7fc3cde19cb15aa031f8e6546a5a1047e9a9a392e0f82b",
+    "commit": "e744ac15c0b1ee95413836135d701e9147a636f6",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 11,
-      "2": 12,
-      "3": 13,
-      "4": 14
+      "2": 15
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The read-stop scan stores the document stem as the target, but the matching code never considers the stored relative path. For example, suppose `docs/specs/checkout.md` is titled `Shopping basket` and `docs/specs/payments.md` is titled `Checkout`. An unbound question asking `Should we accept docs/specs/checkout.md?` fails the identifier check at line 881 because of the slash and extension, yet matches the payments document's title at line 949. Its answer can authorize the wrong read. Explicit typed and Slack replies using the document path also fail at line 973. Match complete document paths before falling back to titles and include them in ambiguity detection.\nCase: normal use - A coordinator identifies a pending document by its repository path while another document has a title matching its filename.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. `_strip_doc_paths` uses `_ident_pattern`, whose negative lookbehind rejects a preceding slash. With the two documents in the new regression test, `Should we accept ./docs/specs/checkout.md?` therefore neither identifies nor strips the checkout path. The title fallback at line 970 matches `Checkout` inside the filename and authorizes `payments` instead. Normalize repository-relative path prefixes before both identifier matching and title exclusion, and exercise this spelling through the hook.\nCase: normal use - A coordinator copies a document path beginning with `./` into an owner question.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 823,
+        "line": 908,
         "priority": "P1",
         "title": "Not done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Security. The final ambiguity check ignores conflicting titles whenever `text_targets` is nonempty. With `alpha` and `beta` pending, where `beta` is titled `Payment retries`, a question bound to `resolve_alpha` asking `What should we do about alpha and Payment retries?` produces `bound_targets = text_targets = {alpha}` and `title_targets = {beta}`. Line 373 leaves it unmarked. Line 945 initially rejects it, but after a separate answer closes `beta`, line 947 accepts the original answer for `alpha`. This mixed identifier-and-title case differs from the earlier two-identifier and duplicate-title regressions. Persist the conflict at capture while retaining legitimate duplicate-title disambiguation.\nCase: normal use - The owner answers a question covering two pending fixes and subsequently clarifies only one.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The new title-conflict check excludes every stop sharing the bound target string. The two `shared` reads in the test have distinct worktree identities but collapse into one `bound_targets` entry. A `resolve_shared` question mentioning both `Shared spec version A` and `Shared spec version B` is therefore never marked ambiguous here. Each candidate initially rejects the other's distinct title at line 966, leaving zero matches. Once one read closes separately, the remaining read can use that original answer. Track distinct stop identities in the capture-time conflict sets and test this sequence with the existing shared-read fixtures.\nCase: normal use - Two story worktrees have pending reads of the same document and the owner answers a question covering both versions.",
         "file": "src/forge/ask_tool.py",
         "gain": 5,
         "harm": 4,
-        "line": 373,
+        "line": 371,
         "priority": "P1",
-        "title": "Disputed keep 3: A bound question mentioning another fix by title becomes usable after that fix closes",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Security. The verifier filters host receipts by the resolving process's runtime and session before sorting candidates by time. If the owner first sends `resolve alpha accept` on Slack and then corrects it to `resolve alpha more` in Codex, a Claude coordinator or a noninteractive process outside Codex can still resolve `accept` using the older Slack receipt. The correction test uses one Claude session throughout, so it misses this sequence. Determine whether a newer verified answer supersedes an older choice independently of whether the current session may consume that newer answer. Preserve session isolation by refusing the outdated choice.\nCase: normal use - An owner corrects a Slack decision in chat while another coordinator still has the original instruction.",
-        "file": "src/forge/ask_tool.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 1075,
-        "priority": "P1",
-        "title": "An older Slack answer can override a newer correction from another coordinator session",
+        "title": "Not done: Plan check 3: The host exchange does not uniquely identify the decision",
         "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. `_is_multi_target_question` adds any pending review or stuck item belonging to the hook checkout to `cwd_targets`, even when the question ID explicitly identifies a read or client sign-off. An answer to `resolve_client_signoff` from a fix checkout with its own pending review therefore has two bound targets and is permanently marked ambiguous at line 343. The verification functions at lines 962 and 976 deliberately exempt reads and sign-offs from this checkout restriction, but the earlier ambiguity flag defeats that exemption. Apply the same checkout-binding rule during capture, consistent with the coordinator's ruling.\nCase: normal use - A coordinator handles a client sign-off or document decision from a worktree that also has an outstanding fix review.",
-        "file": "src/forge/ask_tool.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 340,
-        "priority": "P1",
-        "title": "A pending checkout review blocks explicitly targeted read and sign-off hook answers",
-        "work": 2
       }
     ],
-    "id": "7817b633-443c-4f02-a182-e6e2337de8de",
-    "last_finding_number": 14,
+    "id": "fc01883d-5f17-4483-847c-12650120e953",
+    "last_finding_number": 15,
     "review_inputs": {
-      "cited": "d1589861b4ce6791b0741a9156e34cd7a1b9ba65f737a47d906b96de28ab81a8",
-      "product": "0908310b1264ace069405e497f5a320ffdb6eda9ff9d6f153f08d6581abf01a0",
-      "proof": "bf5360bc463c46501db1db41122d928f769b78ec2dc4e26618e171543928506c",
+      "cited": "e677f2c282be5b30f3f973a3894576f951e9a6075652300b60d27b48094a7d5e",
+      "product": "c25854ce9a18fa89f8919aadb605222b349c1e686e9a517a29c56b8fc3f03046",
+      "proof": "72ff1fb031cf77890ee452e9484e14a77cf7d565a1c86c08d53948c02dd23bde",
       "requirements": "8a34249e039f635f2baac8528898cfa721d09730870a4350c7efeeb07c217042",
       "review_level": "P1",
-      "tests_workflows": "b60790a29a36cdfb8c0fdfe347968492f514f89f1ed1e95f630d334b5fe9dfe2"
+      "tests_workflows": "2901c5631d747a7422f27a7e66849ed17cfc2a67ce76e7b8a1d7f9afc4e166ce"
     },
     "status": "blocked"
   },
   "round": 7,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-18T13:13:51.035209+00:00",
@@ -383,16 +373,21 @@
       "at": "2026-12-19T01:27:01.691669+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T01:37:03.729995+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T01:37:03.731716+00:00",
+      "round": 7,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-19T01:25:59.054164+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-19T01:37:03.731716+00:00",
     "file": "src/forge/ask_tool.py",
-    "reason": "Owner authorized continuing with recommended fixes overnight; fix findings 11, 12, 13 (and 14) cleanly in ask_tool.py.",
-    "wait_id": "8dfd9a0d-006c-4cbf-af1d-e77f374d4a16",
-    "worker_round": 6
+    "wait_id": "c35ab885-dab9-4cbb-836d-15547dc108ee"
   },
   "stuck": {
     "close": "053029f1-07a9-41f1-8f52-7c70b25118d7",

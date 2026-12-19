@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: Plan check 3: The host exchange does not uniquely identify the decision\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 371,
+      "text": "Not done: Plan check 3: The host exchange does not uniquely identify the decision",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/ask_tool.py\tNot done: Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified choices\tFORGE-ASKTOOL-1/ENFORCE",
       "kind": "bug",
       "path": "src/forge/ask_tool.py",
