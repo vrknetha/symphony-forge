@@ -33,6 +33,7 @@ class Result:
     receipt: str = ""
     files: dict[str, str] | None = None
     review: dict[str, Any] | None = None
+    usage: list[dict[str, Any]] | None = None
 
 
 class ProviderError(Exception):
