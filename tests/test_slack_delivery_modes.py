@@ -911,3 +911,210 @@ def test_2_listed_bot_unaddressed_thread_replies_follow_without_self_echo():
             assert w_au.poll() is None
         finally:
             harness.stop()
+
+
+@pytest.mark.platform
+@pytest.mark.skipif(os.name != "posix", reason="forge-slack requires a Unix system")
+def test_4_unlisted_bot_mention_warns_and_increments_status_count():
+    with tempfile.TemporaryDirectory(prefix="sdel-unlisted-", dir="/tmp") as temporary:
+        root = Path(temporary)
+        repo_a = _init_git_repo(root / "repo-alpha", user_name="Ravi")
+        repo_b = _init_git_repo(root / "repo-beta", user_name="Ravi")
+        repo_c = _init_git_repo(root / "repo-gamma", user_name="Ravi")
+
+        # Shared channel C1: alpha (main=true) trusts U1, B1=U1, UA1; beta (main=false) trusts U1, BBETA=U1, UB1.
+        # Channel C2: gamma (main=false) — all projects on C2 have main=false.
+        (repo_a / "forge.toml").write_text(
+            '[slack]\nchannel = "C1"\nalias = "alpha"\n\n'
+            '[slack.bots]\nB1 = "U1"\n\n'
+            '[slack.people]\nalice = "UA1"\n',
+            encoding="utf-8",
+        )
+        (repo_b / "forge.toml").write_text(
+            '[slack]\nchannel = "C1"\nalias = "beta"\n\n'
+            '[slack.bots]\nBBETA = "U1"\n\n'
+            '[slack.people]\nbob = "UB1"\n',
+            encoding="utf-8",
+        )
+        (repo_c / "forge.toml").write_text(
+            '[slack]\nchannel = "C2"\nalias = "gamma"\n\n'
+            '[slack.bots]\nBG = "U1"\n',
+            encoding="utf-8",
+        )
+
+        harness = _ListenerHarness(root, user_id="U1", bot_user_id="UBOT1", bot_id="B1")
+        harness.default_cwd = repo_a
+        harness.write_config(
+            'app_token = "xapp-U1"\n'
+            'bot_token = "xoxb-U1"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n'
+            'bot_user_id = "UBOT1"\n\n'
+            '[bots]\nB1 = "U1"\n\n'
+            f'[projects.{json.dumps(str(repo_a))}]\n'
+            'channel = "C1"\n'
+            'alias = "alpha"\n'
+            'main = true\n'
+            'sessions = ["alpha-main", "alpha-ui"]\n\n'
+            f'[projects.{json.dumps(str(repo_b))}]\n'
+            'channel = "C1"\n'
+            'alias = "beta"\n'
+            'main = false\n'
+            'sessions = ["beta-main"]\n\n'
+            f'[projects.{json.dumps(str(repo_c))}]\n'
+            'channel = "C2"\n'
+            'alias = "gamma"\n'
+            'main = false\n'
+            'sessions = ["gamma-main"]\n',
+        )
+        log_path = harness.xdg / "forge" / "slack" / "listener.log"
+
+        def _status_json() -> dict:
+            res = harness.run("status", "--json", cwd=repo_a)
+            assert res.returncode == 0, res.stderr
+            return json.loads(res.stdout)
+
+        def _status_plain() -> str:
+            res = harness.run("status", cwd=repo_a)
+            assert res.returncode == 0, res.stderr
+            return res.stdout
+
+        try:
+            # 1. Stopped listener reports 0 in JSON.
+            assert _status_json()["dropped_unlisted_mentions"] == 0
+
+            started = harness.run("listen", "--background")
+            assert started.returncode == 0, started.stderr
+            assert _status_json()["dropped_unlisted_mentions"] == 0
+            assert "Dropped unlisted bot mentions: 0" in _status_plain()
+
+            secret_phrase = "SUPER_SECRET_BODY_DO_NOT_LOG"
+            # 2. Channel-wide unlisted human mentioning <@UBOT1> increments (count = 1).
+            harness.push_event(
+                "ev-uh-1",
+                _human_payload("ev-uh-1", "U_UNLISTED", f"<@UBOT1> {secret_phrase}", "1700004001.000100"),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 1
+            assert "Dropped unlisted bot mentions: 1" in _status_plain()
+
+            # 3. Retry of same event_id does not double-increment (count = 1).
+            harness.push_event(
+                "ev-uh-1",
+                _human_payload("ev-uh-1", "U_UNLISTED", f"<@UBOT1> {secret_phrase}", "1700004001.000100"),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 1
+
+            # 4. Channel-wide unlisted bot mentioning <@UBOT1> increments (count = 2).
+            harness.push_event(
+                "ev-ub-1",
+                _bot_payload(
+                    "ev-ub-1", "B_UNLISTED", f"<@UBOT1> alpha-main:\nFrom U9 other\n{secret_phrase}",
+                    "1700004002.000100",
+                ),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 2
+
+            # 5. Non-incrementing cases: owner-only <@U1>, plain chat, unknown session token,
+            #    and bare mention on C2 where all projects have main = false (count stays 2).
+            for idx, payload in enumerate([
+                _human_payload("ev-no-1", "U_UNLISTED", "<@U1> hello owner only", "1700004003.000101"),
+                _human_payload("ev-no-2", "U_UNLISTED", "just plain chat", "1700004003.000102"),
+                _human_payload("ev-no-3", "U_UNLISTED", "<@UBOT1> unknown-sess: hi", "1700004003.000103"),
+                _human_payload("ev-no-4", "U_UNLISTED", "<@UBOT1> bare on no-main channel", "1700004003.000104", channel="C2"),
+            ], start=1):
+                harness.push_event(f"ev-no-{idx}", payload)
+            assert _status_json()["dropped_unlisted_mentions"] == 2
+
+            # 6. Shared-channel project-scoped unlisted human (UB1 is only in beta) targeting alpha-main (count = 3).
+            harness.push_event(
+                "ev-sc-h",
+                _human_payload("ev-sc-h", "UB1", "<@UBOT1> alpha-main: hi from beta human", "1700004004.000100"),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 3
+
+            # 7. Shared-channel project-scoped unlisted bot (BBETA is only in beta) targeting alpha-main
+            #    inside beta's tracked thread: untracks beta AND increments inside one event gate (count = 4).
+            w_bm = harness.start_wait("beta-main", cwd=repo_b)
+            t_beta = "1700004005.000100"
+            harness.push_event(
+                "ev-track-beta",
+                _human_payload("ev-track-beta", "UB1", "<@U1> beta-main: watch this", t_beta),
+            )
+            assert harness.finish_wait(w_bm)["event_id"] == "ev-track-beta"
+            w_bm = harness.start_wait("beta-main", cwd=repo_b)
+            harness.push_event(
+                "ev-sc-b",
+                _bot_payload(
+                    "ev-sc-b", "BBETA", "<@UBOT1> alpha-main:\nFrom U1 beta-main\n[handoff] cross-project",
+                    "1700004005.000200", thread_ts=t_beta,
+                ),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 4
+            harness.push_event(
+                "ev-after-beta-untrack",
+                _human_payload("ev-after-beta-untrack", "UB1", "still following?", "1700004005.000300", thread_ts=t_beta),
+            )
+            assert w_bm.poll() is None
+
+            # 8. Listed mention delivers normally and does not increment (count stays 4).
+            w_am = harness.start_wait("alpha-main", cwd=repo_a)
+            harness.push_event(
+                "ev-listed",
+                _human_payload("ev-listed", "UA1", "<@UBOT1> alpha-main: legitimate ping", "1700004006.000100"),
+            )
+            rec = harness.finish_wait(w_am)
+            assert rec["event_id"] == "ev-listed"
+            assert _status_json()["dropped_unlisted_mentions"] == 4
+
+            # 9. Warning log names channel, unlisted IDs, and config sections, never message text or tokens.
+            log_text = log_path.read_text(encoding="utf-8")
+            for expected in ("C1", "U_UNLISTED", "B_UNLISTED", "UB1", "BBETA", "[people]", "[bots]"):
+                assert expected in log_text, expected
+            for forbidden in (secret_phrase, "xapp-U1", "xoxb-U1"):
+                assert forbidden not in log_text, forbidden
+
+            # 10. Older running listener omitting dropped_unlisted_mentions reports null / unavailable.
+            harness.stop()
+            forge_dir = harness.xdg / "forge"
+            legacy_ready = root / "legacy-ready"
+            legacy_script = (
+                "import json, os, signal, sys\n"
+                "from pathlib import Path\n"
+                "from forge import slack_inbox\n"
+                "inbox_path = slack_inbox.inbox(Path(sys.argv[1]), 'U1')\n"
+                "stop = False\n"
+                "def _sig(*_a):\n"
+                "    global stop\n"
+                "    stop = True\n"
+                "signal.signal(signal.SIGTERM, _sig)\n"
+                "with slack_inbox.open_inbox(inbox_path) as server:\n"
+                "    server.settimeout(0.1)\n"
+                "    Path(sys.argv[2]).write_text('ready', encoding='utf-8')\n"
+                "    while not stop:\n"
+                "        try:\n"
+                "            conn, _ = server.accept()\n"
+                "        except TimeoutError:\n"
+                "            continue\n"
+                "        with conn:\n"
+                "            conn.recv(4096)\n"
+                "            reply = {'ok': True, 'running': True, 'connected': True, 'pid': os.getpid(), 'sessions': []}\n"
+                "            conn.sendall(json.dumps(reply).encode() + b'\\n')\n"
+            )
+            legacy_proc = subprocess.Popen(
+                [sys.executable, "-P", "-c", legacy_script, str(forge_dir), str(legacy_ready)],
+                cwd=root, env=harness.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            harness.child_procs.append(legacy_proc)
+            _wait_until(legacy_ready.exists, message="legacy listener stub did not bind inbox")
+            old_json = _status_json()
+            assert old_json["running"] is True
+            assert old_json["dropped_unlisted_mentions"] is None
+            old_plain = _status_plain()
+            assert (
+                "Dropped unlisted bot mentions: unavailable (older listener; "
+                "restart with: forge-slack stop && forge-slack listen --background)"
+            ) in old_plain
+            legacy_proc.terminate()
+            legacy_proc.wait(timeout=5)
+        finally:
+            harness.stop()

@@ -798,6 +798,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "](run-reference.md#slack-coordinator-setup)" in guide
             assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
             assert "`files:read`" in guide
+            assert "unlisted bot mentions warn & count in `status`" in guide
             assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
@@ -847,6 +848,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 "[slack.bots]", "[slack.people]", "Live config hot-reload",
                 "files:read", "files.info", "meta.attachments", "attachment_tip",
                 "7 days, 200 files, and 50 MiB",
+                "dropped_unlisted_mentions",
+                "forge-slack stop && forge-slack listen --background",
             ):
                 assert token in run_ref, token
         queue = upgrade.repo.forge("next", "--queue", cwd=worktree(upgrade.repo, f"fix/{name}"))
@@ -1015,6 +1018,112 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         "owner's choice at the review limit."
     ) in upgraded_brief
     assert_regression_brief(upgraded_brief)
+
+    # Post-upgrade Slack delivery rollout: accept deliver = "all", refuse invalid deliver,
+    # keep existing slack.toml without deliver working, and report dropped_unlisted_mentions
+    # (0 when stopped, null/unavailable against an older running listener omitting it).
+    import tempfile as _tempfile
+
+    with _tempfile.TemporaryDirectory(prefix="upg-sl-", dir="/tmp") as _sl_tmp:
+        slack_tmp = Path(_sl_tmp)
+        slack_home = slack_tmp / "h"
+        slack_xdg = slack_tmp / "c"
+        slack_cfg_dir = slack_xdg / "forge"
+        slack_cfg_dir.mkdir(parents=True, exist_ok=True)
+        slack_home.mkdir(exist_ok=True)
+        slack_env = {**os.environ, "HOME": str(slack_home), "XDG_CONFIG_HOME": str(slack_xdg)}
+        upgrade_repo_path = upgrade.repo.path
+        slack_cfg = (
+            'app_token = "xapp-UPG"\n'
+            'bot_token = "xoxb-UPG"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n\n'
+            '[bots]\nB1 = "U1"\n\n'
+            f'[projects.{json.dumps(str(upgrade_repo_path))}]\n'
+            'channel = "C1"\n'
+            'sessions = ["main"]\n'
+        )
+        slack_toml = slack_cfg_dir / "slack.toml"
+        slack_toml.write_text(slack_cfg, encoding="utf-8")
+        slack_toml.chmod(0o600)
+        orig_forge_toml = (upgrade_repo_path / "forge.toml").read_text(encoding="utf-8")
+        try:
+            def _run_upgrade_slack(*args: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(
+                    [sys.executable, "-P", "-m", "forge.slack", *args],
+                    cwd=upgrade_repo_path, env=slack_env, capture_output=True, text=True, timeout=15,
+                )
+
+            # Existing slack.toml without deliver keeps working and stopped status reports 0.
+            st_plain = _run_upgrade_slack("status", "--json")
+            assert st_plain.returncode == 0, st_plain.stderr
+            assert json.loads(st_plain.stdout)["dropped_unlisted_mentions"] == 0
+
+            # Invalid deliver in forge.toml is refused loudly.
+            (upgrade_repo_path / "forge.toml").write_text(
+                orig_forge_toml + '\n[slack]\nchannel = "C1"\ndeliver = "invalid"\n',
+                encoding="utf-8",
+            )
+            bad_deliver = _run_upgrade_slack("status", "--json")
+            assert bad_deliver.returncode != 0
+            assert "deliver" in bad_deliver.stderr
+
+            # Valid deliver = "all" in forge.toml is accepted and surfaced.
+            (upgrade_repo_path / "forge.toml").write_text(
+                orig_forge_toml + '\n[slack]\nchannel = "C1"\ndeliver = "all"\n',
+                encoding="utf-8",
+            )
+            good_deliver = _run_upgrade_slack("status", "--json")
+            assert good_deliver.returncode == 0, good_deliver.stderr
+            good_payload = json.loads(good_deliver.stdout)
+            assert good_payload["projects"][0]["deliver"] == "all"
+            assert good_payload["dropped_unlisted_mentions"] == 0
+
+            # Older running listener omitting dropped_unlisted_mentions reports null / unavailable.
+            old_ready = slack_tmp / "ready"
+            old_script = (
+                "import json, os, signal, sys\n"
+                "from pathlib import Path\n"
+                "from forge import slack_inbox\n"
+                "inbox_path = slack_inbox.inbox(Path(sys.argv[1]), 'U1')\n"
+                "stop = False\n"
+                "def _sig(*_a):\n"
+                "    global stop\n"
+                "    stop = True\n"
+                "signal.signal(signal.SIGTERM, _sig)\n"
+                "with slack_inbox.open_inbox(inbox_path) as server:\n"
+                "    server.settimeout(0.1)\n"
+                "    Path(sys.argv[2]).write_text('ready', encoding='utf-8')\n"
+                "    while not stop:\n"
+                "        try:\n"
+                "            conn, _ = server.accept()\n"
+                "        except TimeoutError:\n"
+                "            continue\n"
+                "        with conn:\n"
+                "            conn.recv(4096)\n"
+                "            reply = {'ok': True, 'running': True, 'connected': True, 'pid': os.getpid(), 'sessions': []}\n"
+                "            conn.sendall(json.dumps(reply).encode() + b'\\n')\n"
+            )
+            old_proc = subprocess.Popen(
+                [sys.executable, "-P", "-c", old_script, str(slack_cfg_dir), str(old_ready)],
+                cwd=upgrade_repo_path, env=slack_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            try:
+                _wait_for(old_ready.exists, timeout=10)
+                old_json_res = _run_upgrade_slack("status", "--json")
+                assert old_json_res.returncode == 0, old_json_res.stderr
+                assert json.loads(old_json_res.stdout)["dropped_unlisted_mentions"] is None
+                old_txt_res = _run_upgrade_slack("status")
+                assert old_txt_res.returncode == 0, old_txt_res.stderr
+                assert (
+                    "Dropped unlisted bot mentions: unavailable (older listener; "
+                    "restart with: forge-slack stop && forge-slack listen --background)"
+                ) in old_txt_res.stdout
+            finally:
+                old_proc.terminate()
+                old_proc.wait(timeout=5)
+        finally:
+            (upgrade_repo_path / "forge.toml").write_text(orig_forge_toml, encoding="utf-8")
 
     # After upgrade, pause the unrelated after-upgrade fix through the CLI without recreating the
     # pre-upgrade legacy park, and observe the installed runner reclassify and recover parked-old
