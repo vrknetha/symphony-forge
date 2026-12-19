@@ -354,12 +354,13 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if error.entry is not checks.REFUSALS["conflict"] or refreshed or queued_pr:
                     raise
                 print("GitHub reports a clash. Forge will run close again, then retry the merge.", flush=True)
-                close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                if close_code := close.close(argparse.Namespace(item=item, dismiss=None, because=None,
                             retry_review=True,
                             wait_for_progress=getattr(args, "wait_for_progress", False),
                             check_slot=getattr(args, "check_slot", None),
                             land_rounds=getattr(args, "land_rounds", None),
-                            pin_before=["close", item] if not hasattr(args, "land_rounds") else None))
+                            pin_before=["close", item] if not hasattr(args, "land_rounds") else None)):
+                    return close_code
                 return merge(args, refreshed=True)
             item_state = story.json_of(story.show(top, head, repo.state_path(item)))
             body = close._refresh_record(top, item, item_state, pr)
@@ -447,12 +448,13 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                                 head, cwd=top).returncode == 1:
                         print(f"{default} moved; Forge is merging it into this branch, running "
                               "close again and retrying the merge.", flush=True)
-                        close.close(argparse.Namespace(item=item, dismiss=None, because=None,
+                        if close_code := close.close(argparse.Namespace(item=item, dismiss=None, because=None,
                                     retry_review=True,
                                     wait_for_progress=getattr(args, "wait_for_progress", False),
                                     check_slot=getattr(args, "check_slot", None),
                                     land_rounds=getattr(args, "land_rounds", None),
-                                    pin_before=["close", item] if not hasattr(args, "land_rounds") else None))
+                                    pin_before=["close", item] if not hasattr(args, "land_rounds") else None)):
+                            return close_code
                         return merge(args, refreshed=True)
             reason = ((done.stderr or done.stdout).strip().splitlines() or ["GitHub gave no reason"])[-1]
             repo.refuse(REFUSALS["merge_failed" if done.returncode else "pending"], item=item, reason=reason)
@@ -634,7 +636,8 @@ def _enable(top: Path) -> int:
     repo.commit_state('Set merge = "agent" in forge.toml', rel, "forge.toml", top=path)
     if remote_tip and repo.run("git", "merge-base", "--is-ancestor", remote_tip, "HEAD", cwd=path).returncode:
         repo.git("push", f"--force-with-lease={remote_ref}:{remote_tip}", "origin", branch, cwd=path)
-    close.close(argparse.Namespace(item=ENABLE, dismiss=None, because=None))
+    if close_code := close.close(argparse.Namespace(item=ENABLE, dismiss=None, because=None)):
+        return close_code
     print("Next: merge its pull request to switch on agent merges.")
     return 0
 

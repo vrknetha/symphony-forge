@@ -378,7 +378,8 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     continue
             say(f"Closing {item}.")
             try:
-                close.close(step)
+                if close_code := close.close(step):
+                    return close_code
             except subprocess.CalledProcessError as error:
                 if (report and rounds < 1 and error.cmd == ["git", "merge"]
                         and land_repair.BLOCKED_MERGE in (error.stderr or "")
