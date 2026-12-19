@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T14:17:45.557151+00:00",
   "branch": "task/FORGE-LAYERS-1-RUN-ORCHESTRATION",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-19T14:17:45.519562+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T14:18:11.359679+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "f42d8232c7e93cfb5a94d749f93d70ca7a3a4f02",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
