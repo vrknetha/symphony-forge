@@ -9,7 +9,7 @@
       "gain": 3,
       "harm": 3,
       "line": 413,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -19,40 +19,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8808f7a04786880fc4d06ec533b43be805cee36ed019b240536f54848ba80ae5",
-    "changed": "1b60a1896b7c5e44e8726a537ddcb873c4213922667f1ce50261580b73e98324",
-    "commit": "e546dc8d60cd8a645fc63c10c52dd670b56a6ad3",
+    "branch_diff": "0b859c56fe9dabcae5408f183c0b09f48a5e080e8040d4797402eaf5a728e37f",
+    "changed": "4f97cd3f2dff5868c5117fc836137b6f182f1a392dbecdf6dee01772cdb18674",
+    "commit": "2683c9cd02803b528563cf5e8b037623f7b4f174",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The failed-result case overwrites the successful selector's parent conclusion and hard-codes the matrix result as skipped. The matrix condition test in tests/test_pr_group_cancellation.py:28 also leaves parent_conclusion empty. A condition that launches the matrix specifically for inherited failures would therefore pass these assertions. Exercise a failed parent through the selector, evaluate the generated matrix condition with those outputs, and feed the resulting status and outputs into the required gate.\nCase: normal use - A record-only commit inherits failed tests from its parent.",
-        "file": "tests/test_record_only_failed_results.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 413,
-        "priority": "P1",
-        "title": "Test: Prove that a reused failure skips the matrix and fails the required tests check",
-        "work": 2
-      }
-    ],
-    "id": "c455528c-72dd-43c3-9931-91a832341dbf",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d45b14fd-4f1a-4cfb-a410-316bb57a014e",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "9bbea7a38802cbb5baa763612dc990d001cef6ad9193400b0f52d8ed4a72e645",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "339a1c6beff890356aa487c513f29a940995367a5131af54668f7e1713209641",
-      "proof": "ea7a47ecf038f3de9a9d89d7e84ca816b174c571ea6f79678bb96794f22e15f1",
+      "proof": "d1110eda97f2ec429dd36b0e8dce10f47fd66ea6b8af99743b549c700ce44398",
       "requirements": "f0bdd14346acc0eee23b871b918b5423c310a3610202b30400a9f44560cdce1a",
       "review_level": "P1",
-      "tests_workflows": "674e1f8a611394d9f674106ac3fa37c27677b71bfe414debfe8fb95710f27292"
+      "tests_workflows": "d5298932e8951b840f726e11d3ed002416ac671242ce76e68990fd88f4a75e21"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T02:02:44.473844+00:00",
@@ -71,6 +58,10 @@
       "at": "2026-12-19T02:14:35.082093+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:20:27.467683+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
