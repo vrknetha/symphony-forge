@@ -48,7 +48,7 @@ OUTCOME = "Shoppers now share their carts with friends."
 # forge init's [models] table, read from init.py's source: tests never import forge.
 INIT_MODELS = next(
     node.value.value for node in ast.parse(
-        (Path(__file__).resolve().parents[1] / "src" / "forge" / "init.py").read_text("utf-8")).body
+        (Path(__file__).resolve().parents[1] / "src" / "forge" / "workflows" / "init.py").read_text("utf-8")).body
     if isinstance(node, ast.Assign) and [getattr(t, "id", "") for t in node.targets] == ["MODELS"])
 
 
