@@ -472,3 +472,212 @@ def test_3_antigravity_plan_read_records_receipt_and_skips_ask(env, tmp_path, mo
         'reasoning_tokens': 120,
     }
     assert sum(1 for r in calls(log) if r.get('method') == 'session/prompt') == 3
+
+
+def test_4_autoreview_receipts_record_parallel_passes_retries_failures_and_billing(
+        env, monkeypatch, tmp_path):
+    """Done-when 1: Autoreview emits one receipt per launched engine process without double counting."""
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    repo = env.repo
+    item, _ = env.start_fix()
+
+    # 1. Parallel Codex passes plus a sandbox --version probe (must not emit a receipt).
+    parallel_helper = f'''#!{sys.executable}
+from concurrent.futures import ThreadPoolExecutor
+import json, subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+print("model: review-model", flush=True)
+print("thinking: high", flush=True)
+subprocess.run([codex, "sandbox", "--", codex, "--version"],
+               capture_output=True, text=True, check=True)
+def run_pass(_):
+    subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                   input="Review.", capture_output=True, text=True, check=True)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    list(pool.map(run_pass, range(2)))
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(parallel_helper, 'utf-8')
+    conftest._install(repo.bin, 'codex', CODEX.format(python=sys.executable))
+    closed = repo.forge('close', item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    receipts = usage_attempts(repo, item)
+    assert len(receipts) == 2
+    assert len({r['attempt_id'] for r in receipts}) == 2
+    assert len({r['run_id'] for r in receipts}) == 1
+    for r in receipts:
+        assert (r['item'], r['activity'], r['family'], r['model'], r['role'],
+                r['billing'], r['status']) == (
+            item, 'review', 'codex', 'review-model', 'primary', 'unknown', 'completed')
+        assert r['thread_id'] == 'thread-review'
+        assert r['starter'] and r['started_at'] and r['ended_at'] and r['duration_seconds'] is not None
+        assert {k: r[k] for k in TOKEN_FIELDS} == {
+            'uncached_input_tokens': 300,
+            'cache_read_tokens': 600,
+            'cache_write_5m_tokens': None,
+            'cache_write_1h_tokens': None,
+            'cache_write_tokens': None,
+            'output_tokens': 120,
+            'reasoning_tokens': 40,
+        }
+    events = records(repo, 'events.jsonl')
+    assert len(receipts) == sum(1 for r in receipts if has_usage(r))
+    receipt_runs = {r['run_id'] for r in receipts}
+    assert all(
+        e.get('run_id') in receipt_runs
+        for e in events
+        if e.get('item') == item and e.get('event') == 'run end' and e.get('kind') == 'review'
+    )
+    assert {
+        field: (sum(r[field] for r in receipts if type(r[field]) is int)
+                if any(type(r[field]) is int for r in receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        'uncached_input_tokens': 600,
+        'cache_read_tokens': 1200,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': None,
+        'output_tokens': 240,
+        'reasoning_tokens': 80,
+    }
+
+    # 2. Failed Codex engine process without usage followed by a retry.
+    item_retry, _ = env.start(
+        "retry-review", "fix/retry-review", ".factory/fixes/retry-review.json",
+        {"kind": "fix", "worker": "claude", "why": "Retry a failed review",
+         "done_when": "The retry review completes"},
+        {"notes.txt": "retry\n"})
+    marker = tmp_path / 'review-attempt-count'
+    retry_helper = f'''#!{sys.executable}
+import json, pathlib, subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+counter = pathlib.Path({str(marker)!r})
+n = int(counter.read_text("utf-8")) + 1 if counter.exists() else 1
+counter.write_text(str(n), "utf-8")
+print("model: review-model", flush=True)
+proc = subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                      input=str(n), capture_output=True, text=True)
+if proc.returncode != 0:
+    print("engine crashed", file=sys.stderr, flush=True)
+    sys.exit(proc.returncode)
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    retry_codex = f'''#!{sys.executable}
+import json, sys
+n = sys.stdin.read().strip()
+if n == "1":
+    sys.exit(1)
+for event in ({{"type": "thread.started", "thread_id": "thread-retry"}},
+              {{"type": "turn.completed", "usage": {{"input_tokens": 500, "cached_input_tokens": 200,
+                                                   "output_tokens": 80, "reasoning_output_tokens": 10}}}}):
+    print(json.dumps(event), flush=True)
+'''
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(retry_helper, 'utf-8')
+    conftest._install(repo.bin, 'codex', retry_codex)
+    retried = repo.forge('close', item_retry)
+    assert retried.returncode == 0, retried.stdout + retried.stderr
+
+    retry_receipts = usage_attempts(repo, item_retry)
+    assert len(retry_receipts) == 2
+    first, second = retry_receipts
+    assert first['status'] == 'failed' and first['role'] == 'primary' and not has_usage(first)
+    assert second['status'] == 'completed' and second['role'] == 'retry' and has_usage(second)
+    assert first['attempt_id'] != second['attempt_id']
+    assert first['run_id'] != second['run_id']
+    retry_events = records(repo, 'events.jsonl')
+    retry_runs = {r['run_id'] for r in retry_receipts}
+    assert all(
+        e.get('run_id') in retry_runs
+        for e in retry_events
+        if e.get('item') == item_retry and e.get('event') == 'run end' and e.get('kind') == 'review'
+    )
+    assert {
+        field: (sum(r[field] for r in retry_receipts if type(r[field]) is int)
+                if any(type(r[field]) is int for r in retry_receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        'uncached_input_tokens': 300,
+        'cache_read_tokens': 200,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': None,
+        'output_tokens': 80,
+        'reasoning_tokens': 10,
+    }
+
+    # 3. Claude review: cache split, provider model, apiKeySource billing (env key alone is not proof),
+    # and measured zero tokens preserved.
+    item_claude, _ = env.start(
+        "claude-review", "fix/claude-review", ".factory/fixes/claude-review.json",
+        {"kind": "fix", "worker": "codex", "why": "Review with Claude",
+         "done_when": "The Claude review records cache splits"},
+        {"notes.txt": "claude\n"})
+    claude_helper = f'''#!{sys.executable}
+import json, subprocess, sys
+args = sys.argv[1:]
+print("model: fallback-model", flush=True)
+subprocess.run([args[args.index("--claude-bin") + 1], "--print", "--output-format", "stream-json"],
+               input="Review.", capture_output=True, text=True, check=True)
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    claude_stream = f'''#!{sys.executable}
+import json, os, sys
+sys.stdin.read()
+print(json.dumps({{"type": "system", "subtype": "init", "session_id": "sess-init",
+                  "model": "claude-sonnet-4-5",
+                  "apiKeySource": os.environ.get("STUB_CLAUDE_API_KEY_SOURCE", "none")}}), flush=True)
+print(json.dumps({{"type": "result", "subtype": "success", "session_id": "sess-init",
+                  "uuid": "r1",
+                  "usage": json.loads(os.environ["STUB_CLAUDE_REVIEW_USAGE"])}}), flush=True)
+'''
+    env.commit(repo.path, "forge.toml",
+               (repo.path / "forge.toml").read_text("utf-8") + '\ntools = "claude"\nreviews = "claude"\n')
+    repo.git("push", "-q", "origin", "main")
+    _claude_only(tmp_path, monkeypatch, repo.bin, claude_helper)
+    conftest._install(repo.bin, 'claude', claude_stream)
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-env-not-proof')
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'none')
+    monkeypatch.setenv('STUB_CLAUDE_REVIEW_USAGE', json.dumps({
+        'input_tokens': 10,
+        'cache_read_input_tokens': 800,
+        'cache_creation_input_tokens': 110,
+        'cache_creation': {'ephemeral_5m_input_tokens': 30, 'ephemeral_1h_input_tokens': 60},
+        'output_tokens': 120,
+    }))
+    done_unknown = repo.forge('close', item_claude)
+    assert done_unknown.returncode == 0, done_unknown.stdout + done_unknown.stderr
+    c_receipt = usage_attempts(repo, item_claude)[-1]
+    assert (c_receipt['family'], c_receipt['model'], c_receipt['billing'], c_receipt['status']) == (
+        'claude', 'claude-sonnet-4-5', 'unknown', 'completed')
+    assert {k: c_receipt[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 10,
+        'cache_read_tokens': 800,
+        'cache_write_5m_tokens': 30,
+        'cache_write_1h_tokens': 60,
+        'cache_write_tokens': 20,
+        'output_tokens': 120,
+        'reasoning_tokens': None,
+    }
+
+    item_claude_zero, _ = env.start(
+        "claude-zero", "fix/claude-zero", ".factory/fixes/claude-zero.json",
+        {"kind": "fix", "worker": "codex", "why": "Review with zero tokens",
+         "done_when": "Measured zero tokens are preserved"},
+        {"notes.txt": "zero\n"})
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'ANTHROPIC_API_KEY')
+    monkeypatch.setenv('STUB_CLAUDE_REVIEW_USAGE', json.dumps({'input_tokens': 0, 'output_tokens': 0}))
+    done_zero = repo.forge('close', item_claude_zero)
+    assert done_zero.returncode == 0, done_zero.stdout + done_zero.stderr
+    z_receipt = usage_attempts(repo, item_claude_zero)[-1]
+    assert (z_receipt['family'], z_receipt['model'], z_receipt['billing'], z_receipt['status']) == (
+        'claude', 'claude-sonnet-4-5', 'api_key', 'completed')
+    assert has_usage(z_receipt)
+    assert z_receipt['uncached_input_tokens'] == 0 and z_receipt['output_tokens'] == 0

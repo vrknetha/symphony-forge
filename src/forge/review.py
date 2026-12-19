@@ -1007,7 +1007,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
         findings, reason, engine = review_retry.run(
             tmp, tree, out, saved, review_base, top, item, cfg, engine, state.get("worker"),
             selected, light, prototype, bool(signoff_prompt), remote=remote,
-            source=head, base=base_tip, paths=(STANDARDS, *(f"forge-screens/{path.name}" for path in screenshots)))
+            source=head, base=base_tip, paths=(STANDARDS, *(f"forge-screens/{path.name}" for path in screenshots)),
+            round_number=round_number(top, item, state))
         if not signoff_prompt:
             autoreview.migration_floor(findings, top, f"origin/{repo.default_branch(top)}", head)
         result = {"findings": findings, "blocking_level": "P0" if light else "P1"}

@@ -288,6 +288,38 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
             if row["item"] == item and row["event"] == "run end" and row["kind"] == "review"]
     assert runs[-1]["family"] == "antigravity" and runs[-1]["model"] == "gemini-4-neon"
     assert runs[-1]["input_tokens"] == 1200 and runs[-1]["output_tokens"] == 300
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+    review_receipts = [r for r in usage_attempts(repo, item) if r["activity"] == "review"]
+    assert any(r["status"] in ("started", "interrupted", "failed") and not has_usage(r) for r in review_receipts)
+    completed = [r for r in review_receipts if r["status"] == "completed"]
+    assert completed
+    done_receipt = completed[-1]
+    assert (done_receipt["family"], done_receipt["model"], done_receipt["billing"]) == (
+        "antigravity", "gemini-4-neon", "unknown")
+    assert done_receipt["run_id"] == runs[-1]["run_id"]
+    assert done_receipt["thread_id"] and done_receipt["duration_seconds"] is not None
+    assert {k: done_receipt[k] for k in TOKEN_FIELDS} == {
+        "uncached_input_tokens": 200,
+        "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": 300,
+        "reasoning_tokens": 120,
+    }
+    assert {
+        field: (sum(r[field] for r in review_receipts if type(r[field]) is int)
+                if any(type(r[field]) is int for r in review_receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        "uncached_input_tokens": 200 * len(completed),
+        "cache_read_tokens": 1000 * len(completed),
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": 300 * len(completed),
+        "reasoning_tokens": 120 * len(completed),
+    }
     assert review_copy.parts[-3:] == ("review", item, "1")
     assert Path(launch["argv"][2]).name == "read-profile"
     assert "--dangerously-skip-permissions" not in launch["argv"]

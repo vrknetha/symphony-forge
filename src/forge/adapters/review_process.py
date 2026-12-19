@@ -52,15 +52,17 @@ def snapshot(top: Path, *, isolated: bool = False) -> str:
 # the checkout and leaves out every tool that runs commands.
 CLAUDE_FILE_TOOLS = "Read,Grep,Glob"
 LAUNCHER = '''\
-import json, os, subprocess, sys, time
+import datetime, json, os, subprocess, sys, time, uuid
 from pathlib import Path
 argv = sys.argv[1:]
+is_review = False
 if {engine!r} == "codex":
     if argv[:1] == ["sandbox"] and argv[-1] == "--version":
         # Autoreview tests whether Codex can re-execute inside its Linux sandbox.
         # Probe the installed executable instead of this temporary Forge launcher.
         argv[argv.index("--") + 1: -1] = {real!r}
     elif "exec" in argv:
+        is_review = True
         for i in range(len(argv) - 1):
             if argv[i] in ("-C", "--cd"):
                 argv[i + 1] = {tree!r}
@@ -71,20 +73,47 @@ if {engine!r} == "codex":
         i = argv.index("exec")
         argv[i:i] = {quiet!r}
 elif "--tools" in argv:
+    is_review = True
     i = argv.index("--tools") + 1
     argv[i] = ",".join(filter(None, ["$file_tools", argv[i]]))
     argv.append("--restricted")
+elif "--version" not in argv:
+    is_review = True
 # Each engine needs its own stream so parallel calls cannot mix chat and token use.
 log = Path({spent!r}) / (str(time.time_ns()) + "-" + str(os.getpid()) + ".jsonl")
-with log.open("ab", buffering=0) as spent, subprocess.Popen(
-        [*{real!r}, *argv], cwd={tree!r}, stdout=subprocess.PIPE) as engine:
-    for line in engine.stdout:
-        sys.stdout.buffer.write(line)
-        sys.stdout.buffer.flush()
-        if any(kind in line for kind in (b"thread.started", b"turn.completed", b"turn.failed",
-                                         b"forge.usage", b"session_id")):
-            spent.write(line)
-sys.exit(engine.returncode)
+attempt_id = str(uuid.uuid4())
+clock = time.monotonic()
+status = "interrupted"
+code = 1
+with log.open("ab", buffering=0) as spent:
+    if is_review:
+        start = {{"type": "forge.attempt", "event": "start", "attempt_id": attempt_id,
+                  "family": {engine!r},
+                  "started_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}}
+        spent.write((json.dumps(start) + "\\n").encode("utf-8"))
+    try:
+        with subprocess.Popen([*{real!r}, *argv], cwd={tree!r}, stdout=subprocess.PIPE) as engine:
+            for line in engine.stdout:
+                sys.stdout.buffer.write(line)
+                sys.stdout.buffer.flush()
+                if any(kind in line for kind in (b"thread.started", b"turn.completed", b"turn.failed",
+                                                 b"forge.usage", b"session_id", b"apiKeySource",
+                                                 b"modelUsage", b"model_usage")):
+                    spent.write(line)
+        code = engine.returncode
+        status = "completed" if code == 0 else "failed"
+    except OSError as error:
+        status = "failed"
+        code = 127
+        sys.stderr.write(str(error) + "\\n")
+        sys.stderr.flush()
+    finally:
+        if is_review:
+            end = {{"type": "forge.attempt", "event": "end", "attempt_id": attempt_id,
+                    "ended_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    "duration_seconds": time.monotonic() - clock, "status": status}}
+            spent.write((json.dumps(end) + "\\n").encode("utf-8"))
+sys.exit(code)
 '''.replace('$file_tools', CLAUDE_FILE_TOOLS)
 
 
@@ -220,7 +249,9 @@ def main(antigravity=None) -> None:
                         roots.append(candidate)
                 review_pass.reply, review_pass.tool_refusal = antigravity.review_engine(
                     top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
-                    context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"])
+                    context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"],
+                    run_id=context.get("run_id"), round_number=context.get("round"),
+                    role=context.get("role") or "primary")
                 return review_pass.reply
 
         implementation["run_engine"] = run_engine

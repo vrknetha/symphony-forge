@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import re
 import shutil
@@ -135,7 +136,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         top: Path, item: str, cfg: dict, engine: str, built_by: str | None,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
         remote: dict | None, source: str, base: str,
-        paths: tuple[str, ...]) -> tuple[list[dict], str, str]:
+        paths: tuple[str, ...], round_number: int | None = None) -> tuple[list[dict], str, str]:
     from forge import agent_tools, antigravity, box_rounds, checks, review
 
     backup = None if signoff else cfg.get("review_backup")
@@ -160,6 +161,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
             with repo.record_run(top, item, "review", family=engine) as ran:
                 ran.update(dict.fromkeys(autoreview.TOKENS))
                 log = repo.forge_dir(top) / f"review-{ran['run_id']}.log"
+                role = "retry" if (attempt > 1 or connection_retries > 0 or switched) else "primary"
                 spent = {}
                 out.unlink(missing_ok=True)
 
@@ -197,9 +199,18 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         local_lane.enter_context(machine.agent_slot(top, "review", item))
                         argv, env = command(review.helper(), workspace, tree, out, review_base,
                                             top, item, engine, model, signoff)
+                    attempt_env = (
+                        {**env, "FORGE_REVIEW_CONTEXT": json.dumps({
+                            **json.loads(env["FORGE_REVIEW_CONTEXT"]),
+                            "run_id": ran["run_id"],
+                            "round": round_number,
+                            "role": role,
+                        })}
+                        if env and "FORGE_REVIEW_CONTEXT" in env else env
+                    )
                     return agent_tools.tool(engine, cli=True).read_only(
                         top, item, "", review=True, argv=argv, tree=tree, out=out,
-                        selected=selected, run_id=ran["run_id"], env=env, signoff=signoff)
+                        selected=selected, run_id=ran["run_id"], env=attempt_env, signoff=signoff)
 
                 git_config = (antigravity.clean_git(workspace, checkout=tree)
                               if switched and engine == "antigravity" else contextlib.nullcontext())
@@ -220,7 +231,12 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         shutil.copyfile(out, saved)
                     ran["outcome"] = "failed" if reason else "completed"
                 finally:
-                    add_usage(autoreview.spent(workspace / SPENT))
+                    usage, attempts = autoreview.collect(workspace / SPENT)
+                    add_usage(usage)
+                    autoreview.record_attempts(
+                        top, item, attempts, run_id=ran["run_id"],
+                        round_number=round_number, role=role,
+                        fallback_model=selected.get("model"))
                     ran.update(selected, **spent)
             if not reason:
                 break
