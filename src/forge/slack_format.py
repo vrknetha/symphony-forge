@@ -18,13 +18,58 @@ INTENT_LABELS: dict[str, str] = {
 }
 INTENT_KINDS = tuple(INTENT_LABELS)
 
+HUMAN_ADDRESS = re.compile(r"^\s*(?:forge-all(?=\s|$)|<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):|(?=\s|$)))")
+HUMAN_MENTION = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>")
+_BOT_RECIPIENT = re.compile(r"<@([^>|\s]+)(?:\|[^>\s]*)?>(?:[ \t]+([^\s:]+):)?")
+_BOT_ADDR_EXPR = (
+    r"(?:forge-all|<@[^>|\s]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?"
+    r"(?:[ \t]+<@[^>|\s]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?)*)"
+)
+BOT_ADDRESS = re.compile(rf"^{_BOT_ADDR_EXPR}$")
+BOT_FROM = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)$")
+BOT_FLAT_ENVELOPE = re.compile(
+    rf"^({_BOT_ADDR_EXPR})[ \t]+From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$",
+)
+BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$")
+BOT_MALFORMED_ENVELOPE = re.compile(
+    r"^(?:forge-all|<@[^>|\s]+(?:\|[^>\s]*)?>).*[ \t]+From [UW][A-Za-z0-9]+ [^\s:]+",
+)
 _KIND_PREFIX = re.compile(r"^\s*\[([A-Za-z]+)\](?:[ \t]+|(?=\r?\n|$))")
 _USER_TARGET = re.compile(r"^<@([UW][A-Za-z0-9]+)>(?:[ \t]+([^\s:]+):)?$")
 _BUILTIN_BROADCAST = re.compile(r"<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
 _LEADING_BUILTIN_BROADCAST = re.compile(r"^\s*<!(?:channel|here|everyone)(?:\|[^>\s]*)?>")
 _ADDRESSED_PREFIX = re.compile(r"^\s*(?:<@|forge-all\b)")
-_BOT_FROM_PREFIX = re.compile(r"^From ([UW][A-Za-z0-9]+) ([^\s:]+)(?:[ \t]+(.*))?$")
 _FORGE_BLOCK_ID = re.compile(r"^forge:([UW][A-Za-z0-9]+):([^\s:]+)$")
+
+
+def parse_bot_recipients(addr: str) -> list[tuple[str, str | None]] | None:
+    if addr == "forge-all":
+        return None
+    return [(match.group(1), match.group(2)) for match in _BOT_RECIPIENT.finditer(addr)]
+
+
+def parse_bot_envelope(
+    text: str,
+) -> tuple[list[tuple[str, str | None]] | None, str, str, str] | None:
+    lines = text.splitlines()
+    if not lines:
+        return None
+    first = lines[0].strip()
+    if BOT_ADDRESS.match(first):
+        if len(lines) < 2:
+            return None
+        origin = BOT_FROM.match(lines[1].strip())
+        if not origin:
+            return None
+        from_user, sender_session = origin.groups()
+        return parse_bot_recipients(first), from_user, sender_session, "\n".join(lines[2:])
+    flat = BOT_FLAT_ENVELOPE.match(first)
+    if not flat:
+        return None
+    addr, from_user, sender_session, first_body = flat.groups()
+    tail = "\n".join(lines[1:])
+    body = f"{first_body}\n{tail}" if first_body and tail else (first_body or tail)
+    return parse_bot_recipients(addr), from_user, sender_session, body
 
 
 def match_builtin_broadcast(text: str) -> tuple[bool, str]:
@@ -38,6 +83,49 @@ def match_builtin_broadcast(text: str) -> tuple[bool, str]:
 
 def starts_with_address(text: str) -> bool:
     return bool(_ADDRESSED_PREFIX.match(text))
+
+
+def mentions_routable_bot(
+    text: str,
+    eff_bot_user: str | None,
+    channel_main: str | None,
+    channel_tokens: Mapping[str, str],
+) -> bool:
+    if not eff_bot_user:
+        return False
+    address = HUMAN_ADDRESS.match(text)
+    if address and address.group(1) == eff_bot_user:
+        sess_token = address.group(2)
+        return (channel_tokens.get(sess_token) if sess_token is not None else channel_main) is not None
+    return channel_main is not None and any(
+        match.group(1) == eff_bot_user for match in HUMAN_MENTION.finditer(text)
+    )
+
+
+def bot_recipients_hit_unlisted(
+    recipients: Sequence[tuple[str, str | None]],
+    eff_bot_user: str | None,
+    channel_main: str | None,
+    channel_tokens: Mapping[str, str],
+    *,
+    session_checkouts: Mapping[tuple[str, str], str] | None = None,
+    channel: str | None = None,
+    authorized_projects: set[str] | None = None,
+) -> bool:
+    if not eff_bot_user:
+        return False
+    for target, sess_token in recipients:
+        if target != eff_bot_user:
+            continue
+        resolved = channel_main if sess_token is None else channel_tokens.get(sess_token)
+        if resolved is None:
+            continue
+        if authorized_projects is None:
+            return True
+        if (session_checkouts is not None and channel is not None
+                and session_checkouts.get((channel, resolved)) not in authorized_projects):
+            return True
+    return False
 
 
 def ordinary_deliveries(
@@ -77,7 +165,7 @@ def extract_unaddressed_bot_origin(
     from_origin: tuple[str, str] | None = None
     body = text
     if lines:
-        match = _BOT_FROM_PREFIX.match(lines[0].strip())
+        match = BOT_FROM_PREFIX.match(lines[0].strip())
         if match:
             from_user, from_session, first_body = match.groups()
             from_origin = (from_user, from_session)

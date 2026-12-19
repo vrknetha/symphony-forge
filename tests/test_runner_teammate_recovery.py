@@ -865,6 +865,8 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             assert next_a.returncode == 0, next_a.stdout + next_a.stderr
             assert f"forge close {item_r} --resolve" in next_a.stdout, next_a.stdout
             assert "Desktop notice pending." in next_a.stdout, next_a.stdout
+            from test_close import answer_stop
+            answer_stop(land.repo, item_r, "accept")
             resolved = _run_forge(
                 land.repo.bin, land.repo.path, env_a_ro,
                 "close", item_r, "--resolve", "accept", "--reason", "Owner accepts after review",

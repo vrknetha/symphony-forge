@@ -88,6 +88,8 @@ def test_1_signoff_reviews_changes_and_bounds_rounds(repo, tmp_path, monkeypatch
     assert "One more round, split or accept?" in third.stderr
     assert "--resolve" in third.stderr
     assert len(calls.read_text().splitlines()) == len(prior)
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", choice, kind="signoff", cwd=fix)
     resolved = accept("--resolve", choice, "--reason", "The owner chose this outcome")
     if choice == "more":
         assert len(calls.read_text().splitlines()) == len(prior) + 1
@@ -146,6 +148,8 @@ def test_2_accepted_signoff_survives_only_unchanged_files(
         assert synced.returncode == 0, synced.stdout + synced.stderr
         repo.git("add", "-A", cwd=fix)
         repo.git("commit", "-qm", "Refresh generated Forge files", cwd=fix)
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", "accept", kind="signoff", cwd=fix)
     resolved = accept("--resolve", "accept", "--reason", "The owner accepts this limitation")
     assert resolved.returncode == 0, resolved.stdout + resolved.stderr
     assert len(calls.read_text("utf-8").splitlines()) == before
