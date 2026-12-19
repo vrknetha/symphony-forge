@@ -4,10 +4,11 @@ from __future__ import annotations
 import json
 import os
 import sys
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from forge import close, land, merge, merge_batch, prcheck, repo, stops, task
+from forge import close, land, merge, merge_batch, prcheck, repo, stops, task, workqueue
 
 PIN = "_FORGE_BATCH_PIN"
 
@@ -109,22 +110,65 @@ def _compatible(top: Path, target: str, heads: dict[str, str]) -> dict[str, str]
     return {}
 
 
+def order_ready(top: Path, items: Iterable[str], local: dict | None = None,
+                eligibility: workqueue.EligibilityPlan | None = None) -> list[str]:
+    """Order items by explicit owner order, then directly unblocked waiting children, then age."""
+    visible = list(dict.fromkeys(items))
+    if len(visible) <= 1:
+        return visible
+    saved = workqueue._saved(top)
+    has_move = any(saved.values())
+    pinned = [key for key in saved if key in set(visible)] if has_move else []
+    rest = [key for key in visible if key not in set(pinned)]
+    if len(rest) <= 1:
+        return pinned + rest
+    if eligibility is None:
+        eligibility = workqueue.start_eligibility(top)
+    unblocks: dict[str, set[str]] = {}
+    for entry in eligibility.parts:
+        if entry.hold is None and entry.plan_wait is None:
+            blockers = set(entry.blockers)
+            if len(blockers) == 1:
+                unblocks.setdefault(next(iter(blockers)), set()).add(entry.item)
+
+    def sort_key(item: str) -> tuple[int, tuple[int, str]]:
+        tree = local[item][1] if local and item in local else None
+        age = land.land_order(tree, item) if tree is not None else (0, item)
+        return (-len(unblocks.get(item, ())), age)
+
+    return pinned + sorted(rest, key=sort_key)
+
+
 def select(top: Path, default: str, local: dict, candidates: list[str],
-           active: Batch | None, held: list[dict]) -> tuple[Batch | None, set[str]]:
+           active: Batch | None, held: list[dict],
+           *, eligibility: workqueue.EligibilityPlan | None = None,
+           merge_ready: set[str] | None = None,
+           running_ready: set[str] | None = None) -> tuple[Batch | None, set[str]]:
     """Return the next shared check or approved land, and ready names that must wait."""
+    def _limit_ready(waiting: set[str]) -> set[str]:
+        if not merge_ready:
+            return waiting
+        if active_ready := (running_ready or set()) & merge_ready:
+            return waiting | (merge_ready - active_ready)
+        eligible = order_ready(
+            top, [item for item in candidates if item in merge_ready and item not in waiting],
+            local, eligibility,
+        )
+        return waiting | (merge_ready - {eligible[0]}) if eligible else waiting
+
     reserved = {item for row in held for item in row["members"]}
     if active and (active.checking or active.landing):
         return active, reserved | set(active.members)
     if not held and not active and len(candidates) < 2:
-        return None, set()
+        return None, _limit_ready(set())
     target = repo.git("rev-parse", f"origin/{default}", cwd=top)
     if not enabled(top, target) or held and repo.merge_setting(top) != "agent":
         for row in held:
             stops.save_batch(top, row["members"], None)
-        return None, set()
+        return None, _limit_ready(set())
     heads = {}
     departed = set()
-    for item in sorted(candidates, key=lambda name: land.land_order(local[name][1], name)):
+    for item in order_ready(top, candidates, local, eligibility):
         head = _head(top, default, item, local[item][0])
         if head is None:
             departed.add(item)
@@ -162,7 +206,7 @@ def select(top: Path, default: str, local: dict, candidates: list[str],
     group = _compatible(top, target, {k: v for k, v in heads.items() if k not in reserved})
     if group:
         return Batch(target, group), reserved | set(group)
-    return None, reserved
+    return None, _limit_ready(reserved)
 
 
 def require_current(top: Path, item: str, head: str, default: str) -> None:
