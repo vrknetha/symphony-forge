@@ -699,9 +699,9 @@ def _is_fresh(rec_at: object, stop_at: str | None) -> bool:
 
 
 def _read_title(path: Path, body: str, fallback: str) -> str:
-    from forge import review
+    from forge.workflows import read_notes
     heading = re.search(r"^# (.+)$", body, re.M)
-    return review.plain(heading[1]) if heading else fallback
+    return read_notes.plain(heading[1]) if heading else fallback
 
 
 def read_identity(rel: str, record: dict[str, Any]) -> str:
@@ -719,8 +719,7 @@ def signoff_identity(saved: dict[str, Any]) -> str:
 
 
 def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    from forge import review
-    from forge.workflows import owner_choices, plan_records, read_notes
+    from forge.workflows import owner_choices, plan_records, proof, read_notes
 
     try:
         trees = sorted(set(plan_records.worktrees(top).values()) | {top})
@@ -753,15 +752,18 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 skind = "review"
             if state_file.parent.name == "fixes":
                 sitem = state_file.stem
-                stitle = review.plain(state.get("why", "")) or sitem
+                stitle = read_notes.plain(state.get("why", "")) or sitem
             else:
                 skey = state_file.parent.parent.name
                 sitem = f"{skey}/{state_file.stem}"
-                stitle = review.plain(state.get("title", "") or state.get("why", "")) or ""
+                stitle = read_notes.plain(state.get("title", "") or state.get("why", "")) or ""
                 if not stitle:
-                    from forge import close
                     try:
-                        stitle = close._title(tree, sitem, state)[0]
+                        _, _, row = proof.task(tree, sitem)
+                        plan = (tree / "plans" / f"{skey}.md").read_text(encoding="utf-8")
+                        story_title = re.search(r"^# (.+)$", plan, re.M)
+                        stitle = (f"{story_title[1]}: {row.get('name', '')}"
+                                  if story_title else row.get("name", "")) or sitem
                     except Exception:
                         stitle = sitem
             key = (sitem, skind)

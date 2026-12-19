@@ -3,11 +3,13 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
 from forge.git import transport
 from forge.state import locks
+from forge.workflows import mainred, merge_checks
 
 CI_POOLS_FILE = "ci-pools.json"
 _TEST_GROUP = re.compile(r"test group \d+ of \d+")
@@ -40,7 +42,8 @@ def classify_ci_pool(name: str, labels: Any, runner: str, test_runner: str, know
 
 def target_pools(top: Path, tree: Path | None = None, *, base: str = "") -> set[str]:
     """Return the configured CI pool labels that closing/merging this item will target."""
-    from forge import repo, review
+    from forge import repo
+    from forge.workflows import proof
 
     where = tree or top
     cfg = repo.config(where)
@@ -54,7 +57,7 @@ def target_pools(top: Path, tree: Path | None = None, *, base: str = "") -> set[
     if tree is not None and "tests" in checks_list:
         ref = base or f"origin/{repo.default_branch(where)}"
         try:
-            docs_only = review.docs_only(tree, ref)
+            docs_only = proof.docs_only(tree, ref)
         except Exception:
             docs_only = False
     pools: set[str] = set()
@@ -477,3 +480,130 @@ def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, 
         elif is_queued:
             unknown_queued = True
     return queued_pools, running_pools, unknown_queued
+
+
+PYTEST_TIMEOUT = r"Failed: Timeout (?:>[^\s]+s|\(>[^\s]+s\) from pytest-timeout\.)"
+
+
+def _product_failure(text: str) -> bool:
+    text = mainred.clean_log(text)
+    progress = "".join(re.findall(
+        r"(?m)^[ \t]*(?:[^\n]*\.py[ \t]+)?([.FEsxXR]+)(?:[ \t]+\[[ \t]*\d+%\])?[ \t]*$", text))
+    reports = re.findall(r"\b(?:FAILED|ERROR)\b[^\n]*", text)
+    timeouts = sum(bool(re.fullmatch(r"FAILED [^\n]+ - " + PYTEST_TIMEOUT, report.strip()))
+                   for report in reports)
+    # A completed test-body timeout accounts for its own F. Any other progress
+    # failure still blocks when a later hang prevents pytest's final traceback.
+    # Inspect failure reports, not rendered source such as threading.py's RuntimeError.
+    return ("E" in progress or progress.count("F") > timeouts or len(reports) > timeouts
+            or bool(re.search(r"AssertionError|Error: expect|"
+                              r"\bE\s+(?:\w*(?:Error|Exception):|assert\b|Failed: (?!Timeout (?:>|\(>)))", text)))
+
+
+def _infrastructure(text: str) -> bool:
+    return not _product_failure(text) and (_workerd(text) or bool(re.search(
+        r"The (?:self-hosted |hosted )?runner[^\n]*lost communication|"
+        r"the runner lost its network|The job(?: running on runner [^\n]*)? (?:has )?exceeded the maximum execution time|"
+        r"The runner[^\n]*(?:shutdown|shut down)|" + PYTEST_TIMEOUT, text, re.I)))
+
+
+def _workerd(text: str) -> bool:
+    return bool(re.search(
+        r"\b(?:workerd|workers pool|workers runtime)\b.{0,800}"
+        r"(?:\b(?:crash(?:ed)?|startup failed|failed to start)\b|WebSocket.{0,100}\b1009\b)",
+        mainred.clean_log(text), re.I | re.S))
+
+
+def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | None:
+    """Read test output, or GitHub's runner-loss annotation when no log survived."""
+    from forge import repo
+
+    # gh's failed-step filter omits cancelled jobs and cancelled steps of a timed-out job.
+    option = "--log" if conclusion in ("cancelled", "timed_out") else "--log-failed"
+    log = repo.run("gh", "run", "view", *([run] if run else []), "--job", job, option, cwd=top)
+    text = log.stdout
+    if _product_failure(text):
+        return text
+    if not log.returncode and (conclusion in ("cancelled", "timed_out") or _infrastructure(text)):
+        return text
+    if log.returncode and "log not found" not in (log.stderr + log.stdout).lower():
+        return None
+    try:
+        jobs = merge_checks._ask(top, "", "[.]", f"repos/{{owner}}/{{repo}}/actions/jobs/{job}")
+        url = jobs[0].get("check_run_url") if jobs else None
+        annotations = merge_checks._ask(top, "", ".", f"{url}/annotations") if url else []
+    except repo.Refused:
+        annotations = []
+    evidence = "\n".join(str(entry.get("message", "")) for entry in annotations)
+    if _infrastructure(evidence):
+        return text + "\n" + evidence
+    return text if not log.returncode or conclusion == "cancelled" else None
+
+
+def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
+                  tests_only: bool = False) -> bool:
+    from forge import repo
+
+    attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
+    shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
+    try:
+        jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
+    except (ValueError, KeyError, TypeError):
+        jobs = []
+    if tests_only:
+        jobs = [job for job in jobs if job.get("name") == "tests"
+                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
+    failed = [job for job in jobs if job.get("conclusion") in
+              ("failure", "cancelled", "timed_out", "startup_failure")]
+    if not failed:
+        return False
+    groups = any(re.fullmatch(r"test group \d+ of \d+", job.get("name", "")) for job in failed)
+    for job in failed:
+        if groups and job.get("name") == "tests":
+            continue  # The generated aggregate can fail its shell check after a failed group.
+        conclusion = job.get("conclusion", "")
+        text = _job_log(top, str(job.get("databaseId", "")), run, conclusion)
+        interrupted = conclusion == "cancelled" or (conclusion == "timed_out" and exhausted_attempt is None)
+        if text is None or _product_failure(text) or not (interrupted or _infrastructure(text)):
+            return False
+    return True
+
+
+def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
+             tests_only: bool = False) -> str:
+    """Return the run that is still waiting, or gh for a refusal."""
+    from forge import repo
+
+    folder = repo.forge_dir(top) / "reruns"
+    receipts = {run: folder / f"{run}-{attempt}" for run in runs}
+    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
+                                 for run in runs):
+        return "gh"
+    for run in runs:
+        def observed():
+            shown = repo.run("gh", "run", "view", run, "--json", "attempt,status", cwd=top)
+            state = json.loads(shown.stdout) if not shown.returncode else {}
+            if type(state.get("attempt")) is not int or not state.get("status"):
+                return None
+            return state["attempt"] > attempt or state["status"] != "completed"
+
+        done = merge_checks.write(top, ("run", "rerun", run, "--failed"), observed, item,
+                                  "GitHub's restart of the failed jobs", receipt=receipts[run])
+        if done is not None and done.returncode:
+            problem = (done.stderr or done.stdout).strip()
+            if re.search(r"HTTP\s+(401|403)|permission|not accessible by integration",
+                         problem, re.I):
+                raise repo.Refused("GitHub refused permission to restart the failed jobs.",
+                                   f"sign in with a GitHub account that can restart workflow runs, then forge close {item}")
+            raise repo.Refused(f"GitHub refused to restart the failed jobs. {problem}",
+                               f"forge close {item}")
+    # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
+    poll = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
+    deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
+    for run in runs:
+        while (run_attempt(top, run) or 0) <= attempt:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return run
+            time.sleep(min(poll, left))
+    return ""

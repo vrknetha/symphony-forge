@@ -366,7 +366,9 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     changed = [path for path in changed if not path.startswith(BOOKKEEPING)]
     history = _with_declines(top, base, _history(top, item, base, previous, state=state, bind=bound_review))
     settled = _settled(history)
-    conflict = merge_review.base(top, item, state, base, previous) if previous.get("commit") else None
+    conflict = (merge_review.base(top, item, state, base, previous,
+                                  blocking_level=blocking_level, before_coding=before_coding)
+                if previous.get("commit") else None)
     repair = bool(previous.get("commit")) and not conflict
     values = {"why": state.get("why", ""), "done_when": state.get("done_when", ""),
               "screenshots": ", ".join(f"forge-screens/{path.name}" for path in screenshots) or "none",
@@ -645,8 +647,8 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             repo.git("fetch", "-q", str(top),
                      f"+refs/remotes/{base}:refs/remotes/{base}",
                      *([previous["commit"]] if previous.get("commit") else []), cwd=tree)
-            from forge import merge_review
-            conflict_base = merge_review.base(top, item, state, base, previous)
+            conflict_base = merge_review.base(top, item, state, base, previous,
+                                              blocking_level=blocking_level, before_coding=before_coding)
             review_base = conflict_base or previous.get("commit") or repo.git("rev-parse", base, cwd=tree)
             if conflict_base:
                 repo.git("fetch", "-q", str(top), conflict_base, cwd=tree)

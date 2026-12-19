@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -10,10 +11,55 @@ from typing import Any
 from forge import repo
 from forge.git import github
 
+ENABLE = "let-the-agent-merge"
 REFUSALS = {
     "connection": ("GitHub did not answer while Forge was checking status.", "forge close {item}"),
     "not_green": ("The checks are not green yet: {reason}.", "forge close {item}"),
+    "red": ("Checks failed on the pull request: {names}.", "forge work {item}"),
+    "evidence_pending": ("Evidence is pending: {reason}.", "forge {command} {item}"),
+    "wait_ended": ("The check wait ended: {reason}. No decision is needed. "
+                   "Run forge land again to resume without restarting checks.", "forge land {item}"),
+    "item_locked": ("Another land run is working on {item}.", "wait for it to end, then forge land {item}"),
+    "red_default": ("The full run {run} failed. Hold this task.",
+                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
+                    "after that fix merges, and this task continues when the suite passes."),
+    "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
+    "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
+    "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
+                     "commit or set aside these changes, then forge merge {item}"),
 }
+
+
+def evidence_pending(item: str, reason: str, command: str = "close") -> None:
+    repo.refuse(REFUSALS["evidence_pending"], reason=reason, command=command, item=item)
+
+
+def write(top, args, observed, item, evidence, *, receipt=None):
+    """After an interrupted write, ask GitHub before sending it again."""
+    if receipt is not None and receipt.is_file():
+        return None
+    for delay in (1, 2, 4, None):
+        done = repo.run("gh", *args, cwd=top, retry_github=False)
+        if not done.returncode:
+            break
+        said = (done.stderr + done.stdout).casefold()
+        if not github.DIAL_FAILURE.search(done.stderr) and not any(
+                marker.casefold() in said for marker in repo.NETWORK):
+            return done
+        try:
+            accepted = observed()
+        except (ValueError, TypeError, AttributeError):
+            accepted = None
+        if accepted:
+            done = None
+            break
+        if accepted is None or delay is None:
+            evidence_pending(item, f"confirmation of {evidence} is missing")
+        time.sleep(delay)
+    if receipt is not None:
+        receipt.parent.mkdir(exist_ok=True)
+        receipt.touch()
+    return done
 
 
 def timeout_limit(top: Path, sha: str) -> int | None:

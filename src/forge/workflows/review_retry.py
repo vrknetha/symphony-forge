@@ -295,8 +295,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         remote: dict | None, source: str, base: str,
         paths: tuple[str, ...], round_number: int | None = None,
         helper: Callable[[], Path]) -> tuple[list[dict], str, str]:
-    from forge import checks
-    from forge.workflows import agent_tools, antigravity, box_rounds
+    from forge.workflows import agent_tools, antigravity, box_rounds, merge_checks
 
     backup = None if signoff else cfg.get("review_backup")
     switched, workspace = False, tmp
@@ -450,7 +449,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                         continue
                     if switched:
                         pending.write_text(selection + engine, encoding="utf-8")
-                    checks.evidence_pending(item, f"the review from {roles.FAMILY_NAMES[engine]} is missing")
+                    merge_checks.evidence_pending(item, f"the review from {roles.FAMILY_NAMES[engine]} is missing")
                 problem = (f"{roles.FAMILY_NAMES[engine]} is at capacity"
                            if interruption == "capacity" else "Review connection failed")
                 print(f"{problem}. Waiting {connection_delay} seconds before trying again.", file=sys.stderr)

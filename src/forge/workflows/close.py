@@ -20,25 +20,24 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from forge.workflows.close_remote import blocked_in_ci, gh as _gh, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
+from forge.workflows.close_remote import (
+    REFUSALS as _REMOTE_REFUSALS, blocked_in_ci, gh as _gh, push_ready as _push_ready,
+    reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay,
+    using_worktree,
+)
 from forge.pr_block import bounded_body as _bounded_body
 from forge import __version__, app_baseline, ask_tool, autoreview, codex, db_boundaries, dependency_time, design, githooks, init, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, story, sync, task, time_records
 from forge.workflows import stop_records as stops
-from forge.workflows import checks, merge_review, merge_timings
+from forge.workflows import checks, merge_checks, merge_timings, merge_review
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
     "not_started": ("Forge has not started {item} in any worktree of this repo.", "forge next"),
     "no_checks": ("forge.toml runs change tests in CI but names no checks.",
                   'name the checks in forge.toml or set test_place = "local"'),
-    "publish": ("GitHub refused to update this pull request, so this command stopped.\n{problem}",
-                "{action}, then retry this command"),
-    "conflict": ("Merging {default} into {branch} conflicts in {files}.",
-                 "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
+    **_REMOTE_REFUSALS,
     "merge_failed": ("Merging {default} into {branch} failed; the merge was aborted: {problem}",
                      "forge close {item}"),
-    "replay_conflict": ("Replaying this fix's own commits onto {default} conflicts in {files}.",
-                        "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
     "replay_remote": ("The remote branch has commits this checkout does not have, so Forge left it alone.",
                       "fetch and reconcile {branch}, then forge close {item}"),
     "base_merged_by_hand": ("{item} builds on {base}, which was merged on GitHub outside Forge, so its pull request still targets {base}'s branch.",
@@ -61,14 +60,9 @@ REFUSALS = {
                        "so it can't tell whether the {kind}'s files are what {pinned} writes.",
                        "uv tool install symphony-forge=={package_version}, "
                        "then forge close {item}"),
-    "tests_failed": ("`{command}` failed on this machine; the "
-                     "next worker round gets its output.", "forge work {item}"),
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
     "merge_switch": ("The merge switch must change only forge.toml's top-level merge setting to agent; "
                      "it contains another change.",
                      "the repo owner removes the extra change, then forge close {item}"),
-    "empty_branch": ("The branch holds no work.{detail}", "forge work {item}"),
 }
 REFUSALS.update(review_skip.REFUSALS)
 # forge merge enable's fix is known by these; only the repo owner merges it.
@@ -76,20 +70,61 @@ WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default
 
 
 def close(args: argparse.Namespace) -> int:
-    from forge.workflows import box_rounds, land
+    from forge.workflows import box_rounds
     if (tool := getattr(args, "tool", None)) and args.resolve != "switch":
         repo.refuse(REFUSALS["bad_choice"], item=args.item, choices="more|split|accept")
-    with land.using_worktree(repo.root(), args.item):
+    with using_worktree(repo.root(), args.item):
         top = _worktree(args.item, tool=tool)
         with checks.track_close(top, args.item) as finish:
             box_rounds.clear_prepared(top, args.item, "review", f"forge close {args.item}")
             return checks.publish_on_exit(top, args.item, lambda: _close(args, top, finish))
 
 
+IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
+
+
+def _item_worktrees(top: Path):
+    for branch, tree in story.worktrees(top).items():
+        kind, _, name = branch.partition("/")
+        if kind not in ("task", "fix", "forge") or not repo.ITEM.fullmatch(name):
+            continue
+        with using_worktree(top, name):
+            if tree.is_dir():  # Cleanup may have finished while we acquired the lease.
+                yield branch, tree
+
+
+def ready_items(top: Path, current: str) -> set[str]:
+    """Other active agent-merge items with close evidence at their current head.
+
+    Read close receipts directly: a report can hide tasks during a plan read,
+    and its cached optional checks do not revoke a completed local close.
+    """
+    from forge import nextstep
+
+    found = set()
+    main = story.landed_ref(top)
+    for branch, tree in _item_worktrees(top):
+        entry = task.branch_item(branch, tree)
+        if not entry:
+            continue
+        item, state = entry
+        if item == current:  # close already established this item's readiness
+            continue
+        state = nextstep.at_ref(top, item, state)
+        if (state.get("status") not in IN_CLOSE or merger(tree, state) != "agent"
+                or state.get("stop") and not state["stop"].get("choice")
+                or task._merged(main, item, top)
+                or state.get("stacked_on") and not task._merged(main, state["stacked_on"], top)):
+            continue
+        if nextstep._item_readiness(item, state, tree)[0] == "ready":
+            found.add(item)
+    return found
+
+
 def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> int:
     from forge import backfill, nextstep
-    from forge.workflows import land, records, review_retry, review_screens, routing
-    from forge.workflows.merge import ENABLE
+    from forge.workflows import records, review_retry, review_screens, routing
+    ENABLE = merge_checks.ENABLE
 
     item = args.item
     reviewer = getattr(args, "reviewer", None)
@@ -97,7 +132,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     skip = review_skip.requested(args, top, item, state)
     retried_history = (repo.forge_dir(top) / "backfill-pending").exists()
     if retried_history:
-        backfill.run(top)
+        backfill.run(top, refresh_record=_refresh_record)
         state, cfg = repo.read_state(item, top) or {}, repo.config(top)
     merge_reviewer = ((state.get("review") or {}).get("family")
                       if getattr(args, "retry_review", False) else None)
@@ -234,7 +269,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         repo.record_event(top, item, "item finished")
         _refresh_record(top, item, state, pr)
         if not retried_history and backfill.upgrade_fix(top, item, state):
-            backfill.run(top)
+            backfill.run(top, refresh_record=_refresh_record)
         return _merged(top, item)
 
     checks.required(top, default)
@@ -261,7 +296,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 _publish(top, item, state, branch, default, pr,
                          {"status": "reviewing", "findings": [], "dismissals": []}, ("", ""))
         raise
-    reconcile(top, branch)
+    reconcile(top, branch, check_required=checks.required)
     state = repo.read_state(item, top) or state
     previous = state.get("review") or {}
     dismissals = review.dismissals(args.dismiss, args.because, item, previous)
@@ -364,7 +399,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         print("nothing to review: only Forge's records changed", flush=True)
     replayed = bool(stacked_on and previous.get("commit") and repo.run(
         "git", "merge-base", "--is-ancestor", previous["commit"], "HEAD", cwd=top).returncode)
-    fresh = (not replayed and (choice == "accept" or merge_review.covers(top, item, state, review_ref, result)) or
+    fresh = (not replayed and (choice == "accept" or merge_review.covers(
+        top, item, state, review_ref, result,
+        blocking_level=review.blocking_level, before_coding=review.before_coding)) or
              (not replayed or not review.blocking(result)) and result.get("branch_diff", legacy_diff) == branch_diff)
     docs_check = (review_skip.docs_only(top, item, state, cfg, base, head, previous, live_plan=True,
                                         baseline=ancestor, changed_files=files)
@@ -430,7 +467,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         if not mechanical:
             cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
                                             check_installed=True, reviewer_reason=reason)
-        if not mechanical and review_screens.enabled(top, cfg, head, files):
+        if not mechanical and review_screens.enabled(top, cfg, head, files, check_required=checks.required):
             _push_ready(top, branch, reviewed=True, for_screens=True)
             if not pr:
                 pr = _publish(top, item, state, branch, pr_target, pr,
@@ -652,12 +689,12 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     proof = "no tests or CI in sample-data mode" if repo.sample_data(top, cfg) else "its tests passed on this machine" if local_tests else "green checks"
     if merge == "agent":
         print(f"Ready: {item} has {review_skip.readiness(result)} and {proof}.")
-        items = [item, *sorted(land.ready_items(top, item))]
+        items = [item, *sorted(ready_items(top, item))]
         print("Next: forge land " + " ".join(items) if len(items) > 1 else f"Next: forge merge {item}")
     else:
         print(f"Ready: {item} has {review_skip.readiness(result)} and {proof}. A human merges its pull request.")
     if not retried_history and backfill.upgrade_fix(top, item, state):
-        backfill.run(top)
+        backfill.run(top, refresh_record=_refresh_record)
     return 0
 
 

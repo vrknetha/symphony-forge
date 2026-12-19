@@ -5,43 +5,77 @@ import re
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
-from forge import github, repo, review
-from forge.workflows import slack_post
-from forge.workflows import checks
+from forge import repo
+from forge.workflows import merge_checks, slack_post
+from forge.workflows.merge_checks import write as write
+
+REFUSALS = {
+    "publish": ("GitHub refused to update this pull request, so this command stopped.\n{problem}",
+                "{action}, then retry this command"),
+    "conflict": ("Merging {default} into {branch} conflicts in {files}.",
+                 "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
+    "replay_conflict": ("Replaying this fix's own commits onto {default} conflicts in {files}.",
+                        "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
+    "tests_failed": ("`{command}` failed on this machine; the "
+                     "next worker round gets its output.", "forge work {item}"),
+    "question": ("The worker is waiting for an answer:\n{question}",
+                 'forge work {item} --note "<answer>"'),
+    "empty_branch": ("The branch holds no work.{detail}", "forge work {item}"),
+}
 
 
-def write(top, args, observed, item, evidence, *, receipt=None):
-    """After an interrupted write, ask GitHub before sending it again."""
-    if receipt is not None and receipt.is_file():
-        return None
-    for delay in (1, 2, 4, None):
-        done = repo.run("gh", *args, cwd=top, retry_github=False)
-        if not done.returncode:
-            break
-        said = (done.stderr + done.stdout).casefold()
-        if not github.DIAL_FAILURE.search(done.stderr) and not any(
-                marker.casefold() in said for marker in repo.NETWORK):
-            return done
-        try:
-            accepted = observed()
-        except (ValueError, TypeError, AttributeError):
-            accepted = None
-        if accepted:
-            done = None
-            break
-        if accepted is None or delay is None:
-            checks.evidence_pending(item, f"confirmation of {evidence} is missing")
-        time.sleep(delay)
-    if receipt is not None:
-        receipt.parent.mkdir(exist_ok=True)
-        receipt.touch()
-    return done
+@contextmanager
+def using_worktree(top: Path, item: str):
+    """Keep cleanup out from checkout lookup through the last use."""
+    from forge import codex
+    from forge.workflows import pins
+
+    repo.state_path(item)  # Validate before using the name in a lock path.
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        lease = tempfile.NamedTemporaryFile(mode="ab", dir=key.parent,
+                                            prefix=f"{key.name}.{os.getpid()}.", suffix=".use", delete=False)
+        if not codex._try_lock(lease):
+            lease.close()
+            Path(lease.name).unlink()
+            raise OSError(f"Could not protect worktree for {item}")
+
+    def release() -> None:
+        if lease.closed:
+            return
+        with codex._one_at_a_time(key):
+            codex._unlock(lease)
+            lease.close()
+            Path(lease.name).unlink()
+
+    pins._worktree_releases.add(release)
+    try:
+        yield
+    finally:
+        pins._worktree_releases.remove(release)
+        release()
+
+
+@contextmanager
+def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
+    """Hold the guard from the check for active users through removal."""
+    from forge import codex
+
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        for path in key.parent.glob(f"{key.name}.*.use"):
+            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
+                continue  # This land command is done with its checkout when merge finishes.
+            if not codex._dropped_if_dead(path):
+                yield False
+                return
+        yield True
 
 
 def gh(top: Path, *args: str, item: str = "") -> str:
-    from forge.workflows import close
 
     action = args[:2]
     accepted_url = ""
@@ -78,7 +112,7 @@ def gh(top: Path, *args: str, item: str = "") -> str:
     if done.returncode:
         problem = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()
         if item and re.search(r"HTTP\s+(401|403)|permission|not accessible by integration", problem, re.I):
-            repo.refuse(close.REFUSALS["publish"], problem=problem,
+            repo.refuse(REFUSALS["publish"], problem=problem,
                         action="sign in with a GitHub account that can update this pull request")
         if action == ("pr", "edit") and "--body-file" in args:
             action_text = ("wait for GitHub's rate limit to reset"
@@ -222,7 +256,7 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     return True
 
 
-def reconcile(top: Path, branch: str) -> None:
+def reconcile(top: Path, branch: str, *, check_required=None) -> None:
     from forge import runner_claim
     if claim := runner_claim.active_for(branch):
         runner_claim.verify_remote_head(top, claim)
@@ -253,7 +287,8 @@ def reconcile(top: Path, branch: str) -> None:
         repo.refuse(("The merge of the remote branch failed: {problem}",
                      "in {path}, finish or abort the merge, then retry this command"),
                     problem=merged.stderr.strip(), path=top)
-    checks.required(top, repo.default_branch(top))
+    if check_required is not None:
+        check_required(top, repo.default_branch(top))
 
 
 def blocked_in_ci(top: Path, state: dict) -> bool:
@@ -261,10 +296,12 @@ def blocked_in_ci(top: Path, state: dict) -> bool:
 
 
 def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,
-               for_screens: bool = False) -> bool:
+               for_screens: bool = False, on_reconciled=None, check_required=None) -> bool:
     """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
     # Close also flushes committed records on early exits, including review refusals.
-    item, state = review.branch_item(branch, top) or (branch, {})
+    from forge.git.item_records import branch_item
+
+    item, state = branch_item(branch, top) or (branch, {})
     from forge import runner_claim
     claim = runner_claim.active_for(branch)
     owner_stop = bool(state.get("stop") and not state["stop"].get("choice"))
@@ -293,8 +330,10 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
             if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", output):
                 if reviewed:
                     repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
-                reconcile(top, branch)
-                return checks.push_after_checks(top, branch, wait=wait)
+                reconcile(top, branch, check_required=check_required)
+                if on_reconciled is not None:
+                    return on_reconciled(top, branch, wait=wait)
+                return False
             if delay is None:
                 raise
             time.sleep(delay)

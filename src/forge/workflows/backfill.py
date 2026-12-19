@@ -231,9 +231,9 @@ def failed(top: Path) -> None:
     repo.command_fact("backfill warning", top, lambda: print(UNREACHABLE))
 
 
-def run(top: Path) -> None:
+def run(top: Path, *, refresh_record=None) -> None:
     """A bounded rebuild. Retries keep the same batch until it is published."""
-    from forge.workflows import close
+    from forge.workflows import close_remote
 
     pending = repo.forge_dir(top) / "backfill-pending"
     repaired = pending.with_name("start-repair-done")
@@ -275,7 +275,8 @@ def run(top: Path) -> None:
             key, state, record = rebuilt
             if shared:
                 record = time_records.merged(record, shared)
-            close._refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
+            if refresh_record is not None:
+                refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
         repaired.write_text("[]", "utf-8")  # Finish the batch before unrelated reads can fail.
         _past(top)
         fetched = repo.fetch_tags(cwd=top)
@@ -284,7 +285,7 @@ def run(top: Path) -> None:
         # that here would fetch every historical PR on a fresh checkout.
         pending.unlink(missing_ok=True)
     except (repo.Refused, subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError) as error:
-        if isinstance(error, repo.Refused) and error.entry is close.REFUSALS["publish"]:
+        if isinstance(error, repo.Refused) and error.entry is close_remote.REFUSALS["publish"]:
             raise
         failed(top)
 
