@@ -1,0 +1,140 @@
+{
+  "accounting_since": "2026-12-19T13:46:26.304345+00:00",
+  "branch": "task/FORGE-COST-1-REMOTE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_finish_prepared() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 444,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Import only receipts belonging to the requested SSH round",
+      "work": 2
+    },
+    {
+      "area": "_read() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 738,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Avoid recording a provider attempt when cold-read preparation fails",
+      "work": 2
+    },
+    {
+      "area": "test_1_build_tests_logs_and_commits_follow_the_selected_tool() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 302,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Retries, commit nudges and helper threads each count once.",
+      "work": 3
+    },
+    {
+      "area": "_receipts() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 99,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dfa362dbf9d2eb71516f364824fbc1ad40411aa3b75dbba142982463dc46aaa5",
+    "changed": "480c835d081c0b62662571bae2d8d7a405307d49930d6224fb95091923c533b4",
+    "commit": "b22dfddb7e7ec1cb6bb251b739b269bff78417c5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a69dd070-5919-4a92-bf17-5b1d0eeb55b8",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "b9911ef0d3709cccda8922d49514577cc70eb2fd1060e24c61bed037b636bcb7",
+      "proof": "f1c16f50a320438901fd1c6a6d700122d8d804c8abb30ce16fc3205c04dbd7b3",
+      "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
+      "review_level": "P1",
+      "tests_workflows": "bb2be1397203632b4ab90d3b4bc7af3990af7c927bf9e84962eb4b0b0b391b66"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:41:06.816622+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6aa32981-4c9c-4d1a-83a4-ca93f1dc0b8f"
+    },
+    {
+      "at": "2026-12-19T02:03:36.174982+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "ended_at": "2026-12-19T03:07:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "04177b93-2388-467c-a2eb-f00b64dcc53b"
+    },
+    {
+      "at": "2026-12-19T12:53:17.275953+00:00",
+      "dependency": "FORGE-LAYERS-1/REMOTE-RUN",
+      "ended_at": "2026-12-19T13:05:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "14da147d-25b8-4bb0-a329-3132cb6cb000"
+    },
+    {
+      "at": "2026-12-19T13:46:26.286935+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T13:46:50.684707+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:06:22.084351+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:06:30.538687+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:22:02.911703+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "462f5611-f4c2-404c-bb97-5b29ec43c409",
+    "head": "8e8fe216f6bac2f0f7c14d06b3bc5e6cdccc7886",
+    "keys": {
+      "the open P0 import only receipts belonging to the requested ssh round in src/forge/workflows/box_rounds.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from forge import machine, read_notes, repo, score
+from forge import machine, read_notes, repo, run_usage, score
 from forge.adapters import autoreview as transport
 from forge.adapters.autoreview import (
     CODEX_DOTTED_TRUST_FAILURE as CODEX_DOTTED_TRUST_FAILURE,
@@ -132,12 +132,41 @@ def hide_generated(tree: Path, start: str, head: str, *, source: Path | None = N
             + "\n".join(f"- {line}" for line in summaries)), base
 
 
-def spent(folder: Path) -> dict[str, Any]:
-    """Sum the engine processes' separate streams and keep the first chat."""
+def _codex_exec_tokens(usage: dict[str, Any]) -> dict[str, int | None]:
+    return run_usage.codex_tokens({
+        "inputTokens": usage.get("input_tokens"),
+        "cachedInputTokens": usage.get("cached_input_tokens"),
+        "cacheWriteInputTokens": usage.get("cache_write_input_tokens"),
+        "outputTokens": usage.get("output_tokens"),
+        "reasoningOutputTokens": usage.get("reasoning_output_tokens"),
+    })
+
+
+def _result_model(event: dict[str, Any]) -> str | None:
+    model = event.get("model")
+    if isinstance(model, str) and model.strip():
+        return model.strip()
+    model_usage = event.get("modelUsage") or event.get("model_usage")
+    if isinstance(model_usage, dict) and len(model_usage) == 1:
+        key = next(iter(model_usage))
+        if isinstance(key, str) and key.strip():
+            return key.strip()
+    return None
+
+
+def collect(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Read each engine process's stream into the legacy summary and per-attempt records."""
     runs: list[dict[str, Any]] = []
+    attempts: list[dict[str, Any]] = []
     for path in sorted(folder.glob("*.jsonl")):
         with contextlib.suppress(OSError):
             calls: list[dict[str, Any]] = []
+            attempt: dict[str, Any] | None = None
+            provider_model: str | None = None
+            provider_billing = "unknown"
+            thread_id: str | None = None
+            codex_usage: dict[str, Any] | None = None
+            claude_results: dict[str, dict[str, int | None]] = {}
             for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
                 try:
                     event = json.loads(line)
@@ -145,23 +174,108 @@ def spent(folder: Path) -> dict[str, Any]:
                     continue
                 if not isinstance(event, dict):
                     continue
+                kind = event.get("type")
                 usage = event.get("usage")
-                if event.get("type") == "thread.started":
+                if kind == "forge.attempt":
+                    if event.get("event") == "start" and isinstance(event.get("attempt_id"), str):
+                        attempt = {
+                            "attempt_id": event["attempt_id"],
+                            "family": event.get("family"),
+                            "started_at": event.get("started_at"),
+                            "ended_at": None,
+                            "duration_seconds": None,
+                            "status": "interrupted",
+                        }
+                    elif event.get("event") == "end" and attempt and event.get("attempt_id") == attempt["attempt_id"]:
+                        attempt["ended_at"] = event.get("ended_at")
+                        attempt["duration_seconds"] = event.get("duration_seconds")
+                        attempt["status"] = event.get("status") or "failed"
+                elif kind == "thread.started":
+                    thread_id = event.get("thread_id") if isinstance(event.get("thread_id"), str) else thread_id
                     calls.append({"chat": event.get("thread_id")})
-                elif event.get("type") in ("turn.completed", "turn.failed") and isinstance(usage, dict) and calls:
+                elif kind in ("turn.completed", "turn.failed") and isinstance(usage, dict) and calls:
                     # Codex's last turn holds this process's running token total, including failures.
+                    codex_usage = usage
                     calls[-1].update({key: usage[key] for key in TOKENS if type(usage.get(key)) is int})
-                elif event.get("type") == "forge.usage" and isinstance(usage, dict):
+                elif kind == "system" and event.get("subtype") == "init":
+                    if isinstance(event.get("model"), str) and event["model"].strip():
+                        provider_model = event["model"].strip()
+                    billing = run_usage.normalize_claude_billing(event.get("apiKeySource"))
+                    if billing != "unknown":
+                        provider_billing = billing
+                elif kind == "forge.usage" and isinstance(usage, dict):
                     calls.append({"chat": event.get("session_id"),
                                   **{key: usage.get(key) for key in TOKENS}})
-                elif event.get("type") == "result" and isinstance(usage, dict):
+                elif kind == "result" and isinstance(usage, dict):
+                    thread_id = event.get("session_id") if isinstance(event.get("session_id"), str) else thread_id
+                    provider_model = _result_model(event) or provider_model
+                    normalized = run_usage.claude_tokens(usage)
+                    if run_usage.has_usage(normalized):
+                        raw_uuid = event.get("uuid")
+                        key = raw_uuid.strip() if isinstance(raw_uuid, str) and raw_uuid.strip() else f"anon:{len(claude_results)}"
+                        claude_results[key] = normalized
                     calls.append({"chat": event.get("session_id"), **repo.claude_tokens(usage)})
             runs.extend(calls)
+            if attempt is not None:
+                family = attempt.get("family")
+                if family == "codex":
+                    tokens = _codex_exec_tokens(codex_usage) if codex_usage else None
+                elif family == "claude":
+                    tokens = run_usage._sum_tokens(claude_results.values()) if claude_results else None
+                else:
+                    tokens = None
+                attempts.append({
+                    **attempt,
+                    "model": provider_model,
+                    "billing": provider_billing,
+                    "thread_id": thread_id,
+                    "tokens": tokens,
+                })
             path.unlink()
     if not runs:
-        return {}
+        return {}, attempts
     return {"chat": runs[0]["chat"], **{key: sum(counts) if (counts := [
-        run[key] for run in runs if type(run.get(key)) is int]) else None for key in TOKENS}}
+        run[key] for run in runs if type(run.get(key)) is int]) else None for key in TOKENS}}, attempts
+
+
+def spent(folder: Path) -> dict[str, Any]:
+    """Sum the engine processes' separate streams and keep the first chat."""
+    return collect(folder)[0]
+
+
+def record_attempts(
+    top: Path,
+    item: str,
+    attempts: list[dict[str, Any]],
+    *,
+    run_id: str | None = None,
+    round_number: int | None = None,
+    role: str = "primary",
+    fallback_model: str | None = None,
+) -> None:
+    """Record one receipt per launched Codex or Claude review engine process."""
+    if not attempts:
+        return
+    owner = run_usage.starter(top)
+    for entry in attempts:
+        receipt = run_usage.build_receipt(
+            item,
+            "review",
+            attempt_id=entry.get("attempt_id"),
+            run_id=run_id,
+            family=entry.get("family"),
+            model=entry.get("model") or fallback_model,
+            starter_name=owner,
+            billing=entry.get("billing") or "unknown",
+            started_at=entry.get("started_at"),
+            ended_at=entry.get("ended_at"),
+            duration_seconds=entry.get("duration_seconds"),
+            status=entry.get("status") or "unknown",
+            role=role,
+            thread_id=entry.get("thread_id"),
+            tokens=entry.get("tokens"),
+        )
+        run_usage.record_attempt(top, receipt, round_number=round_number)
 
 
 def findings(code: int, last: str, raw: str | None, strict: bool) -> tuple[list[dict[str, Any]], str]:

@@ -472,3 +472,419 @@ def test_3_antigravity_plan_read_records_receipt_and_skips_ask(env, tmp_path, mo
         'reasoning_tokens': 120,
     }
     assert sum(1 for r in calls(log) if r.get('method') == 'session/prompt') == 3
+
+
+def _usage_totals(repo, events, item):
+    result = subprocess.run(
+        [sys.executable, '-c',
+         'import json, sys; from forge import run_usage; '
+         'events = json.load(sys.stdin); '
+         'print(json.dumps(run_usage.totals(events, item=sys.argv[1])))',
+         item],
+        input=json.dumps(events), capture_output=True, text=True, check=True, cwd=repo.path,
+    )
+    return json.loads(result.stdout)
+
+
+@pytest.mark.platform
+def test_4_autoreview_receipts_record_parallel_passes_retries_failures_and_billing(
+        env, monkeypatch, tmp_path):
+    """Done-when 1: Autoreview emits one receipt per launched engine process without double counting."""
+    import os
+    import signal
+    import time
+    from test_lanes_agents import alive
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    repo = env.repo
+    item, _ = env.start_fix()
+
+    # 1. Parallel Codex passes with distinct counts plus a sandbox --version probe (no receipt).
+    parallel_helper = f'''#!{sys.executable}
+from concurrent.futures import ThreadPoolExecutor
+import json, subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+print("model: review-model", flush=True)
+print("thinking: high", flush=True)
+subprocess.run([codex, "sandbox", "--", codex, "--version"],
+               capture_output=True, text=True, check=True)
+def run_pass(label):
+    subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                   input=label, capture_output=True, text=True, check=True)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    list(pool.map(run_pass, ("pass-1", "pass-2")))
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    parallel_codex = f'''#!{sys.executable}
+import json, sys
+if "--version" in sys.argv:
+    sys.exit(0)
+label = sys.stdin.read().strip()
+if label == "pass-1":
+    thread, usage = "thread-pass-1", {{"input_tokens": 400, "cached_input_tokens": 100,
+                                        "output_tokens": 50, "reasoning_output_tokens": 10}}
+elif label == "pass-2":
+    thread, usage = "thread-pass-2", {{"input_tokens": 1100, "cached_input_tokens": 700,
+                                        "output_tokens": 180, "reasoning_output_tokens": 45}}
+else:
+    sys.exit(2)
+for event in ({{"type": "thread.started", "thread_id": thread}},
+              {{"type": "turn.started"}},
+              {{"type": "turn.completed", "usage": usage}}):
+    print(json.dumps(event), flush=True)
+'''
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(parallel_helper, 'utf-8')
+    conftest._install(repo.bin, 'codex', parallel_codex)
+    closed = repo.forge('close', item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    receipts = usage_attempts(repo, item)
+    assert len(receipts) == 2
+    assert len({r['attempt_id'] for r in receipts}) == 2
+    assert len({r['run_id'] for r in receipts}) == 1
+    by_thread = {r['thread_id']: r for r in receipts}
+    assert set(by_thread) == {'thread-pass-1', 'thread-pass-2'}
+    for r in receipts:
+        assert (r['item'], r['activity'], r['family'], r['model'], r['role'],
+                r['billing'], r['status']) == (
+            item, 'review', 'codex', 'review-model', 'primary', 'unknown', 'completed')
+        assert r['starter'] and r['started_at'] and r['ended_at'] and r['duration_seconds'] is not None
+    assert {k: by_thread['thread-pass-1'][k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 300,
+        'cache_read_tokens': 100,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': None,
+        'output_tokens': 50,
+        'reasoning_tokens': 10,
+    }
+    assert {k: by_thread['thread-pass-2'][k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 400,
+        'cache_read_tokens': 700,
+        'cache_write_5m_tokens': None,
+        'cache_write_1h_tokens': None,
+        'cache_write_tokens': None,
+        'output_tokens': 180,
+        'reasoning_tokens': 45,
+    }
+    events = records(repo, 'events.jsonl')
+    outer_ends = [
+        e for e in events
+        if e.get('item') == item and e.get('event') == 'run end' and e.get('kind') == 'review'
+    ]
+    assert len(outer_ends) == 1 and outer_ends[0]['input_tokens'] == 1500
+    assert outer_ends[0]['run_id'] == receipts[0]['run_id']
+    parallel_totals = _usage_totals(repo, events, item)
+    assert parallel_totals == {
+        'attempts': 2,
+        'with_usage': 2,
+        'unknown': 0,
+        'tokens': {
+            'uncached_input_tokens': 700,
+            'cache_read_tokens': 800,
+            'cache_write_5m_tokens': None,
+            'cache_write_1h_tokens': None,
+            'cache_write_tokens': None,
+            'output_tokens': 230,
+            'reasoning_tokens': 55,
+        },
+    }
+    assert _usage_totals(repo, events + events, item) == parallel_totals
+
+    # 2. Failed Codex engine process without usage followed by a retry.
+    item_retry, _ = env.start(
+        "retry-review", "fix/retry-review", ".factory/fixes/retry-review.json",
+        {"kind": "fix", "worker": "claude", "why": "Retry a failed review",
+         "done_when": "The retry review completes"},
+        {"notes.txt": "retry\n"})
+    marker = tmp_path / 'review-attempt-count'
+    retry_helper = f'''#!{sys.executable}
+import json, pathlib, subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+counter = pathlib.Path({str(marker)!r})
+n = int(counter.read_text("utf-8")) + 1 if counter.exists() else 1
+counter.write_text(str(n), "utf-8")
+print("model: review-model", flush=True)
+proc = subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                      input=str(n), capture_output=True, text=True)
+if proc.returncode != 0:
+    print("engine crashed", file=sys.stderr, flush=True)
+    sys.exit(proc.returncode)
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    retry_codex = f'''#!{sys.executable}
+import json, sys
+n = sys.stdin.read().strip()
+if n == "1":
+    sys.exit(1)
+for event in ({{"type": "thread.started", "thread_id": "thread-retry"}},
+              {{"type": "turn.completed", "usage": {{"input_tokens": 500, "cached_input_tokens": 200,
+                                                   "output_tokens": 80, "reasoning_output_tokens": 10}}}}):
+    print(json.dumps(event), flush=True)
+'''
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(retry_helper, 'utf-8')
+    conftest._install(repo.bin, 'codex', retry_codex)
+    retried = repo.forge('close', item_retry)
+    assert retried.returncode == 0, retried.stdout + retried.stderr
+
+    assert int(marker.read_text('utf-8')) == 2
+    retry_receipts = usage_attempts(repo, item_retry)
+    assert len(retry_receipts) == 2
+    first, second = retry_receipts
+    assert first['status'] == 'failed' and first['role'] == 'primary' and not has_usage(first)
+    assert second['status'] == 'completed' and second['role'] == 'retry' and has_usage(second)
+    assert first['attempt_id'] != second['attempt_id']
+    assert first['run_id'] != second['run_id']
+    retry_events = records(repo, 'events.jsonl')
+    retry_ends = [
+        e for e in retry_events
+        if e.get('item') == item_retry and e.get('event') == 'run end' and e.get('kind') == 'review'
+    ]
+    assert len(retry_ends) == 2
+    assert {e['run_id'] for e in retry_ends} == {r['run_id'] for r in retry_receipts}
+    retry_totals = _usage_totals(repo, retry_events, item_retry)
+    assert retry_totals == {
+        'attempts': 2,
+        'with_usage': 1,
+        'unknown': 1,
+        'tokens': {
+            'uncached_input_tokens': 300,
+            'cache_read_tokens': 200,
+            'cache_write_5m_tokens': None,
+            'cache_write_1h_tokens': None,
+            'cache_write_tokens': None,
+            'output_tokens': 80,
+            'reasoning_tokens': 10,
+        },
+    }
+    assert _usage_totals(repo, retry_events + retry_events, item_retry) == retry_totals
+
+    # 3. Actual OSError launch failure retains one failed receipt with unknown counts per launch.
+    item_launch, _ = env.start(
+        "launch-fail", "fix/launch-fail", ".factory/fixes/launch-fail.json",
+        {"kind": "fix", "worker": "claude", "why": "Fail to launch review engine",
+         "done_when": "Failed launches keep unknown receipts"},
+        {"notes.txt": "launch-fail\n"})
+    launch_marker = tmp_path / 'launch-fail-count'
+    launch_helper = f'''#!{sys.executable}
+import pathlib, subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+counter = pathlib.Path({str(launch_marker)!r})
+n = int(counter.read_text("utf-8")) + 1 if counter.exists() else 1
+counter.write_text(str(n), "utf-8")
+proc = subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                      input="Review.", capture_output=True, text=True)
+sys.stderr.write(proc.stderr)
+sys.stderr.flush()
+sys.exit(proc.returncode)
+'''
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(launch_helper, 'utf-8')
+    if os.name == 'nt':
+        (repo.bin / 'codex.cmd').unlink(missing_ok=True)
+        (repo.bin / 'codex').unlink(missing_ok=True)
+        (repo.bin / 'codex.exe').write_text('not an executable\n', encoding='utf-8')
+    else:
+        bad_codex = repo.bin / 'codex'
+        bad_codex.write_text('#!/nonexistent/forge-missing-interpreter\n', encoding='utf-8')
+        bad_codex.chmod(0o755)
+    launch_failed = repo.forge('close', item_launch)
+    assert launch_failed.returncode == 1, launch_failed.stdout + launch_failed.stderr
+    assert int(launch_marker.read_text('utf-8')) == 2
+    launch_receipts = usage_attempts(repo, item_launch)
+    assert len(launch_receipts) == 2
+    assert [r['role'] for r in launch_receipts] == ['primary', 'retry']
+    assert all(r['status'] == 'failed' and r['family'] == 'codex' and not has_usage(r)
+               for r in launch_receipts)
+    assert len({r['attempt_id'] for r in launch_receipts}) == 2
+    launch_events = records(repo, 'events.jsonl')
+    launch_ends = [
+        e for e in launch_events
+        if e.get('item') == item_launch and e.get('event') == 'run end' and e.get('kind') == 'review'
+    ]
+    assert len(launch_ends) == 2
+    assert {e['run_id'] for e in launch_ends} == {r['run_id'] for r in launch_receipts}
+    assert _usage_totals(repo, launch_events, item_launch) == {
+        'attempts': 2,
+        'with_usage': 0,
+        'unknown': 2,
+        'tokens': dict.fromkeys(TOKEN_FIELDS),
+    }
+
+    # 4. Terminating Forge while the engine runs keeps the started receipt against the owning run.
+    item_killed, _ = env.start(
+        "killed-review", "fix/killed-review", ".factory/fixes/killed-review.json",
+        {"kind": "fix", "worker": "claude", "why": "Kill Forge mid-review",
+         "done_when": "The started receipt survives termination"},
+        {"notes.txt": "killed\n"})
+    hold_started = tmp_path / 'codex-hold-started'
+    hold_helper = f'''#!{sys.executable}
+import subprocess, sys, tempfile
+args = sys.argv[1:]
+codex = args[args.index("--codex-bin") + 1]
+proc = subprocess.run([codex, "exec", "--json", "-C", tempfile.mkdtemp(), "-"],
+                      input="Review.", capture_output=True, text=True)
+sys.exit(proc.returncode)
+'''
+    hold_codex = f'''#!{sys.executable}
+import os, pathlib, sys, time
+pathlib.Path({str(hold_started)!r}).write_text(str(os.getpid()), "utf-8")
+time.sleep(60)
+'''
+    if os.name == 'nt':
+        (repo.bin / 'codex.exe').unlink(missing_ok=True)
+    (tmp_path / 'autoreview' / 'scripts' / 'autoreview').write_text(hold_helper, 'utf-8')
+    conftest._install(repo.bin, 'codex', hold_codex)
+    engine_pid = None
+    with subprocess.Popen([sys.executable, str(repo.bin / 'forge'), 'close', item_killed],
+                          cwd=repo.path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+        try:
+            deadline = time.monotonic() + 30
+            while not hold_started.is_file() and time.monotonic() < deadline:
+                assert proc.poll() is None, 'forge close exited before the engine started'
+                time.sleep(0.05)
+            assert hold_started.is_file(), 'stub codex engine never started'
+            engine_pid = int(hold_started.read_text('utf-8'))
+            if os.name == 'nt':
+                proc.kill()
+            else:
+                os.kill(proc.pid, signal.SIGKILL)
+            proc.wait(timeout=30)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=10)
+            if engine_pid is not None:
+                deadline = time.monotonic() + 15
+                while alive(engine_pid) and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                if alive(engine_pid):
+                    if os.name == 'nt':
+                        subprocess.run(['taskkill', '/F', '/PID', str(engine_pid)],
+                                       capture_output=True, check=False)
+                    else:
+                        os.kill(engine_pid, signal.SIGKILL)
+    assert engine_pid is not None and not alive(engine_pid)
+    killed_receipts = usage_attempts(repo, item_killed)
+    assert len(killed_receipts) == 1
+    killed_events = records(repo, 'events.jsonl')
+    killed_starts = [
+        e for e in killed_events
+        if e.get('item') == item_killed and e.get('event') == 'run start' and e.get('kind') == 'review'
+    ]
+    assert len(killed_starts) == 1
+    k = killed_receipts[0]
+    assert (k['item'], k['activity'], k['family'], k['role'], k['status'], k['run_id']) == (
+        item_killed, 'review', 'codex', 'primary', 'started', killed_starts[0]['id'])
+    assert k['starter'] and k['started_at'] and not has_usage(k)
+    expected_killed = {
+        'attempts': 1,
+        'with_usage': 0,
+        'unknown': 1,
+        'tokens': dict.fromkeys(TOKEN_FIELDS),
+    }
+    assert _usage_totals(repo, killed_events, item_killed) == expected_killed
+    synthetic_end = {
+        'event': 'run end', 'id': 'synth-end', 'run_id': killed_starts[0]['id'],
+        'item': item_killed, 'kind': 'review', 'outcome': 'interrupted',
+        'input_tokens': 999, 'output_tokens': 111,
+    }
+    assert _usage_totals(repo, killed_events + [synthetic_end], item_killed) == expected_killed
+
+    # 5. Claude review: cache split, provider model, apiKeySource billing (env key alone is not proof),
+    # and measured zero tokens preserved.
+    item_claude, _ = env.start(
+        "claude-review", "fix/claude-review", ".factory/fixes/claude-review.json",
+        {"kind": "fix", "worker": "codex", "why": "Review with Claude",
+         "done_when": "The Claude review records cache splits"},
+        {"notes.txt": "claude\n"})
+    claude_helper = f'''#!{sys.executable}
+import json, subprocess, sys
+args = sys.argv[1:]
+print("model: fallback-model", flush=True)
+subprocess.run([args[args.index("--claude-bin") + 1], "--print", "--output-format", "stream-json"],
+               input="Review.", capture_output=True, text=True, check=True)
+with open(args[args.index("--json-output") + 1], "w", encoding="utf-8") as out:
+    json.dump({report()!r}, out)
+'''
+    claude_stream = f'''#!{sys.executable}
+import json, os, sys
+sys.stdin.read()
+print(json.dumps({{"type": "system", "subtype": "init", "session_id": "sess-init",
+                  "model": "claude-sonnet-4-5",
+                  "apiKeySource": os.environ.get("STUB_CLAUDE_API_KEY_SOURCE", "none")}}), flush=True)
+print(json.dumps({{"type": "result", "subtype": "success", "session_id": "sess-init",
+                  "uuid": "r1",
+                  "usage": json.loads(os.environ["STUB_CLAUDE_REVIEW_USAGE"])}}), flush=True)
+'''
+    env.commit(repo.path, "forge.toml",
+               (repo.path / "forge.toml").read_text("utf-8") + '\ntools = "claude"\nreviews = "claude"\n')
+    repo.git("push", "-q", "origin", "main")
+    _claude_only(tmp_path, monkeypatch, repo.bin, claude_helper)
+    conftest._install(repo.bin, 'claude', claude_stream)
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-env-not-proof')
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'none')
+    monkeypatch.setenv('STUB_CLAUDE_REVIEW_USAGE', json.dumps({
+        'input_tokens': 10,
+        'cache_read_input_tokens': 800,
+        'cache_creation_input_tokens': 110,
+        'cache_creation': {'ephemeral_5m_input_tokens': 30, 'ephemeral_1h_input_tokens': 60},
+        'output_tokens': 120,
+    }))
+    done_unknown = repo.forge('close', item_claude)
+    assert done_unknown.returncode == 0, done_unknown.stdout + done_unknown.stderr
+    c_receipts = usage_attempts(repo, item_claude)
+    assert len(c_receipts) == 1
+    c_receipt = c_receipts[0]
+    assert (c_receipt['family'], c_receipt['model'], c_receipt['billing'], c_receipt['status']) == (
+        'claude', 'claude-sonnet-4-5', 'unknown', 'completed')
+    c_events = records(repo, 'events.jsonl')
+    assert _usage_totals(repo, c_events, item_claude) == {
+        'attempts': 1,
+        'with_usage': 1,
+        'unknown': 0,
+        'tokens': {
+            'uncached_input_tokens': 10,
+            'cache_read_tokens': 800,
+            'cache_write_5m_tokens': 30,
+            'cache_write_1h_tokens': 60,
+            'cache_write_tokens': 20,
+            'output_tokens': 120,
+            'reasoning_tokens': None,
+        },
+    }
+
+    item_claude_zero, _ = env.start(
+        "claude-zero", "fix/claude-zero", ".factory/fixes/claude-zero.json",
+        {"kind": "fix", "worker": "codex", "why": "Review with zero tokens",
+         "done_when": "Measured zero tokens are preserved"},
+        {"notes.txt": "zero\n"})
+    monkeypatch.setenv('STUB_CLAUDE_API_KEY_SOURCE', 'ANTHROPIC_API_KEY')
+    monkeypatch.setenv('STUB_CLAUDE_REVIEW_USAGE', json.dumps({'input_tokens': 0, 'output_tokens': 0}))
+    done_zero = repo.forge('close', item_claude_zero)
+    assert done_zero.returncode == 0, done_zero.stdout + done_zero.stderr
+    z_receipts = usage_attempts(repo, item_claude_zero)
+    assert len(z_receipts) == 1
+    z_receipt = z_receipts[0]
+    assert (z_receipt['family'], z_receipt['model'], z_receipt['billing'], z_receipt['status']) == (
+        'claude', 'claude-sonnet-4-5', 'api_key', 'completed')
+    assert has_usage(z_receipt)
+    z_events = records(repo, 'events.jsonl')
+    assert _usage_totals(repo, z_events, item_claude_zero) == {
+        'attempts': 1,
+        'with_usage': 1,
+        'unknown': 0,
+        'tokens': {
+            'uncached_input_tokens': 0,
+            'cache_read_tokens': None,
+            'cache_write_5m_tokens': None,
+            'cache_write_1h_tokens': None,
+            'cache_write_tokens': None,
+            'output_tokens': 0,
+            'reasoning_tokens': None,
+        },
+    }

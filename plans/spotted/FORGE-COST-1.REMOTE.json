@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/box_rounds.py\tAvoid recording a provider attempt when cold-read preparation fails\tFORGE-COST-1/REMOTE",
+      "kind": "bug",
+      "path": "src/forge/workflows/box_rounds.py",
+      "line": 738,
+      "text": "Avoid recording a provider attempt when cold-read preparation fails",
+      "from": "blocking",
+      "item": "FORGE-COST-1/REMOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/box_rounds.py\tImport only receipts belonging to the requested SSH round\tFORGE-COST-1/REMOTE",
+      "kind": "bug",
+      "path": "src/forge/workflows/box_rounds.py",
+      "line": 444,
+      "text": "Import only receipts belonging to the requested SSH round",
+      "from": "blocking",
+      "item": "FORGE-COST-1/REMOTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/planrun.py\tClaude and Antigravity planning calls still go through worker._run and worker._agy_turn, which emit build usage receipts even though planning calls should be left out.",
+      "kind": "bug",
+      "path": "src/forge/workflows/planrun.py",
+      "line": 73,
+      "text": "Claude and Antigravity planning calls still go through worker._run and worker._agy_turn, which emit build usage receipts even though planning calls should be left out.",
+      "from": "worker",
+      "item": "FORGE-COST-1/REMOTE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
