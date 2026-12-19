@@ -486,6 +486,7 @@ def _usage_totals(repo, events, item):
     return json.loads(result.stdout)
 
 
+@pytest.mark.platform
 def test_4_autoreview_receipts_record_parallel_passes_retries_failures_and_billing(
         env, monkeypatch, tmp_path):
     """Done-when 1: Autoreview emits one receipt per launched engine process without double counting."""
