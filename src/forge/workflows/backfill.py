@@ -231,9 +231,9 @@ def failed(top: Path) -> None:
     repo.command_fact("backfill warning", top, lambda: print(UNREACHABLE))
 
 
-def run(top: Path, *, refresh_record=None) -> None:
+def run(top: Path) -> None:
     """A bounded rebuild. Retries keep the same batch until it is published."""
-    from forge.workflows import close_remote
+    from forge.workflows import close_remote, owner_choices
 
     pending = repo.forge_dir(top) / "backfill-pending"
     repaired = pending.with_name("start-repair-done")
@@ -275,8 +275,7 @@ def run(top: Path, *, refresh_record=None) -> None:
             key, state, record = rebuilt
             if shared:
                 record = time_records.merged(record, shared)
-            if refresh_record is not None:
-                refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
+            owner_choices._refresh_record(top, key, state, {**pr, "body": seed(pr.get("body") or "", record)})
         repaired.write_text("[]", "utf-8")  # Finish the batch before unrelated reads can fail.
         _past(top)
         fetched = repo.fetch_tags(cwd=top)

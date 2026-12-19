@@ -14,12 +14,11 @@ from forge import repo
 from forge.workflows import merge_checks, prcheck, ui_checks
 
 
-def enabled(top: Path, cfg: dict[str, Any], head: str, files: list[str], *,
-            check_required=None) -> bool:
+def enabled(top: Path, cfg: dict[str, Any], head: str, files: list[str]) -> bool:
     if (cfg["repo"] != "client" or cfg["test_place"] != "ci" or "tests" not in cfg["checks"]
             or not ui_checks.screen_change(top, files)):
         return False
-    required = check_required(top, repo.default_branch(top), head) if check_required is not None else None
+    required = merge_checks.required(top, repo.default_branch(top), head)
     if required is not None and "tests" not in required:
         return False
     workflow = repo.read_blob(top, f"{head}:{prcheck.WORKFLOW_PATH}") or ""

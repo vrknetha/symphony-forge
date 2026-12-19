@@ -132,7 +132,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     skip = review_skip.requested(args, top, item, state)
     retried_history = (repo.forge_dir(top) / "backfill-pending").exists()
     if retried_history:
-        backfill.run(top, refresh_record=_refresh_record)
+        backfill.run(top)
         state, cfg = repo.read_state(item, top) or {}, repo.config(top)
     merge_reviewer = ((state.get("review") or {}).get("family")
                       if getattr(args, "retry_review", False) else None)
@@ -269,7 +269,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         repo.record_event(top, item, "item finished")
         _refresh_record(top, item, state, pr)
         if not retried_history and backfill.upgrade_fix(top, item, state):
-            backfill.run(top, refresh_record=_refresh_record)
+            backfill.run(top)
         return _merged(top, item)
 
     checks.required(top, default)
@@ -296,7 +296,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 _publish(top, item, state, branch, default, pr,
                          {"status": "reviewing", "findings": [], "dismissals": []}, ("", ""))
         raise
-    reconcile(top, branch, check_required=checks.required)
+    reconcile(top, branch)
     state = repo.read_state(item, top) or state
     previous = state.get("review") or {}
     dismissals = review.dismissals(args.dismiss, args.because, item, previous)
@@ -400,8 +400,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     replayed = bool(stacked_on and previous.get("commit") and repo.run(
         "git", "merge-base", "--is-ancestor", previous["commit"], "HEAD", cwd=top).returncode)
     fresh = (not replayed and (choice == "accept" or merge_review.covers(
-        top, item, state, review_ref, result,
-        blocking_level=review.blocking_level, before_coding=review.before_coding)) or
+        top, item, state, review_ref, result)) or
              (not replayed or not review.blocking(result)) and result.get("branch_diff", legacy_diff) == branch_diff)
     docs_check = (review_skip.docs_only(top, item, state, cfg, base, head, previous, live_plan=True,
                                         baseline=ancestor, changed_files=files)
@@ -467,7 +466,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         if not mechanical:
             cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
                                             check_installed=True, reviewer_reason=reason)
-        if not mechanical and review_screens.enabled(top, cfg, head, files, check_required=checks.required):
+        if not mechanical and review_screens.enabled(top, cfg, head, files):
             _push_ready(top, branch, reviewed=True, for_screens=True)
             if not pr:
                 pr = _publish(top, item, state, branch, pr_target, pr,
@@ -694,7 +693,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     else:
         print(f"Ready: {item} has {review_skip.readiness(result)} and {proof}. A human merges its pull request.")
     if not retried_history and backfill.upgrade_fix(top, item, state):
-        backfill.run(top, refresh_record=_refresh_record)
+        backfill.run(top)
     return 0
 
 

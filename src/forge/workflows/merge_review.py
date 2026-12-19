@@ -3,12 +3,35 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import docskip, repo
 from forge.workflows import event_log, plan_records, proof, review_history
+
+
+def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
+                   commit: str = "HEAD", docs_base: str | None = None) -> str:
+    """Docs/assets and unsigned client prototype fixes get a light review."""
+    if ("/" in item or state.get("kind") != "fix" or
+            state.get("allow_large") != "Prototype before sign-off"):
+        return "P0" if docskip.only_docs(top, docs_base or base, event_log.DOC_EXCLUDES, head=commit) else "P1"
+    # A prototype fix is light only before sign-off, on the base, the head or the default branch.
+    return "P0" if repo.is_prototype(top, refs=(base, commit, plan_records.landed_ref(top))) else "P1"
+
+
+def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
+    """Read the newest planning lines, ahead of any inherited parent approach."""
+    for _, message, files in repo.commit_log(top, base, head):
+        if files and all(path.startswith(event_log.BOOKKEEPING) for path in files):
+            continue
+        found = re.search(r"^Before coding:\nNeed: [^\n]+\nSimplest option: [^\n]+\n"
+                          r"Existing code reused: [^\n]+", message, re.M)
+        if found:
+            return found[0]
+    return ""
 
 
 def repairs(top: Path, reviewed: str) -> bool:
@@ -19,13 +42,13 @@ def repairs(top: Path, reviewed: str) -> bool:
 
 
 def base(top: Path, item: str, state: dict[str, Any], target: str,
-         previous: dict[str, Any], *, blocking_level=None, before_coding=None) -> str:
+         previous: dict[str, Any]) -> str:
     """Return a synthetic base only when the earlier review still covers its inputs."""
     reviewed = previous.get("commit")
     if (not reviewed or "skipped" in previous or review_history.blocking(previous)
             or state.get("stacked_on") or target.startswith("forge-stack/")):
         return ""
-    if (previous.get("blocking_level") == "P0" and blocking_level is not None
+    if (previous.get("blocking_level") == "P0"
             and blocking_level(top, item, state, target) != "P0"):
         return ""
     if repo.run("git", "merge-base", "--is-ancestor", reviewed, "HEAD", cwd=top).returncode:
@@ -51,8 +74,7 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
         if any(saved.get(key, "") != state.get(key, "") for key in ("why", "done_when")):
             return ""
     # Exclude incoming main on both reads so its worker evidence cannot replace this item's.
-    if ((before_coding is not None
-         and before_coding(top, incoming, reviewed) != before_coding(top, incoming))
+    if (before_coding(top, incoming, reviewed) != before_coding(top, incoming)
             or any(proof.commit_paragraph(top, incoming, label, reviewed) !=
                    proof.commit_paragraph(top, incoming, label)
                    for label in ("Functional check:", "Proof list:"))):
@@ -74,9 +96,8 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
 
 
 def covers(top: Path, item: str, state: dict[str, Any], target: str,
-           previous: dict[str, Any], *, blocking_level=None, before_coding=None) -> bool:
-    merged = base(top, item, state, target, previous,
-                  blocking_level=blocking_level, before_coding=before_coding)
+           previous: dict[str, Any]) -> bool:
+    merged = base(top, item, state, target, previous)
     if not merged:
         return False
     files = repo.git("diff", "--name-only", "-z", merged, "HEAD", cwd=top).split("\0")

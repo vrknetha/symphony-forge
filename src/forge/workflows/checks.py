@@ -13,7 +13,6 @@ import re
 import subprocess
 import sys
 import time
-import tomllib
 from collections.abc import Callable
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timedelta, timezone
@@ -23,16 +22,13 @@ from typing import Any
 from forge import github_watch, repo
 from forge.git import github
 from forge.process_control import identity
-from forge.workflows import ci_pools, citime, close_remote, merge_checks, owner_choices
+from forge.workflows import ci_pools, citime, merge_checks, owner_choices
 from forge.workflows.merge_checks import (
-    _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending, timeout_limit, write,
+    _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending, required,
+    timeout_limit, write,
 )
 
 REFUSALS = {
-    "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
-                      "land the removal in its own fix. Change only the checks list and test_place, "
-                      "and keep only the changes from forge sync in the workflows and AGENTS.md. "
-                      "Then close this change."),
     "timeout": ("On the pull request, the tests ran out of time{duration}.",
                 "rerun the tests job, or split the suite, then forge close {item}"),
     **merge_checks.REFUSALS,
@@ -112,8 +108,51 @@ def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
             remote = repo.run("git", "rev-parse", f"origin/{branch}", cwd=top)
             if (any(path.startswith(review.BOOKKEEPING) or repo.SIGNOFF.fullmatch(path) for path in saved)
                     and remote.stdout.strip() != repo.git("rev-parse", "HEAD", cwd=top)):
-                close_remote.push_ready(top, branch, reviewed=True,
-                                        on_reconciled=push_after_checks, check_required=required)
+                push_ready(top, branch, reviewed=True)
+
+
+def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,
+               for_screens: bool = False) -> bool:
+    """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
+    # Close also flushes committed records on early exits, including review refusals.
+    from forge import runner_claim
+    from forge.git.item_records import branch_item
+    from forge.workflows import slack_post
+
+    item, state = branch_item(branch, top) or (branch, {})
+    claim = runner_claim.active_for(branch)
+    owner_stop = bool(state.get("stop") and not state["stop"].get("choice"))
+    if not for_screens and merge_checks.blocked_in_ci(top, state) and not (claim and owner_stop):
+        return False
+    tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
+                    "refs/tags/forge-start/", cwd=top).splitlines()
+    # Replay and copied plans can detach ownership history from the work branch.
+    retained = repo.git("for-each-ref", "--format=%(refname)",
+                        f"refs/tags/forge-start/{branch}", f"refs/tags/forge-plan/{branch}",
+                        cwd=top).splitlines()
+    tags = list(dict.fromkeys(tags + retained))
+    if merge_checks.push_replay(top, branch, tags):
+        return True
+    if claim := runner_claim.active_for(branch):
+        return runner_claim.push_branch(top, claim, tags)
+    pushed = ""
+    for delay in (1, 2, 4, None):
+        try:
+            pushed = repo.git("push", "--no-progress", "--porcelain", "--atomic", "-u",
+                              "origin", branch, *tags, cwd=top)
+            break
+        except subprocess.CalledProcessError as error:
+            output = f"{error.stdout or ''}\n{error.stderr or ''}"
+            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", output):
+                if reviewed:
+                    repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
+                merge_checks.reconcile(top, branch)
+                return push_after_checks(top, branch, wait=wait)
+            if delay is None:
+                raise
+            time.sleep(delay)
+    slack_post.announce_if_created(top, branch, pushed)
+    return True
 
 
 def push_after_checks(top: Path, branch: str, *, reviewed: bool = False,
@@ -129,13 +168,11 @@ def push_after_checks(top: Path, branch: str, *, reviewed: bool = False,
             return False
         if not idle:
             return False
-        return close_remote.push_ready(top, branch, reviewed=reviewed, wait=False,
-                                       on_reconciled=push_after_checks, check_required=required)
+        return push_ready(top, branch, reviewed=reviewed, wait=False)
     try:
         after_code_ci(top, item, branch, repo.config(top), slot)
     finally:
-        close_remote.push_ready(top, branch, reviewed=reviewed,
-                                on_reconciled=push_after_checks, check_required=required)
+        push_ready(top, branch, reviewed=reviewed)
     return True
 
 
@@ -145,49 +182,6 @@ def _notice(message: str) -> None:
     if _progress_at is None or now - _progress_at >= 300:
         print(message, flush=True)
         _progress_at = now
-
-
-def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
-    """A check removal travels alone, apart from its records and synced check guidance."""
-    from forge import fullrun, prcheck, review, story, sync
-
-    after = story.show(top, head, "forge.toml")
-    landed = story.show(top, f"origin/{default}", "forge.toml")
-    if after == landed:
-        return None
-    base = repo.git("merge-base", f"origin/{default}", head, cwd=top)
-    before = story.show(top, base, "forge.toml")
-    old, new = (tomllib.loads(text or "") for text in (before, after))
-    previous, current = old.get("checks", []), new.get("checks", [])
-    removed = sorted(set(previous) - set(current))
-    if not removed:
-        return None
-    files = repo.git("diff", "--name-only", "--no-renames", "-z",
-                     base, head, cwd=top).split("\0")
-    workflows = (prcheck.WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH, fullrun.FALLBACK_PATH)
-    others = [path for path in files if path and path not in ("forge.toml", *workflows)
-              and not path.startswith(review.BOOKKEEPING)]
-    affected_workflows = [workflow for workflow in workflows if workflow in files]
-    sync_agents = others == ["AGENTS.md"] and repo.test_place(old) != repo.test_place(new)
-    if affected_workflows or sync_agents:
-        cfg = repo._config_text(after or "")
-        if sync_agents and sync.synced(top, cfg, base, head, ["AGENTS.md"]):
-            others.remove("AGENTS.md")
-        if affected_workflows:
-            shipped = {**prcheck.ships(top, cfg), **fullrun.ships(top, cfg)}
-            for workflow in affected_workflows:
-                expected = shipped.get(workflow)
-                if workflow == fullrun.FALLBACK_PATH and expected == "":
-                    expected = None
-                if story.show(top, head, workflow) != expected:
-                    others.append(workflow)
-    for config in (old, new):
-        for key in ("checks", "test_place"):
-            config.pop(key, None)
-    if others or old != new or set(current) - set(previous):
-        repo.refuse(REFUSALS["mixed_removal"], names=", ".join(removed))
-    landed = tomllib.loads(landed or "")
-    return [name for name in landed.get("checks", []) if name in current]
 
 
 def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
