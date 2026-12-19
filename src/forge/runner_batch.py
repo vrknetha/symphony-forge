@@ -114,9 +114,9 @@ def order_ready(top: Path, items: Iterable[str], local: dict | None = None,
                 eligibility: workqueue.EligibilityPlan | None = None) -> list[str]:
     """Order items by explicit owner order, then directly unblocked waiting children, then age."""
     visible = list(dict.fromkeys(items))
+    saved = workqueue._saved(top)
     if len(visible) <= 1:
         return visible
-    saved = workqueue._saved(top)
     has_move = any(saved.values())
     pinned = [key for key in saved if key in set(visible)] if has_move else []
     rest = [key for key in visible if key not in set(pinned)]
@@ -131,10 +131,10 @@ def order_ready(top: Path, items: Iterable[str], local: dict | None = None,
             if len(blockers) == 1:
                 unblocks.setdefault(next(iter(blockers)), set()).add(entry.item)
 
-    def sort_key(item: str) -> tuple[int, tuple[int, str]]:
+    def sort_key(item: str) -> tuple[int, int, tuple[int, str]]:
         tree = local[item][1] if local and item in local else None
         age = land.land_order(tree, item) if tree is not None else (0, item)
-        return (-len(unblocks.get(item, ())), age)
+        return (0 if tree is not None else 1, -len(unblocks.get(item, ())), age)
 
     return pinned + sorted(rest, key=sort_key)
 
