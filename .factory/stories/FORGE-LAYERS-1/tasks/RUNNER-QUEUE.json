@@ -2,8 +2,106 @@
   "accounting_since": "2026-12-19T17:49:47.348458+00:00",
   "branch": "task/FORGE-LAYERS-1-RUNNER-QUEUE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_blob_bytes() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 788,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restore the shutil import so interrupted task starts can resume",
+      "work": 1
+    },
+    {
+      "area": "src/forge/runner_claim.py",
+      "file": "src/forge/runner_claim.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 6,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 6,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "36fcd251c544342a79c2e7d92d8e4e5f6fe85e33dbea0cc86f823924e2d339bf",
+    "changed": "e11075aebc6ba066ca4e0daf95ce5da2cb3be68b3d40a69dab1dbf56f21f6edc",
+    "commit": "d5416ccfe83cfc59d8d372e460a5e1fbd85fc6ac",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - rerunning forge task start after a partially completed checkout.\nThe move removed the shutil import from workqueue, but _blob_bytes still calls shutil.which. Checking an existing carry commit or validating files in a partially created checkout now raises NameError instead of safely resuming or refusing the start. Restore the import in this module.",
+        "file": "src/forge/workflows/workqueue.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 788,
+        "priority": "P1",
+        "title": "Restore the shutil import so interrupted task starts can resume",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - importing previously available runner and queue functions through their original paths.\nThe runner_claim shim aliases a module that no longer exports publish_owner_stop. Likewise, src/forge/work_queue.py:6 aliases a module that no longer exports blocked_story or story_blockers. All three imports worked before this change. Forward these names to their new owners through the compatibility paths while preserving the one-way dependencies between canonical modules.",
+        "file": "src/forge/runner_claim.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 6,
+        "priority": "P1",
+        "title": "Not done: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - checking compatibility after functions move between modules.\nThe proof list reports successful startup and shim identity checks despite the missing legacy exports. Module identity alone cannot establish that the old public names remain importable. Extend the compatibility coverage to import publish_owner_stop from forge.runner_claim and blocked_story and story_blockers from forge.work_queue and verify they resolve to their new owners.",
+        "file": "src/forge/work_queue.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 6,
+        "priority": "P1",
+        "title": "Test: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      }
+    ],
+    "id": "8c559aeb-8b8b-4fb4-b8d4-00bd5eaa8a80",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "3213a1bfa8804ecc20238f58c3ac04a49e2463e97baf1dfdccd726c2ffdafcfd",
+      "product": "692987eca5aedb89d290d701f33176227f30cff3a90ca7774d479be5aed7b0bb",
+      "proof": "fbddf6d9ac2816287a2adae36e01c9f05a7c5521c758f08c910cc423f5c8f365",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -21,6 +119,10 @@
       "at": "2026-12-19T17:50:10.902366+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:58:55.555679+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
