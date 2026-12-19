@@ -106,7 +106,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     continued = (os.environ.pop("FORGE_CLOSE_ACCEPTED", "") == "1" and choice == "accept"
                  and reason and (state.get("stop") or {}).get("choice") == choice
                  and state["stop"].get("reason") == reason.strip())
-    if choice or reason is not None and not skip:
+    if choice or reason is not None and not (skip or reviewer):
         if choice and not state.get("stop") and (branch := state.get("branch")):
             if (not repo.git("status", "--porcelain", cwd=top)
                     and repo.run("git", "fetch", "-q", "origin",
@@ -238,7 +238,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     checks.required(top, default)
     if os.environ.get("FORGE_RUNNER") != "1":
         review_retry.close_config(top, routing.routed_reviews(top, cfg),
-                                  state, item, reviewer, skip, merge_reviewer, check_installed=False)
+                                  state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -296,7 +296,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
     cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item), backup=True),
-                                    state, item, reviewer, skip, merge_reviewer, check_installed=False)
+                                    state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
@@ -427,7 +427,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         cause_fields = {"cause": cause, "after_clean": after_clean, "mechanical": mechanical}
         if not mechanical:
             cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
-                                            check_installed=True)
+                                            check_installed=True, reviewer_reason=reason)
         if not mechanical and review_screens.enabled(top, cfg, head, files):
             _push_ready(top, branch, reviewed=True, for_screens=True)
             if not pr:

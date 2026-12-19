@@ -170,19 +170,31 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
     if cfg.get("_merge_reviewer"):
         return require(family, bool(selected))
     earlier = earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
-    if built_by in repo.FAMILIES and set(repo.FAMILIES) <= earlier | {built_by}:
-        candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
-                      if candidate != built_by]
-        for candidate in candidates[:-1]:
-            try:
-                return require(candidate, True)
-            except repo.Refused:
-                pass
-        return require(candidates[-1], True)
-    if selected and (family == built_by or family in earlier):
+    unbuilt = [candidate for candidate in repo.FAMILIES if candidate not in earlier and candidate != built_by]
+    conflict = bool(selected and (family == built_by or family in earlier))
+    override = bool(cfg.get("_reviewer_reason") and family in earlier and family != built_by)
+    if built_by in repo.FAMILIES and (check_installed or conflict or not unbuilt):
+        top = repo.root()
+        def _usable(candidate: str) -> bool:
+            if available is not None and available(candidate):
+                return True
+            return not agent_tools.tool(candidate, cli=True).health() and signed_in(top, candidate) is not False
+        has_unbuilt = any(_usable(candidate) for candidate in unbuilt) if (check_installed or conflict) else False
+        if not has_unbuilt:
+            candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
+                          if candidate != built_by]
+            for candidate in candidates[:-1]:
+                try:
+                    return require(candidate, True)
+                except repo.Refused:
+                    pass
+            return require(candidates[-1], True)
+    if conflict and not override:
         name = FAMILY_NAMES[family]
-        repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.",
-                     f"ask the owner to choose another family with forge close {item} --reviewer <family>"))
+        hint = (f"ask the owner to choose another family with forge close {item} --reviewer <family>"
+                + (f' or pass forge close {item} --reviewer {family} --reason "<why>" if no third family can review'
+                   if family in earlier and family != built_by else ""))
+        repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.", hint))
     return require(family, bool(selected))
 
 
