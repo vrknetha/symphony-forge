@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ssh_build_round.py\tTest: Exercise a non-ancestor remote tip with work remaining to send\tFORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "kind": "bug",
+      "path": "tests/test_ssh_build_round.py",
+      "line": 373,
+      "text": "Test: Exercise a non-ancestor remote tip with work remaining to send",
+      "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_build_round.py\tTest: Verify incremental and full bundle contents at the SSH boundary\tFORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "kind": "bug",
+      "path": "tests/test_ssh_build_round.py",
+      "line": 400,
+      "text": "Test: Verify incremental and full bundle contents at the SSH boundary",
+      "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/box_ssh_rounds.py\tFollow-up: Avoid a full retry when only the default branch has advanced",
+      "kind": "edge",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 394,
+      "text": "Follow-up: Avoid a full retry when only the default branch has advanced",
+      "from": "review",
+      "item": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
