@@ -889,6 +889,37 @@ def _set_stop(tree: Path, rel: str, stop: dict) -> None:
     path.write_text(json.dumps(state), encoding="utf-8")
 
 
+def _run_in_pty(argv: list, *, cwd: Path) -> tuple[int, str]:
+    import pty
+    import select
+    import subprocess
+    master, slave = pty.openpty()
+    try:
+        proc = subprocess.Popen(
+            argv, cwd=cwd, stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ),
+        )
+        os.close(slave)
+        slave = -1
+        chunks = []
+        while True:
+            ready, _, _ = select.select([master], [], [], 10.0)
+            if not ready:
+                break
+            try:
+                data = os.read(master, 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            chunks.append(data)
+        proc.wait(timeout=10)
+        return proc.returncode, b"".join(chunks).decode("utf-8", errors="replace")
+    finally:
+        if slave >= 0:
+            os.close(slave)
+        os.close(master)
+
+
 def _clear_store(repo_path: Path) -> None:
     store = repo_path / ".git/forge/resolve-exchanges"
     if store.is_dir():
@@ -896,12 +927,12 @@ def _clear_store(repo_path: Path) -> None:
             path.unlink()
 
 
-def _write_read_stop(repo: Repo, tree: Path, stem: str, body: str, read_at: str) -> None:
-    doc = tree / f"docs/specs/{stem}.md"
+def _write_read_stop(repo: Repo, tree: Path, stem: str, body: str, read_at: str, folder: str = "docs/specs") -> None:
+    doc = tree / f"{folder}/{stem}.md"
     doc.parent.mkdir(parents=True, exist_ok=True)
     doc.write_text(f"# {body}\n\n## Why\nVerify.\n\n## Behaviour\n{body}.\n", encoding="utf-8")
-    doc_hash = repo.git("hash-object", "--", f"docs/specs/{stem}.md", cwd=tree)
-    (tree / f"docs/specs/{stem}.read.md").write_text(
+    doc_hash = repo.git("hash-object", "--", f"{folder}/{stem}.md", cwd=tree)
+    (tree / f"{folder}/{stem}.read.md").write_text(
         f"---\nreader: codex\nread_at: {read_at}\nread_hash: {doc_hash}\n"
         "round: 2\npassed: no\n---\n\n## Round 1\n\n1. Issue.\n   Gain 4, Work 1, Harm 4\n   Disposition: cut\n\n"
         "## Round 2\n\n2. Still open.\n   Gain 4, Work 1, Harm 4\n", encoding="utf-8")
@@ -1256,7 +1287,29 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     assert ok_shared_a.returncode == 0, ok_shared_a.stdout + ok_shared_a.stderr
     reused_shared_b = repo.forge("read", "shared", "--resolve", "accept", "--reason", "Reuse both for B", cwd=shared_b)
     assert reused_shared_b.returncode == 1 and "more than one open stop" in reused_shared_b.stderr, reused_shared_b.stderr
+    # Two pending "shared" reads at different relative paths: naming both full paths
+    # (or one path plus the other's title) stays ambiguous after one closes separately.
     _write_read_stop(repo, shared_a, "shared", "Shared spec version A", stop_iso)
+    (shared_b / "docs/specs/shared.read.md").unlink()
+    _write_read_stop(repo, shared_b, "shared", "Shared decision version B", stop_iso, folder="docs/decisions")
+    _clear_store(repo.path)
+    _codex_hook(repo, cwd=shared_a, session_id="thr-shared", event_id="cx-shared-two-paths",
+                qid="resolve_shared",
+                question="Should we accept docs/specs/shared.md and docs/decisions/shared.md?",
+                options=review_opts, answer="Accept")
+    assert any(rec.get("question", "").endswith("docs/decisions/shared.md?") and rec.get("ambiguous") is True
+               for rec in _store_files(repo.path).values())
+    _codex_hook(repo, cwd=shared_a, session_id="thr-shared", event_id="cx-shared-path-title",
+                qid="resolve_shared",
+                question="Should we accept docs/specs/shared.md and Shared decision version B?",
+                options=review_opts, answer="Accept")
+    assert any(rec.get("question", "").endswith("Shared decision version B?") and rec.get("ambiguous") is True
+               for rec in _store_files(repo.path).values())
+    (shared_b / "docs/decisions/shared.read.md").unlink()
+    reused_two_paths = repo.forge("read", "shared", "--resolve", "accept", "--reason", "Reuse two-path", cwd=shared_a)
+    assert reused_two_paths.returncode == 1 and "more than one open stop" in reused_two_paths.stderr, reused_two_paths.stderr
+    (shared_b / "docs/decisions/shared.md").unlink()
+    _write_read_stop(repo, shared_b, "shared", "Shared spec version B", stop_iso)
     # Unbound question citing docs/specs/checkout.md (including leading ./, ././, .\) must not match payments (titled "Checkout").
     _set_host(monkeypatch, "claude")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-path")
@@ -1274,6 +1327,26 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
         assert wrong_path.returncode == 1 and "Cannot verify owner's resolve choice" in wrong_path.stderr, (ev_id, wrong_path.stderr)
         ok_path_unbound = repo.forge("read", "checkout", "--resolve", "accept", "--reason", "Exact path", cwd=path_tree)
         assert ok_path_unbound.returncode == 0, (ev_id, ok_path_unbound.stdout + ok_path_unbound.stderr)
+    # After checkout closes separately via terminal (leaving ./docs/specs/checkout.md receipt unconsumed),
+    # retrying payments (titled "Checkout") must STILL refuse that receipt.
+    _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
+    _clear_store(repo.path)
+    _claude_hook(repo, cwd=repo.path, session_id="claude-sess-path", event_id="cl-path-after-term",
+                 question="Should we accept ./docs/specs/checkout.md?", options=review_opts, answer="Accept")
+    if os.name != "nt":  # reason: POSIX PTY terminal fallback test
+        _set_host(monkeypatch, "none")
+        term_code, term_out = _run_in_pty(
+            [repo.bin / "forge", "read", "checkout", "--resolve", "accept", "--reason", "Terminal"],
+            cwd=path_tree,
+        )
+        assert term_code == 0, term_out
+        _set_host(monkeypatch, "claude")
+        monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-path")
+    else:
+        (path_tree / "docs/specs/checkout.read.md").unlink()
+    assert any(not rec.get("consumed") for rec in _store_files(repo.path).values())
+    after_term = repo.forge("read", "payments", "--resolve", "accept", "--reason", "Reuse after terminal", cwd=path_tree)
+    assert after_term.returncode == 1 and "Cannot verify owner's resolve choice" in after_term.stderr, after_term.stderr
     # Bound read question invoked from a pending review checkout must not conflict with checkout cwd.
     _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
     _set_host(monkeypatch, "codex")
@@ -1455,36 +1528,11 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
          "stop": {"round": 2, "at": stop_iso}}, {"term.txt": "t\n"})
     assert land.close(term_item, "--resolve", "accept", "--reason", "Non-TTY", verify=False).returncode == 1
     if os.name != "nt":  # reason: POSIX PTY terminal fallback test
-        import pty
-        import select
-        import subprocess
-        master, slave = pty.openpty()
-        try:
-            proc = subprocess.Popen(
-                [repo.bin / "forge", "close", term_item, "--resolve", "accept", "--reason", "Owner PTY"],
-                cwd=repo.path, stdin=slave, stdout=slave, stderr=slave, env=dict(os.environ),
-            )
-            os.close(slave)
-            slave = -1
-            chunks = []
-            while True:
-                ready, _, _ = select.select([master], [], [], 10.0)
-                if not ready:
-                    break
-                try:
-                    data = os.read(master, 4096)
-                except OSError:
-                    break
-                if not data:
-                    break
-                chunks.append(data)
-            proc.wait(timeout=10)
-            out = b"".join(chunks).decode("utf-8", errors="replace")
-            assert proc.returncode == 0, out
-        finally:
-            if slave >= 0:
-                os.close(slave)
-            os.close(master)
+        proc_code, out = _run_in_pty(
+            [repo.bin / "forge", "close", term_item, "--resolve", "accept", "--reason", "Owner PTY"],
+            cwd=repo.path,
+        )
+        assert proc_code == 0, out
 
 
 @pytest.mark.platform

@@ -345,11 +345,16 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     text = subject if subject is not None else q_low
+    rel_stops = {
+        i for i, s in enumerate(pending)
+        if s.get("rel") and _contains_ident(text, _norm_rel(_clean_text(s["rel"]).lower()))
+    }
     text_stops = {
         i for i, s in enumerate(pending)
         if any(_contains_ident(text, ident) for ident in _stop_idents(s))
     }
-    if len({pending[i]["target"].strip().lower() for i in (bound_stops | text_stops)}) > 1:
+    distinct_rels = {_norm_rel(_clean_text(pending[i]["rel"]).lower()) for i in rel_stops}
+    if len(distinct_rels) > 1 or len({pending[i]["target"].strip().lower() for i in (bound_stops | text_stops)}) > 1:
         return True
     title_text = _strip_doc_paths(text, pending)
     exact_titles = (
@@ -363,6 +368,10 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
             and _contains_phrase(title_text, t)
         }
     matched_by_idx = {i: titles for i, s in enumerate(pending) if (titles := _matched_titles(s))}
+    if rel_stops:
+        rel_titles = {t for i in rel_stops for t in _stop_names(pending[i])[1]}
+        if any(i not in rel_stops and (titles - rel_titles) for i, titles in matched_by_idx.items()):
+            return True
     if not bound_stops:
         return len(text_stops | set(matched_by_idx)) > 1
     if len(bound_stops) == 1:
@@ -912,8 +921,11 @@ def _stop_id_matches(rec_id: str, stop: dict[str, Any]) -> bool:
     return bool(rec_id and (rec_id == resolve_id(stop["target"]) or (rel and rec_id == resolve_id(rel))))
 
 
+_DOC_PATH = re.compile(r"(?<![a-z0-9._-])[a-z0-9._-]+(?:/[a-z0-9._-]+)+\.md(?![a-z0-9_/-]|\.[a-z0-9_/-])", re.I)
+
+
 def _strip_doc_paths(text: str, pending: list[dict[str, Any]]) -> str:
-    text = _norm_rel(text)
+    text = _DOC_PATH.sub(" ", _norm_rel(text))
     rels = sorted({_norm_rel(_clean_text(s.get("rel")).lower()) for s in pending if s.get("rel")}, key=len, reverse=True)
     for rel in rels:
         text = re.sub(_ident_pattern(rel), " ", text)
