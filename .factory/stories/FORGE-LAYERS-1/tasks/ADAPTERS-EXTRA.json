@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-19T04:34:02.945195+00:00",
+  "branch": "task/FORGE-LAYERS-1-ADAPTERS-EXTRA",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATE-EXTRA",
+      "ended_at": "2026-12-19T04:23:38.156495+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7113ed05-5af0-467d-be41-dda1a6d6c474"
+    },
+    {
+      "at": "2026-12-19T04:34:02.924876+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
