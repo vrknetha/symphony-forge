@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T20:23:44.857976+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-LANES-AGENTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "ended_at": "2026-12-19T20:15:38.751576+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "36140945-e315-4a74-bf23-9991a34025ba"
+    },
+    {
+      "at": "2026-12-19T19:09:31.110242+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24f30ed5-6278-42eb-811d-b643f0a36b44"
+    },
+    {
+      "at": "2026-12-19T20:23:44.844109+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
