@@ -164,12 +164,12 @@ def _expand_scope(entries: list[str], tracked: list[str]) -> list[str] | None:
 def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
                              story_key: str = "", idea: str = "") -> str:
     """Club a small fix into an overlapping unstarted story task below For the builders when combined size fits."""
-    from forge import machine, owner_choices
+    from forge import machine
 
     unique_files = sorted({path.replace("\\", "/") for path in files if path.strip()})
     if not unique_files:
         return ""
-    fix_code = owner_choices.code_files(top, unique_files)
+    fix_code = plan_records.code_files(top, unique_files)
     if len(fix_code) > githooks.LIMIT:
         return ""
     main = landed_ref(top)
@@ -216,7 +216,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
     expanded_fix = _expand_scope(unique_files, tracked)
     if expanded_fix is None:
         return ""
-    fix_code = owner_choices.code_files(top, expanded_fix)
+    fix_code = plan_records.code_files(top, expanded_fix)
     if len(fix_code) > githooks.LIMIT:
         return ""
     for tid, entry in existing.items():
@@ -232,7 +232,7 @@ def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
         expanded_effective = _expand_scope(effective, tracked)
         if expanded_effective is None:
             continue
-        combined = sorted(set(owner_choices.code_files(top, expanded_effective)) | set(fix_code))
+        combined = sorted(set(plan_records.code_files(top, expanded_effective)) | set(fix_code))
         if len(combined) > PART_FILE_LIMIT:
             continue
         folder = plan_records.stories_here(top).get(target_key)

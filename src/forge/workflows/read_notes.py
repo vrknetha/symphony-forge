@@ -321,3 +321,31 @@ def finding_number(finding: dict[str, Any]) -> str:
 
 def split_numbers(top: Path, item: str, findings: list[dict[str, Any]], head: str | None = None) -> set[str]:
     return {note.number for note in owed(top, item, head)} & {finding_number(finding) for finding in findings}
+
+
+def rounds(notes: str | None, state: str | None = None) -> bool:
+    """A story read in rounds: its notes have rounds, or its approval names the round it passed,
+    so notes deleted later still need a round. A story approved on older notes keeps its rules."""
+    return bool(_record(notes or "")[0].get("round")
+                or (plan_records.json_of(state).get("approval") or {}).get("round"))
+
+
+def gate(target: str, rel: str, notes: str, doc_hash: str, text: str | None = None,
+         top: Path | None = None) -> None:
+    """check_read on a doc's notes text and the doc's git hash (a worktree file or a commit's).
+    With the doc's `text`, an edit only below `## For the builders` needs no round."""
+    record, findings = _record(notes)
+    if not record.get("read_hash"):
+        repo.refuse(plan_records.STORY_REFUSALS["no_read"], doc=rel, target=target)
+    if problem := invalid(findings, text or ""):
+        repo.refuse(plan_records.STORY_REFUSALS["bad_must_prove"], number=problem[0],
+                    notes=rel.removesuffix(".md") + ".read.md", reason=problem[1])
+    number = undisposed(findings)
+    if number:
+        repo.refuse(plan_records.STORY_REFUSALS["no_disposition"], number=number,
+                    notes=rel.removesuffix(".md") + ".read.md")
+    if not passed(record, findings):
+        repo.refuse(plan_records.STORY_REFUSALS["not_passed"], doc=rel, target=target,
+                    round=record.get("round") or 1)
+    if plan_records.changed_since_read(record["read_hash"], doc_hash, text, top):
+        repo.refuse(plan_records.STORY_REFUSALS["changed"], doc=rel, target=target)

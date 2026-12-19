@@ -5,9 +5,11 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Collection
 from datetime import datetime, timezone
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +31,50 @@ READ_LOOP_REFUSAL = (
     "Round {round} of the cold read of {target} stopped with open notes, so Forge asks the owner. {question}",
     'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"',
 )
+IDEAS = "plans/ideas.md"
+STORY_REFUSALS = {
+    "bad_key": ("{key!r} is not a story key; a key is capital letters, digits and hyphens.",
+                'forge story new <KEY> "<title>"'),
+    "no_title": ("A new story needs a plain-English title.", 'forge story new {key} "<title>"'),
+    "no_fix": ("There is no fix named {fix} in a worktree here.", "forge next"),
+    "fix_roadmap": ("The fix {fix} has no roadmap entry for {key}. A story needs a roadmap entry before it "
+                    "can start. The entry goes on the fix's branch, because that branch becomes the story's "
+                    "first task.",
+                    "add {key} to plans/roadmap.json in {path}, commit it, then "
+                    "forge story new {key} --from-fix {fix}"),
+    "uncommitted_roadmap": ("The roadmap in fix {fix} has uncommitted changes.",
+                            "commit plans/roadmap.json in {path}, then "
+                            "forge story new {key} --from-fix {fix}"),
+    "no_story": ("There is no story {key} here.", 'forge story new {key} "<title>"'),
+    "no_spec": ("docs/specs/{slug}.md does not exist.", "forge spec save {slug}"),
+    "bad_doc": ("{doc} is malformed: {problem}.", "edit {doc}, then run forge next"),
+    "too_many_results": ("This story has more than six Done when items; split it into smaller stories.", ""),
+    "discarded": ("A file changed during the cold read of {doc}, so the read was discarded.",
+                  "git status, then forge read {target}"),
+    "reader_failed": ("The cold read of {doc} failed: {problem}", "forge read {target}"),
+    "reader_access": ("The cold read of {doc} is incomplete. {problem}",
+                      "select another reader family with reviews in forge.local.toml, then run forge read {target}"),
+    "coordinator": ("Forge can't tell which app is coordinating, so it can't pick the other one "
+                    "to read.", "run forge read {target} from Claude Code or Codex"),
+    "no_read": ("{doc} has no cold read.", "forge read {target}"),
+    "builders_only": ("{doc} passed its cold read and changed since only below `## For the builders`, "
+                      "so it needs no new round.", "forge next"),
+    "changed": ("{doc} changed after its last round of cold read.", "forge read {target}"),
+    "not_passed": ("Round {round} of the cold read of {doc} hasn't passed, so it needs another round.",
+                   "forge read {target}"),
+    "read_loop": READ_LOOP_REFUSAL,
+    "bad_choice": ("Record the human's choice only on a stopped cold-read loop, with a non-empty --reason.",
+                   'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'),
+    "bad_must_prove": ("Finding {number} in {notes} has an invalid must-prove disposition: {reason}.",
+                       "edit {notes}, then try again"),
+    "no_disposition": ("Finding {number} in {notes} has no disposition: cut, defer, or keep with a "
+                       "reason.", "edit {notes}, then forge next"),
+    "not_finished": ("{key} isn't finished: {problem}.", "git fetch origin, then forge next"),
+    "prototype": ("Stories wait for the customer's sign-off. Build and demo the prototype first.",
+                  "forge next"),
+    "constitution": ("New stories wait for this app's approved constitution in docs/product/CONSTITUTION.md.",
+                     'forge fix start "Write the prototype plan" --done "The owner approved the prototype plan"'),
+}
 
 
 def sections(text: str) -> dict[str, str]:
@@ -489,3 +535,122 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
                         return outcome
                     fallback = outcome
     return fallback
+
+
+def missing_worktree(top: Path, branch: str) -> Path | None:
+    for entry in worktree_entries(top):
+        if entry.get("branch") == f"refs/heads/{branch}":
+            path = Path(entry["worktree"])
+            if not path.is_dir():
+                return path
+    return None
+
+
+def agents_section(top: Path, heading: str) -> str:
+    """A `## <heading>` section of AGENTS.md on the default branch, outside Forge's block."""
+    text = show(top, landed_ref(top), "AGENTS.md") or ""
+    text = re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", "", text, flags=re.S)
+    return sections(text).get(heading, "").strip()
+
+
+def add_to_roadmap(top: Path, entries: list[dict[str, str]]) -> list[str]:
+    """Append roadmap items after the last one; the file's other top-level keys stay."""
+    items = repo.roadmap(top)  # refuses a roadmap it can't read
+    data = json_of(_text(top / "plans" / "roadmap.json"))
+    last = max((item["order"] for item in items if isinstance(item.get("order"), int)), default=0)
+    data["items"] = items + [{**{key: value for key, value in entry.items() if key != "status"},
+                               "order": last + n}
+                             for n, entry in enumerate(entries, 1)]
+    _write(top / "plans" / "roadmap.json", json.dumps(data, indent=2) + "\n")
+    return ["plans/roadmap.json"]
+
+
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+    """One line with the command that merges ref into story/<KEY> when ref's plans/<KEY>.md differs
+    from the story branch's content history, as when a fix edits the plan; else ""."""
+    branch, doc = f"refs/heads/story/{key}", f"plans/{key}.md"
+    def read(one: str) -> str | None:
+        return history["docs"].get(f"{one}:{doc}") if history is not None else show(top, one, doc)
+    theirs = read(ref)
+    if theirs is None or read(branch) in (None, theirs):
+        return ""
+    blob = repo.git("rev-parse", f"{ref}:{doc}", cwd=top)
+    seen = repo.git("rev-list", "--objects", branch, "--", doc, cwd=top)
+    if blob in {line.split()[0] for line in seen.splitlines()}:
+        return ""
+    folder = stories_here(top).get(key)
+    add = ""
+    if not folder:
+        main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+        folder = main.parent / f"{main.name}-story-{key}"
+        add = f"git worktree add {repo.quote(str(folder))} story/{key} && "
+    return (f"The default branch has changes to plans/{key}.md that story/{key} lacks; merge them in with "
+            f"{add}git -C {repo.quote(str(folder))} merge {ref}")
+
+
+def publish_start(top: Path, branch: str) -> None:
+    """Create the remote claim only if nobody else has made it."""
+    from forge import slack_post
+
+    # Keep the original commit reachable after squash merges and branch cleanup.
+    tag = f"refs/tags/forge-start/{branch}"
+    repo.git("update-ref", tag, "HEAD", "", cwd=top)
+    pushed = repo.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
+                      f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
+                      "origin", branch, tag, cwd=top)
+    if pushed.returncode:
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        slack_post.announce_if_created(top, branch, pushed.stdout)
+
+
+def code_files(top: Path, files: list[str]) -> list[str]:
+    """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
+    from forge.workflows import sync
+
+    if not files:
+        return []
+    unique = sorted({path.replace("\\", "/") for path in files})
+    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
+    generated = repo.generated_files(top, unique) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=unique))
+    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
+                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
+    return sorted(path for path in unique if not (
+        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
+        or Path(path).name in lockfiles
+        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
+               for pattern in patterns)))
+
+
+def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
+    """State updates are not work; a work commit can change other Forge records."""
+    if state.get("kind") != "fix":
+        return False
+    path = repo.state_path(item)
+    start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--", path, cwd=top)
+    if not start:
+        return False
+    own = set(repo.git("rev-list", "--no-merges", "HEAD", "--not", start,
+                       f"origin/{repo.default_branch(top)}", cwd=top).splitlines())
+    from forge import review
+
+    ignored = {path, IDEAS} - review.owner_records(state)
+    return not any(sha in own and any(file not in ignored for file in files)
+                   for sha, _, files in repo.commit_log(top, start))
+
+
+SIGNOFF_CHOICE = ('forge decision accept client-signoff --by "<name>" '
+                  '--resolve <accept|more|split> --reason "<human\'s choice>"')
+
+
+def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
+    from forge import review
+
+    acceptance = (("this accepts a P0 if one remains. A person declared only sample data and no back end, "
+                   "so owner acceptance is allowed here. " if sample_data else "")
+                  + "the findings stay in the item's Known issues with your reason, and sign-off continues.")
+    return review.stop_question(top, "client-signoff", {
+        "why": "Client sign-off", "done_when": "The prototype matches the client's answers", "review": result},
+        accept=acceptance)
