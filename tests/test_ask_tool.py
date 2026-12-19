@@ -1237,16 +1237,43 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     path_tree = new_story(repo, "PATHREAD")
     _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
     _write_read_stop(repo, path_tree, "payments", "Checkout", stop_iso)
-    # Unbound question citing docs/specs/checkout.md must not match payments (titled "Checkout").
+    # Bound resolve_shared question mentioning both Shared spec version A and B stays ambiguous
+    # even after one shared read closes separately (while single-title disambiguation still works).
+    _set_host(monkeypatch, "codex")
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-shared")
+    _clear_store(repo.path)
+    _codex_hook(repo, cwd=shared_a, session_id="thr-shared", event_id="cx-shared-both",
+                qid="resolve_shared",
+                question="Should we accept Shared spec version A and Shared spec version B?",
+                options=review_opts, answer="Accept")
+    assert any(rec.get("ambiguous") is True for rec in _store_files(repo.path).values())
+    amb_both = repo.forge("read", "shared", "--resolve", "accept", "--reason", "Both versions", cwd=shared_a)
+    assert amb_both.returncode == 1 and "Cannot verify owner's resolve choice" in amb_both.stderr, amb_both.stderr
+    _codex_hook(repo, cwd=shared_a, session_id="thr-shared", event_id="cx-shared-only-a",
+                qid="resolve_shared", question="How should Forge handle Shared spec version A?",
+                options=review_opts, answer="Accept")
+    ok_shared_a = repo.forge("read", "shared", "--resolve", "accept", "--reason", "Close A only", cwd=shared_a)
+    assert ok_shared_a.returncode == 0, ok_shared_a.stdout + ok_shared_a.stderr
+    reused_shared_b = repo.forge("read", "shared", "--resolve", "accept", "--reason", "Reuse both for B", cwd=shared_b)
+    assert reused_shared_b.returncode == 1 and "more than one open stop" in reused_shared_b.stderr, reused_shared_b.stderr
+    _write_read_stop(repo, shared_a, "shared", "Shared spec version A", stop_iso)
+    # Unbound question citing docs/specs/checkout.md (including leading ./, ././, .\) must not match payments (titled "Checkout").
     _set_host(monkeypatch, "claude")
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-sess-path")
     _clear_store(repo.path)
-    _claude_hook(repo, cwd=repo.path, session_id="claude-sess-path", event_id="cl-path-unbound",
-                 question="Should we accept docs/specs/checkout.md?", options=review_opts, answer="Accept")
-    wrong_path = repo.forge("read", "payments", "--resolve", "accept", "--reason", "Wrong doc", cwd=path_tree)
-    assert wrong_path.returncode == 1 and "Cannot verify owner's resolve choice" in wrong_path.stderr, wrong_path.stderr
-    ok_path_unbound = repo.forge("read", "checkout", "--resolve", "accept", "--reason", "Exact path", cwd=path_tree)
-    assert ok_path_unbound.returncode == 0, ok_path_unbound.stdout + ok_path_unbound.stderr
+    for ev_id, q_path in (
+        ("cl-path-unbound", "docs/specs/checkout.md"),
+        ("cl-path-dot", "./docs/specs/checkout.md"),
+        ("cl-path-dotdot", "././docs/specs/checkout.md"),
+        ("cl-path-bs", ".\\docs\\specs\\checkout.md"),
+    ):
+        _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
+        _claude_hook(repo, cwd=repo.path, session_id="claude-sess-path", event_id=ev_id,
+                     question=f"Should we accept {q_path}?", options=review_opts, answer="Accept")
+        wrong_path = repo.forge("read", "payments", "--resolve", "accept", "--reason", "Wrong doc", cwd=path_tree)
+        assert wrong_path.returncode == 1 and "Cannot verify owner's resolve choice" in wrong_path.stderr, (ev_id, wrong_path.stderr)
+        ok_path_unbound = repo.forge("read", "checkout", "--resolve", "accept", "--reason", "Exact path", cwd=path_tree)
+        assert ok_path_unbound.returncode == 0, (ev_id, ok_path_unbound.stdout + ok_path_unbound.stderr)
     # Bound read question invoked from a pending review checkout must not conflict with checkout cwd.
     _write_read_stop(repo, path_tree, "checkout", "Shopping basket", stop_iso)
     _set_host(monkeypatch, "codex")

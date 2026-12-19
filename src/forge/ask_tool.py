@@ -328,31 +328,28 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     if _clean_text(rec.get("source")) != "tool" or len(pending) < 2:
         return False
     rec_id = _clean_text(rec.get("id"))
-    id_stops = [s for s in pending if rec_id and rec_id.startswith("resolve_") and _stop_id_matches(rec_id, s)]
-    id_targets = {s["target"].strip().lower() for s in id_stops}
+    id_stops = {i for i, s in enumerate(pending) if rec_id and rec_id.startswith("resolve_") and _stop_id_matches(rec_id, s)}
     rec_item = _clean_text(rec.get("item"))
-    id_non_checkout = bool(id_stops) and all(s["kind"] in ("read", "signoff") for s in id_stops)
-    cwd_targets = set() if id_non_checkout else {
-        s["target"].strip().lower()
-        for s in pending
+    id_non_checkout = bool(id_stops) and all(pending[i]["kind"] in ("read", "signoff") for i in id_stops)
+    cwd_stops = set() if id_non_checkout else {
+        i for i, s in enumerate(pending)
         if rec_item and s["kind"] in ("review", "stuck") and _target_matches(rec_item, s["target"])
     }
-    bound_targets = id_targets | cwd_targets
-    if len(bound_targets) > 1:
+    bound_stops = id_stops | cwd_stops
+    if len({pending[i]["target"].strip().lower() for i in bound_stops}) > 1:
         return True
     question = _clean_text(rec.get("question"))
     if not question:
         return False
-    q_low = question.lower()
+    q_low = _norm_rel(question.lower())
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     text = subject if subject is not None else q_low
-    text_targets = {
-        s["target"].strip().lower()
-        for s in pending
+    text_stops = {
+        i for i, s in enumerate(pending)
         if any(_contains_ident(text, ident) for ident in _stop_idents(s))
     }
-    if len(bound_targets | text_targets) > 1:
+    if len({pending[i]["target"].strip().lower() for i in (bound_stops | text_stops)}) > 1:
         return True
     title_text = _strip_doc_paths(text, pending)
     exact_titles = (
@@ -365,10 +362,19 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
             if not (exact_titles and t not in exact_titles and any(t in ex for ex in exact_titles))
             and _contains_phrase(title_text, t)
         }
-    if not bound_targets:
-        return len(text_targets | {s["target"].strip().lower() for s in pending if _matched_titles(s)}) > 1
-    bound_titles = {t for s in pending if s["target"].strip().lower() in bound_targets for t in _stop_names(s)[1]}
-    return any(s["target"].strip().lower() not in bound_targets and (_matched_titles(s) - bound_titles) for s in pending)
+    matched_by_idx = {i: titles for i, s in enumerate(pending) if (titles := _matched_titles(s))}
+    if not bound_stops:
+        return len(text_stops | set(matched_by_idx)) > 1
+    if len(bound_stops) == 1:
+        bound_titles = _stop_names(pending[next(iter(bound_stops))])[1]
+        return any(i not in bound_stops and (titles - bound_titles) for i, titles in matched_by_idx.items())
+    matched_bound = {i: titles for i, titles in matched_by_idx.items() if i in bound_stops}
+    if len(matched_bound) > 1 and any(
+        titles - _stop_names(pending[j])[1] for i, titles in matched_bound.items() for j in matched_bound if j != i
+    ):
+        return True
+    known_titles = {t for i in (matched_bound or bound_stops) for t in _stop_names(pending[i])[1]}
+    return any(i not in bound_stops and (titles - known_titles) for i, titles in matched_by_idx.items())
 
 
 def _write_exchange(top: Path, key: str, record: dict[str, Any]) -> Path | None:
@@ -869,6 +875,10 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
     return list(seen.values())
 
 
+def _norm_rel(text: str) -> str:
+    return re.sub(r"(?<![a-zA-Z0-9._/-])(?:\./)+(?=[a-zA-Z0-9_])", "", text.replace("\\", "/"))
+
+
 def _norm_name(text: str) -> str:
     return _clean_text(text).lower().rstrip(".?!").strip()
 
@@ -886,24 +896,25 @@ def _contains_phrase(text: str, phrase: str) -> bool:
 
 
 def _stop_idents(stop: dict[str, Any]) -> list[str]:
-    rel = _clean_text(stop.get("rel")).replace("\\", "/").lower()
+    rel = _norm_rel(_clean_text(stop.get("rel")).lower())
     tgt = _clean_text(stop.get("target")).lower()
     return [rel, tgt] if rel and tgt and rel != tgt else ([rel] if rel else ([tgt] if tgt else []))
 
 
 def _stop_target_matches(candidate: str, stop: dict[str, Any]) -> bool:
-    cand = _clean_text(candidate).replace("\\", "/")
-    rel = _clean_text(stop.get("rel")).replace("\\", "/")
-    return _target_matches(cand, stop["target"]) or bool(rel and _target_matches(cand, rel))
+    raw = _clean_text(candidate).replace("\\", "/")
+    rel = _norm_rel(_clean_text(stop.get("rel")))
+    return _target_matches(raw, stop["target"]) or bool(rel and _target_matches(_norm_rel(raw), rel))
 
 
 def _stop_id_matches(rec_id: str, stop: dict[str, Any]) -> bool:
-    rel = _clean_text(stop.get("rel")).replace("\\", "/")
+    rel = _norm_rel(_clean_text(stop.get("rel")))
     return bool(rec_id and (rec_id == resolve_id(stop["target"]) or (rel and rec_id == resolve_id(rel))))
 
 
 def _strip_doc_paths(text: str, pending: list[dict[str, Any]]) -> str:
-    rels = sorted({_clean_text(s.get("rel")).replace("\\", "/").lower() for s in pending if s.get("rel")}, key=len, reverse=True)
+    text = _norm_rel(text)
+    rels = sorted({_norm_rel(_clean_text(s.get("rel")).lower()) for s in pending if s.get("rel")}, key=len, reverse=True)
     for rel in rels:
         text = re.sub(_ident_pattern(rel), " ", text)
     return text
@@ -934,7 +945,7 @@ def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[di
                            *, bound: bool = False) -> bool:
     if not question:
         return bound
-    q_low = question.lower().strip()
+    q_low = _norm_rel(question.lower().strip())
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     _, own_titles = _stop_names(stop)
