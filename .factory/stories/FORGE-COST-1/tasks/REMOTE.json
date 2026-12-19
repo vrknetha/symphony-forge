@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T13:46:26.304345+00:00",
+  "branch": "task/FORGE-COST-1-REMOTE",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:41:06.816622+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6aa32981-4c9c-4d1a-83a4-ca93f1dc0b8f"
+    },
+    {
+      "at": "2026-12-19T02:03:36.174982+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "ended_at": "2026-12-19T03:07:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "04177b93-2388-467c-a2eb-f00b64dcc53b"
+    },
+    {
+      "at": "2026-12-19T12:53:17.275953+00:00",
+      "dependency": "FORGE-LAYERS-1/REMOTE-RUN",
+      "ended_at": "2026-12-19T13:05:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "14da147d-25b8-4bb0-a329-3132cb6cb000"
+    },
+    {
+      "at": "2026-12-19T13:46:26.286935+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
