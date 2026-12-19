@@ -172,7 +172,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-LAYERS-1/LAYER-UPWARD",
   "status": "fixing",
   "steps": [
@@ -196,13 +196,20 @@
     {
       "at": "2026-12-19T20:01:33.111858+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T20:01:40.014870+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "0b92bc83e17760171146e677a9f5ac2821aaa367",
-    "keys": {},
-    "round": null
+    "close": "49252094-d5e2-4882-a433-a845802d8e71",
+    "head": "3f54dd2ca57eded02d3806cfe34b0f0331d06ffc",
+    "keys": {
+      "the open P0 not done: keep existing import paths working through thin re-exports. in src/forge/workflows/task.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
