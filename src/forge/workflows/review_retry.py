@@ -8,6 +8,7 @@ import re
 import shutil
 import sys
 import time
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
@@ -139,7 +140,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
         selected: dict[str, str], light: bool, prototype: bool, signoff: bool, *,
         remote: dict | None, source: str, base: str,
         paths: tuple[str, ...], round_number: int | None = None,
-        helper: Path) -> tuple[list[dict], str, str]:
+        helper: Callable[[], Path]) -> tuple[list[dict], str, str]:
     from forge import checks
     from forge.workflows import agent_tools, antigravity, box_rounds
 
@@ -201,7 +202,7 @@ def run(tmp: Path, tree: Path, out: Path, saved: Path, review_base: str,
                     if argv is None:
                         local_lane.close()
                         local_lane.enter_context(machine.agent_slot(top, "review", item))
-                        argv, env = command(helper, workspace, tree, out, review_base,
+                        argv, env = command(helper(), workspace, tree, out, review_base,
                                             top, item, engine, model, signoff)
                     if engine != "antigravity" and (workspace / SPENT).is_dir():
                         # Pass owning run metadata via file because Autoreview strips unknown env vars.
