@@ -43,7 +43,6 @@ from forge.workflows.plan_records import (
     STORY_REFUSALS as REFUSALS,
     _cell_paths as _cell_paths,
     _numbered as _numbered,
-    _plan as _plan,
     _plan_ref as _plan_ref,
     _store as _store,
     _text as _text,
@@ -58,24 +57,56 @@ from forge.workflows.plan_records import (
     completed as completed,
     details as details,
     json_of as json_of,
-    live_worktree_entries as live_worktree_entries,
     merged_at as merged_at,
     missing_worktree as missing_worktree,
     parse as parse,
-    plan_behind as plan_behind,
     plan_ref as plan_ref,
     sections as sections,
     show as show,
     state_of as state_of,
-    stories_here as stories_here,
-    worktree_entries as worktree_entries,
-    worktrees as worktrees,
 )
 from forge.workflows.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
-    _notes, _record as _record, gate as gate, passed as passed, read_question as read_question,
-    rounds as rounds, stopped as stopped, undisposed as undisposed,
+    _notes, _record as _record, gate as gate, open_notes as open_notes, passed as passed,
+    read_loop as read_loop, read_question as read_question, rounds as rounds, stopped as stopped,
+    undisposed as undisposed,
 )
+from forge.workflows.slack_post import publish_start as publish_start
+
+
+def _clear_incomplete_chats(top: Path) -> None:
+    from forge import codex
+
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
+
+
+def worktree_entries(top: Path) -> list[dict[str, str]]:
+    _clear_incomplete_chats(top)
+    return plan_records.worktree_entries(top)
+
+
+def live_worktree_entries(top: Path) -> list[dict[str, str]]:
+    _clear_incomplete_chats(top)
+    return plan_records.live_worktree_entries(top)
+
+
+def worktrees(top: Path) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder."""
+    return plan_records.worktrees(top, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def stories_here(top: Path) -> dict[str, Path]:
+    """Each story's own worktree, by key."""
+    return plan_records.stories_here(top, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
+    return plan_records._plan(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+    return plan_records.plan_behind(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
+
 
 TEMPLATES = Path(__file__).parents[1] / "templates"
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
@@ -150,7 +181,7 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
             repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
         changed.append(repo.write_state(key, state, path))
         repo.commit_state(f"Start the story: {title}", *changed, top=path)
-        plan_records.publish_start(path, f"story/{key}")
+        publish_start(path, f"story/{key}")
     print(f"Started the story {key} in {path}.")
     if fix_top:
         print(_promote(fix_top, fix, key, fix_state))
@@ -314,7 +345,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     conflict = is_story and here is not None and config.get("reviews") == here
-    reader, gone, remote = roles.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
+    from forge.workflows import review_retry
+    reader, gone, remote = review_retry.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
     if reader == "antigravity" and not isolated:
         protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
@@ -832,7 +864,7 @@ def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> st
     new = repo.write_state(item, {**state, "branch": branch, "from_fix": fix}, fix_top)
     repo.commit_state("Turn the fix into the first part of its story", *([old] if tracked else []), new,
                       top=fix_top)
-    plan_records.publish_start(fix_top, branch)
+    publish_start(fix_top, branch)
     return f"The fix {fix} is now the story's first task, {item}, in {fix_top}."
 
 

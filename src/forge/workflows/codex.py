@@ -142,7 +142,7 @@ def chat_checkout(path: Path) -> bool:
 
 def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
     from forge import land
-    from forge.workflows import run_records
+    from forge.workflows import run_records, task
 
     if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
             or owner.resolve() == top.resolve() or (admin / "locked").exists()
@@ -155,14 +155,14 @@ def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None
            if (folder := run.get("checkout_root") or run.get("repo"))):
         return
     ref = repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=owner)
-    if not run_records.saved_commit(top, head) or not run_records._removable(owner, ref, head):
+    if not run_records.saved_commit(top, head) or not task._removable(owner, ref, head):
         return
     # Moving a busy checkout back can rewrite .git and restart the 60-second grace period.
     if run_records._checkout_in_use(owner):
         return
     with land.worktree_cleanup(top, ref.removeprefix("refs/heads/").partition("/")[2]) as allowed:
         if not allowed: return
-        removed = run_records._remove_finished(top, owner, ref, head, None, restore_lock=False)
+        removed = task._remove_finished(top, owner, ref, head, None, restore_lock=False)
     if removed is not None and not removed.returncode:
         owner.parent.rmdir()
 

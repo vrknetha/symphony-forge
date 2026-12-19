@@ -112,15 +112,14 @@ def test_allocation(runs: list[dict[str, Any]]) -> int:
                if run["kind"] == "test" and _admitted(run))
 
 
-def _repos_file() -> Path:
-    config = os.environ.get("APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME")
-    return Path(config or Path.home() / ("AppData/Roaming" if os.name == "nt" else ".config")) / "forge" / "repos"
-
-
-def main_checkout(path: Path) -> Path:
-    """Resolve the main checkout from Git's folder shared by all worktrees."""
-    return Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
-                         cwd=path)).resolve().parent
+from forge.workflows.event_log import (
+    _identities as _identities,
+    _normalize_runs,
+    _repos_file as _repos_file,
+    _retain_runs,
+    _running as _running,
+    main_checkout as main_checkout,
+)
 
 
 def remembered(*, add: Path | None = None) -> list[Path]:
@@ -1090,23 +1089,11 @@ def _queue(*, read_only: bool = False, finished: dict[str, Any] | None = None) -
         # calls its live Forge process holds the admission. Tests hold only their command once
         # started. A reused child pid falls back to that Forge process, never to its new owner.
         before = list(runs)
+        _normalize_runs(runs)
         pids = {process["pid"] for run in runs
                 for process in (run["process"], run.get("forge"))
                 if process and isinstance(process.get("pid"), int)}
-        identities = _identities(pids)
-        retained = []
-        for run in runs:
-            recorded = run["process"]
-            current = identities.get(recorded["pid"])
-            # One OS observation decides both liveness and parent fallback. A second
-            # lookup could see a reused pid after the first already reported it gone.
-            if current is not None and ("started" not in recorded or "command" not in current
-                                        or codex._legacy_identity(recorded)
-                                        or current["started"] == recorded["started"]):
-                retained.append(run)
-            elif run["kind"] != "test" and _running(run.get("forge"), identities):
-                run["process"] = run["forge"]
-                retained.append(run)
+        retained = _retain_runs(runs, _identities(pids))
         runs[:] = retained
         waiting_tests = sum(run["kind"] == "test" and not _admitted(run) for run in runs)
         places = test_slots()
@@ -1142,59 +1129,3 @@ def _queue(*, read_only: bool = False, finished: dict[str, Any] | None = None) -
                     _lane_event(run, "test attempt end", run_id=run["run_id"],
                                 at=(ended or {}).get("ended_at") or repo.now())
                 _lane_event(run, "lane left", end_known=known)
-
-
-def _identities(pids: set[int]) -> dict[int, dict[str, Any] | None]:
-    """Observe each process once; POSIX can list the whole set with one ps call."""
-    from forge import codex
-
-    if os.name == "nt":
-        return {pid: codex.identity(pid) for pid in pids}
-    if not pids:
-        return {}
-    done = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-ww", "-o",
-                    "pid=,stat=,lstart=,command=", "-p", ",".join(map(str, sorted(pids))))
-    if done.returncode == 1 and not (done.stdout + done.stderr).strip():
-        return {pid: None for pid in pids}
-    if done.returncode:
-        return {pid: {"pid": pid} for pid in pids}
-    identities: dict[int, dict[str, Any] | None] = {}
-    malformed = False
-    for line in done.stdout.splitlines():
-        fields = line.split(None, 7)
-        try:
-            pid = int(fields[0])
-        except (IndexError, ValueError):
-            malformed = True
-            continue
-        if pid not in pids:
-            continue
-        if len(fields) > 1 and fields[1].startswith("Z"):
-            identities[pid] = None
-        elif len(fields) < 8 or not fields[7].strip():
-            identities[pid] = {"pid": pid}
-        else:
-            identities[pid] = {"pid": pid, "started": "UTC " + " ".join(fields[2:7]),
-                               "command": fields[7].strip()}
-    for pid in pids - identities.keys():
-        identities[pid] = {"pid": pid} if malformed else None
-    return identities
-
-
-def _running(process: dict[str, Any] | None,
-             identities: dict[int, dict[str, Any] | None] | None = None) -> bool:
-    """Whether a recorded process still runs; one recorded by id alone runs while its id does."""
-    from forge import codex
-
-    if not process:
-        return False
-    if identities is not None:
-        current = identities.get(process["pid"])
-        if "started" not in process:
-            return current is not None
-        if current is not None and ("command" not in current or codex._legacy_identity(process)):
-            return True
-        return current is not None and current["started"] == process["started"]
-    if "started" not in process:
-        return codex.identity(process["pid"]) is not None
-    return codex._alive(process) is not False  # pyright: ignore[reportPrivateUsage] -- reuses codex liveness check

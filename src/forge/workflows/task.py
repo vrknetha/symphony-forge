@@ -17,13 +17,18 @@ from forge.git.item_records import branch_item as branch_item, merged as _merged
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
 from forge.workflows import plan_records, read_notes
+from forge.workflows.slack_post import publish_start as publish_start
+
+
+def _story():
+    from forge.workflows import story
+    return story
 from forge.workflows.plan_records import (
     COORDINATOR_GUIDES as COORDINATOR_GUIDES,
     _overlap as _overlap,
     cell_list as cell_list,
     developer as developer,
     owner as owner,
-    publish_start as publish_start,
     unbuilt_fix as unbuilt_fix,
 )
 
@@ -107,7 +112,7 @@ def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple
         raise repo.Refused("Commit or stash the task's changes before updating its plan.", retry)
     git("fetch", "-q", "origin", cwd=top)
     source = plan_records.plan_ref(top, key)
-    folder = plan_records.stories_here(top).get(key)
+    folder = _story().stories_here(top).get(key)
     if folder is None:
         if git("branch", "--list", branch, cwd=top):
             main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
@@ -228,10 +233,7 @@ def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
     return "forge.toml" in done
 
 
-def main_ref() -> str:
-    """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    repo.fetch_tags(prune=True).check_returncode()
-    return f"origin/{repo.default_branch()}"
+from forge.workflows.pins import main_ref as main_ref
 
 
 def _folder(name: str) -> Path:
@@ -360,7 +362,7 @@ def assign(args: argparse.Namespace) -> None:
         raise repo.Refused("This story has no plan. Plan it first, then assign it.", "forge next")
     if part and part not in tasks:
         refuse(REFUSALS["no_task"], key=key, task=part)
-    path = plan_records.stories_here(top).get(key)
+    path = _story().stories_here(top).get(key)
     if path and git("status", "--porcelain", cwd=path):
         raise repo.Refused("The story has local changes. Commit or set them aside before you assign it.",
                            "forge next")
@@ -415,7 +417,7 @@ def start(args: argparse.Namespace) -> None:
             run("git", "diff", "--name-only", "-z", published, main).stdout == doc_rel + "\0"))
     # Preview the automatic update without creating a branch, checkout or commit.
     preview = None
-    folder = plan_records.stories_here(top).get(key)
+    folder = _story().stories_here(top).get(key)
     if update_plan and (folder is None or not git("status", "--porcelain", cwd=folder)):
         merged = run("git", "merge-tree", "--write-tree", published, main)
         if merged.returncode == 0:
@@ -428,7 +430,7 @@ def start(args: argparse.Namespace) -> None:
     if text is None:
         refuse(REFUSALS["no_doc"], key=key, default=repo.default_branch())
     if preview is None:
-        text = plan_records._plan(top, key)
+        text = _story()._plan(top, key)
     try:
         parsed = plan_records.parse(text, repo.root(), key=key)
     except ValueError as exc:
@@ -436,7 +438,7 @@ def start(args: argparse.Namespace) -> None:
     design_folder = design.check(top, text, source, required=False)
     notes = show(source, notes_rel)
     if read_notes.rounds(notes, show(source, state_rel)):
-        checkout = plan_records.stories_here(repo.root()).get(key)
+        checkout = _story().stories_here(repo.root()).get(key)
         if checkout and source == story_branch:  # edits not committed yet count too
             story.check_read(key, checkout)
         digest = run("git", "hash-object", "--stdin", cwd=top, input=text).stdout.strip()
@@ -480,9 +482,9 @@ def start(args: argparse.Namespace) -> None:
     if (published != main and not git("branch", "--list", story_branch)
             and show(f"origin/{story_branch}", doc_rel) is not None):
         git("branch", "--track", story_branch, f"origin/{story_branch}")
-    behind = plan_records.plan_behind(top, key, main) if published != main else ""
+    behind = _story().plan_behind(top, key, main) if published != main else ""
     if update_plan:
-        folder = plan_records.stories_here(top).get(key)
+        folder = _story().stories_here(top).get(key)
         if folder is None:
             folder = _folder(f"story-{key}")
             git("worktree", "add", "-q", str(folder), story_branch)
@@ -757,7 +759,7 @@ def fix_start(args: argparse.Namespace) -> None:
         name = f"{slug}-{n}"
     base, parent = main, None
     if branch := getattr(args, "parent", None):
-        where = plan_records.worktrees(top).get(branch)
+        where = _story().worktrees(top).get(branch)
         if where is None or (parent := branch_item(branch, where)) is None:
             raise repo.Refused(f"No local Forge work folder for parent {branch}.",
                                "git worktree list, then retry with a Forge work branch")
@@ -932,7 +934,7 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
             refuse(REFUSALS["no_task"], key=key, task=part)
     if not allow_stopped and stops.stopped(location, item):
         raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
-    location = next((path for branch, path in plan_records.worktrees(location).items()
+    location = next((path for branch, path in _story().worktrees(location).items()
                      if branch == f"fix/{item}"), location)
     state = repo.read_state(item, location) or {}
     if not allow_size:
@@ -959,6 +961,60 @@ def worktree_files(path: Path) -> list[str]:
         entry[:2] == "!!" and entry.endswith("/") and Path(entry[3:]).name in repo.CACHES)]
 
 
+def _removable(path: Path, ref: str, head: str) -> bool:
+    return (not (path / ".gitmodules").exists()
+            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
+            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
+            and not worktree_files(path))
+
+
+def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
+                     restore_lock: bool):
+    import contextlib
+    import tempfile
+    from forge.workflows import githooks, run_records, sync
+
+    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
+        return None
+    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
+    moved = scratch / "worktree"
+    try:
+        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
+        if done.returncode: return done
+        if run_records._checkout_in_use(moved) or not _removable(moved, ref, head): return None
+        if restore_lock:
+            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
+                return None  # Tests do not stage their lockfile changes.
+            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
+                repo.git("checkout", "--", "uv.lock", cwd=moved)
+        untracked = {moved / name for name in repo.git(
+            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
+        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
+            if shim in untracked and not shim.is_symlink() and sync.read(shim) == expected:
+                shim.unlink()
+        if not _removable(moved, ref, head): return None
+        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
+    finally:
+        if moved.exists():
+            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
+            if restored.returncode and report is not None:
+                report(f"Forge kept the worktree at {moved}: {run_records._last(restored)}",
+                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
+        with contextlib.suppress(OSError):
+            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
+
+
+def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
+    from forge.workflows import run_records
+
+    if run_records._git_status(top, "--", "forge.toml") and not settings_allowed(item, top, state):
+        merging = repo.merge_open(top)
+        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
+        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
+        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
+              flush=True)
+
+
 def fix_drop(args: argparse.Namespace) -> None:
     from forge import antigravity, close, codex, machine, story
 
@@ -972,7 +1028,7 @@ def fix_drop(args: argparse.Namespace) -> None:
     main = main_ref()
     branch, rel = f"fix/{item}", repo.state_path(item)
     remote = f"origin/{branch}"
-    trees = plan_records.worktrees(top)
+    trees = _story().worktrees(top)
     path = trees.get(branch)
     local = show(branch, rel, top)
     published = show(remote, rel, top)

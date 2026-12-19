@@ -765,7 +765,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     try:
                         stop_file = stops._path(top)
                         stop_before = runner_events._stat_sig(stop_file)
-                        event_log.retain_local(top)
+                        from forge.workflows import doctor; doctor.retain_local(top)
                         wake = top in woken
                         woken.discard(top)
                         due = stops.maintain(top, utc_now, wake=wake)

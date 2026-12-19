@@ -409,16 +409,7 @@ def current_report(top: Path, item: str, base: str, branch_diff: str) -> str:
     return _builder_summary([saved.get("summary", "")])
 
 
-def lock_alive(lock: Path) -> bool | None:
-    """A completed native round frees its lock even while its host session survives."""
-    owner, saved = codex._json(lock), codex._json(lock.with_suffix(".json"))
-    native = saved.get("native") or {}
-    completed = not saved.get("pending") and (
-            owner.get("native_run") and owner["native_run"] == native.get("native_run")
-            or not owner.get("native_run") and not owner.get("saves_chat")
-            and native.get("rounds") is not None and not saved.get("native_round")
-            and native.get("session", "").endswith(f":{owner.get('pid')}:{owner.get('started')}"))
-    return False if completed or not lock.is_file() else codex._alive(owner)
+from forge.workflows.event_log import lock_alive as lock_alive
 
 
 def worker_alive(top: Path, item: str, kind: str, round_number: int | None) -> bool:
@@ -450,15 +441,7 @@ def cancel(entry: dict[str, Any]) -> None:
                 lock.unlink(missing_ok=True)
 
 
-def opening_pin(top: Path, item: str) -> str:
-    """Read the build round's pin before handback restores any settings it changed."""
-    pending = codex._json(codex._item_file(top, item, ".json", "Build")).get("pending") or {}
-    if pending.get("merge_recovery"):
-        return pending["merge_recovery"]
-    if not pending.get("head"):
-        return ""
-    handed = repo.run("git", "show", f"{pending['head']}:forge.toml", cwd=pending["checkout"])
-    return repo._pin(handed.stdout)
+from forge.workflows.pins import opening_pin as opening_pin
 
 
 def handback(args: Any) -> int:
@@ -589,7 +572,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
         print(f"Send this to subagent {subagent}, then hand back again:\n{run_records.commit_nudge(top, head, incoming)}")
         return True
     state = repo.read_state(item, top) or {}
-    run_records._restore_settings(item, top, state)
+    task._restore_settings(item, top, state)
     # A session subagent has no worker guard in the commit hook, so a committed change comes back too.
     if not task.settings_allowed(item, top, state):
         # Reconstruct the round's inherited settings plus incoming default-branch changes.

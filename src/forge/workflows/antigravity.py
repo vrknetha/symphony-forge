@@ -33,18 +33,13 @@ SAFE_GIT_CONFIG_ARGS = (
 
 
 def _key(path: Path) -> str:
-    return hashlib.sha256(os.fsencode(path.resolve())).hexdigest()[:12]
+    from forge.workflows import event_log
+    return event_log._agy_key(path)
 
 
 def _data_folder(top: Path) -> Path:
-    common = repo.forge_dir(top).parent
-    main = common.parent if common.name == ".git" else top
-    default = Path.home() / ".local/share"
-    for data in (Path(os.environ.get("XDG_DATA_HOME") or default), default):
-        folder = (data / "forge" / "antigravity" / _key(main)).resolve()
-        if not any((parent / ".git").exists() for parent in (folder, *folder.parents)):
-            return folder
-    raise ValueError("Forge needs an Antigravity data folder outside Git checkouts")
+    from forge.workflows import event_log
+    return event_log._agy_data_folder(top)
 
 
 def home(top: Path) -> Path:
@@ -56,84 +51,38 @@ def home(top: Path) -> Path:
 
 
 def _remove_readonly(remove, path, error):
-    if os.name != "nt" or not isinstance(error[1], PermissionError):
-        raise error[1]
-    os.chmod(path, stat.S_IWRITE)
-    remove(path)
+    from forge.workflows import event_log
+    event_log._remove_readonly(remove, path, error)
 
 
 def _remove_data(root: Path, paths) -> None:
-    shared = os.environ.get("FORGE_BOX_AGY_PROFILE")
-    shared = Path(shared).resolve() if shared else None
-    for path in paths:
-        with suppress(OSError):
-            # Stay in this repo's data, even if a folder was replaced with a link.
-            if path.resolve() == path and path.is_relative_to(root) and (
-                    shared is None or not shared.is_relative_to(path) and not path.is_relative_to(shared)):
-                shutil.rmtree(path, onerror=_remove_readonly)
+    from forge.workflows import event_log
+    event_log._remove_agy_data(root, paths)
 
 
 def _item_branches(item: str) -> tuple[str, ...]:
-    if "/" in item:
-        return (f"task/{item.replace('/', '-')}",)
-    if item[0].isupper():
-        return (f"story/{item}",)
-    return f"fix/{item}", f"forge/{item}"
+    from forge.workflows import event_log
+    return event_log._item_branches(item)
 
 
 def _branch_folder(main: Path, branch: str) -> Path:
-    name = branch.removeprefix("task/").replace("/", "-")
-    return main.parent / f"{main.name}-{name}"
+    from forge.workflows import event_log
+    return event_log._branch_folder(main, branch)
 
 
 def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
     """Remove a finished item's copies, private worker profile and work log."""
-    from forge.workflows import story
+    from forge.workflows import event_log, story
 
-    if not repo.ITEM.fullmatch(item):
-        return
-    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
-        root = _data_folder(top)
-        branches = _item_branches(item)
-        trees = story.worktrees(top) if checkout is None else {}
-        folders = [checkout] if checkout is not None else [trees[b] for b in branches if b in trees]
-        main = repo.forge_dir(top).parent.parent
-        folders.extend(_branch_folder(main, branch) for branch in branches)
-        paths = [root / "review" / item, root / "read" / item,
-                 *(root / "full" / _key(folder) for folder in folders if folder != main)]
-        if any(path.is_dir() for path in paths):
-            _remove_data(root, paths)
-            repo.work_log(top, item).unlink(missing_ok=True)
+    event_log._clean_agy_item(top, item, checkout,
+                              trees=story.worktrees(top) if checkout is None else None)
 
 
 def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
     """Clear item data at the same finish points as its test output."""
-    from forge.workflows import story, task
+    from forge.workflows import event_log, story
 
-    if not repo.ITEM.fullmatch(item):
-        return
-    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
-        if not _data_folder(top).is_dir():
-            return
-        landed = story.landed_ref(top)
-        if story.KEY.fullmatch(item):
-            if story.completed(top, item, landed).get("status") == "done":
-                clean_item(top, item)
-            return
-        # The folder sweep calls before removal only for a confirmed merged PR.
-        # After removal, a closed PR alone is insufficient evidence.
-        if not (merged or task._merged(landed, item, top)
-                or story.worktrees(top).keys() & _item_branches(item)):
-            return
-        clean_item(top, item)
-        if "/" in item:
-            key, part = item.split("/")
-            # A direct merge can confirm the final part before origin/main is fetched again.
-            plan = story.show(top, story.plan_ref(top, key), f"plans/{key}.md") or ""
-            parts = {row["id"] for row in story.parse(plan)["tasks"]}
-            if (part in parts and all(task._merged(landed, f"{key}/{other}", top)
-                                      for other in parts - {part})):
-                clean_item(top, key)
+    event_log._clean_agy_finished(top, item, merged=merged, trees_fn=story.worktrees)
 
 
 def clean_old_data(top: Path) -> None:

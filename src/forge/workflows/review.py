@@ -46,18 +46,11 @@ HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autorevie
 STANDARDS = review_retry.STANDARDS
 SERIOUS = ("P0", "P1")
 # Bookkeeping, not product: state and unrelated planning files never make a review stale.
-BOOKKEEPING = (".factory/", "plans/")
-DOC_EXCLUDES = [f":(exclude,glob){path}**" for path in (*BOOKKEEPING, ".forge/", "docs/")]
-DOC_EXCLUDES += [":(exclude,glob,icase)**/*.md"]
-DOC_EXCLUDES += [f":(exclude,glob,icase)**/*.{suffix}" for suffix in
-                 ("png", "jpg", "jpeg", "gif", "svg", "webp", "avif", "ico", "bmp",
-                  "tif", "tiff", "icns", "woff", "woff2", "ttf", "otf", "eot")]
+from forge.workflows.event_log import BOOKKEEPING as BOOKKEEPING, DOC_EXCLUDES as DOC_EXCLUDES
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 
-# A file path with an optional line (with the "at" or "in" before it) or a commit hash, for plain().
-PATHLIKE = re.compile(r"(?:\s(?:at|in|on|from|see))?\s*\(?(?:(?:[\w.-]+/)+[\w.-]*\.\w+|\b[\w-]+\.[A-Za-z]{1,5}"
-                      r"(?=:\d))(?::[\d,-]+)?\)?|\s*\(?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b\)?")
+from forge.workflows.read_notes import PATHLIKE as PATHLIKE, plain as plain
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
@@ -115,15 +108,11 @@ def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str
 # --- what a review covers --------------------------------------------------------------
 
 
-OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
-OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
-
-
-def owner_records(state: dict[str, Any]) -> set[str]:
-    """A fix names the exact owner record so older and current checkers hash the same file."""
-    if state.get("kind") != "fix":
-        return set()
-    return set(OWNER_RECORD_MENTION.findall(str(state.get("done_when", ""))))
+from forge.workflows.plan_records import (
+    OWNER_RECORD as OWNER_RECORD,
+    OWNER_RECORD_MENTION as OWNER_RECORD_MENTION,
+    owner_records as owner_records,
+)
 
 
 def owner_decisions(top: Path, base: str, files: list[str], state: dict[str, Any]) -> set[str]:
@@ -339,27 +328,6 @@ def record_dismissals(result: dict[str, Any], requested: list[tuple[dict[str, An
         result["dismissals"].append({"finding": number, "because": because, "from_base": from_base})
         recorded[display_number(result, number)] = result["findings"][number - 1]["title"]
     return recorded
-
-
-def plain(title: str, body: str = "") -> str:
-    """A note or finding in plain words: its title and up to two sentences of its body, without
-    markdown, labels, file paths or hashes."""
-    def sentences(text: str, keep: int) -> str:
-        text = " ".join(text.replace("**", "").replace("`", "").split())
-        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)  # a markdown link keeps its words
-        text = re.sub(r"^(?:(?:Blocking|Raise|Advisory):\s*|(?:Not done|Gate|Standard|Functional|Test|"
-                      r"Security|Scale|Data loss|Later|Follow-up)\s*[.:\u2014\u2013-]+\s*)+", "", text, flags=re.I)
-        text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\(\s*\)", "", PATHLIKE.sub("", text)))
-        first, *rest = re.split(r"(?<=[.!?])\s", text.strip())
-        # ponytail: a lead-in under five words ("The owner's setting.") takes the next sentence too.
-        if keep == 1 and rest and len(first.split()) < 5:
-            return f"{first.rstrip('.!?:')}: " + (rest[0] if rest[0][1:2].isupper() else
-                                                 rest[0][:1].lower() + rest[0][1:])
-        return " ".join([first, *rest][:keep])  # a second sentence often says who is affected
-    title, body = sentences(title, 1), sentences(score.strip(body), 2)
-    if not body:
-        return title
-    return f"{title.rstrip('.!?:')}: " + (body if body[1:2].isupper() else body[:1].lower() + body[1:])
 
 
 def question(name: str, delivers: str, flagged: list[str], who: str, accept: str,

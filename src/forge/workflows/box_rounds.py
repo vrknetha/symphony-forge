@@ -480,7 +480,7 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
 
 def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, recorded: str,
                    paths: tuple[str, ...], retry: str) -> dict[str, Any] | None:
-    from forge import roles
+    from forge.workflows import review_retry
 
     if pending(top, item):
         with codex.hold(top, item, "Grill"):
@@ -495,7 +495,7 @@ def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, reco
         remote = candidate(top, config, family, "", operation="read", paths=paths, problems=problems)
         return remote is not None
 
-    roles.read_family(config, here, recorded, available)
+    review_retry.read_family(config, here, recorded, available)
     if remote is not None:
         return prepare(top, remote)
     if problems:

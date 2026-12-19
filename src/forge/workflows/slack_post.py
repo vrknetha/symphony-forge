@@ -968,3 +968,18 @@ def announce_claim(top: Path, branch: str) -> None:
 def announce_if_created(top: Path, branch: str, porcelain: str) -> None:
     if branch.startswith("task/") and branch_created(porcelain, branch):
         announce_claim(top, branch)
+
+
+def publish_start(top: Path, branch: str) -> None:
+    """Create the remote claim only if nobody else has made it."""
+    # Keep the original commit reachable after squash merges and branch cleanup.
+    tag = f"refs/tags/forge-start/{branch}"
+    transport.git("update-ref", tag, "HEAD", "", cwd=top)
+    pushed = transport.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
+                           f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
+                           "origin", branch, tag, cwd=top)
+    if pushed.returncode:
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        announce_if_created(top, branch, pushed.stdout)

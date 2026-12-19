@@ -42,8 +42,18 @@ from forge.workflows.plan_records import (
     SIGNOFF_CHOICE as SIGNOFF_CHOICE,
     _text,
     _write,
-    signoff_question as signoff_question,
 )
+
+
+def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
+    from forge import review
+
+    acceptance = (("this accepts a P0 if one remains. A person declared only sample data and no back end, "
+                   "so owner acceptance is allowed here. " if sample_data else "")
+                  + "the findings stay in the item's Known issues with your reason, and sign-off continues.")
+    return review.stop_question(top, "client-signoff", {
+        "why": "Client sign-off", "done_when": "The prototype matches the client's answers", "review": result},
+        accept=acceptance)
 from forge.workflows.read_notes import FRONTMATTER, _record as _front  # pyright: ignore[reportPrivateUsage] -- shared frontmatter parser
 
 REFUSALS = {

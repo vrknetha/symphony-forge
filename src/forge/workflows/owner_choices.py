@@ -70,7 +70,7 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     return serious, stopped, changed
 
 
-from forge.workflows.plan_records import code_files as code_files
+from forge.workflows.plan_scope import code_files as code_files
 
 
 def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
@@ -180,8 +180,9 @@ def documents(top: Path, trees: dict[str, Path]) -> list[str]:
     if signoff is not None:
         _, path, saved = signoff
         if saved.get("stop"):
+            from forge.workflows import records
             lines += ["Client sign-off needs your choice.",
-                      plan_records.signoff_question(path, saved["review"], sample_data=repo.sample_data(path)),
+                      records.signoff_question(path, saved["review"], sample_data=repo.sample_data(path)),
                       f"Next: cd {repo.quote(str(path))} && {plan_records.SIGNOFF_CHOICE}"]
     return lines
 
