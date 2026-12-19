@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-19T13:45:10.680051+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUN-AGENTS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/REMOTE-RUN",
+      "ended_at": "2026-12-19T13:05:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "381ee790-4aa8-42ec-a59e-d0287051580c"
+    },
+    {
+      "at": "2026-12-19T01:49:35.533754+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2127c12c-f5db-4fae-9a7b-e5963c288dd0"
+    },
+    {
+      "at": "2026-12-19T04:59:42.794393+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "cb04cadb-88e0-4bcc-88aa-53dcc64fbd27"
+    },
+    {
+      "at": "2026-12-19T12:53:17.329410+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:44:51Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "36bf4106-6067-49a0-8355-89188f59c3c5"
+    },
+    {
+      "at": "2026-12-19T13:45:10.665415+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
