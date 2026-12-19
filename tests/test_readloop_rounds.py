@@ -179,10 +179,13 @@ class Reader:
 
     def coordinate(self, app: str) -> None:
         """Run forge from inside this app, as its commands do."""
-        for variable in ("CLAUDECODE", "CODEX_THREAD_ID"):
+        for variable in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
             self.monkeypatch.delenv(variable, raising=False)
-        self.monkeypatch.setenv(*(("CLAUDECODE", "1") if app == "claude" else
-                                  ("CODEX_THREAD_ID", "thr-coordinator")))
+        if app == "claude":
+            self.monkeypatch.setenv("CLAUDECODE", "1")
+            self.monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-coordinator")
+        else:
+            self.monkeypatch.setenv("CODEX_THREAD_ID", "thr-coordinator")
         self.coordinator = app
 
     def native(self, *args):
@@ -200,6 +203,8 @@ class Reader:
         return (self.native if self.coordinator == self.app else self.repo.forge)("read", "SHOP")
 
     def resolve(self, choice: str, reason: str):
+        from test_close import answer_stop
+        answer_stop(self.repo, "SHOP", choice, kind="read")
         return (self.native if self.coordinator == self.app else self.repo.forge)(
             "read", "SHOP", "--resolve", choice, "--reason", reason)
 

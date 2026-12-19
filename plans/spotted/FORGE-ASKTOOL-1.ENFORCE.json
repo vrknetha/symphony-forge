@@ -1,0 +1,180 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tAn ambiguous answer becomes usable for another stop after one matching stop closes\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 917,
+      "text": "An ambiguous answer becomes usable for another stop after one matching stop closes",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tAn older Slack answer can override a newer correction from another coordinator session\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 1075,
+      "text": "An older Slack answer can override a newer correction from another coordinator session",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tClaude verification accepts answers from any session when the active session ID is absent\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 902,
+      "text": "Claude verification accepts answers from any session when the active session ID is absent",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tDisputed keep 3: A bound question mentioning another fix by title becomes usable after that fix closes\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 373,
+      "text": "Disputed keep 3: A bound question mentioning another fix by title becomes usable after that fix closes",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 823,
+      "text": "Not done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: Plan check 17: The interactive prompt never offers the non-default builder required by the success test\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 831,
+      "text": "Not done: Plan check 17: The interactive prompt never offers the non-default builder required by the success test",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: Plan check 3: The host exchange does not uniquely identify the decision\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 371,
+      "text": "Not done: Plan check 3: The host exchange does not uniquely identify the decision",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tNot done: Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified choices\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 773,
+      "text": "Not done: Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified choices",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tPending-stop deduplication merges distinct document and sign-off decisions across worktrees\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 729,
+      "text": "Pending-stop deduplication merges distinct document and sign-off decisions across worktrees",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tNot done: Plan check 2: A Slack answer can resolve the wrong stop\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1116,
+      "text": "Not done: Plan check 2: A Slack answer can resolve the wrong stop",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: Client delivery checks do not establish that the installed hooks invoke approval\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1183,
+      "text": "Test: Client delivery checks do not establish that the installed hooks invoke approval",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: Codex Default typed verification can pass without consuming any typed reply\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1035,
+      "text": "Test: Codex Default typed verification can pass without consuming any typed reply",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: The unverified client-signoff assertion accepts unrelated command failures\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1130,
+      "text": "Test: The unverified client-signoff assertion accepts unrelated command failures",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/ask_tool.py\tA pending checkout review blocks explicitly targeted read and sign-off hook answers",
+      "kind": "edge",
+      "path": "src/forge/ask_tool.py",
+      "line": 340,
+      "text": "A pending checkout review blocks explicitly targeted read and sign-off hook answers",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tGate: Verify document ambiguity through observable resolve behavior",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 1299,
+      "text": "Gate: Verify document ambiguity through observable resolve behavior",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tGate: Verify typed switch consumption through a replay attempt",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 1110,
+      "text": "Gate: Verify typed switch consumption through a replay attempt",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -262,6 +262,8 @@ def test_3_close_resumes_the_saved_human_accept_choice_under_changed_pin(
     reason = "The human accepts the remaining greeting defect for this version"
     env.gh.respond("pr", "list", "--head", stdout='[{"number":7,"state":"OPEN",'
                    '"body":"","isDraft":true,"mergeStateStatus":"BEHIND"}]')
+    from test_close import answer_stop
+    answer_stop(env.repo, item, "accept", cwd=where)
     args = ["close", item, "--resolve", "accept", "--reason", reason]
     saved = env.repo.forge(*args, cwd=where)
     assert saved.returncode == 0, saved.stdout + saved.stderr
