@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from forge import repo
+from forge import native_usage, repo, run_usage
 from forge.workflows import ask_tool, codex, contextsize, machine, round_notes
 
 UNKNOWN_USAGE = dict.fromkeys(codex.TOKENS)
@@ -285,7 +285,8 @@ def offer(top: Path, target: str, result: dict[str, Any], prompt: str, fresh_pro
                     process={key: owner["process"][key] for key in ("pid", "started")
                              if key in owner["process"]},
                 )
-            _start(top, lock, owner, entry, result=result, offer=shown, run_id=run_id)
+            _start(top, lock, owner, entry, result=result, offer=shown, run_id=run_id,
+                   attempt_id=run_usage.new_attempt_id(), expected_subagent=resume, is_resumed=bool(resume))
     print(json.dumps(shown))
     return 0
 
@@ -341,7 +342,9 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                                    requested=True)
         _start(top, lock, owner, entry, result={"round": round_number}, role=role, incoming=incoming,
                head=head, started=time.time(), at=repo.now(),
-               model=chosen, run_id=run_id, merge_recovery=repo.__version__ if repo.merge_open(top) else None)
+               model=chosen, run_id=run_id, attempt_id=run_usage.new_attempt_id(),
+               expected_subagent=resume, is_resumed=bool(resume),
+               merge_recovery=repo.__version__ if repo.merge_open(top) else None)
         notes = round_notes.drain(lock)
         report = ("\n\nWait for all background commands from this round to finish. "
                   "End your turn with the final report. Start that message with `Report:`.\n")
@@ -445,6 +448,9 @@ def cancel(entry: dict[str, Any]) -> None:
                 repo.record_event(top, entry["item"], "run end", kind=entry["kind"],
                                   round=entry["round"], run_id=pending["run_id"],
                                   outcome="interrupted", end_known=False, **UNKNOWN_USAGE)
+            native_usage.record_cancel_usage(
+                top, entry["item"], "read" if entry["kind"] == "read" else "build", pending,
+            )
             codex._record(path, pending=None)
             if round_notes.owned(lock, entry["process"]):
                 lock.unlink(missing_ok=True)
@@ -530,8 +536,6 @@ def handback(args: Any) -> int:
                 if kept and held.get("note_round"):
                     codex._record(lock, note_phase="running")
                 return 0
-            codex._record(path, native={"session": owner["id"], "subagent": args.subagent,
-                                        "native_run": held.get("native_run")})
             checkout = Path(pending["checkout"])
             outcome = "failed"
             pending["result"]["run_ended_at"] = repo.now()
@@ -540,6 +544,15 @@ def handback(args: Any) -> int:
                 outcome = "completed" if result == 0 else "failed"
                 return result
             finally:
+                offer_model = (pending.get("offer") or {}).get("model")
+                usage_meta = native_usage.record_handback_usage(
+                    checkout, path, args.item, "read", pending,
+                    subagent=args.subagent, outcome=outcome, model_hint=offer_model,
+                    started_at=pending["result"].get("run_started_at"),
+                    ended_at=pending["result"]["run_ended_at"],
+                )
+                codex._record(path, native={"session": owner["id"], "subagent": args.subagent,
+                                            "native_run": held.get("native_run"), **usage_meta})
                 if run_id := pending.get("run_id"):
                     repo.record_event(checkout, args.item, "run end", kind="read", round=args.round,
                                       run_id=run_id, at=pending["result"]["run_ended_at"], outcome=outcome, **UNKNOWN_USAGE)
@@ -579,9 +592,16 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     replies = [*pending.get("replies", []), said]
     if repo.merge_open(top):
         if pending.get("nudged") or pending.get("merge_recovery"):
+            usage_meta = native_usage.record_handback_usage(
+                top, path, item, "build", pending,
+                subagent=subagent, outcome="failed",
+                model_hint=(pending.get("model") or {}).get("model"),
+                started_at=pending.get("at"),
+            )
             codex._record(path, native_round=None, native={
                 "session": owner["id"], "subagent": subagent, "head": head,
                 "rounds": pending["result"]["round"], "outcome": "failed",
+                **usage_meta,
             })
             repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                               run_id=pending["run_id"], outcome="failed", **UNKNOWN_USAGE)
@@ -619,7 +639,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                   flush=True)
     left = repo.git("status", "--porcelain", "-uall", cwd=top).splitlines()
     if left and not pending.get("nudged"):
-        codex._record(path, pending={**pending, "nudged": True, "replies": replies})
+        codex._record(path, pending={**pending, "nudged": True, "replies": replies, "subagent": subagent})
         print(f"Send this to subagent {subagent}, then hand back again:\n"
               f"{worker.commit_nudge(top, head, incoming)}")
         return True
@@ -635,6 +655,12 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
             repo.git("commit", "-q", "-o", "--allow-empty", "-m", "Record the proof list",
                      "-m", "\n\n".join(filter(None, [report, check])), cwd=top)
     outcome = "completed"
+    usage_meta = native_usage.record_handback_usage(
+        top, path, item, "build", pending,
+        subagent=subagent, outcome=outcome,
+        model_hint=(pending.get("model") or {}).get("model"),
+        started_at=pending.get("at"),
+    )
     asked = worker.questions(*replies)
     identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
     codex._record(path, question=asked or None, question_id=identity,
@@ -644,7 +670,8 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                           "native_run": pending["entry"]["process"].get("native_run"),
                           "head": repo.git("rev-parse", "HEAD", cwd=top),
                           "model": pending["model"],
-                          "rounds": pending["result"]["round"], "outcome": outcome})
+                          "rounds": pending["result"]["round"], "outcome": outcome,
+                          **usage_meta})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                       run_id=pending["run_id"], outcome=outcome, **UNKNOWN_USAGE)
     receipt = f"Accepted the report for {item}, round {pending['result']['round']}."

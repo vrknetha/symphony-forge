@@ -51,6 +51,17 @@
           }
         ]
       }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c '. \"$(git -C \"${CLAUDE_PROJECT_DIR:-.}\" rev-parse --show-toplevel)/.forge/hooks.sh\" && forge hook usage || exit 2' || exit 2",
+            "async": true
+          }
+        ]
+      }
     ]
   },
   "permissions": {

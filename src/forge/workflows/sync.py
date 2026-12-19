@@ -338,9 +338,12 @@ def _hooks(top: Path, rel: str, events: dict[str, tuple[str | None, str]],
             else:
                 del hooks[event]
         for event, (matcher, hook) in events.items():
-            group: dict[str, Any] = {"hooks": [{"type": "command", "command": command(hook)}]}
+            entry: dict[str, Any] = {"type": "command", "command": command(hook)}
             if event == "SessionEnd" and rel == ".codex/hooks.json":
-                group["hooks"][0]["timeout"] = CODEX_SESSION_END_TIMEOUT
+                entry["timeout"] = CODEX_SESSION_END_TIMEOUT
+            if event == "SubagentStop" and rel == ".claude/settings.json":
+                entry["async"] = True
+            group: dict[str, Any] = {"hooks": [entry]}
             hooks.setdefault(event, []).append({"matcher": matcher, **group} if matcher else group)
         if allow:
             allowed = data.setdefault("permissions", {}).setdefault("allow", [])

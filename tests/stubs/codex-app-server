@@ -261,6 +261,24 @@ def main():
         resumed_call = False
         if method == "thread/resume":
             resumed_call = True
+            if replay_map := os.environ.get("STUB_CODEX_REPLAY_USAGE"):
+                entries = json.loads(replay_map)
+                tid = params.get("threadId")
+                if isinstance(entries, dict):
+                    for other_tid, other_usage in entries.items():
+                        if other_tid == tid:
+                            notify("thread/tokenUsage/updated", threadId=tid,
+                                   turnId="previous-turn",
+                                   tokenUsage={"last": other_usage, "total": other_usage})
+                        elif other_tid == "__other__":
+                            notify("thread/tokenUsage/updated",
+                                   threadId="unrelated-parent-thread",
+                                   turnId="parent-turn",
+                                   tokenUsage={"last": other_usage, "total": other_usage})
+                        elif other_tid != tid and isinstance(other_usage, dict):
+                            notify("thread/tokenUsage/updated", threadId=other_tid,
+                                   turnId="other-turn",
+                                   tokenUsage={"last": other_usage, "total": other_usage})
             if usage_by_turn := os.environ.get("STUB_CODEX_USAGE_BY_TURN"):
                 so_far = sum("turn_started" in entry for entry in LOG.read_text(encoding="utf-8").splitlines()) if LOG.exists() else 0
                 replay = json.loads(usage_by_turn).get(str(so_far + 1), {}).get("replay")

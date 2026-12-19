@@ -254,3 +254,86 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
         [call] = calls(repo.bin / "claude-calls.jsonl")
         assert Path(call["cwd"]).resolve() == wish.resolve()
         assert "reader: claude (opus)" in (wish / "plans/WISH.read.md").read_text("utf-8")
+
+
+@pytest.mark.platform
+@pytest.mark.parametrize("tool", ["claude", "codex"])
+def test_13_native_read_usage_records_claude_and_codex(repo, gh, monkeypatch, tmp_path, tool, native_host):
+    """Native plan reads record one receipt per attempt for Claude Code and Codex."""
+    import subprocess
+    from test_tools_native_work import _usage_receipts
+
+    setup(repo, keys=("READCOST",))
+    _install(repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
+    monkeypatch.setenv("CODEX_BIN", str(repo.bin / (
+        "codex-app-server.cmd" if os.name == "nt" else "codex-app-server")))
+    if tool == "claude":
+        monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+        monkeypatch.setenv("CLAUDECODE", "1")
+        monkeypatch.setenv("CLAUDE_SESSION_ID", "native-reader-cost")
+        _install(
+            repo.bin, "claude",
+            "#!/usr/bin/env python3\n"
+            "import json, sys\n"
+            "if sys.argv[1:4] == ['auth', 'status', '--json']:\n"
+            "    print(json.dumps({'loggedIn': True, 'apiProvider': 'firstParty', 'authMethod': 'claude.ai'}))\n"
+            "    sys.exit(0)\n"
+            "sys.exit(1)\n",
+        )
+    else:
+        monkeypatch.delenv("CLAUDECODE", raising=False)
+        monkeypatch.setenv("CODEX_THREAD_ID", "codex-reader-parent")
+        monkeypatch.setenv("STUB_CODEX_ACCOUNT", "chatgpt")
+        monkeypatch.setenv("STUB_CODEX_REPLAY_USAGE", json.dumps({
+            "reader-child-1": {"inputTokens": 250, "cachedInputTokens": 50, "outputTokens": 30},
+        }))
+
+    story_dir = new_story(repo, "READCOST")
+    (story_dir / "plans/READCOST.md").write_text(DOC, "utf-8")
+    version = repo.forge("--version").stdout.split()[-1]
+    (story_dir / "forge.toml").write_text(_toml(version, "split", GRILL).replace(
+        'workers = "split"', f'workers = "split"\ntools = "{tool}"'), "utf-8")
+    home = tmp_path / "codex-home"
+    home.mkdir()
+    (home / "config.toml").write_text(
+        f'[projects.{json.dumps(str(story_dir))}]\ntrust_level = "trusted"\n'
+        f'[projects.{json.dumps(str(repo.path))}]\ntrust_level = "trusted"\n', "utf-8")
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    assert repo.forge("sync", cwd=story_dir).returncode == 0
+
+    offered = repo.forge("read", "READCOST", cwd=story_dir)
+    assert offered.returncode == 0, offered.stdout + offered.stderr
+    handed = json.loads(offered.stdout)
+    round_num = str(handed["round"])
+    if tool == "claude":
+        transcript = tmp_path / "reader-child-1.jsonl"
+        transcript.write_text(json.dumps({
+            "type": "assistant",
+            "message": {"id": "read-resp-1", "model": "claude-opus-4-6",
+                        "usage": {"input_tokens": 200, "cache_read_input_tokens": 50, "output_tokens": 30}},
+        }) + "\n", encoding="utf-8")
+        stop_cmd = json.loads((story_dir / ".claude/settings.json").read_text("utf-8"))["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
+        stop = subprocess.run(
+            ["sh", "-c", stop_cmd],
+            input=json.dumps({
+                "hook_event_name": "SubagentStop",
+                "session_id": "native-reader-cost",
+                "agent_id": "reader-child-1",
+                "cwd": str(story_dir),
+                "agent_transcript_path": str(transcript),
+            }),
+            cwd=story_dir, capture_output=True, text=True,
+        )
+        assert stop.returncode == 0 and stop.stdout == ""
+
+    done = repo.forge("handback", "READCOST", "--round", round_num,
+                      "--subagent", "reader-child-1", "--text", "No findings.", cwd=story_dir)
+    assert done.returncode == 0, done.stdout + done.stderr
+    receipts = _usage_receipts(repo, "READCOST", cwd=story_dir)
+    assert len(receipts) == 1
+    assert receipts[0]["activity"] == "read"
+    assert receipts[0]["family"] == tool
+    assert receipts[0]["billing"] == "plan"
+    assert receipts[0]["uncached_input_tokens"] == 200
+    assert receipts[0]["cache_read_tokens"] == 50
+    assert receipts[0]["output_tokens"] == 30

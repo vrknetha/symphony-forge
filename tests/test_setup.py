@@ -449,13 +449,13 @@ def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
         assert done.stdout.startswith("Everything checks out"), done.stdout
         # Shared event and command pairs need one probe; the new prompt event adds one pair.
         calls = log.read_text(encoding="utf-8")
-        for hook, count in (("handoff", 1), ("deny", 1), ("approval", 2)):
+        for hook, count in (("handoff", 1), ("deny", 1), ("approval", 2), ("usage", 1)):
             assert calls.count(f"hook {hook}\n") == count, calls
         assert calls.count("hook context\n") == 2, calls
         for event in ("SessionStart", "PreCompact", "SessionEnd", "PreToolUse",
-                      "PostToolUse", "UserPromptSubmit"):
+                      "PostToolUse", "UserPromptSubmit", "SubagentStop"):
             assert calls.count(f'"hook_event_name": "{event}"') == 1, calls
-        assert calls.count('"hook_event_name"') == 6
+        assert calls.count('"hook_event_name"') == 7
     elif case == "missing tool":
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Warning: Claude Code is missing or older than v2.1.287" in done.stdout
@@ -503,9 +503,22 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
 
     commands = _hook_commands(repo.path)
     # Both new PreCompact commands must fail closed when Forge cannot launch.
-    assert len(commands) == 11
+    assert len(commands) == 12
     assert [(rel, event) for rel, event, _ in commands if event == "UserPromptSubmit"] == [
         (".codex/hooks.json", "UserPromptSubmit")]
+    claude_settings = json.loads((repo.path / ".claude/settings.json").read_text(encoding="utf-8"))
+    stop_hooks = claude_settings["hooks"]["SubagentStop"][0]["hooks"]
+    assert len(stop_hooks) == 1 and stop_hooks[0].get("async") is True
+    stop_command = stop_hooks[0]["command"]
+    for sample in (
+        json.dumps({"session_id": "forge-doctor", "cwd": str(repo.path), "hook_event_name": "SubagentStop"}),
+        json.dumps({"session_id": "parent", "agent_id": "unrelated", "cwd": str(repo.path),
+                    "hook_event_name": "SubagentStop"}),
+        "{not valid json",
+    ):
+        ok = subprocess.run(["sh", "-c", stop_command], input=sample,
+                            cwd=repo.path, capture_output=True, text=True)
+        assert ok.returncode == 0 and ok.stdout == "", (sample, ok.returncode, ok.stdout, ok.stderr)
     for lifecycle in ("PreCompact", "SessionEnd"):
         assert sum(event == lifecycle for _, event, _ in commands) == 2
     for rel, event, command in commands:
