@@ -34,6 +34,5 @@ only-include = []
 "../../src/forge/templates/skills/remove-animations" = "symphony_forge_ui/templates/skills/remove-animations"
 "../../src/forge/templates/skills/review-animations" = "symphony_forge_ui/templates/skills/review-animations"
 "../../src/forge/templates/skills/write-swift" = "symphony_forge_ui/templates/skills/write-swift"
-"../../src/forge/design_payload.py" = "symphony_forge_ui/design_payload.py"
-"../../src/forge/state/design_payload.py" = "symphony_forge_ui/state/design_payload.py"
+"../../src/forge/state/design_payload.py" = "symphony_forge_ui/design_payload.py"
 "../../LICENSE" = "symphony_forge_ui/LICENSE"
