@@ -31,40 +31,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8cf35efee2c1b37842794a57b3620bd72dfa18fc2f0031b873b3f0f69a5b81ea",
-    "changed": "7297b48388817aaae4f660bf7301f235156efad8c95c5ae520020c9f788fe3d7",
-    "commit": "11cb77cca702bcc049f5a7b0fc1d7768f8dd598f",
+    "branch_diff": "bf1ff6417d0a75d04537d79d350e9b24a3eac655e3839bad977cae6c531f854d",
+    "changed": "643e1ce738a1d2acc6893c65d350ba3cc8156ad305e1730e32fac687dcde1c3a",
+    "commit": "515cf6c0026e828f8943630f057fc8acb729e81b",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 3, Harm 3\nRaise: Test\nCase: normal use - a concurrent merge removes a worktree already discovered by the background runner.\nThe new regression test invokes both helpers directly through Python with preconstructed stale paths. It never runs a background runner pass. In particular, it asserts that vanished items remain in the ordered result without checking that the runner can continue processing that result. The test can therefore pass even if the runner subsequently crashes on the stale worktree. Exercise this scenario through the real runner entry point and verify that the pass survives and continues processing live work.",
-        "file": "tests/test_runner_vanished_worktree.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 78,
-        "priority": "P1",
-        "title": "Test: Verify the background runner survives worktree removal mid-pass",
-        "work": 3
-      }
-    ],
-    "id": "38abc46f-4709-434c-b587-c94c04d3cf08",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9031b4a0-47c9-4c59-a88e-f724877daa55",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "1ecf3ae7b25530f4145016775348b4aff82aca0211c43181fb2f2a01c864a4eb",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "bca8c8c00bc0a29cc4e86430efe4e3debef04557a6ad63e57eb62da15764691a",
-      "proof": "e4876d399c48c8599e27da4073eaae2c799bc85699ebf3abf7d46ee0227c9745",
+      "proof": "1825a16699907cee606fc1bb337e3e1d0d40adaea37b2c8b0f8591333c70cd0f",
       "requirements": "df20b0241c1f06a10bb78befb2220cdbc7f4c6d00c02dfc5f3fdf69932c00b36",
       "review_level": "P1",
-      "tests_workflows": "1083b5e6075868238fb0933f9160ffad1fd5b9aaba1667cfa82a784ee755ce52"
+      "tests_workflows": "a49ff5107c548225f03f00f18316a301ea7602a639c70a07643322666111c8dc"
     },
     "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T05:12:55.401749+00:00",
@@ -83,6 +70,10 @@
       "at": "2026-12-19T05:24:07.572116+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:27:52.533135+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
