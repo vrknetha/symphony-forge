@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-19T14:00:56.259272+00:00",
+  "base": "1ddde4c3f945c9b4e6921dbef4aa03951df34e34",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-33",
+  "done_when": "These tests pass on the default branch: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T14:00:56.243285+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help"
+}
