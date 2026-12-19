@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 150,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 157,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -41,66 +41,58 @@
       "security": false,
       "title": "Follow-up: Exercise the name tie-break with reversed input",
       "work": 1
+    },
+    {
+      "area": "test_1_ready_merges_and_batches_order_by_owner_unblocks_and_age() in tests/test_runner_batch_order.py",
+      "file": "tests/test_runner_batch_order.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 283,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Verify merge admission through the Forge command",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "85cddd467d97d101e10e7cb271f473c9cf492b14ab55892e6b67067aa1a2fa98",
-    "changed": "393aba809d54e7ec8fc37af30178ff651d137f7d1a6bce5587e8bd0828fc1cb9",
-    "commit": "fed73798a6b0df2a2beec482229ec1bb17c7fa07",
+    "branch_diff": "1fbb3393fdc1653bf68ac0fdde16dc40c53538cd035ede7da1cd849aeec36725",
+    "changed": "69a48f6328e2d3b9aa56d6eab7ce95cda0183a4884d10ff6231c67a77c709587",
+    "commit": "6e0ba972540c700bafd8376097d1f069ab051eaf",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
+      "1": 4
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A higher-priority pull request becomes ready while another pull request is running its checks.\nAt src/forge/runner_batch.py:150, `_limit_ready` ranks the entire ready set again. If the new pull request ranks first, the running one is added to `waiting`, which cannot stop its existing process. The new pull request can therefore start concurrently, allowing check duration to determine submission order again. Preserve the admission of an already running merge until it leaves `merge_ready` before admitting another one.",
-        "file": "src/forge/runner_batch.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 150,
-        "priority": "P1",
-        "title": "Preserve the single merge admission when priorities change during a running merge",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - The highest-priority pull request overlaps work waiting for CI while another ready pull request is independent.\nAt src/forge/runner_batch.py:157, even when only one candidate remains, `_limit_ready` can defer it in favor of an unavailable member of `merge_ready`. The later conflict checks documented in plans/FORGE-THROUGHPUT-1.read.md:102 can also skip the preferred item after all alternatives have been deferred. Each pass can repeat this decision without starting any merge. Reserve the slot for an actual running merge or the highest-priority candidate that can proceed.",
-        "file": "src/forge/runner_batch.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 157,
-        "priority": "P1",
-        "title": "Avoid blocking independent merges when the preferred pull request cannot proceed",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 1\nRaise: Test\nAt tests/test_runner_batch_order.py:102, the equal-age items `d` and `e` already appear in ascending name order. Every ordering assertion involving that tie would still pass if the implementation dropped the name tie-break and retained input order. Reverse those two inputs in one case to distinguish deterministic name ordering from a stable age-only sort.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A higher-priority pull request becomes ready during another merge, or overlaps work waiting for CI.\nAt tests/test_runner_batch_order.py:283, the repair replaces runner._spawn with a fake that records item names. It also supplies readiness directly and calls the private runner._loop. Both regression scenarios can pass without either pull request reaching merge submission. The mandatory command-level proof requires exercising Forge's real entry point and faking external services at their boundary. Verify the observed submission sequence and independent merge progress through that path.",
         "file": "tests/test_runner_batch_order.py",
-        "gain": 2,
-        "harm": 1,
-        "line": 102,
-        "priority": "P2",
-        "title": "Follow-up: Exercise the name tie-break with reversed input",
-        "work": 1
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 283,
+        "priority": "P1",
+        "title": "Gate: Verify merge admission through the Forge command",
+        "work": 2
       }
     ],
-    "id": "1a52599a-71b2-4232-89e6-647727527108",
-    "last_finding_number": 3,
+    "id": "51dc5204-9456-4a3a-8b90-bf1ddb991295",
+    "last_finding_number": 4,
     "review_inputs": {
-      "cited": "6c64a1e4d2bd0886cce947329db9fa30ad68b2d2de8ec0d681878e26e6e563b8",
-      "product": "25aa5948a060992a3f8263231ac4e65622e606f7c450e7f192b7208fa2165e38",
-      "proof": "4d995595a1d99f4af654d01f44a2b81dc01ea8b463b498b7c12131571bf06e7b",
+      "cited": "cd7b07d7379be927f458e8870c3e9de5080ea75d48d38b39644661faf468c742",
+      "product": "c4401f16d47954eafc1f076ab5bf5ce32a43325fad93d8a1b761f18e1cdbd1c8",
+      "proof": "419f7603470f644d1d4d34e8848cf07c4c7d3158d7c3839ad3baa46da4b240a5",
       "requirements": "f0bdd14346acc0eee23b871b918b5423c310a3610202b30400a9f44560cdce1a",
       "review_level": "P1",
-      "tests_workflows": "04489cddc44e910644bcb0a93105470ad0a9a6ad00559a6cf280e1a12f39ae96"
+      "tests_workflows": "c572db6076694e19903afe48523a17dc961e0a5c10970c15f88fadbb77b7b077"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T02:02:42.880013+00:00",
@@ -119,6 +111,10 @@
       "at": "2026-12-19T02:11:36.056999+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:20:49.527342+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -32,6 +32,17 @@
       "item": "FORGE-THROUGHPUT-1/MERGES",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_batch_order.py\tGate: Verify merge admission through the Forge command",
+      "kind": "edge",
+      "path": "tests/test_runner_batch_order.py",
+      "line": 283,
+      "text": "Gate: Verify merge admission through the Forge command",
+      "from": "review",
+      "item": "FORGE-THROUGHPUT-1/MERGES",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
