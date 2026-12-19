@@ -10,8 +10,8 @@
       "gain": 5,
       "harm": 3,
       "line": 291,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
       "round": 1,
       "security": false,
       "title": "Not done: Keep existing import paths working through thin re-exports.",
@@ -23,7 +23,7 @@
       "gain": 4,
       "harm": 3,
       "line": 192,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -36,7 +36,7 @@
       "gain": 4,
       "harm": 2,
       "line": 23,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -49,7 +49,7 @@
       "gain": 4,
       "harm": 3,
       "line": 244,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -62,7 +62,7 @@
       "gain": 4,
       "harm": 3,
       "line": 443,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -75,8 +75,8 @@
       "gain": 4,
       "harm": 3,
       "line": 70,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
       "round": 1,
       "security": false,
       "title": "Gate: Required foundational workflow regression tests were not updated",
@@ -85,96 +85,54 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a7ea8fc5c0dd1592bf079fd1d76748a1a8ad84906e01a9958ab1a880de0baf38",
-    "changed": "98f91a1eac41193f04a3e32cc0530a9e85427e227264aeae7847dd80deb344ad",
-    "commit": "29a825810a40b3f2723cc21a2b138bdbc3aabfd0",
+    "branch_diff": "4432d492eadc6e046af5730aaa7b0cdfef9b53a24eed988dc2b154bba2fc5ea9",
+    "changed": "c959c22a5941b0f5d2e23d84dd3fca8aba6040095f1b0e5244fb0d097703a41d",
+    "commit": "5402ef105b2b58f600e44141c59e1aa321fa80c3",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
+      "2": 6
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports publish_start from forge.workflows.task.\nThe patch removes the explicit module-level re-export and imports publish_start only inside _new_checkout. Consequently, importing task.publish_start now fails even though starting a checkout internally still works. Other public names disappear from their former owners too, including pins.check_pin and resume_pin, roles.review_family and read_family, read_notes.read_question and read_loop, and time_records.refresh_record. Preserve the existing public import paths through compatibility exports while keeping the foundational implementations acyclic.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports pin validation or role selection through its original workflow module.\nThe repair restores task.publish_start at line 20, but pins.py:119 restores only resume_pin, leaving check_pin in upgrade.py without its former pins export. The repair also leaves roles.py unchanged, so the previously identified review_family and read_family exports remain missing. The compatibility assertions in tests/test_task.py:189-194 omit all three names. Restore these public paths while keeping the foundational modules acyclic, and include them in the compatibility check.",
         "file": "src/forge/workflows/task.py",
-        "gain": 5,
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
         "harm": 3,
-        "line": 291,
+        "line": 20,
         "priority": "P1",
         "title": "Not done: Keep existing import paths working through thin re-exports.",
         "work": 2
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a caller records completed work or reads its history through the existing event API in a fresh process.\nThe append hook dictionary starts empty. Calling repo.record_event through repo.py:36 loads event_log, but the native-lane release and finished-output cleanup callbacks are installed only when machine and doctor are imported separately. An item-finished event can therefore be persisted without either cleanup. The same dependency affects reads. item_time.py:70 returns an empty lane map until machine registers its callback, and event_log.read can consequently report a surviving test child as interrupted. Arrange for the owning entry points to supply these operations consistently, without relying on incidental imports.",
-        "file": "src/forge/workflows/event_log.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 192,
-        "priority": "P1",
-        "title": "Make event cleanup and live-lane reporting independent of import order",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 2\nRaise: Functional\nCase: normal use - an upgraded checkout retains a finished fix's logs and guards after its original finish event is unavailable.\nThe new STATE expression accepts only uppercase fix names. The existing expression in status_facts.py:15 accepts lowercase letters and digits for fixes. Doctor's relocated _maintain now uses event_log.STATE to discover finished items from the landed Git tree, so it skips records such as .factory/fixes/fix-login.json. Those items lose the cleanup fallback that previously handled older work. Share the established record-path expression or preserve its fix-name pattern.",
-        "file": "src/forge/workflows/event_log.py",
-        "gain": 4,
-        "harm": 2,
-        "line": 23,
-        "priority": "P1",
-        "title": "Recognize lowercase fix records when cleaning up landed work",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a command reads planning worktrees before looking up an item checkout through story.worktrees.\nplan_records.worktree_entries no longer clears incomplete chat checkouts. Its worktrees function still caches the resulting map under the same \"worktrees\" command fact used by the new story.worktrees implementation at story.py:96. If the planning lookup populates that fact first, the story lookup skips its read callback and therefore skips the cleanup at story.py:81. A stale checkout can continue to occupy the branch that the command needs. Coordinate cleanup before consulting the shared cache and retain one implementation of the worktree listing.",
-        "file": "src/forge/workflows/plan_records.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 244,
-        "priority": "P1",
-        "title": "Prevent cached worktree reads from bypassing abandoned-chat cleanup",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - validating the changed CLI startup and release-selection paths before shipping to clients.\nBoth proof entries assigned to item 4 can pass with broken command behavior. The two rules tests check rule ownership and project size, and importing workflow modules exercises neither CLI dispatch nor pin selection. The patch changes CLI retention, redirects init to upgrade.check_pin and moves the release handoff logic. Map the existing command, traced help and hook, init, adoption and upgrade behavior checks to this item so their actual results establish the promised outcome. This finding concerns the supplied proof, not the status of a pending CI run.",
-        "file": "src/forge/workflows/init.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 443,
-        "priority": "P1",
-        "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - checking compatibility and event reporting after the workflow split.\nThe branch changes none of the four required test files, tests/test_item_time_history.py, tests/test_commands_load_only_their_owner.py, tests/test_task.py and tests/test_round_usage_totals.py. All four are marked reuse. The reported import graph and module smoke checks can succeed despite the lost task.publish_start export and the missing live-lane callback in a fresh process. Extend the required existing checks at their owning boundaries to cover the preserved import contract, startup behavior and history and usage results without depending on prior workflow imports.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - checking startup isolation and round usage after the workflow split.\nThe repair updates tests/test_item_time_history.py and tests/test_task.py, but the required tests/test_commands_load_only_their_owner.py and tests/test_round_usage_totals.py remain unchanged and are still marked reuse in the proof list. The new direct live-lane read at item_time.py:71 and the restored exports receive fresh-process coverage, while the required startup and usage test extensions remain outstanding. Extend those existing checks at their owning boundaries to complete the regression coverage.",
         "file": "src/forge/workflows/item_time.py",
-        "gain": 4,
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
         "harm": 3,
-        "line": 70,
+        "line": 71,
         "priority": "P1",
         "title": "Gate: Required foundational workflow regression tests were not updated",
         "work": 2
       }
     ],
-    "id": "faa36e65-e6a8-4579-8503-2c2a2a5e40d8",
+    "id": "e54f3cff-4386-46b9-b6da-97f04dd7977b",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "eb0712ae1a4bd8814f42a71c78778a422e90f0350b9466ef65a039b4c50f153b",
-      "product": "cbe7c734df5decce5ec84d318ffec3d449f6e5e13e1dd73e02c175d973d59215",
-      "proof": "1cc93c185b18f34f560543de441753f914564443cc1e320709cccf0831fef844",
+      "cited": "3244c8ed6c2a54909d6fac06181e904d7cd25875e16026c406ff123b28366c0e",
+      "product": "3a860ce59d421115742ccbd197297483b3c015c6e7bb4a482153c57d5970cc84",
+      "proof": "695ab408ac5d340f62341beb1fa83bb9df9ecaa41203041fe951bdd7da95873c",
       "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
       "review_level": "P1",
-      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "tests_workflows": "499cab6e1fb1902038fcc7572b7db3a3b5b6b5cb4a88244249d0d6bf2cb8bd42"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
   "stacked_on": "FORGE-LAYERS-1/LAYER-UPWARD",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -201,6 +159,10 @@
       "at": "2026-12-19T20:01:40.014870+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T20:15:34.095432+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

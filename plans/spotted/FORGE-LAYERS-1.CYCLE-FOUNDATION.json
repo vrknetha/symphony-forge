@@ -76,6 +76,39 @@
       "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_task.py\ttest_13_approval_scope fails identically on origin/main (b95ef3afc) with 'This repo has no forge.toml.'.",
+      "kind": "bug",
+      "path": "tests/test_task.py",
+      "line": 86,
+      "text": "test_13_approval_scope fails identically on origin/main (b95ef3afc) with 'This repo has no forge.toml.'.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/item_time.py\tGate: Required foundational workflow regression tests were not updated",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_time.py",
+      "line": 71,
+      "text": "Gate: Required foundational workflow regression tests were not updated",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/task.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/task.py",
+      "line": 20,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
