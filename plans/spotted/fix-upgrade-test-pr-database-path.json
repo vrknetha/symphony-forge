@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tBoth test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel cases failed locally with \"the companion was loaded from another installation\".",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 276,
+      "text": "Both test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel cases failed locally with \"the companion was loaded from another installation\".",
+      "from": "worker",
+      "item": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "status": "done",
+      "closed_by": "fix-upgrade-test-pr-database-path"
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tIn a combined run with test_rules.py, test_1_upgrade_to_installed_release_continues_during_runs[new] timed out waiting for orphan-before-upgrade after a pin-mismatch stop, then passed when re-run alone.",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 1307,
+      "text": "In a combined run with test_rules.py, test_1_upgrade_to_installed_release_continues_during_runs[new] timed out waiting for orphan-before-upgrade after a pin-mismatch stop, then passed when re-run alone.",
+      "from": "worker",
+      "item": "fix-upgrade-test-pr-database-path",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tStandard: Keep the upgrade test independent of Unix temporary directories\tFORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 1027,
+      "text": "Standard: Keep the upgrade test independent of Unix temporary directories",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "status": "done",
+      "closed_by": "fix-upgrade-test-pr-database-path"
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: New and upgraded repos receive the same delivery behavior and synced guides.\tFORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 1079,
+      "text": "Test: New and upgraded repos receive the same delivery behavior and synced guides.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "status": "done",
+      "closed_by": "fix-upgrade-test-pr-database-path"
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption\tFORGE-SIMPLICITY-1/EVENTS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 872,
+      "text": "Test: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-upgrade-test-pr-database-path"
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: prove upgraded repositories can use the new Slack configuration\tfix-slack-repo-roster-and-hot-reload",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 600,
+      "text": "Test: prove upgraded repositories can use the new Slack configuration",
+      "from": "blocking",
+      "item": "fix-slack-repo-roster-and-hot-reload",
+      "status": "done",
+      "closed_by": "fix-upgrade-test-pr-database-path"
+    }
+  ]
+}
