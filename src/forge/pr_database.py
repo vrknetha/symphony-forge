@@ -243,15 +243,19 @@ def apply_workflow(template: str) -> str:
     template = template.replace(
         "          DOCS_CHECK: ${{ github.event_name != 'pull_request' && 'success' || needs.docs-check.result }}\n"
         "          DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}\n"
+        "          REUSE: ${{ needs.docs-check.outputs.reuse }}\n"
+        "          PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}\n"
         "        shell: bash\n"
-        "        run: test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; }; }\n",
+        "        run: test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; } || { test \"$DOCS_ONLY\" != true && test \"$REUSE\" = true && test \"$TEST_GROUP_RESULT\" = skipped && { test \"$PARENT_CONCLUSION\" = success || { echo \"Earlier test result was inherited (${PARENT_CONCLUSION:-unknown}). Re-run all jobs with 'gh run rerun ${GITHUB_RUN_ID:-<run>}'.\" >&2; exit 1; }; }; }; }\n",
         "          EVENT_NAME: ${{ github.event_name }}\n"
         "          DOCS_CHECK: ${{ needs.docs-check.result }}\n"
         "          DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}\n"
+        "          REUSE: ${{ needs.docs-check.outputs.reuse }}\n"
+        "          PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}\n"
         "          DATABASE_SELECTED: ${{ needs.docs-check.outputs.database-selected }}\n"
         "          DATABASE_RESULT: ${{ needs.database-tests.result }}\n"
         "        shell: bash\n"
-        "        run: if [ \"$EVENT_NAME\" = pull_request ] || [ \"$EVENT_NAME\" = merge_group ]; then test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; }; } && { { test \"$DATABASE_SELECTED\" = false && test \"$DATABASE_RESULT\" = skipped; } || { test \"$DATABASE_SELECTED\" = true && test \"$DATABASE_RESULT\" = success; }; }; else test \"$TEST_GROUP_RESULT\" = success; fi\n",
+        "        run: if [ \"$EVENT_NAME\" = pull_request ] || [ \"$EVENT_NAME\" = merge_group ]; then test \"$DOCS_CHECK\" = success && { test \"$TEST_GROUP_RESULT\" = success || { test \"$DOCS_ONLY\" = true && test \"$TEST_GROUP_RESULT\" = skipped; } || { test \"$DOCS_ONLY\" != true && test \"$REUSE\" = true && test \"$TEST_GROUP_RESULT\" = skipped && { test \"$PARENT_CONCLUSION\" = success || { echo \"Earlier test result was inherited (${PARENT_CONCLUSION:-unknown}). Re-run all jobs with 'gh run rerun ${GITHUB_RUN_ID:-<run>}'.\" >&2; exit 1; }; }; }; } && { { test \"$DATABASE_SELECTED\" = false && test \"$DATABASE_RESULT\" = skipped; } || { test \"$DATABASE_SELECTED\" = true && test \"$DATABASE_RESULT\" = success; }; }; else test \"$TEST_GROUP_RESULT\" = success; fi\n",
         1,
     )
     return template

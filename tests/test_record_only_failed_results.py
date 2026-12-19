@@ -22,6 +22,7 @@ import pytest
 from test_close import env  # noqa: F401
 from test_review_record_reuses_parent_tests import suite_runs
 from test_setup import _fresh_client
+from workflow_expression import expression as eval_expression
 
 STORY = "FIX-RECORDS-CANCEL-CI"
 
@@ -397,6 +398,64 @@ def test_9_branch_history_is_read_once_for_docs_and_six_test_groups(env, tmp_pat
     assert len(calls) == 1, calls
     assert "per_page=30" in calls[0] and "branch=fix/one-history-read" in calls[0]
     assert "--paginate" not in calls[0]
+
+    # Verify the multi-group workflow collapses tests on reuse and fails closed in tests-passed.
+    tests_condition = re.search(r"(?m)^    if: (.+)$", tests_job)
+    assert tests_condition, "The tests job must define an if condition"
+    tests_guard = "${{ " + tests_condition[1] + " }}"
+    gate_job = workflow.split("\n  tests-passed:\n", 1)[1].split("\n  full-suite:\n", 1)[0]
+    assert "REUSE: ${{ needs.docs-check.outputs.reuse }}" in gate_job
+    assert "PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}" in gate_job
+    gate_rule = re.search(r"(?m)^        run: (test .*?)$", gate_job)[1]
+
+    def run_gate(outputs):
+        runs = bool(eval_expression(
+            tests_guard,
+            event_name="pull_request",
+            docs_result="success",
+            docs_only=outputs.get("docs-only", ""),
+            reuse=outputs["reuse"],
+            parent_conclusion=outputs["parent-conclusion"],
+        ))
+        group_result = "success" if runs else "skipped"
+        gate_env = os.environ | {
+            "DOCS_CHECK": "success",
+            "DOCS_ONLY": outputs.get("docs-only", ""),
+            "TEST_GROUP_RESULT": group_result,
+            "REUSE": outputs["reuse"],
+            "PARENT_CONCLUSION": outputs["parent-conclusion"],
+        }
+        return runs, _run_workflow_step(gate_rule, client, gate_env)
+
+    ok_runs, ok_gate = run_gate(docs_outputs)
+    assert not ok_runs
+    assert ok_gate.returncode == 0, ok_gate.stderr
+
+    # Re-run the selector against a failed parent and carry its outputs through both guards.
+    _respond_runs(env, [_parent_run(2, parent, base, "failure")])
+    failed_output = tmp_path / "docs-failed-output"
+    docs_failed = _run_workflow_step(
+        docs_script, client, common | {"GITHUB_OUTPUT": str(failed_output)})
+    assert docs_failed.returncode == 0, docs_failed.stdout + docs_failed.stderr
+    failed_outputs = dict(line.split("=", 1) for line in failed_output.read_text("utf-8").splitlines())
+    assert failed_outputs["reuse"] == "true"
+    assert failed_outputs["parent-conclusion"] == "failure"
+    assert failed_outputs.get("docs-only", "") != "true"
+    failed_runs, failed_gate = run_gate(failed_outputs)
+    assert not failed_runs
+    assert failed_gate.returncode == 1
+    assert "inherited" in failed_gate.stderr and "gh run rerun" in failed_gate.stderr
+
+    # Full rerun (GITHUB_RUN_ATTEMPT > 1) in docs-check disables reuse so the matrix runs.
+    rerun_output = tmp_path / "docs-rerun-output"
+    docs_rerun = _run_workflow_step(
+        docs_script, client, common | {"GITHUB_RUN_ATTEMPT": "2", "GITHUB_OUTPUT": str(rerun_output)})
+    assert docs_rerun.returncode == 0, docs_rerun.stdout + docs_rerun.stderr
+    rerun_outputs = dict(line.split("=", 1) for line in rerun_output.read_text("utf-8").splitlines())
+    assert rerun_outputs["reuse"] == "false"
+    rerun_runs, rerun_gate = run_gate(rerun_outputs)
+    assert rerun_runs
+    assert rerun_gate.returncode == 0, rerun_gate.stderr
 
 
 @pytest.mark.platform
