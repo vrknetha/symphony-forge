@@ -7,7 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from forge import github, repo, review, slack_post
+from forge import github, repo, review
+from forge.workflows import slack_post
 from forge.workflows import checks
 
 

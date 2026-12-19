@@ -3,9 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 import os
+from pathlib import Path
 import re
 import socket
+import tomllib
 from typing import Any
+
+from forge.state import settings as forge_settings, slack_platform
 
 INTENT_LABELS: dict[str, str] = {
     "ask": "❓ Question",
@@ -443,3 +447,253 @@ def format_claim_text(item: str, branch: str, starter: str | None = None) -> str
     if starter:
         return f"Claimed {item} on {branch} by {starter} — dibs locked in Git."
     return f"Claimed {item} on {branch} — dibs locked in Git."
+
+USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
+_TOKEN_REDACT_PATTERN = re.compile(r"\b(?:xapp|xoxb)-[A-Za-z0-9._-]+")
+
+
+def repo_slack_config(project_path: Path) -> dict:
+    """Read and validate the optional non-secret [slack] section from a repo's forge.toml."""
+    path = project_path / "forge.toml"
+    if not path.is_file():
+        return {}
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (tomllib.TOMLDecodeError, UnicodeError):
+        raise ValueError(f"Fix the TOML syntax in {path}.") from None
+    secret_path = forge_settings._find_slack_secret_key(raw)
+    if secret_path is not None:
+        raise ValueError(
+            f"Refusing {secret_path} in {path}: keep Slack tokens in private 0600 ~/.config/forge/slack.toml."
+        )
+    table = raw.get("slack")
+    if table is None:
+        return {}
+    problem = forge_settings._slack_problem(table)
+    if problem:
+        raise ValueError(f"Invalid [slack] in {path}: {problem}.")
+    return dict(table)
+
+
+def _merge_people(
+    repo_people: dict[str, str] | None,
+    private_people: dict[str, str] | None,
+) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    lower_to_key: dict[str, str] = {}
+    for source in (repo_people or {}, private_people or {}):
+        for person_name, uid in source.items():
+            prev_key = lower_to_key.get(person_name.lower())
+            if prev_key is not None and prev_key != person_name:
+                del merged[prev_key]
+            merged[person_name] = uid
+            lower_to_key[person_name.lower()] = person_name
+    return merged
+
+
+def config(directory: Path) -> dict:
+    path = directory / "slack.toml"
+    if slack_platform.lstat_if_exists(directory) is None:
+        raise ValueError(
+            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
+        )
+    if os.name == "nt":
+        slack_platform.verify_windows_dir(directory)
+    if slack_platform.lstat_if_exists(path) is None:
+        raise ValueError(
+            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
+        )
+    with slack_platform.open_private_read(path, binary=True) as stream:
+        try:
+            data = tomllib.load(stream)
+        except (tomllib.TOMLDecodeError, UnicodeError):
+            raise ValueError("Fix the TOML syntax in slack.toml.") from None
+    for key, prefix in (("app_token", "xapp-"), ("bot_token", "xoxb-"),
+                        ("team_id", "T"), ("user_id", ("U", "W"))):
+        if not isinstance(data.get(key), str) or not data[key].startswith(prefix):
+            raise ValueError(f"Set a valid {key} in slack.toml.")
+    if "bot_user_id" in data:
+        bot_user = data["bot_user_id"]
+        if not isinstance(bot_user, str) or not bot_user.startswith(("U", "W")):
+            raise ValueError("Set a valid bot_user_id in slack.toml.")
+    for opt_key in ("machine", "coordinator_name"):
+        if opt_key in data and not isinstance(data[opt_key], str):
+            raise ValueError(f"Set {opt_key} to a string in slack.toml.")
+    private_bots = data.get("bots")
+    if private_bots is not None and (
+            not isinstance(private_bots, dict)
+            or not all(isinstance(owner, str) for owner in private_bots.values())):
+        raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
+    private_people = data.get("people")
+    if private_people is not None:
+        if not isinstance(private_people, dict):
+            raise ValueError("Set [people] to a name-to-user-ID map in slack.toml.")
+        seen_people: set[str] = set()
+        for person_name, uid in private_people.items():
+            if (not isinstance(person_name, str) or not person_name
+                    or person_name.split() != [person_name] or ":" in person_name
+                    or person_name.startswith("@") or person_name.lower() == "forge-all"
+                    or person_name.lower() in seen_people
+                    or not isinstance(uid, str) or not USER_ID_PATTERN.fullmatch(uid)):
+                raise ValueError(
+                    "Set [people] to unique single-word names (without ':' or whitespace) "
+                    "mapped to Slack user IDs (U... or W...) in slack.toml."
+                )
+            seen_people.add(person_name.lower())
+    projects = data.get("projects")
+    if not isinstance(projects, dict) or not projects:
+        raise ValueError("Set [projects] in slack.toml.")
+    merged_projects: dict[str, dict] = {}
+    any_repo_bots = False
+    by_channel: dict[str, list[tuple[str, dict]]] = {}
+    for project_path, project in projects.items():
+        if not isinstance(project, dict):
+            raise ValueError("Give each Slack project a channel and named sessions.")
+        repo_slack = repo_slack_config(Path(project_path))
+        repo_bots = repo_slack.get("bots") if isinstance(repo_slack.get("bots"), dict) else {}
+        repo_people = repo_slack.get("people") if isinstance(repo_slack.get("people"), dict) else {}
+        if repo_bots:
+            any_repo_bots = True
+        merged_project = dict(project)
+        if "channel" not in merged_project and "channel" in repo_slack:
+            merged_project["channel"] = repo_slack["channel"]
+        if "alias" not in merged_project and "alias" in repo_slack:
+            merged_project["alias"] = repo_slack["alias"]
+        if "name" not in merged_project and "name" in repo_slack:
+            merged_project["name"] = repo_slack["name"]
+        if "deliver" not in merged_project and "deliver" in repo_slack:
+            merged_project["deliver"] = repo_slack["deliver"]
+        merged_project["bots"] = {**repo_bots, **(private_bots or {})}
+        proj_people = _merge_people(repo_people, private_people)
+        if proj_people or private_people is not None:
+            merged_project["people"] = proj_people
+        channel = merged_project.get("channel")
+        sessions = merged_project.get("sessions")
+        if (not isinstance(channel, str) or not channel
+                or not isinstance(sessions, list) or not sessions
+                or not all(isinstance(name, str) and name and name.split() == [name]
+                           and ":" not in name for name in sessions)
+                or len(set(sessions)) != len(sessions)):
+            raise ValueError("Give each Slack project a channel and distinct named sessions.")
+        alias = merged_project.get("alias")
+        if alias is not None and (
+                not isinstance(alias, str) or not alias or alias.split() != [alias]
+                or ":" in alias):
+            raise ValueError("Set alias to a single word without ':' in [projects] in slack.toml.")
+        proj_name = merged_project.get("name")
+        if proj_name is not None and (
+                not isinstance(proj_name, str) or not proj_name.strip()
+                or "\n" in proj_name or "\r" in proj_name):
+            raise ValueError("Set name to a non-empty single-line string in [projects] in slack.toml.")
+        deliver = merged_project.get("deliver")
+        if deliver is not None and (not isinstance(deliver, str) or deliver not in ("addressed", "all")):
+            raise ValueError('Set deliver to "addressed" or "all" in [projects] in slack.toml.')
+        names = merged_project.get("names")
+        if names is not None and (
+                not isinstance(names, dict)
+                or not all(isinstance(k, str) and isinstance(v, str) for k, v in names.items())):
+            raise ValueError("Set [projects.<path>.names] to a session-to-name map in slack.toml.")
+        is_main = merged_project.get("main", True)
+        if not isinstance(is_main, bool):
+            raise ValueError("Set main to true or false in [projects] in slack.toml.")
+        merged_projects[project_path] = merged_project
+        by_channel.setdefault(channel, []).append((project_path, merged_project))
+    if private_bots is None and not any_repo_bots:
+        raise ValueError("Set a bot-to-user map in [bots] in slack.toml.")
+    data["bots"] = dict(private_bots) if private_bots is not None else {}
+    if private_people is not None:
+        data["people"] = dict(private_people)
+    data["projects"] = merged_projects
+    for channel, entries in by_channel.items():
+        if len(entries) <= 1:
+            continue
+        seen_aliases: set[str] = set()
+        seen_sessions: set[str] = set()
+        token_targets: dict[str, tuple[str, str]] = {}
+        main_count = 0
+        for project_path, project in entries:
+            alias = project.get("alias")
+            sessions = project["sessions"]
+            if not alias:
+                raise ValueError(
+                    f"Projects sharing Slack channel {channel} must each set a distinct alias "
+                    "in slack.toml (pass --alias in forge-slack setup)."
+                )
+            if alias in seen_aliases:
+                raise ValueError(
+                    f"Duplicate alias '{alias}' on shared Slack channel {channel}; "
+                    "give each project on that channel a distinct alias in slack.toml."
+                )
+            seen_aliases.add(alias)
+            if project.get("main", True):
+                main_count += 1
+            for sess_name in sessions:
+                if sess_name in seen_sessions:
+                    raise ValueError(
+                        f"Duplicate session '{sess_name}' on shared Slack channel {channel}; "
+                        "give each project on that channel distinct session names in slack.toml."
+                    )
+                seen_sessions.add(sess_name)
+                target = (project_path, sess_name)
+                existing_target = token_targets.get(sess_name)
+                if existing_target is not None and existing_target != target:
+                    raise ValueError(
+                        f"Routing token '{sess_name}' collides across aliases and sessions on "
+                        f"Slack channel {channel}; give every project on that channel distinct "
+                        "aliases and session names in slack.toml."
+                    )
+                token_targets[sess_name] = target
+            alias_target = (project_path, sessions[0])
+            existing_target = token_targets.get(alias)
+            if existing_target is not None and existing_target != alias_target:
+                raise ValueError(
+                    f"Routing token '{alias}' collides across aliases and sessions on "
+                    f"Slack channel {channel}; give every project on that channel distinct "
+                    "aliases and session names in slack.toml."
+                )
+            token_targets[alias] = alias_target
+        if main_count > 1:
+            raise ValueError(
+                f"Multiple projects on shared Slack channel {channel} have main = true; "
+                "set main = false (or pass --secondary) on secondary projects in slack.toml."
+            )
+    return data
+
+
+def channel_routing(data: dict) -> tuple[
+    dict[str, list[str]],
+    dict[str, dict[str, str]],
+    dict[str, str | None],
+    dict[tuple[str, str], str],
+]:
+    """Build per-channel session lists, token-to-session maps, main sessions, and checkout owners."""
+    all_sessions: dict[str, list[str]] = {}
+    token_to_session: dict[str, dict[str, str]] = {}
+    main_session: dict[str, str | None] = {}
+    session_checkouts: dict[tuple[str, str], str] = {}
+    for project_path, project in data["projects"].items():
+        channel = project["channel"]
+        sessions = project["sessions"]
+        all_sessions.setdefault(channel, []).extend(sessions)
+        tokens = token_to_session.setdefault(channel, {})
+        for sess_name in sessions:
+            tokens[sess_name] = sess_name
+            session_checkouts[(channel, sess_name)] = project_path
+        alias = project.get("alias")
+        if isinstance(alias, str) and alias:
+            tokens.setdefault(alias, sessions[0])
+        if project.get("main", True):
+            main_session[channel] = sessions[0]
+        else:
+            main_session.setdefault(channel, None)
+    return all_sessions, token_to_session, main_session, session_checkouts
+
+
+def _sanitize_log_text(text: str, data: dict) -> str:
+    sanitized = text
+    for key in ("app_token", "bot_token"):
+        secret = data.get(key)
+        if isinstance(secret, str) and secret:
+            sanitized = sanitized.replace(secret, "[redacted]")
+    return _TOKEN_REDACT_PATTERN.sub("[redacted]", sanitized)
+
