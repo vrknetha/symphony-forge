@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_close_stops_stale_guides.py\tGate: tests/test_close_stops_stale_guides.py::test_1_close_stops_stale_branch_guides\tsync-before-close",
+      "kind": "bug",
+      "path": "tests/test_close_stops_stale_guides.py",
+      "line": 21,
+      "text": "Gate: tests/test_close_stops_stale_guides.py::test_1_close_stops_stale_branch_guides",
+      "from": "blocking",
+      "item": "sync-before-close",
+      "status": "done",
+      "closed_by": "fix-pre-move-source-dynamic-workflows"
+    }
+  ]
+}
