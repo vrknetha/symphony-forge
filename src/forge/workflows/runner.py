@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo, runner_claim, runner_recovery, work_queue, workqueue
-from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, nextstep, runner_batch, runner_log, status_facts, stops, story, task
+from forge import __version__, repo
+from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, story, task, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75
@@ -620,7 +620,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 quiet.add(key)
                     else:
                         try:
-                            runner_claim.publish_owner_stop(
+                            runner_recovery.publish_owner_stop(
                                 top, item, branch,
                                 stops.stop_reason(top, item) or outcome.message,
                                 recipient_login, originating=originating,
