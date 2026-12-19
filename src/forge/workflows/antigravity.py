@@ -13,7 +13,7 @@ import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from typing import Callable
+from typing import Any, Callable
 
 from forge import __version__, repo
 from forge.workflows import codex, deny, machine, read_notes
@@ -403,14 +403,17 @@ def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool)
 
 def review_engine(top: Path, item: str, checkout: Path, copy: Path, prompt: str,
                   sensitive: Callable[[list[str]], set[str]], model: str, effort: str,
-                  spent: Path, extract_json: Callable[[str], dict]) -> tuple[str, str]:
+                  spent: Path, extract_json: Callable[[str], dict], *,
+                  run_id: str | None = None, round_number: int | None = None,
+                  role: str = "primary") -> tuple[str, str]:
     paths = list(filter(None, repo.git("ls-files", "-z", cwd=checkout).split("\0")))
     paths.extend(path.relative_to(checkout).as_posix() for path in (checkout / "forge-screens").glob("*.png"))
     clone_for_reading(checkout, copy, paths, sensitive(paths))
-    ran = {"model_kind": "review"}
+    ran: dict[str, Any] = {"model_kind": "review", "run_id": run_id, "round": round_number}
     try:
         result = turn(top, item, prompt, cwd=copy, mode="read", model=model, effort=effort,
-                      again=f"forge close {item}", ran=ran, group=False, extract_json=extract_json)
+                      again=f"forge close {item}", ran=ran, group=False, extract_json=extract_json,
+                      usage_activity="review", usage_role=role)
     except repo.Refused as error:
         problem, _, next_step = str(error).partition("\n")
         if next_step:
