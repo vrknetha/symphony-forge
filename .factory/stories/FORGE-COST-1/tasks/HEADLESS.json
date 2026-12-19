@@ -1,0 +1,69 @@
+{
+  "accounting_since": "2026-12-19T12:52:19.775235+00:00",
+  "branch": "task/FORGE-COST-1-HEADLESS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T08:00:06.605592+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "59a5b7bf-07c4-424d-af0f-4c139f14c2e3"
+    },
+    {
+      "at": "2026-12-17T16:06:14.324108+00:00",
+      "dependency": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "ended_at": "2026-12-18T05:05:25+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4640de1f-1789-428a-b743-d769a3516c7a"
+    },
+    {
+      "at": "2026-12-18T13:14:43.477922+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0c8b333a-12e8-4a6c-9e2c-e06e3a944984"
+    },
+    {
+      "at": "2026-12-18T23:48:47.264617+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b7b88838-1336-4e02-a593-e68d968f38f9"
+    },
+    {
+      "at": "2026-12-19T04:59:43.099777+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "242d4957-ec58-47be-88e3-834400997f0d"
+    },
+    {
+      "at": "2026-12-19T07:28:28.429113+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8d1171a4-00f0-466d-b3ee-83cef65b6d89"
+    },
+    {
+      "at": "2026-12-19T12:04:35.483732+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-COMMANDS",
+      "ended_at": "2026-12-19T12:51:47+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "adf6529a-919b-4a02-bd0d-446de109860b"
+    },
+    {
+      "at": "2026-12-19T12:52:19.761649+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
