@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T17:18:13.651885+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUNNER-SUPPORT",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-BOARD",
+      "ended_at": "2026-12-19T17:14:03.553047+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3af9f445-56d7-42e3-8377-17e94f822bfc"
+    },
+    {
+      "at": "2026-12-19T02:03:35.709878+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/MERGES",
+      "ended_at": "2026-12-19T03:17:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fe0ca9bd-01f1-4ddf-989f-3cd8ef795c67"
+    },
+    {
+      "at": "2026-12-19T04:34:20.107304+00:00",
+      "dependency": "FORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "ended_at": "2026-12-19T04:58:29Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5d56ff04-d757-425b-968d-d79697e3bc58"
+    },
+    {
+      "at": "2026-12-19T17:18:13.635414+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
