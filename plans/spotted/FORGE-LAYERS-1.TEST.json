@@ -23,6 +23,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/merge.py\tMerge's incoming-file reference check uses module_parts directly and does not resolve compatibility shims for moved modules.",
+      "kind": "edge",
+      "path": "src/forge/merge.py",
+      "line": 197,
+      "text": "Merge's incoming-file reference check uses module_parts directly and does not resolve compatibility shims for moved modules.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/pr_database.py\tPreserve the executable entry point for forge.pr_database",
       "kind": "edge",
       "path": "src/forge/pr_database.py",
