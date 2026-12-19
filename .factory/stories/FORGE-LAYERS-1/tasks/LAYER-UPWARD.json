@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-19T19:09:01.703937+00:00",
+  "branch": "task/FORGE-LAYERS-1-LAYER-UPWARD",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T19:09:01.689767+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
