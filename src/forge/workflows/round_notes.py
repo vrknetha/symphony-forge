@@ -16,6 +16,7 @@ OLDER = ("The current build of {item} cannot receive notes.",
          "wait for the build to end, then run forge next.")
 LAND = ("The land run for {item} has no active build round to receive the note.",
         "wait for the land run to end, then run forge next.")
+EMPTY_NOTE = ("The --note text is empty.", 'forge work {item} --note "<text>"')
 
 
 def owned(lock: Path, owner: dict[str, Any]) -> bool:
@@ -180,13 +181,13 @@ def land_lock(top: Path, item: str) -> BinaryIO | None:
 
 
 def route(item: str, note: str, holding: contextlib.ExitStack) -> bool:
-    from forge import land, worker
+    from forge import land
 
     match = repo.ITEM.fullmatch(item)
     if not match or not (match["task"] or match["fix"]):
         repo.refuse(repo.REFUSALS["bad_item"], item=item)
     if not note.strip():
-        repo.refuse(worker.REFUSALS["empty_note"], item=item)
+        repo.refuse(EMPTY_NOTE, item=item)
     top = repo.root()
     if queue(top, item, note):
         return True

@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -140,7 +141,8 @@ def chat_checkout(path: Path) -> bool:
 
 
 def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
-    from forge import doctor, land
+    from forge import land
+    from forge.workflows import run_records
 
     if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
             or owner.resolve() == top.resolve() or (admin / "locked").exists()
@@ -153,14 +155,14 @@ def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None
            if (folder := run.get("checkout_root") or run.get("repo"))):
         return
     ref = repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=owner)
-    if not doctor.saved_commit(top, head) or not doctor._removable(owner, ref, head):
+    if not run_records.saved_commit(top, head) or not run_records._removable(owner, ref, head):
         return
     # Moving a busy checkout back can rewrite .git and restart the 60-second grace period.
-    if doctor._checkout_in_use(owner):
+    if run_records._checkout_in_use(owner):
         return
     with land.worktree_cleanup(top, ref.removeprefix("refs/heads/").partition("/")[2]) as allowed:
         if not allowed: return
-        removed = doctor._remove_finished(top, owner, ref, head, None, restore_lock=False)
+        removed = run_records._remove_finished(top, owner, ref, head, None, restore_lock=False)
     if removed is not None and not removed.returncode:
         owner.parent.rmdir()
 
@@ -432,12 +434,28 @@ def recover(checkout: Path, item: str) -> None:
           "as lost.", flush=True)
 
 
+def _codex_trust(top: Path, config: Path) -> tuple[bool, str]:
+    """Trusted only on an exact trusted [projects] entry for the checkout or its main checkout (each
+    as given or as its real path); a missing, untrusted or unreadable entry fails closed, and a
+    parent folder's entry never counts. Returns the verdict and the fix: the entry that blocks, or
+    the main checkout's entry to add."""
+    common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top))
+    keys = {str(folder) for folder in (top, common.parent)} | {os.path.realpath(f) for f in (top, common.parent)}
+    try: levels = {key: project.get("trust_level") for key, project in tomllib.loads(sync.read(config)).get("projects", {}).items() if key in keys}
+    except (tomllib.TOMLDecodeError, AttributeError): levels = {}
+    blocking = next((key for key, level in sorted(levels.items()) if level != "trusted"), None)
+    if blocking: return False, (f'set trust_level = "trusted" under [projects.{json.dumps(blocking)}] in {config}; '
+                                "a parent folder's entry does not count")
+    return bool(levels), ("open Codex here and trust the project, or add trust_level = \"trusted\" under "
+                          f"[projects.{json.dumps(os.path.realpath(common.parent))}] in {config}, the main checkout, which "
+                          "covers every worktree Forge makes; a parent folder's entry does not count")
+
+
 def require_trust(top: Path) -> None:
     """Refuse unless the user's Codex config trusts the checkout or its main repo: in a project it
     doesn't trust, Codex lists and runs no project hook, Forge's own included."""
-    from forge import doctor  # doctor imports codex
     config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
-    trusted, fix = doctor._codex_trust(top, config)  # pyright: ignore[reportPrivateUsage] # doctor owns the shared Codex trust parser
+    trusted, fix = _codex_trust(top, config)
     if not trusted:
         repo.refuse(REFUSALS["untrusted"], fix=fix)
 
