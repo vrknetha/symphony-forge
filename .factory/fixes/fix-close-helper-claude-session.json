@@ -14,13 +14,26 @@
     "origin": "0a6eecf7c",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T02:33:10.683863+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:33:25.338303+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c1ea159a165de2331bebe39035ab1a416fce10cb",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Commit 0a6eecf7c enforced CLAUDE_CODE_SESSION_ID matching on --resolve verification, causing tests/test_close.py::Forge.close(verify=True) to record claude-test-session while invoking forge close without CLAUDE_CODE_SESSION_ID when a test sets CLAUDECODE=1 alone."
+  "why": "Commit 0a6eecf7c enforced CLAUDE_CODE_SESSION_ID matching on --resolve verification, causing tests/test_close.py::Forge.close(verify=True) to record claude-test-session while invoking forge close without CLAUDE_CODE_SESSION_ID when a test sets CLAUDECODE=1 alone.",
+  "worker": "antigravity"
 }
