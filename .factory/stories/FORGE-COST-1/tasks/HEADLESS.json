@@ -99,7 +99,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -170,13 +170,20 @@
     {
       "at": "2026-12-19T13:07:25.918615+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T13:07:32.641834+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "2343de108efa37168732bf94b605e92817dd1484",
-    "keys": {},
-    "round": null
+    "close": "b6295d8e-b176-468f-8542-f5d0f0cfff1d",
+    "head": "d2ae303da107b10743217654ad5e394f3099ae39",
+    "keys": {
+      "the open P0 not done: retries, commit nudges and helper threads each count once. in src/forge/run_usage.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
