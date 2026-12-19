@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 278,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,61 +22,64 @@
       "gain": 3,
       "harm": 3,
       "line": 12,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
       "work": 1
+    },
+    {
+      "area": "_check_compatibility_entry_points() in tests/test_close.py",
+      "file": "tests/test_close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1049,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_18_close mocks the repaired workflow outcomes",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2f568352ef4d8625a375b0d29d69fdf1008a887c6ab389ea8a99046fe425e948",
-    "changed": "90e23d0564c612bac5ed80e981491399f5dc50779441923258a94a5280304e38",
-    "commit": "7adb6dc730d1531d4144b99a74671b5c481248fc",
+    "branch_diff": "1fe3e1090e0d6cf2317e68d28b32845376ddd65712dc25ab38014e4885940f62",
+    "changed": "982da3cb363165a2db111a3f89f9dab0ad2c74666fedd76b5edfc6bd95bf3276",
+    "commit": "0fe4c8de6c93d566883eaeac5b4043064430562e",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - calling the existing workflow entry points through their compatibility imports.\nAt backfill.py:278, the previously valid `backfill.run(top)` now skips every `_refresh_record` call, then marks the repair batch finished and removes the pending marker. The same optional-callback pattern lets `merge_review.base` and `covers` skip the blocking-level and before-coding checks (merge_review.py:28,54), lets `review_screens.enabled` skip required-check filtering (review_screens.py:22), and makes `push_ready` return false after reconciliation without retrying the push (close_remote.py:334). The updated callers supply callbacks, but existing calls retain their signatures while silently losing behavior. Preserve the original entry-point behavior through lower-level shared implementations or compatibility forwarding.",
-        "file": "src/forge/workflows/backfill.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 278,
-        "priority": "P1",
-        "title": "Preserve workflow behavior when callers omit the new callbacks",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - checking startup and client lifecycle behavior after reorganizing workflow imports.\nThe change adds eager workflow imports at ci_pools.py:12 and checks.py:26. The two pytest cases mapped directly to item 4 check rule labels and module size. Neither establishes the startup or client lifecycle requirements. The additional recorded runs cover the four workflow suites and the import graph, with no named proof for help, ordinary hooks, init, adoption or upgrade. Map the existing startup and client lifecycle checks to this item so their results establish those requirements. The supplied evidence does not establish that those checks failed.",
-        "file": "src/forge/workflows/ci_pools.py",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - retrying a rejected push after merging remote changes.\nThe new compatibility test mocks both reconciliation and the checked push retry, supplying the successful result itself. Its only real reconciliation attempt forces a conflict, so removing the required-check validation after a successful merge would still pass this test. The helper also substitutes a mock for `_refresh_record` and checks only the signature of `merge_review.covers`. This violates the requirement to fake only third-party services at their edge. Exercise the repaired entry points with real workflow behavior and assert the resulting publication, refusal, or review decision.",
+        "file": "tests/test_close.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 12,
+        "line": 1049,
         "priority": "P1",
-        "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
-        "work": 1
+        "title": "Gate: test_18_close mocks the repaired workflow outcomes",
+        "work": 2
       }
     ],
-    "id": "6aa4bbc1-2987-40eb-a6e4-146412171abc",
-    "last_finding_number": 2,
+    "id": "44aac3bb-fc84-4610-9c35-d76b2b58a726",
+    "last_finding_number": 3,
     "review_inputs": {
-      "cited": "c8a0daf6f45135863bd6f93917c7cf0c3e77230509737e03e6aabbbf43b30207",
-      "product": "87bd634c8826adea0776f98009989de31ba599301706e80f95ec37e0a992115c",
-      "proof": "b41490f56c59448c33d6790e5cb89edb529a4bc5a467c740b8db95bc02d61f8d",
+      "cited": "0467333310839a1a3deff7a7e1e139768f81914f50cf55080dbf3dd9a4019c8f",
+      "product": "eb158da658d1bf789a942f2fe79622673cab4eaf922c88a26fc598c3aa889120",
+      "proof": "dbad1a48564cdec4847224ffa7bdf8838c0ab590248aa9c06ae9dd86e68f04ad",
       "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
       "review_level": "P1",
-      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "tests_workflows": "689942794ea6b582c3777030c125adfccf66b0d4a95bca3800264a03859e5c4f"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -127,6 +130,10 @@
       "at": "2026-12-19T22:19:37.858952+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T22:29:49.988022+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

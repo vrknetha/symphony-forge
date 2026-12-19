@@ -21,6 +21,17 @@
       "item": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close.py\tGate: test_18_close mocks the repaired workflow outcomes",
+      "kind": "edge",
+      "path": "tests/test_close.py",
+      "line": 1049,
+      "text": "Gate: test_18_close mocks the repaired workflow outcomes",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
