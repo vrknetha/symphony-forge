@@ -7,7 +7,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, repo, time_records
+from forge import repo
+from forge.workflows import board_facts, status_facts, time_records
 
 VERSION = re.compile(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z][0-9A-Za-z.+-]*)?")
 
@@ -38,8 +39,6 @@ def latest_date(top: Path, tags: list[dict[str, Any]]) -> str | None:
 
 def collect(top: Path, history: dict[str, Any], maps: list[dict[str, Any]],
             items: dict[str, Any], tag_refs: list[tuple[str, str, str]]) -> dict[str, Any]:
-    from forge.board import STATE
-
     landed = history["landed"]
     tags = []
     for tag, kind, date in tag_refs:
@@ -67,7 +66,7 @@ def collect(top: Path, history: dict[str, Any], maps: list[dict[str, Any]],
                        ".factory/stories", ".factory/fixes", cwd=top).split("\0")[1:]
         for commit, paths in zip(log[::2], log[1::2]):
             for path in paths.splitlines():
-                match = STATE.fullmatch(path)
+                match = status_facts.STATE.fullmatch(path)
                 state = history["states"].get(path)
                 if match and state is not None and state.get("kind") != "story-done" and state.get("status") != "dropped":
                     if match["task"] or match["fix"]:
