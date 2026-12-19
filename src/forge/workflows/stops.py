@@ -85,7 +85,7 @@ def stop_reason(top: Path, item: str, tree: Path | None = None) -> str:
 @contextlib.contextmanager
 def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
     """Keep the reason from the current command for the owner and builder."""
-    from forge import checks, close, merge
+    from forge.workflows import checks, close, merge
     from forge.workflows import mainred, worker
 
     path = _path(top)
@@ -695,7 +695,8 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge import close, nextstep, review
+    from forge import nextstep, review
+    from forge.workflows import close
     from forge.workflows import ask_tool, owner_choices
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""

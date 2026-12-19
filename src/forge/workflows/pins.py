@@ -71,7 +71,7 @@ def _start_pin(top: Path) -> bool:
         if not shutil.which("uv"):
             refuse(REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pin}", package_version=pin)
         sys.exit(run_release(f"v{pin}", sys.argv[1:], top, start_base=base))
-    from forge import land
+    from forge.workflows import land
 
     sys.exit(land.run_start_checkout(top, base, sys.argv[1:]))
 
@@ -119,7 +119,7 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
                problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
     if words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file()):
-        from forge import land
+        from forge.workflows import land
         if (status := land.checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
             sys.exit(status)
     opening = ""
@@ -178,7 +178,7 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
         os.environ["FORGE_LAND_ROUNDS"] = str(rounds)
     if accepted:
         os.environ["FORGE_CLOSE_ACCEPTED"] = "1"
-    from forge import land
+    from forge.workflows import land
     # The selected release can remove this checkout. A waiting parent must not
     # hold its current directory open on Windows; children still start in top.
     os.chdir(forge_dir(top).parent.parent)
@@ -191,7 +191,7 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
 def run_release(release: str, args: list[str], cwd: str | os.PathLike[str] | None,
                 *, start_base: str = "") -> int:
     """Run through uv. A pending handback uses the package for its opening release."""
-    from forge import land
+    from forge.workflows import land
     handback = args[:1] == ["handback"]
     land._release_lock()  # A note command may already hold the land lock before pin selection.
     source = None if handback or start_base else land.checkout_command(Path(cwd or ".").resolve())
