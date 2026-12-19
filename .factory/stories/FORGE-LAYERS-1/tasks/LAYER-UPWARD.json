@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-19T19:09:01.703937+00:00",
   "branch": "task/FORGE-LAYERS-1-LAYER-UPWARD",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T19:09:01.689767+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T19:09:26.071485+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "15c4e0cf17f5f75b66e13a0532e98eec350bd243",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
