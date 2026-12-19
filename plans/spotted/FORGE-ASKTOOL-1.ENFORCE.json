@@ -98,6 +98,17 @@
       "item": "FORGE-ASKTOOL-1/ENFORCE",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tGate: Verify typed switch consumption through a replay attempt",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 1110,
+      "text": "Gate: Verify typed switch consumption through a replay attempt",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
