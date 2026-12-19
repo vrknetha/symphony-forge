@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T08:56:02.529179+00:00",
+  "base": "2d90f7d03b67d04d789402a035c3d90ab25f60a5",
+  "branch": "fix/fix-pre-move-source-dynamic-workflows",
+  "done_when": "_make_pre_move_source in tests/test_close_stops_stale_guides.py dynamically restores all shimmed modules moved into src/forge/workflows/ (not a hardcoded 6-module list) so future FORGE-LAYERS-1 moves do not break pre-move-source tests, and tests/test_close_stops_stale_guides.py plus tests/test_close_refreshes_merged_guides.py pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "2d90f7d03b67d04d789402a035c3d90ab25f60a5",
+    "item": "FORGE-LAYERS-1/PLAN-RECORDS",
+    "kind": "fix-forward",
+    "origin": "FORGE-LAYERS-1/PLAN-RECORDS",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T08:56:02.516092+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Make _make_pre_move_source dynamically handle all moved src/forge/workflows modules broken by FORGE-LAYERS-1/PLAN-RECORDS"
+}
