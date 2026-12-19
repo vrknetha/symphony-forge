@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T05:12:51.288226+00:00",
+  "base": "5dfe28ef9896b2faedcba0e926fe2824d6495940",
+  "branch": "fix/fix-design-payload-wheel-packaging",
+  "done_when": "pyproject.toml excludes /src/forge/state/design_payload.py, companions/ui/pyproject.toml packages src/forge/state/design_payload.py as symphony_forge_ui/design_payload.py, state/design_payload.py resolves TEMPLATES in both editable source and installed companion wheel layouts, and test_companion_release.py::test_4_built_wheels_support_core_and_all_companion_entry_points plus test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "8501d40cfc916e46011fefae1cedeca32eef933f",
+    "item": "FORGE-LAYERS-1/STATE-EXTRA",
+    "kind": "fix-forward",
+    "origin": "FORGE-LAYERS-1/STATE-EXTRA",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T05:12:51.272935+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Fix wheel packaging of state/design_payload.py broken by FORGE-LAYERS-1/STATE-EXTRA"
+}
