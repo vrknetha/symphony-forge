@@ -69,6 +69,11 @@
       "work": 2
     }
   ],
+  "land": {
+    "conflict": "b9fd7bace184c87bfff9ab1762d1ac6690fd0eb4",
+    "rounds": 1,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "1b20b61061f72a68f6905f0453054e0eca574f609b18af0021b7279aeddc5680",
@@ -104,8 +109,8 @@
     },
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -144,15 +149,18 @@
     {
       "at": "2026-12-19T14:19:10.478237+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:19:47.575639+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "5f4c92e2-4c7d-4310-9867-60e289c412d0",
-    "head": "575a6348b2ae640bc7063a1e4c24e4326bd42da5",
-    "keys": {
-      "the open P0 not done: each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and sender in src/forge/review_retry.py": 1
-    },
-    "round": 1
+    "close": "f19f15ae-883d-467e-962f-db7e70ef257a",
+    "head": "cb810a063ec7db7d29abcd8a0031d923870a1667",
+    "keys": {},
+    "round": 2
   },
   "touch_tracking": true,
   "worker": "antigravity"
