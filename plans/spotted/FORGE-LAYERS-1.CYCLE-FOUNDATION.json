@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/github.py\tcheck_forge_imports.py reports pre-existing Unexpected root implementation on src/forge/github.py outside CYCLE-FOUNDATION scope.",
+      "kind": "bug",
+      "path": "src/forge/github.py",
+      "line": 1,
+      "text": "check_forge_imports.py reports pre-existing Unexpected root implementation on src/forge/github.py outside CYCLE-FOUNDATION scope.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/event_log.py\tMake event cleanup and live-lane reporting independent of import order\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/event_log.py",
+      "line": 192,
+      "text": "Make event cleanup and live-lane reporting independent of import order",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/event_log.py\tRecognize lowercase fix records when cleaning up landed work\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/event_log.py",
+      "line": 23,
+      "text": "Recognize lowercase fix records when cleaning up landed work",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/init.py\tTest: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/init.py",
+      "line": 443,
+      "text": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/item_time.py\tGate: Required foundational workflow regression tests were not updated\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/item_time.py",
+      "line": 70,
+      "text": "Gate: Required foundational workflow regression tests were not updated",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/plan_records.py\tPrevent cached worktree reads from bypassing abandoned-chat cleanup\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 244,
+      "text": "Prevent cached worktree reads from bypassing abandoned-chat cleanup",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/task.py\tNot done: Keep existing import paths working through thin re-exports.\tFORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/workflows/task.py",
+      "line": 291,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
