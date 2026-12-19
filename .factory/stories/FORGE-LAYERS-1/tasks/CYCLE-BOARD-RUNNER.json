@@ -1,0 +1,53 @@
+{
+  "accounting_since": "2026-12-19T22:38:39.828827+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-BOARD-RUNNER",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "ended_at": "2026-12-19T22:29:54.106102+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d6cc2dbd-832b-4c65-90c5-ff317c1d4ca0"
+    },
+    {
+      "at": "2026-12-19T19:01:55.092296+00:00",
+      "dependency": "FORGE-LAYERS-1/SLACK",
+      "ended_at": "2026-12-19T19:08:22Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "be09824a-f8b1-43ef-8f18-397a78822d1d"
+    },
+    {
+      "at": "2026-12-19T19:09:31.111562+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "930da47c-f5ec-480d-8765-9ce0add24c62"
+    },
+    {
+      "at": "2026-12-19T19:40:22.451284+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "ended_at": "2026-12-19T20:23:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d7638e44-9cce-4a07-bde7-94c736d8d6c1"
+    },
+    {
+      "at": "2026-12-19T20:24:46.686453+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "ended_at": "2026-12-19T21:05:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c580dcfb-34f5-4a31-9b30-63b4c1006fa4"
+    },
+    {
+      "at": "2026-12-19T22:38:39.815606+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
