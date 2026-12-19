@@ -1,0 +1,58 @@
+{
+  "approval": {
+    "at": "2026-12-12T18:36:03.307741+00:00",
+    "by": "human-via-Terminal",
+    "event": "e9c99b67061b4b3fbc507c3bc4d0e67d",
+    "hash": "cb03c9ae066cb5b2b45e2cd4e6fc0984cd85c492fa418a8d172974a2994b7729",
+    "login": "vrknetha",
+    "round": 2,
+    "runtime": "terminal",
+    "session": "e9c99b67061b4b3fbc507c3bc4d0e67d"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26b51-52f5-7ac1-bc08-719f62c77f48",
+    "head": null,
+    "start": "a5ad37f478959a12f3515dfd0233b439b7df5bb7"
+  },
+  "doc": "plans/FORGE-AGY-APPROVAL.md",
+  "drop": {
+    "at": "2026-12-13T02:20:41.382799+00:00",
+    "because": "Antigravity 1.5.30 writes ask_question answers after PostToolUse as MODEL and marks headless agy -p prompts as USER_EXPLICIT; hold until Antigravity adds a verified interactive-human signal.",
+    "by": "vrknetha <vrknetha@gmail.com> 1797128441 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-12T16:12:31.695292+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T17:11:15.977077+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-12T18:04:31.384593+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-12T18:36:10.498868+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-12-13T11:00:46.514072+00:00",
+      "step": "restore"
+    }
+  ],
+  "title": "Approve story plans in Antigravity chat",
+  "touch_ids": [
+    "ecefd34bc0a87e2cdf222c05"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

@@ -30,7 +30,7 @@ def test_1_close_retries_the_only_failed_required_review(land, monkeypatch, case
                         "target_url": target})
     checks = [row for row in GREEN if row["name"] not in ("forge-pr-check", "lint")]
     env.checks(checks + [run("lint", "failure" if case == "optional-red" else "success")])
-    status_api = ["api", "--paginate", "--jq", ".statuses[]",
+    status_api = ["api", "--paginate", "--jq", ".statuses[]", "--include",
                   f"repos/{{owner}}/{{repo}}/commits/{head}/status?per_page=100"]
     _queue(env, status_api, red, red if case == "head-stays-red" else green)
     endpoint = ["api", "--paginate", "--jq", "[.][]", "repos/{owner}/{repo}/actions/runs/77"]

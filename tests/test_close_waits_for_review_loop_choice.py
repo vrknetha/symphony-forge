@@ -170,11 +170,21 @@ def test_5_later_review_instructions_keep_acceptance_and_evidence_dismissals(env
     assert reviewed.returncode == 0, reviewed.stderr
     assert len(env.review_calls()) == before + 1
     prompt = env.prompt()
-    assert "Unfixed defect (src/a.py:2): Gain 5, Work 1, Harm 5\nCase: normal use - Evidence for: Unfixed defect" in prompt
+    # Old contract: repair reviews repeated full finding bodies for settled findings.
+    # New contract (prompt deduplication): settled/accepted bodies are omitted while
+    # priority, location, scores, dismissal reasons, and owner acceptance remain intact.
+    assert "2. P0 Unfixed defect (src/a.py:2)" in prompt
+    assert "Case: normal use - Evidence for: Unfixed defect" not in prompt
     # The owner's acceptance reaches the reviewer as known and accepted, not as a ruling.
     known = prompt.split("## Known and accepted", 1)[1].split("##", 1)[0]
-    assert f"Unfixed defect (src/a.py): accepted by the owner: Human accepted the remaining finding: {reason}" in known
-    assert f"Proven safe (src/a.py:1): Gain 4, Work 2, Harm 1\nEvidence for: Proven safe; dismissed because {evidence}" in prompt
+    assert (f"Unfixed defect (src/a.py): accepted by the owner: "
+            f"Human accepted the remaining finding: {reason}; Gain 5, Work 1, Harm 5") in known
+    rulings = prompt.split(
+        "The coordinator's rulings and dismissals on this branch so far, with their reasons:\n", 1
+    )[1].split("\nThe owner decides", 1)[0]
+    assert "Unfixed defect" not in rulings
+    assert f"1. P1 Proven safe (src/a.py:1); dismissed because {evidence}" in prompt
+    assert "Evidence for: Proven safe" not in prompt
     assert f"Proven safe (src/a.py): dismissed because {evidence}" in prompt
 
 

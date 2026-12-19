@@ -215,6 +215,25 @@ main:not([hidden]):has(> .now) {
 .queue h2, .queue-empty { margin: 0; padding: var(--space-3) var(--space-4); }
 .queue h2 { flex: none; justify-content: flex-start; gap: var(--space-2); font-size: var(--size-region); }
 .queue-empty { color: var(--ink-2); }
+.queue-instructions {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--size-label);
+  overflow-wrap: anywhere;
+}
+.queue-labels { display: grid; justify-items: start; gap: var(--space-1); }
+.queue-moved {
+  border: 1px dashed currentColor;
+  border-radius: var(--radius-tag);
+  padding: 0 var(--space-1);
+  font-size: var(--size-label);
+  color: var(--ink-2);
+}
+.queue-moved::before { content: '↑ ' / ''; }
 
 .queue-list { min-height: 0; }
 .queue-rows { margin: 0; padding: 0; list-style: none; }
@@ -508,8 +527,8 @@ main:not([hidden]):has(> .now) {
     gap: var(--space-2) var(--space-3);
   }
   .queue-place { grid-column: 1; grid-row: 1 / span 3; }
-  .queue-item, .queue-state, .queue-action { grid-column: 2; }
-  .queue-state { grid-row: 2; }
+  .queue-item, .queue-labels, .queue-action { grid-column: 2; }
+  .queue-labels { grid-row: 2; display: flex; flex-wrap: wrap; }
   .queue-action { grid-row: 3; }
 }
 

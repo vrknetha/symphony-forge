@@ -14,6 +14,17 @@ def policy_pending(state: dict, result: dict | None = None) -> bool:
         "review": (result or state.get("review") or {}).get("id"), "round": state.get("round", 0)}
 
 
+def split_fix(state: dict) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
+def review_choices(state: dict, *, stuck: bool = False) -> str:
+    if stuck:
+        return "switch|same|narrow" if split_fix(state) else "switch|same|narrow|split"
+    return "more|accept" if split_fix(state) else "more|split|accept"
+
+
 def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
                  base: str, rounds: int, *, fresh: bool) -> tuple[list[tuple[int, dict]], dict | None, bool]:
     """Name ordinary follow-ups and stop only for findings that still need a choice."""
@@ -27,20 +38,20 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     if fix:
         rounds = sum(bool(review.blocking(old)) for old in _history(top, item, base, result, state=state))
     at_limit = rounds >= (1 if fix else cfg["task_review_rounds"])
-    test_findings = {n for n, f in serious if score.severity(f) == "P1"
-                     and score.identity("", f["title"])[1].startswith("test:")}
-    test_stop = at_limit and bool(test_findings)
+    preserved = {n for n, f in serious if score.severity(f) == "P1"
+                 and score.identity("", f["title"])[1].startswith(("test:", "simpler:"))}
+    limit_stop = at_limit and bool(preserved) and (not fix or rounds >= 2)
     changed = False
     if at_limit:
         for number, finding in serious:
-            if (number not in test_findings and not finding.get("required_done_when")
+            if (number not in preserved and not finding.get("required_done_when")
                     and not score.holds(finding, "P0")):
                 finding["follow_up"] = score.ROUND_LIMIT_FOLLOW_UP
                 changed = True
         serious = review.blocking(result)
-    if not serious or (rounds < 2 and not test_stop):
+    if not serious or (rounds < 2 and not limit_stop):
         return serious, None, changed
-    if not test_stop and cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
+    if not limit_stop and cfg["auto_more_round"] and all(not score.holds(f, "P0") and score.priority(f) == "P1" and
                          re.search(r"^[ \t]*Raise:[ \t]*Functional\b", f["body"], re.I | re.M)
                          for _, f in serious):
         if not state.get("auto_more_round"):
@@ -60,25 +71,35 @@ def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,
     return serious, stopped, changed
 
 
+def code_files(top: Path, files: list[str]) -> list[str]:
+    """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
+    from forge import sync
+
+    if not files:
+        return []
+    unique = sorted({path.replace("\\", "/") for path in files})
+    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
+    generated = repo.generated_files(top, unique) | set(sync.files(
+        top, repo.config(top), check_syntax=False, ui_paths=unique))
+    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
+                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
+    return sorted(path for path in unique if not (
+        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
+        or Path(path).name in lockfiles
+        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
+               for pattern in patterns)))
+
+
 def size_choice(top: Path, item: str, state: dict, files: list[str]) -> None:
     """Record the fix scope and any size stop in the first published fix commit."""
-    from forge import githooks, sync
+    from forge import githooks
 
     if not files:
         return
     state["scope"] = files = sorted({path.replace("\\", "/") for path in files})
     if state.get("allow_large"):
         return
-    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
-    generated = repo.generated_files(top, files) | set(sync.files(
-        top, repo.config(top), check_syntax=False, ui_paths=files))
-    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
-                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
-    code = sorted(path for path in files if not (
-        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
-        or Path(path).name in lockfiles
-        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
-               for pattern in patterns)))
+    code = code_files(top, files)
     if len(code) <= githooks.LIMIT:
         return
     question = f"Allow this fix to change {len(code)} code files: {', '.join(code)}?"

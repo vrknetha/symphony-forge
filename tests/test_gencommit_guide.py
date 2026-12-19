@@ -19,7 +19,7 @@ STORY = "FORGE-GENCOMMIT-1"
 CONTRACT = "libs/shared/api-types/openapi.json"
 TYPES = "libs/shared/api-types/src/api-types.ts"
 REMOVE = f"git rm --cached --ignore-unmatch {CONTRACT} {TYPES}"
-# The steps are the same sentences in the guide and in the worker brief.
+# The worker owns the recipe. The coordinator obtains consent and authorizes the six files.
 STEPS = [
     f"Run `{REMOVE}`. This removes only these two files from git's index, whichever of them is "
     "still tracked, and keeps them on disk. It does not stop when one of them is already "
@@ -50,10 +50,9 @@ GUIDE_ONLY = [
     "When you write the next plan or fix for a Python app and `git ls-files` lists one or both of "
     "those paths, offer the owner the move-over fix in one line, before more API parts.",
     "On a yes, run `forge start` from any work folder.",
-    f"The fix changes six files ({SIX}), one over the five-code-file limit of a fix, so before the "
-    'worker starts, run `forge fix allow-large "Move the API contract and its types out of git"` '
-    "in the new fix's folder, as for any fix that corrects one kind of problem in every place it "
-    "appears.",
+    "six files", "five-code-file limit", "Before the worker starts",
+    'forge fix allow-large "Move the API contract and its types out of git"',
+    "in the new fix's folder", "Name the API contract", "regenerate both files",
 ]
 BRIEF_ONLY = [
     f"A fix that moves an existing Python app off committed API types changes six files ({SIX}), "
@@ -125,12 +124,11 @@ def test_5_the_guide_and_the_brief_give_the_move_over_steps(repo, client, adopti
     # `client` is the app right after `forge init` (no sync), or the v1.2.2 app after sync.
     for host in (".claude", ".codex"):
         skill = _flat((client / host / "skills/forge/SKILL.md").read_text("utf-8"))
-        for piece in GUIDE_ONLY + STEPS:
+        for piece in GUIDE_ONLY:
             assert _flat(piece) in skill, (host, piece[:60])
         assert "git clean" not in skill, host
 
-    # Both clients get the guide. The brief now gives the same recipe only to work
-    # that names the API contract, regardless of how the client installed Forge.
+    # Naming the contract in the fix must deliver the full recipe to the worker.
     if adoption != "new init":
         return
     log = install_claude(repo)

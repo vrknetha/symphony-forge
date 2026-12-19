@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from test_close import CLEAN, blocked, env, finding  # noqa: F401
+from test_close import CLEAN, blocked, body, env as env, finding, pr_section
 from conftest import _install
 from test_last_task_records_story_outcome import github_merge
 from test_stack_start import configured, start
@@ -69,7 +69,8 @@ def _retarget_manual_child(env):
 
 @pytest.mark.parametrize("previous", [False], ids=["new"])
 @pytest.mark.parametrize("main_advanced", [False, True], ids=["same-main", "worker-merged-main"])
-def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced):
+def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previous, main_advanced,
+                                                                    monkeypatch, tmp_path):
     repo = configured(env, previous)
     base_work, _ = start(repo, "A")
     env.commit(base_work, "app.py", "A_VALUE = 1\n" * 300,
@@ -98,6 +99,10 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
     ]
     create = env.gh_calls("pr", "create")[-1]
     assert create[create.index("--base") + 1] == "task/STACK-A"
+    changes = pr_section(body(create), "What changed")
+    assert "use.py" in changes and "Build the stacked part" in changes
+    for inherited in ("app.py", "README.md", "Build the base part", "Update the default branch"):
+        assert inherited not in changes
     assert len(env.review_calls()) == review_count + 1
     review_args = env.review_calls()[-1]["args"]
     review_base = review_args[review_args.index("--base") + 1]
@@ -113,15 +118,20 @@ def test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base(env, previ
         "STACK/B builds on STACK/A, which hasn't merged yet.\nNext: forge merge STACK/A\n")
     assert not env.gh_calls("pr", "merge")
 
-    base = repo.git("rev-parse", "origin/main")
+    base = repo.git("rev-parse", "origin/task/STACK-A")
     head = repo.git("rev-parse", "origin/task/STACK-B")
-    check = repo.forge("hook", "pr-check", "--base", base, "--head", head,
-                       "--branch", "task/STACK-B")
+    output = tmp_path / "github-output"
+    with monkeypatch.context() as ci:
+        ci.setenv("GITHUB_OUTPUT", str(output))
+        check = repo.forge("hook", "pr-check", "--base", base, "--head", head,
+                           "--branch", "task/STACK-B")
     assert check.returncode == 1
     assert check.stderr.splitlines()[-2:] == [
         "STACK/B builds on STACK/A; Forge checks its pull request once it targets main.",
         "Next: forge close STACK/B",
     ]
+    assert output.is_file()
+    assert "review-pending=true" in output.read_text(encoding="utf-8").splitlines()
 
     before_merge_calls = len(env.gh_calls("pr", "merge"))
     landed = repo.forge("land", "STACK/B")

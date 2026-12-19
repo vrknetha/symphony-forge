@@ -15,6 +15,7 @@ import pytest
 
 from aws_fakes import (aws_calls, aws_client, aws_state, clear_aws_calls, cross_budget, install_fake_aws,
                        set_aws_state)
+from installed_release import uv_no_index_config
 
 STORY = "FORGE-PROVIDER-1"
 ROOT = Path(__file__).resolve().parents[1]
@@ -329,6 +330,11 @@ def test_2_setup_makes_the_stack_once(repo, gh, tmp_path, monkeypatch):
     clear_aws_calls(repo.bin)
     refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa belongs to 123456789012, not Canonical")
     assert updates() == []
+    # Canonical also publishes images for machines with a different processor.
+    set_aws_state(repo.bin, {**changed_image,
+                            "ami_name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-20261201"})
+    refused(setup("--max-machines", "3"), "ami-aaaaaaaaaaaaaaaaa is not Canonical's Ubuntu 24.04 x86-64 server image")
+    assert updates() == []
     set_aws_state(repo.bin, saved)
 
     # A role that AWS shows with another boundary, or none, is not verified.
@@ -571,7 +577,7 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
     monkeypatch.setenv("PATH", os.pathsep.join([str(scripts), str(repo.bin), os.environ["PATH"]]))
     data = tmp_path / "xdg-data"
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    monkeypatch.setenv("UV_NO_INDEX", "1")
+    monkeypatch.setenv("UV_CONFIG_FILE", uv_no_index_config(tmp_path))
     monkeypatch.setenv("UV_NO_CACHE", "1")
     monkeypatch.delenv("UV_FIND_LINKS", raising=False)
 

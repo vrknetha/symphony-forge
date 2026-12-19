@@ -1,0 +1,323 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/review.py\tA mixed command with fixed pytest shards can reject an empty group when fewer related files are selected than shards.",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 446,
+      "text": "A mixed command with fixed pytest shards can reject an empty group when fewer related files are selected than shards.",
+      "from": "worker",
+      "item": "custom-command-one-group",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose loses test-output records when it retests a changed branch\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 542,
+      "text": "Close loses test-output records when it retests a changed branch",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tDisputed keep 41: A test report left by close blocks the next close\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 432,
+      "text": "Disputed keep 41: A test report left by close blocks the next close",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tDocs-only and synced-markdown parts with a must-prove test deadlock in local close and skip runs in CI\tFORGE-THINREVIEW-1/RECORD",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 449,
+      "text": "Docs-only and synced-markdown parts with a must-prove test deadlock in local close and skip runs in CI",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/RECORD",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tExisting tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules\tFORGE-THINREVIEW-1/LIMITS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 214,
+      "text": "Existing tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tFunctional: Keep a dismissed finding settled when a sibling is more serious\treview-findings-split-from-since-7-nov-2",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1021,
+      "text": "Functional: Keep a dismissed finding settled when a sibling is more serious",
+      "from": "blocking",
+      "item": "review-findings-split-from-since-7-nov-2",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tGate: State what new and existing client repos receive\treview-findings-split-from-since-7-nov-2",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1018,
+      "text": "Gate: State what new and existing client repos receive",
+      "from": "blocking",
+      "item": "review-findings-split-from-since-7-nov-2",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tMerge retests check proof against the wrong history\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 413,
+      "text": "Merge retests check proof against the wrong history",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A docs-only change with a clean light review passes forge-pr-check with an older event base\tdocs-only-light-review-older-base",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 172,
+      "text": "Not done: A docs-only change with a clean light review passes forge-pr-check with an older event base",
+      "from": "blocking",
+      "item": "docs-only-light-review-older-base",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A new repo and an existing repo on upgrade get the same behavior, and no saved review needs conversion.\tFORGE-REVIEWPROOF-1/SEVERITY",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1021,
+      "text": "Not done: A new repo and an existing repo on upgrade get the same behavior, and no saved review needs conversion.",
+      "from": "blocking",
+      "item": "FORGE-REVIEWPROOF-1/SEVERITY",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A review no longer finds: Preserve distinct findings that share a title and file (src/forge/review.py:1045)\treview-findings-split-from-since-7-nov-2",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1020,
+      "text": "Not done: A review no longer finds: Preserve distinct findings that share a title and file (src/forge/review.py:1045)",
+      "from": "blocking",
+      "item": "review-findings-split-from-since-7-nov-2",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A split's decisions survive a later review\ta-change-to-review-code-can-pass-its-own",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 631,
+      "text": "Not done: A split's decisions survive a later review",
+      "from": "blocking",
+      "item": "a-change-to-review-code-can-pass-its-own",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: repair-round Not done follow-ups can block a later review\trepair-round-new-findings",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1101,
+      "text": "Not done: repair-round Not done follow-ups can block a later review",
+      "from": "blocking",
+      "item": "repair-round-new-findings",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tPreserve blocking on the first review after a skipped review\trepair-round-new-findings",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1054,
+      "text": "Preserve blocking on the first review after a skipped review",
+      "from": "blocking",
+      "item": "repair-round-new-findings",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tRecord new Not done findings on story-task guidance\trepair-round-new-findings",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1054,
+      "text": "Record new Not done findings on story-task guidance",
+      "from": "blocking",
+      "item": "repair-round-new-findings",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tReworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits\tFORGE-THINREVIEW-1/DISMISS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 955,
+      "text": "Reworded dismissals carried in a repair review are marked as repair follow-ups and fail to reopen after edits",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/DISMISS",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tThe docs-only classifier still excludes application code under plans when the whole pull request changes only that folder.",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 41,
+      "text": "The docs-only classifier still excludes application code under plans when the whole pull request changes only that folder.",
+      "from": "worker",
+      "item": "records-cancel-ci",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tThe incoming review module exceeds the 1,200-line limit and fails the required cheap check.",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 1202,
+      "text": "The incoming review module exceeds the 1,200-line limit and fails the required cheap check.",
+      "from": "worker",
+      "item": "rerun-only-infra-errors",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tThe local sign-off review asks Git to resolve an empty revision.",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 852,
+      "text": "The local sign-off review asks Git to resolve an empty revision.",
+      "from": "worker",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tWorker test runs can whitelist uncommitted source for close\tFORGE-TESTQUAL-1/PROOF",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 540,
+      "text": "Worker test runs can whitelist uncommitted source for close",
+      "from": "blocking",
+      "item": "FORGE-TESTQUAL-1/PROOF",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "bug\ttests/test_prcheck_clean_review_citing_state_file.py\tTest: Prove that non-bookkeeping files cited by findings affect the fingerprint\tfix-review-fingerprint-self-invalidation",
+      "kind": "bug",
+      "path": "tests/test_prcheck_clean_review_citing_state_file.py",
+      "line": 43,
+      "text": "Test: Prove that non-bookkeeping files cited by findings affect the fingerprint",
+      "from": "blocking",
+      "item": "fix-review-fingerprint-self-invalidation",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tAdoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 958,
+      "text": "Adoption review filters against stale state[\"base\"] instead of the merged default-branch base",
+      "from": "review",
+      "item": "the-first-adoption-review-spent-57-minut",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: Existing tests in test_close and main-merge suite fail under stable numbering",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 271,
+      "text": "Functional: Existing tests in test_close and main-merge suite fail under stable numbering",
+      "from": "review",
+      "item": "close-does-not-say-which-dismissals-it-r",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: number_findings drops earlier numbers after an intervening round",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 262,
+      "text": "Functional: number_findings drops earlier numbers after an intervening round",
+      "from": "review",
+      "item": "close-does-not-say-which-dismissals-it-r",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tFunctional: owner_decisions rejects past-tense and plural Done-when words",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 136,
+      "text": "Functional: owner_decisions rejects past-tense and plural Done-when words",
+      "from": "review",
+      "item": "forge-treats-story-outcomes-hold-and-dro",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tLinux Codex sandbox preflight fails against Forge's temp launcher",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 36,
+      "text": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+      "from": "review",
+      "item": "codex-0-175-0-splits-the-quoted-review-f",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 1066,
+      "text": "Not done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tReview reuse breaks on Functional check, Proof list, or follow-up findings",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 241,
+      "text": "Review reuse breaks on Functional check, Proof list, or follow-up findings",
+      "from": "review",
+      "item": "close-treats-test-and-workflow-repairs-a",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tUnrelated default-branch merge prevents review reuse after CI repair",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 238,
+      "text": "Unrelated default-branch merge prevents review reuse after CI repair",
+      "from": "review",
+      "item": "close-treats-test-and-workflow-repairs-a",
+      "status": "done",
+      "closed_by": "fix-review-fingerprint-self-invalidation"
+    }
+  ]
+}

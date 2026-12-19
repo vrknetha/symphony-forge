@@ -289,15 +289,23 @@ def _a_finished_folder_with_a_lockfile_change_goes(repo, gh, tmp_path, monkeypat
     if state == "CLOSED":
         repo.git("push", "-q", "origin", "fix/done")
     _prs(gh, ("fix/done", head, state))
-    # Without --fix: only the row, and nothing removed.
+    # Without --fix: only the row, and nothing removed or saved.
     listed = repo.forge("doctor")
     assert (f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n"
             in listed.stdout), listed.stdout
     assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
 
     done = repo.forge("doctor", "--fix")
     assert f"- Fixed: removed {folder}, whose pull request is {state.lower()}.\n" in done.stdout
     assert _gone(repo, folder, "fix/done")
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    if state == "MERGED":
+        assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
+        repo.git("fetch", "-q", str(copies[0] / "snapshot.bundle"), "refs/recovery/worktree")
+        assert repo.git("show", "FETCH_HEAD:uv.lock") == "version = 2"
+    else:
+        assert not copies, done.stdout
 
 
 def _clean_and_cache_only_folders_are_removed(repo, gh, tmp_path, monkeypatch, _):
@@ -352,8 +360,20 @@ def _a_folder_holding_anything_else_is_kept(repo, gh, tmp_path, monkeypatch, lef
     else:
         prs.append(("0" * 40, "OPEN"))
     _prs(gh, *(("fix/done", tip, state) for tip, state in prs))
+    if leftover in ("submodules", "open pull request"):
+        done = repo.forge("doctor", "--fix")
+        assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+        return
+    # Plain doctor reports dirty or locally advanced merged checkouts without saving, moving or removing them.
+    listed = repo.forge("doctor")
+    assert f"- 1 folders hold finished work: {folder}.\n  Fix: forge doctor --fix\n" in listed.stdout, listed.stdout
+    assert _kept(repo, folder, "fix/done")
+    assert not (repo.path / ".git" / "forge" / "recovery" / "done").exists()
+
     done = repo.forge("doctor", "--fix")
-    assert _kept(repo, folder, "fix/done") and "folders hold finished work" not in done.stdout
+    assert _gone(repo, folder, "fix/done"), done.stdout
+    copies = list((repo.path / ".git" / "forge" / "recovery" / "done").glob("saved-*"))
+    assert len(copies) == 1 and f"Saved local work to {copies[0]}." in done.stdout, done.stdout
 
 
 def _an_unusable_github_answer_removes_nothing(repo, gh, tmp_path, monkeypatch, answer):

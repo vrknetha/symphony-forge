@@ -10,3 +10,4 @@ tests/test_task.py::test_16_task_start
 tests/test_next.py::test_15_human_touches
 tests/test_ci_runner_selection.py::test_1_new_client_init_selects_runner_and_bootstraps_tools
 tests/test_merge_command.py::test_4_merge_refuses_a_changed_head_and_checks_the_recorded_head
+tests/test_always_tests_durations.py

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_dispatch.py\tTest: Verify both laptop and SSH capacity cases from macOS, Linux, and Windows, including automatic retry when capacity returns.\tFORGE-DISPATCH-1/SYSTEMS",
+      "kind": "bug",
+      "path": "tests/test_dispatch.py",
+      "line": 403,
+      "text": "Test: Verify both laptop and SSH capacity cases from macOS, Linux, and Windows, including automatic retry when capacity returns.",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/SYSTEMS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_dispatch.py\tFollow-up: SSH stand-in depends on private shell script spelling",
+      "kind": "edge",
+      "path": "tests/test_dispatch.py",
+      "line": 287,
+      "text": "Follow-up: SSH stand-in depends on private shell script spelling",
+      "from": "review",
+      "item": "FORGE-DISPATCH-1/SYSTEMS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

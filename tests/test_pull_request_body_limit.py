@@ -51,6 +51,11 @@ def latest_body(env):
     return json.loads((env.repo.bin / "submitted-bodies.jsonl").read_text("utf-8").splitlines()[-1])["body"]
 
 
+def assert_run_details(body):
+    assert body.count("<summary>Forge run details</summary>") == 1
+    assert body.count("<details>") == body.count("</details>") == 1
+
+
 def publish_snapshot(env, item, text):
     branch = f"task/{item.replace('/', '-')}" if "/" in item else f"fix/{item}"
     head = env.repo.git("ls-remote", "origin", f"refs/heads/{branch}").split()[0]
@@ -103,6 +108,7 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
     assert "The review left serious findings open" in first.stderr, first.stderr
     assert "One more round, split or accept?" not in first.stderr
     text = latest_body(env)
+    assert_run_details(text)
     assert "Basket quantities disappear" in text
     assert "Done when:" in text
     if oversized not in ("last-part-outcome", "legacy-unicode-history"):
@@ -112,7 +118,7 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
     owner_note = "\n\n## Owner notes\n\nAna will check the basket on Tuesday.\n"
     if oversized == "legacy-unicode-history":
         # An earlier release's visible history fit GitHub before shared JSON escaped its CJK text.
-        text = re.sub(r"## How it went\n.*?(?=\n<!-- forge:end -->)",
+        text = re.sub(r"## How it went\n.*?(?=\n(?:## |Proof list:|Before coding:|Functional check:|</details>|<!-- forge:end -->))",
                       lambda _: "## How it went\n\n" + "篮" * 12_000, text, flags=re.S)
         assert len((text + owner_note).encode("utf-8")) < LIMIT
     publish_snapshot(env, item, text + owner_note)
@@ -121,6 +127,7 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
     second = env.close(item)
     assert second.returncode == 0, second.stdout + second.stderr
     text = latest_body(env)
+    assert_run_details(text)
     assert "Ana will check the basket on Tuesday." in text
     if oversized == "legacy-unicode-history":
         assert re.search(r"shorten|omit|trim", re.sub(r"<!--.*?-->", "", text, flags=re.S), re.I)
@@ -149,6 +156,8 @@ def test_1_every_pull_request_write_fits_github_and_keeps_current_review_facts(e
                  (env.repo.bin / "submitted-bodies.jsonl").read_text("utf-8").splitlines()]
     assert {entry["operation"] for entry in submitted} == {"create", "edit", "merge"}
     assert all(len(entry["body"].encode("utf-8")) <= LIMIT for entry in submitted)
+    assert all(entry["body"].count("<details>") == entry["body"].count("</details>") == 1
+               for entry in submitted)
     final = env.repo.git("log", "-1", "--format=%B", "origin/main")
     assert "Ana will check the basket on Tuesday." in final
     assert "Done when:" in final

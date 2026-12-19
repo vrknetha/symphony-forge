@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/close_remote.py\tGit porcelain output bypasses the existing diverged-branch recovery\tFORGE-SLACK-1/SEND-CLAIM",
+      "kind": "bug",
+      "path": "src/forge/close_remote.py",
+      "line": 286,
+      "text": "Git porcelain output bypasses the existing diverged-branch recovery",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close_remote.py\treconcile calls review.branch_item on a conflicted task state JSON file and reports an unreadable file instead of the merge conflict.",
+      "kind": "bug",
+      "path": "src/forge/close_remote.py",
+      "line": 246,
+      "text": "reconcile calls review.branch_item on a conflicted task state JSON file and reports an unreadable file instead of the merge conflict.",
+      "from": "worker",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_post.py\tStandard: Slack posting errors must explain what to do next\tFORGE-SLACK-1/SEND-CLAIM",
+      "kind": "bug",
+      "path": "src/forge/slack_post.py",
+      "line": 42,
+      "text": "Standard: Slack posting errors must explain what to do next",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_post.py\tStandard: Tests own and clean up every process they start\tFORGE-SLACK-1/SEND-CLAIM",
+      "kind": "bug",
+      "path": "tests/test_slack_post.py",
+      "line": 191,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_post.py\tTest: 5 \u2014 Losing checkout can fail before pushing while the claim test passes\tFORGE-SLACK-1/SEND-CLAIM",
+      "kind": "bug",
+      "path": "tests/test_slack_post.py",
+      "line": 501,
+      "text": "Test: 5 \u2014 Losing checkout can fail before pushing while the claim test passes",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/task.py\tNot done: Forge refuses to create a part branch for someone else's assignment or an unavailable GitHub login",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 580,
+      "text": "Not done: Forge refuses to create a part branch for someone else's assignment or an unavailable GitHub login",
+      "from": "review",
+      "item": "FORGE-SLACK-1/SEND-CLAIM",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

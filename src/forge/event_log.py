@@ -22,14 +22,17 @@ def work_log(top: Path, item: str) -> Path:
 
 
 def record_timing(top: Path, item: str, step: str, start: str, clock: float,
-                  outcome: str, model: dict[str, str] | None = None, *, worker_round: int | None = None) -> None:
+                  outcome: str, model: dict[str, str] | None = None, *,
+                  worker_round: int | None = None, cause: str | None = None,
+                  after_clean: bool | None = None, mechanical: bool | None = None) -> None:
     """Append a best-effort timing in the shared, uncommitted Git directory."""
     if worker_round is None:
         worker_round = (repo.read_state(item, top) or {}).get("round", 0)
     # Timing is diagnostic. An unwritable Git directory must not fail the command.
     with suppress(OSError):
         event_log.record_timing(repo.forge_dir(top), item, step, start, clock, outcome, model,
-                                worker_round=worker_round)
+                                worker_round=worker_round, cause=cause,
+                                after_clean=after_clean, mechanical=mechanical)
 
 
 def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
@@ -45,6 +48,8 @@ def record_event(top: Path, item: str, event: str, **fields: Any) -> str:
 @contextmanager
 def record_run(top: Path, item: str, kind: str, **fields: Any):
     """Keep starts and ends even for a run entirely between two board refreshes."""
+    if kind == "ask":
+        fields["checkout"] = top.resolve().as_posix()
     identity = record_event(top, item, "run start", kind=kind, **fields)
     result = {"outcome": "failed", "run_id": identity,
               **{key: fields[key] for key in ("family", "model", "effort") if fields.get(key)}}
@@ -274,8 +279,12 @@ def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history
 
 def retain_local(top: Path, *, share_history: bool = False) -> None:
     """Run before a command reads shared history, including in an idle checkout."""
+    from forge import runner_log
+
     folder = repo._common_path(top) / "forge"
     if folder.is_dir():
+        with suppress(OSError):
+            runner_log.retain(folder)
         with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
             _maintain(top, folder, share_history=share_history)
 
@@ -290,11 +299,31 @@ def record_progress(top: Path, item: str, run_id: str, **fields: Any) -> None:
     event_log.record_progress(repo.forge_dir(top), item, run_id, **fields)
 
 
+def attempt_ended(top: Path, lane_id: str) -> bool:
+    """Keep the stop command's confirmed end when the test parent returns later."""
+    return any(row.get("lane_id") == lane_id and row.get("event") == "test attempt end"
+               for row in event_log.history_rows(repo.forge_dir(top)))
+
+
 def read(top: Path) -> list[dict[str, Any]]:
-    from forge import machine
+    from forge import item_time, machine
+
+    folder = repo._common_path(top) / "forge"
+    if not folder.is_dir():
+        return []
 
     def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
         identities = machine._identities({row["process"]["pid"] for row in open_runs})
         return [start for start in open_runs if not machine._running(start["process"], identities)]
 
-    return event_log.read(repo.forge_dir(top), interrupted, repo.command_fact("retained history", top, dict))
+    rows = event_log.read(folder, interrupted, repo.command_fact("retained history", top, dict))
+    # Keep the parent's interruption in history, but its child can still own a live test lane.
+    interrupted_tests = {row.get("run_id") for row in rows if row.get("event") == "run end"
+                         and row.get("kind") == "test" and row.get("end_known") is False}
+    if interrupted_tests:
+        live = {lane["run_id"] for lane in item_time.live_lanes(top).values()
+                if lane.get("kind") == "test" and lane.get("run_id")}
+        if running := interrupted_tests & live:
+            return [row for row in rows if not (row.get("event") == "run end"
+                    and row.get("end_known") is False and row.get("run_id") in running)]
+    return rows

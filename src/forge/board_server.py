@@ -113,7 +113,7 @@ class Snapshots:
     def watched(self) -> tuple[str, str]:
         """Two digests: git's refs and worktree HEADs, then everything else the board reads."""
         refs, rest = hashlib.sha1(), hashlib.sha1()
-        files = [(refs, self.common / "packed-refs"), (refs, self.common / "HEAD")]
+        files = [(refs, self.common / "packed-refs"), (refs, self.common / "HEAD"), (refs, self.common / "config")]
         files += [(refs, head) for head in (self.common / "worktrees").glob("*/HEAD")]
         for digest, base in ((refs, self.common / "refs"), (rest, self.common / "forge")):
             for folder, _, names in os.walk(base):

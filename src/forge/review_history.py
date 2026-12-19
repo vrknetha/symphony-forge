@@ -12,14 +12,37 @@ def _bullets(items: Iterable[str]) -> str:
     return "\n".join(f"- {item}" for item in items) or "- none"
 
 
-def _previous(result: dict[str, Any]) -> str:
+def _previous(result: dict[str, Any], *, include_body: bool = True) -> str:
     findings = result.get("findings", [])
     dismissals = {d["finding"]: d["because"] for d in result.get("dismissals", [])
                   if not d.get("accepted")}
     return "\n".join(
-        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
-        f"{finding['body']}" + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
+        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']})"
+        + (f": {finding['body']}" if include_body else "")
+        + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
         for n, finding in enumerate(findings, 1)) or "- none"
+
+
+def _with_declines(top: Path, base: str, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copies of earlier review rounds with the branch's Declined lines applied."""
+    from forge.review import declines
+
+    applied = []
+    for result in history:
+        checked = {**result, "findings": [dict(f) if isinstance(f, dict) else f for f in result.get("findings", [])]}
+        declines(top, base, checked)
+        applied.append(checked)
+    return applied
+
+
+def _open_blocking(result: dict[str, Any]) -> str:
+    """Only the previous round's open blocking findings, for repair-review rechecks."""
+    from forge.review import blocking
+
+    return "\n".join(
+        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
+        f"{finding['body']}"
+        for n, finding in blocking(result) if isinstance(finding, dict)) or "- none"
 
 
 def _accepted(top: Path, item: str, history: list[dict[str, Any]]) -> str:

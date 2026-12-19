@@ -12,7 +12,7 @@ import time
 import pytest
 
 from conftest import patient
-from test_close import env  # noqa: F401
+from test_close import GREEN, env  # noqa: F401 -- pytest discovers the imported env fixture
 from test_merge_command import _ready, _merge_at_github
 from test_queue_land_all import client, _fix  # noqa: F401
 
@@ -62,6 +62,10 @@ def test_2_concurrent_closes_follow_both_quotas_when_the_budget_falls(
     env = client
     places = [_fix(env, monkeypatch, f"change-{number}", number + 1,
                    {f"file{number}.py": "VALUE = 1\n"}) for number in range(3)]
+    # Hold the caller's startup diagnosis after the shared reader returns.
+    # Holding a status response instead would also hold the one repo reader.
+    env.checks([{**row, "name": "forge-pr-check (ubuntu-latest)"}
+                if row["name"] == "forge-pr-check" else row for row in GREEN])
     # The parent alone advances the shared poll clock. Subprocess deadlines
     # retain real time, including while a GitHub response is held.
     clock = env.tmp / "clock"
@@ -81,7 +85,7 @@ if args[:2] == ["api", "rate_limit"]:
         "core": {"remaining": core, "reset": int(time.time()) + 3600},
         "graphql": {"remaining": graphql, "reset": int(time.time()) + 3600}}}))
     sys.exit(0)
-if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
+if "event=pull_request_target" in args:
     branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True,
                             text=True).stdout.strip()
     append_json(here / "budget-starts", {"branch": branch})

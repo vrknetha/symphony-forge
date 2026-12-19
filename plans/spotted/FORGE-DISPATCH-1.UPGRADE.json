@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_work_queue.py\tGate: test_4_setup_ships_the_work_queue disables installed Git hooks during dispatch\tFORGE-DISPATCH-1/UPGRADE",
+      "kind": "bug",
+      "path": "tests/test_work_queue.py",
+      "line": 249,
+      "text": "Gate: test_4_setup_ships_the_work_queue disables installed Git hooks during dispatch",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/UPGRADE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_work_queue.py\tTest: New and existing repos get the same behavior through the normal install and upgrade paths.\tFORGE-DISPATCH-1/UPGRADE",
+      "kind": "bug",
+      "path": "tests/test_work_queue.py",
+      "line": 257,
+      "text": "Test: New and existing repos get the same behavior through the normal install and upgrade paths.",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/UPGRADE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

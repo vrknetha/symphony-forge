@@ -1,0 +1,88 @@
+{
+  "accounting_since": "2026-12-17T16:07:52.630458+00:00",
+  "branch": "task/FORGE-SLACK-DELIVERY-1-BUILTIN-BROADCASTS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "listen._route_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 587,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "work": 2
+    },
+    {
+      "area": "test_1_builtin_broadcasts_reach_all_configured_sessions() in tests/test_slack_delivery_modes.py",
+      "file": "tests/test_slack_delivery_modes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 261,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: By default, `<!channel>`, `<!here>`, and `<!everyone>` from trusted humans reach all configured sessions in the project channel.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "72fab7b8055db25c7a73e8e494b791f993ccf31f6f096a9fc14d00fe0ae8d1cb",
+    "changed": "5261f37e61fd720748f37e155a3e1a38a9b0054d379d5f995d152594bbb2b86a",
+    "commit": "9d5ce68be44535629361d7fdaa4e60b4b0e2d470",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "931fdd39-5f56-4f7a-aa2d-52276630ba28",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6fb623653715a192fcf1c1c54cc2aeeab2c586382ffa249f3552a7331d06f629",
+      "proof": "1a311a9ab5d458439a4641f5a325d1ec18f7f6a234a8dd5d8f04bb99398cad78",
+      "requirements": "139ecd7171e363e9102f50a3b3dcc22ae2146917ee23231a3dd6cbc92cfea314",
+      "review_level": "P1",
+      "tests_workflows": "3c3e6948cdfa383f97a10ba43cf3f533395b6cc2aef9194917ae933ee7c6f475"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T16:07:52.614103+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T16:08:23.380577+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:21:49.509382+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T16:21:57.941469+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:26:30.767038+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4f1422a7-4b45-4f0b-b44a-ad642cacc370",
+    "head": "823638a8b49cd312618e4b1e9b7cd20d0bb1b96e",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

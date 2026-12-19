@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import tomllib
 
+from test_testplace_workflow import _jobs
+
 STORY = "FIX-WINDOWS-AND-LIVE-TESTS-NIGHTLY"
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,4 +24,6 @@ def test_1_live_starter_checks_run_nightly_outside_the_full_suite():
     place = settings.get("test_place", "ci" if any(
         check != "forge-pr-check" for check in checks) else "local")
     if place == "ci":
-        assert "timeout-minutes: 60" in full
+        jobs = _jobs(full)
+        assert "timeout-minutes:" not in jobs["full-suite"]
+        assert "    timeout-minutes: 45\n" in jobs["tests"]

@@ -9,10 +9,43 @@ from forge import repo
 
 NOTES = Path(__file__).parent / "release-notes"
 GUIDE = "src/forge/templates/skill.md"
+RELEASE_NOTE = re.compile(r"^src/forge/release-notes/(v\d+\.\d+\.\d+)\.md$")
 TITLE = re.compile(r"^- \*\*(.+?)\*\*")
 PART = ("## Known Forge issues\n\nOpen known issues in this Forge release, from its release notes. "
         "When one affects the work, tell the owner and use its workaround. An upgrade to a release "
         "that fixes an issue removes it from this list.\n\n")
+
+
+def ordinary_bullet_edit(old: str, new: str) -> bool:
+    """True when only ordinary client-facing bullets under 'What changes for client repos' changed."""
+    def split_sections(text: str) -> tuple[list[str], list[tuple[str, list[str]]]]:
+        preamble: list[str] = []
+        sections: list[tuple[str, list[str]]] = []
+        for line in text.splitlines():
+            if line.startswith("## "):
+                sections.append((line[3:], []))
+            elif sections:
+                sections[-1][1].append(line)
+            else:
+                preamble.append(line)
+        return preamble, sections
+
+    old_pre, old_secs = split_sections(old)
+    new_pre, new_secs = split_sections(new)
+    if old_pre != new_pre or [h for h, _ in old_secs] != [h for h, _ in new_secs]:
+        return False
+    changed = False
+    for (heading, old_lines), (_, new_lines) in zip(old_secs, new_secs):
+        if old_lines == new_lines:
+            continue
+        if heading != "What changes for client repos":
+            return False
+        if not any(line.startswith("- ") for line in new_lines):
+            return False
+        if any(line.strip() and not line.startswith("- ") for line in new_lines):
+            return False
+        changed = True
+    return changed
 
 
 def version_order(version: str) -> tuple[int, ...]:

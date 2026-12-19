@@ -65,7 +65,9 @@ with sync_playwright() as p:
             assert not re.search(r'\b(rank|ranked|top|best|worst)\b', panel.inner_text(), re.I)
         if expected.get('desktop'):
             sections = page.locator('main section')
-            assert sections.locator('h2').all_text_contents() == ['Merged per week', 'People', 'Heaviest merges']
+            # FORGE-ITEMTIME-1 places "Where time went" at the top of Insights above the existing panels.
+            assert sections.locator('h2').all_text_contents() == [
+                'Where time went', 'Merged per week', 'People', 'Heaviest merges']
             assert page.locator('.chart').bounding_box()['height'] == 180
             panel.get_by_role('link').last.scroll_into_view_if_needed()
             expect(panel.get_by_role('link').last).to_be_in_viewport()

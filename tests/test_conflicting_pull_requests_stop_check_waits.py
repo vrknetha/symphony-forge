@@ -56,7 +56,7 @@ def client(env, request, monkeypatch):
     folder = env.tmp / "clock"
     folder.mkdir()
     (folder / "sitecustomize.py").write_text(
-        "import subprocess, time\nfrom pathlib import Path\nfrom types import SimpleNamespace\n"
+        "import subprocess, sys, threading, time\nfrom pathlib import Path\nfrom types import SimpleNamespace\n"
         "# Bind subprocess deadlines before faking Forge's clock; keep its polling real too.\n"
         "subprocess.time = SimpleNamespace(sleep=time.sleep)\n"
         f"log = Path({json.dumps((folder / 'sleeps').as_posix())})\n"
@@ -64,6 +64,15 @@ def client(env, request, monkeypatch):
         "def sleep(seconds):\n"
         "    global elapsed\n    elapsed += seconds\n"
         "    with log.open('a') as file: file.write(str(seconds) + '\\n')\n"
+        "wait = threading.Condition.wait\n"
+        "def condition_wait(self, timeout=None):\n"
+        "    if timeout and sys._getframe(1).f_code.co_filename.endswith('runner_events.py'):\n"
+        "        if wait(self, min(0.02, timeout)):\n"
+        "            return True\n"
+        "        sleep(timeout)\n"
+        "        return False\n"
+        "    return wait(self, timeout)\n"
+        "threading.Condition.wait = condition_wait\n"
         "time.sleep = sleep\ntime.monotonic = lambda: real() + elapsed\n",
         encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(folder) + os.pathsep + os.environ.get("PYTHONPATH", ""))
@@ -181,8 +190,7 @@ if args[:2] == ["pr", "view"] and "--json" in args and "mergeable" in args[args.
         stub.write_text(stub.read_text(encoding="utf-8").replace(
             'merged = here / "github-merged"', script + '\nmerged = here / "github-merged"'),
             encoding="utf-8")
-        if mode == "unknown-always":
-            monkeypatch.setenv("FORGE_CHECKS_WAIT", "0")
+        monkeypatch.setenv("FORGE_CHECKS_WAIT", "0" if mode == "unknown-always" else "120")
         done = repo.forge("close", ITEM)
         if mode == "unknown-always":
             assert done.returncode == 1, done.stdout + done.stderr
@@ -243,7 +251,8 @@ def test_3_clean_pull_request_keeps_normal_waiting(client, command, monkeypatch)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "clean review and green checks" in done.stdout
     assert len(env.gh_calls(*RUNS)) == 2
-    assert 60 in [float(value) for value in sleeps.read_text(encoding="utf-8").splitlines()]
+    assert sum(float(value) for value in sleeps.read_text(encoding="utf-8").splitlines()) == pytest.approx(
+        60, abs=2)
 
 
 def test_4_land_recovers_a_conflict_during_merge_check_revalidation(client):

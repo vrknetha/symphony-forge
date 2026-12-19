@@ -15,7 +15,7 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Callable
 
-from forge import __version__, codex, deny, machine, repo
+from forge import __version__, codex, deny, machine, read_notes, repo
 from forge.adapters import antigravity as transport
 from forge.adapters.antigravity import (
     FULL_FLAGS, INSTALL as INSTALL, MINIMUM as MINIMUM, OLD as OLD, PROGRAM, SIGNED_OUT,
@@ -393,8 +393,8 @@ def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool)
     elif re.search(r"^Design: none \(", changes, re.M):
         parts.append("Use `docs/design/prototype/` for context if present. Its components add no requirement.")
     if user_facing:
-        parts.append("### Frontend\n\nUse impeccable for layout and copy and emil-design-eng for motion "
-                     "and interactions. " + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
+        parts.append("### Frontend\n\nFollow the design-skill rules in the Frontend section of the standards page. "
+                     + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
     audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
     parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
     return "\n\n".join(parts), owned
@@ -457,6 +457,7 @@ def require_unfiltered(top: Path, paths: list[str]) -> None:
 
 
 def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
+         read_result: dict | None = None,
          kind: str = "grill", again: str | None = None,
          exact_effort: bool = False, ask_key: str | None = None, resume: str | None = None,
          on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
@@ -481,7 +482,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
         resume = (codex.record(top, target, "Grill").get("antigravity") or {}).get("id")
     temporary = kind in ("explore", "ask") and not ask_key
     with (TemporaryDirectory(dir=folder, prefix="explore-") if temporary else nullcontext()) as scratch, \
-            repo.record_run(top, target, "ask" if kind == "ask" else "read",
+            read_notes.record_run(top, target, "ask" if kind == "ask" else "read", read_result,
                             family="antigravity", **models) as ran:
         if ask_key:
             cwd = folder / "ask" / ask_key

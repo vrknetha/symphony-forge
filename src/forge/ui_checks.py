@@ -43,11 +43,18 @@ NOT_SCREEN = {"tests", "test", "__tests__"}
 THEME_RULES = {":root", ".dark", "@theme", "@theme inline"}
 
 
-def _screen(file: str) -> bool:
+def _screen(file: str, roots: tuple[str, ...] = ("apps", "libs")) -> bool:
     path = Path(file)
-    return (path.parts[0] in {"apps", "libs"} and path.suffix.lower() in {".tsx", ".jsx", ".html", ".css", ".vue", ".svelte"}
+    return (path.parts[0] in roots and path.suffix.lower() in {".tsx", ".jsx", ".html", ".css", ".vue", ".svelte"}
             and not NOT_SCREEN & set(path.parts) and path.parts[-3:-1] != ("components", "ui")
             and ".test." not in path.name and ".spec." not in path.name)
+
+
+def screen_change(top: Path, files: list[str]) -> bool:
+    from forge.design_skills import WEB_FOLDERS
+
+    roots = ("apps", "libs", *(Path(name).parts[0] for name in WEB_FOLDERS if (top / name).is_file()))
+    return any(file and _screen(file, roots) for file in files)
 
 
 def theme(top: Path, files: list[str]) -> list[str]:

@@ -7,7 +7,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from forge import checks, github, repo, review
+from forge import checks, github, repo, review, slack_post
 
 
 def write(top, args, observed, item, evidence, *, receipt=None):
@@ -198,7 +198,13 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     # read them. It is made here, since a fetch that prunes tags would remove an unpushed one.
     kept = f"refs/tags/forge-replayed/{branch}/{original}"
     repo.git("update-ref", kept, original, cwd=top)
-    published = repo.run("git", "push", "-q", "--atomic", "-u",
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        runner_claim.push_branch(top, claim, tags, replay_kept=kept, replay_lease=pending["lease"])
+        repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
+        path.unlink(missing_ok=True)
+        return True
+    published = repo.run("git", "push", "--no-progress", "--porcelain", "--atomic", "-u",
                          f"--force-with-lease=refs/heads/{branch}:{pending['lease']}",
                          "origin", branch, *tags, kept, cwd=top)
     if published.returncode:
@@ -210,10 +216,15 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
         repo.refuse(("Git refused the replayed push, so Forge restored the original commits in this checkout.",
                      "check the remote branch and reconcile {branch}, then forge close {item}"),
                     branch=branch, item=item)
+    slack_post.announce_if_created(top, branch, published.stdout)
     return True
 
 
 def reconcile(top: Path, branch: str) -> None:
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        runner_claim.verify_remote_head(top, claim)
+        return
     if replay_file(top, branch).exists():
         return  # Its captured lease protects the old remote history until the final push.
     target = f"refs/remotes/origin/{branch}"
@@ -247,11 +258,15 @@ def blocked_in_ci(top: Path, state: dict) -> bool:
     return (state.get("review") or {}).get("status") == "blocked" and repo.config(top)["test_place"] == "ci"
 
 
-def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True) -> bool:
+def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,
+               for_screens: bool = False) -> bool:
     """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
     # Close also flushes committed records on early exits, including review refusals.
     item, state = review.branch_item(branch, top) or (branch, {})
-    if blocked_in_ci(top, state):
+    from forge import runner_claim
+    claim = runner_claim.active_for(branch)
+    owner_stop = bool(state.get("stop") and not state["stop"].get("choice"))
+    if not for_screens and blocked_in_ci(top, state) and not (claim and owner_stop):
         return False
     tags = repo.git("for-each-ref", "--format=%(refname)", "--merged", branch,
                     "refs/tags/forge-start/", cwd=top).splitlines()
@@ -262,12 +277,18 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
     tags = list(dict.fromkeys(tags + retained))
     if push_replay(top, branch, tags):
         return True
+    from forge import runner_claim
+    if claim := runner_claim.active_for(branch):
+        return runner_claim.push_branch(top, claim, tags)
+    pushed = ""
     for delay in (1, 2, 4, None):
         try:
-            repo.git("push", "-q", "--atomic", "-u", "origin", branch, *tags, cwd=top)
-            return True
+            pushed = repo.git("push", "--no-progress", "--porcelain", "--atomic", "-u",
+                              "origin", branch, *tags, cwd=top)
+            break
         except subprocess.CalledProcessError as error:
-            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", error.stderr or ""):
+            output = f"{error.stdout or ''}\n{error.stderr or ''}"
+            if re.search(r"\[rejected\].*\((non-fast-forward|fetch first)\)", output):
                 if reviewed:
                     repo.refuse(("Remote work arrived after the review.", "forge close {item}"), item=item)
                 reconcile(top, branch)
@@ -275,4 +296,5 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
             if delay is None:
                 raise
             time.sleep(delay)
-    raise AssertionError("unreachable push retry")
+    slack_post.announce_if_created(top, branch, pushed)
+    return True

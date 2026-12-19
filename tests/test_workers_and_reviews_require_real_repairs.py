@@ -17,9 +17,11 @@ STORY = "ROOT-CAUSE-AND-NO-TEST-GAMING"
 @pytest.mark.parametrize("rule, worker_phrases, review_phrase", [
     ("root cause", (
         "Reproduce the bug before you change the code.",
-        "Find the first place the code goes wrong.",
-        "Fix it in the shared function that every affected caller uses.",
-        "Check sibling callers for the same fault.",
+        # Both installed standards must locate the cause before choosing a repair site.
+        "Find the cause with evidence",
+        "fix it where it lives",
+        "callers, callees, config, schemas and tests",
+        "Show that each passes.",
         "A guard is a fix only when it handles a valid state.",
     ), "Report a fix that hides a symptom and leaves the root cause in place."),
     ("no test-gaming", (

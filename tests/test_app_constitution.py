@@ -483,20 +483,21 @@ def test_5_cleanup_defers_the_constitution_reminder_until_the_worktree_is_remove
         "headRefName": f"fix/{item}", "headRefOid": env.repo.git("rev-parse", "HEAD", cwd=where),
         "title": "Tidy readme"}))
     (where / "unsaved.txt").write_text("Keep this work\n", encoding="utf-8")
+    env.repo.git("worktree", "lock", str(where))
     _merge_at_github(env)
     merged = env.repo.forge("merge", item)
     assert merged.returncode == 0, merged.stdout + merged.stderr
     env.gh.respond("pr", "list", "--state", "merged",
                    stdout=json.dumps([{"headRefName": f"fix/{item}"}]))
-    # An earlier merge left no local cleanup receipt, while the dirty worktree survived.
+    # While the locked merged worktree remains pending cleanup, defer the constitution reminder.
     (env.repo.path / ".git/forge/ready" / f"{item}.json").unlink()
     waiting = env.repo.forge("next")
     assert waiting.returncode == 0, waiting.stdout + waiting.stderr
-    assert "Next: git worktree remove " in waiting.stdout
+    assert "Its cleanup is still pending." in waiting.stdout
     assert "constitution" not in waiting.stdout.lower()
-    (where / "unsaved.txt").unlink()
-    env.repo.git("worktree", "remove", str(where))
+    env.repo.git("worktree", "unlock", str(where))
     after = env.repo.forge("next")
     assert after.returncode == 0, after.stdout + after.stderr
+    assert not where.exists()
     assert "Before its next story, this app needs its approved constitution." in after.stdout
     assert CONSTITUTION_STEP in after.stdout

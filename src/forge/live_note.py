@@ -17,6 +17,68 @@ from typing import Any
 
 from forge import repo
 
+COMMANDS = [{"words": "note", "run": "note", "changes_state": False,
+    "help": "Send a note to a running Codex turn",
+    "position": 26,
+    "args": [(("item",), {"help": "Task, fix, plan, or 'ask' for this checkout"}), (("text",), {})],
+    "listing": '| `forge note <item> "<text>"` | Send a note to a local Codex builder, fixer or plan reader. Use `forge note ask "<text>"` for a question in this checkout. Forge never queues a refused note. |'}]
+
+
+def note(args: Any) -> None:
+    from forge import event_log, time_records
+
+    item = args.item
+    if not args.text.strip():
+        raise repo.Refused("The note text is empty.", 'forge note <item> "<text>"')
+    if not repo.ITEM.fullmatch(item):
+        raise repo.Refused("Invalid item. Use a task, fix, plan name or ask.", "forge next")
+
+    top = repo.root().resolve()
+    events = event_log.read(top)
+    ended = {e.get("run_id") for e in events if e.get("event") == "run end"}
+    runs = [e for e in events if e.get("event") == "run start" and e["id"] not in ended
+            and isinstance(e.get("process"), dict) and isinstance(e["process"].get("pid"), int)]
+    if item == "ask":
+        asks = [e for e in runs if e.get("kind") == "ask"]
+        runs = [e for e in asks if e.get("checkout") == top.as_posix()]
+        if not runs and any(not e.get("checkout") for e in asks):
+            raise repo.Refused("Forge cannot identify an ask from before the upgrade in this checkout.",
+                               'forge ask "<text>"')
+    else:
+        runs = [e for e in runs if e.get("item") == item
+                and e.get("kind") in ("work", "worker", "read", "review")]
+    if not runs:
+        raise repo.Refused(f"No running turn for {item}.", "forge next")
+    if len(runs) > 1:
+        raise repo.Refused(f"More than one turn matches {item}.", "Wait until only one remains.")
+
+    run = runs[0]
+    kind, family = run["kind"], run.get("family")
+    if kind == "review":
+        raise repo.Refused("The code review tool cannot take a note.", "forge next")
+    step = "forge next"
+    if kind in ("work", "worker"):
+        step = f'forge work {item} --note "<text>"'
+    elif kind == "ask":
+        step = 'forge ask "<text>"'
+    if family != "codex":
+        tool = {"antigravity": "Gemini", "claude": "Claude"}.get(family, "This tool")
+        raise repo.Refused(f"{tool} cannot take a note during its turn.", step)
+    progress = next((e for e in reversed(events) if e.get("event") == "progress"
+                     and e.get("run_id") == run["id"]), {})
+    retry = time_records.when(progress.get("retry_at"))
+    now = time_records.when(repo.now())
+    if retry and now and retry > now:
+        raise repo.Refused("Codex is at capacity. The turn is between attempts.", step)
+    reply = send(top, run["id"], args.text)
+    if reply.get("steered"):
+        print(f"Codex received the note for {item}.")
+    elif "steered" not in reply:
+        raise repo.Refused("Forge could not confirm delivery. Forge did not queue the note.",
+                           "Check the work log before you send it again.")
+    else:
+        raise repo.Refused(reply["reason"], step)
+
 
 def _record(top: Path, run_id: str) -> Path:
     return repo.forge_dir(top) / f"note-{run_id}.json"
@@ -77,7 +139,8 @@ def send(top: Path, run_id: str, note: str) -> dict[str, Any]:
         channel = json.loads(_record(top, run_id).read_text(encoding="utf-8"))
         connection = Client(channel["address"], authkey=bytes.fromhex(channel["key"]))
     except (OSError, AuthenticationError, EOFError, ValueError, KeyError):
-        return {"steered": None, "reason": "This run has no live connection."}
+        return {"steered": None, "reason": "This run has no live note channel. "
+                "Runs that started before the upgrade cannot receive a note."}
     with connection:
         try:
             connection.send_bytes(json.dumps({"note": note}).encode())

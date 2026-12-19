@@ -1,0 +1,159 @@
+{
+  "accounting_since": "2026-12-16T18:01:20.962269+00:00",
+  "branch": "task/FORGE-DISPATCH-1-READS",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "test_2_runner_batches_and_reuses_unchanged_queue_records() in tests/test_next_reuses_command_work.py",
+      "file": "tests/test_next_reuses_command_work.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 278,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans",
+      "work": 2
+    },
+    {
+      "area": "test_3_runner_refreshes_on_ref_worktree_and_hold_changes() in tests/test_next_reuses_command_work.py",
+      "file": "tests/test_next_reuses_command_work.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 321,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Refresh eligibility independently when worktree records or holds change",
+      "work": 2
+    },
+    {
+      "area": "test_4_runner_never_starts_from_a_failed_git_record_refresh() in tests/test_next_reuses_command_work.py",
+      "file": "tests/test_next_reuses_command_work.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 372,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6b38884de4fcefb6d7e9cdb5378932923115384fe039aee38c3c63e63dd2c36f",
+    "changed": "165727e92d9d876800896c507f50f9abdb9724878655895f95de59f6a27d327d",
+    "commit": "47a838e636898e40877ee0526fb890e4aaf2316e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "03834809-c191-4f4a-a228-e6fd1235e3f4",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "29b55430436ce1f8f00b0c1c14d14e4740bd60fd0884ee588ae0a17d31da97cd",
+      "proof": "dd3aaac51d6f7a5afdf1d1d05a506b6de803ad4a1ad9b0d8b38d2d456d08ce51",
+      "requirements": "a3d444910ab7d2e0aef2ecb3bf75c306d851fbfa586ef21658805360b0ca54ed",
+      "review_level": "P1",
+      "tests_workflows": "ef49e6ec4cb37eff33e32c347e6968ed954babcd50cd114aca673c32bf15ddcc"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:06:26.299285+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7eed74b0-8146-4f08-b31a-296ef71ac93e"
+    },
+    {
+      "at": "2026-12-16T17:34:18.592274+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da37a3cd-b134-4d21-8c21-cf7026ca17bc"
+    },
+    {
+      "at": "2026-12-16T17:34:18.592358+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/SUMMARY",
+      "ended_at": "2026-12-16T17:59:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "da79ee0b-dba0-47f6-960d-99acbd1319ac"
+    },
+    {
+      "at": "2026-12-16T18:01:20.947176+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T18:01:47.606473+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T18:28:47.217558+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T18:28:52.781777+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T18:48:21.918859+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T18:48:21.919845+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T01:40:35.752041+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T01:40:57.133043+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T01:46:42.146581+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-16T18:48:21.919845+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_next_reuses_command_work.py",
+    "reason": "Owner chose one more round to tighten the test wait proving no premature start while reassignment or hold is active",
+    "wait_id": "1484c052-33aa-4a57-a52b-68f7442db571",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "639f639e-56e1-4916-936c-02d1dee52192",
+    "head": "7bae8fb8b06fca6b0313fd3e6118ae1854b4bb83",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "6fc5a24b3a3798c8e004c552"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

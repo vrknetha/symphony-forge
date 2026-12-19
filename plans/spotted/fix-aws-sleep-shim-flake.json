@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tGate: Secret isolation test evaluates a fabricated IAM policy\tFORGE-PROVIDER-1/ADMIT",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 172,
+      "text": "Gate: Secret isolation test evaluates a fabricated IAM policy",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/ADMIT",
+      "status": "done",
+      "closed_by": "fix-aws-sleep-shim-flake"
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tStandard: Each bug fix adds a test that fails without the fix\tFORGE-PROVIDER-1/ADMIT",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 252,
+      "text": "Standard: Each bug fix adds a test that fails without the fix",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/ADMIT",
+      "status": "done",
+      "closed_by": "fix-aws-sleep-shim-flake"
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tStandard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 75,
+      "text": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "done",
+      "closed_by": "fix-aws-sleep-shim-flake"
+    },
+    {
+      "key": "bug\ttests/test_aws_capacity.py\tTest: With the limit at 2, six queued jobs and a repeated delivery start at most two machines\tFORGE-PROVIDER-1/LAUNCH",
+      "kind": "bug",
+      "path": "tests/test_aws_capacity.py",
+      "line": 35,
+      "text": "Test: With the limit at 2, six queued jobs and a repeated delivery start at most two machines",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/LAUNCH",
+      "status": "done",
+      "closed_by": "fix-aws-sleep-shim-flake"
+    }
+  ]
+}

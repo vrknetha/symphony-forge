@@ -15,8 +15,8 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
-from forge import fasttest, round_notes
+from forge import agent_tools, antigravity, ask_tool, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import fasttest, fullrun, round_notes
 from forge.repo import git, refuse
 
 HERE = Path(__file__).parent
@@ -24,10 +24,10 @@ HERE = Path(__file__).parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
-    "A fix gets one full review. A story part gets up to two. "
-    "Ordinary open findings become named follow-ups at the limit. "
-    "Repair an open P0 or required finding in the first round. If either remains open "
-    "after the second review, wait for the owner's choice of one more round, split or accept. "
+    "A fix gets one full review. A story part gets up to two. Ordinary open findings become named follow-ups at the limit. "
+    "Repair an open P0 or required finding in the first round. If either remains open after the second review, wait for the owner's choice of one more round, split or accept. "
+    "From round two, new blocking P1 `Simpler:` findings also stay open and wait for the owner's choice at the review limit. "
+    "When repairing a finding, choose the smallest sufficient fix and reuse any existing helper named in the finding (or explain in the commit why the existing path cannot cover the case) rather than building a larger custom subsystem. "
     "If close applied the owner's policy for a lower required finding, complete that repair round. "
     "At the cold-read limit, open story notes become checks the builders must prove. "
     "A spec or decision keeps them as accepted risks.")
@@ -43,8 +43,8 @@ SETTINGS_ALLOWED = ("This item's Done-when names `forge.toml`. Edit only the nam
                     "`forge.toml` and nothing else there. To run an extra suite, run its command "
                     "directly alongside `forge test`.")
 START_HERE = ("Do not read the coordinator guide (the forge skill's `SKILL.md`): this brief has "
-              "everything a worker needs. Start from the files and tests this brief names, and "
-              "search the rest of the repo only for what they call or what calls them. "
+              "everything a worker needs. Start from the files and tests this brief names and "
+              "search only affected paths through callers, callees, config, schemas and tests. "
               "Do not use `forge next` to choose work: it guides the coordinator across all items. "
               "Run it when this brief needs it. "
               "If this round has no failed checks or open findings, complete this brief; "
@@ -132,17 +132,14 @@ def work(args: argparse.Namespace) -> None:
 
 
 def refuse_blocked_merge(top: Path, item: str, command: str, stderr: str) -> None:
-    if "Your local changes to the following files would be overwritten by merge:" not in stderr:
-        return
-    files = "\n".join(f"  {line[3:]}" for line in _git_status(top, "-uno").splitlines())
-    raise repo.Refused(
-        f"Uncommitted files block the merge from the default branch for {item}:\n{files}",
-        f"Commit the changes or hand back the round, then run forge {command} {repo.quote(item)}",
-    )
+    from forge import land_repair
+    if error := land_repair.blocked_merge_refusal(top, item, command, stderr):
+        raise error
 
 
 def prepare(item: str, tool: str | None = None, *,
-            command: str = "work") -> tuple[re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
+            command: str = "work", allow_blocked_merge: bool = False) -> tuple[
+                re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
     from forge import stops
 
@@ -160,19 +157,9 @@ def prepare(item: str, tool: str | None = None, *,
             if recovered and (question := questions(recovered.output, recovered.nudged)):
                 identity = repo.record_event(top, item, "worker question", question=question)
                 box_rounds.record(top, item, question=question, question_id=identity)
-            merged = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
-                              env={**os.environ, "LC_ALL": "C"})
-            if merged.returncode and not merge_timings.resolve(top):
-                if not repo.merge_open(top):
-                    refuse_blocked_merge(top, item, command, merged.stderr)
-                    merged.check_returncode()
-                # Round records cannot commit during an unfinished merge. The full brief retries it.
-                files = git("diff", "--name-only", "--diff-filter=U", "-z", cwd=top).rstrip("\0").split("\0")
-                incoming = git("rev-parse", "MERGE_HEAD", cwd=top)
-                git("merge", "--abort", cwd=top)
-                first = (f"First, finish the merge of origin/{default}: run git merge {incoming}, "
-                         "resolve conflicts, and commit it before other work.\n"
-                         f"Conflicting files: {', '.join(files)}\n\n")
+            from forge import land_repair
+            first, incoming = land_repair.prepare_merge(
+                top, item, default, command, allow_blocked_merge=allow_blocked_merge)
         pending[item] = match, top, (first, incoming), recovered
     return pending[item]
 
@@ -194,7 +181,9 @@ def _work(args: argparse.Namespace) -> bool:
     if note is not None and not note.strip():
         refuse(REFUSALS["empty_note"], item=item)
     selected = getattr(args, "tool", None)
-    match, top, (merge_first, incoming), recovered = prepare(item, selected, command=getattr(args, "words", "work"))
+    match, top, (merge_first, incoming), recovered = prepare(
+        item, selected, command=getattr(args, "words", "work"),
+        allow_blocked_merge=bool(getattr(args, "repair_note", "")))
     conflict_base = getattr(args, "conflict_base", None)
     repo.command_fact("prepared work", top, dict).pop(item)
     stop_reason = repo.command_fact("worker stop reason", top, dict).pop(item, "").partition("\nNext: ")[0]
@@ -211,6 +200,10 @@ def _work(args: argparse.Namespace) -> bool:
         if previous:
             repo.require_finished_merge(top, item)
         elif not conflict_base and completed and _dirty_after_restore(top, item, state):
+            if getattr(args, "repair_note", "") and not repo.merge_open(top):
+                from forge import land_repair
+                if not land_repair.check_uncommitted(top, item, state):
+                    return ""
             print(NUDGING, flush=True)
             return commit_nudge(top, base, incoming)
         return ""
@@ -244,7 +237,7 @@ def _work(args: argparse.Namespace) -> bool:
     family = repo.worker(config, "build", design, tool)[0]
     on_codex = family == "codex"
     on_agy = family == "antigravity"
-    remote = box_rounds.candidate(top, config, family, merge_first)
+    remote = box_rounds.candidate(top, config, family, merge_first, allow_busy=True)
 
     def local_native() -> bool:
         # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
@@ -256,7 +249,7 @@ def _work(args: argparse.Namespace) -> bool:
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
                          or codex.record(top, item).get("question")):
-        refuse(REFUSALS["question"], item=item, question=question)
+        refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
     claude_frontend = design and tool == "claude"
     # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
     later = (claude_frontend or (not is_native and (on_codex or design))) and bool(
@@ -270,7 +263,7 @@ def _work(args: argparse.Namespace) -> bool:
     else:
         claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
-    findings, failing = _fix_round(state)
+    findings, failing = _fix_round(top, item, state)
     failed = not design and bool(findings or state.get("tests") or
                                  any(name == required or name.startswith(required + " (")
                                      for name, _ in failing for required in config.get("checks", [])))
@@ -287,24 +280,44 @@ def _work(args: argparse.Namespace) -> bool:
     if claude:
         claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
     answered = note is not None and answer_id
+    cleared_branch = False
     if answered:
         from forge import owner_touches, stops
 
         if not auto_answer_id:
             owner_touches.capture(top, item, state, f"worker-answer:{item}:{answered}")
+            if (state.get("worker_question") or {}).get("wait_id") == answered:
+                state.pop("worker_question", None)
+                cleared_branch = True
             repo.commit_state(f"Record the owner's answer for {item}", repo.write_state(item, state, top), top=top)
         repo.record_event(top, item, "owner wait end", wait_id=answered)
         stops.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
-    if pr and (answered or pending_merge):
+    if answered:
+        close.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
+    elif pr and pending_merge:
         close._refresh_record(top, item, state, pr)
     # Every worker takes the item's lock, so one round at a time reads and updates its record. Codex
     # workers also stop a leftover Codex process and read back a turn it left before the status
     # commit, and leave none running when this ends, whether it succeeds, fails or is interrupted.
     # The round then waits for one of the machine's agent slots.
     with contextlib.ExitStack() as holding:
+        def switch_local(reacquire: bool) -> None:
+            nonlocal is_native, kind, chosen, building, claude, owner, admission, thread, fresh
+            is_native = local_native()
+            if is_native:
+                kind = kind if claude_frontend else native_kind
+                chosen, building = build_choice(kind, is_native)
+            claude = (["--model", chosen["model"], "--effort", chosen["effort"]]
+                      if _ready(top, config, kind, family, design, is_native) else [])
+            owner, admission = box_rounds.fallback_work_slot(
+                holding, top, item, kind, chosen, admission,
+                is_native=is_native, on_codex=on_codex, building=building, reacquire=reacquire)
+            if is_native and reacquire:
+                thread, fresh = None, "the Linux machine did not accept the build"
+
         if is_native:
             owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
             print(building, flush=True)
@@ -312,8 +325,10 @@ def _work(args: argparse.Namespace) -> bool:
             holding.enter_context(codex.hold(top, item, kind, notes=True))
             if not remote and not on_codex:
                 print(building, flush=True)
-            admission = holding.enter_context(machine.agent_slot(
-                top, "work", item, chosen.get("model"), chosen.get("effort"), remote=remote))
+            had_remote = bool(remote)
+            admission, remote = box_rounds.enter_work_slot(holding, top, item, chosen, remote)
+            if had_remote and not remote:
+                switch_local(False)
         box_rounds.require_recovered(top, item)
         if on_codex and not is_native and not remote:
             codex.recover(top, item)
@@ -328,7 +343,7 @@ def _work(args: argparse.Namespace) -> bool:
                  "Forge has no record of which worker its last round ran on")
         question = saved.get("question")
         if question and note is None:
-            refuse(REFUSALS["question"], item=item, question=question)
+            refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
         if previous and last != family:  # a failed start leaves nothing of the other to resume
             codex._record(codex._item_file(top, item, ".json", kind), conversation=None,
                           start=None, head=None, claude=None, antigravity=None)
@@ -367,17 +382,18 @@ def _work(args: argparse.Namespace) -> bool:
             round_number = 1 + len({(entry["conversation"], entry["turn"])
                                     for line in turns.read_text(encoding="utf-8").splitlines()
                                     if "turn" in (entry := json.loads(line))}) if turns.exists() else 1
-        changes = ""
-        if thread:
+        changes = None
+        if thread and not merge_first:
             saved = session_record if is_native else session or codex.record(top, item)
             changes = _changes(top, saved.get("head") or saved["start"])
-        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number,
-                                continued=bool(thread) and not merge_first, changes=changes)
+        brief, subject = _brief(match, top, state, findings, failing, note, question, round_number, changes)
         fresh_brief = None
         if thread:
             fresh_brief, _ = _brief(match, top, state, findings, failing, note, question,
                                    round_number)
-        prefix = merge_first + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else "")
+        repair_note = getattr(args, "repair_note", "")
+        prefix = (merge_first + (f"{repair_note}\n" if repair_note else "")
+                  + (f"## Why Forge stopped\n\n{stop_reason}\n\n" if stop_reason else ""))
         if conflict_base and merge_first:
             prefix += ("Use this round only to repair the merge. If the repair needs a product decision, "
                        "leave the conflict for the owner and ask a Question.\n\n")
@@ -400,34 +416,14 @@ def _work(args: argparse.Namespace) -> bool:
         if remote:
             remote = box_rounds.prepare(top, remote)
             if not remote:
-                is_native = local_native()
-                if is_native:
-                    if not claude_frontend:
-                        kind = native_kind
-                    chosen, building = build_choice(kind, is_native)
-                claude = _ready(top, config, kind, family, design, is_native)
-                if claude:
-                    claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
-                holding.close()
-                if is_native:
-                    print(building, flush=True)
-                    owner, admission = holding.enter_context(native.hold(top, item, kind, chosen))
-                    thread, fresh = None, "the Linux machine did not accept the build"
-                else:
-                    holding.enter_context(codex.hold(top, item, kind, notes=True))
-                    admission = holding.enter_context(machine.agent_slot(
-                        top, "work", item, chosen["model"], chosen["effort"]))
-                    if on_codex:
-                        codex.recover(top, item)
-                    else:
-                        print(building, flush=True)
+                switch_local(True)
                 box_rounds.require_recovered(top, item)
                 admission["round"] = round_number
         place = "sample" if repo.sample_data(top, config) else _test_place(top)
         base: str
 
         def with_tests(prompt: str) -> str:
-            return prefix + prompt.replace("{forge-test-step}", roles.worker_test_step(place, base, incoming))
+            return prefix + fullrun.prepare_worker_brief(top, prompt, roles.worker_test_step(place, base, incoming), is_fix=not match["task"])
 
         repo.record_event(top, item, "work phase", lane_id=admission["id"],
                           phase="fixing_findings" if findings or failing else "building")
@@ -507,8 +503,7 @@ def _work(args: argparse.Namespace) -> bool:
                         saved = codex.record(top, item)
                         fresh_brief = brief
                         brief, _ = _brief(match, top, state, findings, failing, note, question,
-                                          round_number, continued=True,
-                                          changes=_changes(top, saved.get("head") or saved["start"]))
+                                          round_number, _changes(top, saved.get("head") or saved["start"]))
                     on_codex = True
                 else:
                     saved = codex.record(top, item)[family]
@@ -587,13 +582,15 @@ def _work(args: argparse.Namespace) -> bool:
                 asked = questions(final, *replies)
                 identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
                 codex._record(codex._item_file(top, item, ".json", kind),
+                              builder_report=native.builder_report(top, [final, *replies])
+                              if outcome == "completed" and not asked else None,
                               question=asked or None, question_id=identity)
                 if asked:
-                    print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
+                    print(f"{ask_tool.format_worker_question(asked, target=item)}\nNext: forge work {item} --note \"<answer>\"")
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
-                close.share_wait(top, item, state)
+                close.share_wait(top, item, state, question=(asked, identity) if identity else None)
             elif pr and (note is not None or pending_merge):
                 close._refresh_record(top, item, state)
             if left := _git_status(top, "-uall").splitlines():
@@ -719,32 +716,31 @@ def _approval(key: str, item: str, top: Path) -> str:
     return approved
 
 
-def _changes(top: Path, start: str) -> str:
-    """For a continued conversation: the commits since its last turn ended, and every changed file git
-    sees in the checkout since then, untracked files included through a temporary index, so git's
-    own index stays as it is."""
+def _changes(top: Path, start: str) -> tuple[str, set[str]]:
+    """Return the turn summary and changed paths, including untracked files and both sides of renames."""
     if repo.run("git", "cat-file", "-e", f"{start}^{{commit}}", cwd=top).returncode:
         start = git("hash-object", "-w", "-t", "tree", "--stdin", cwd=top)
         commits = "The previous commit is unavailable, so the list covers the entire checkout."
     else:
         commits = git("log", "--oneline", f"{start}..HEAD", cwd=top) or "None."
     files = repo.checkout_changes(top, start)
+    paths = {path for line in files.splitlines() for path in line.split("\t")[1:]}
     return (f"\n## Since your last turn\n\nThe new commits:\n\n{commits}\n\nChanged files in "
             "the checkout since your last turn ended, new files included:\n\n"
-            f"```text\n{files}```\n")
+            f"```text\n{files}```\n"), paths
 
 
-def _fix_round(state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
-    """The open findings at the bar and the failing checks, close's own test run among them, once
-    close has run."""
+def _fix_round(top: Path, item: str, state: dict[str, Any]) -> tuple[list[dict[str, Any]], list[tuple[str, str]]]:
+    """A published screen change can fail CI before its first review."""
+    from forge import review, time_records
+
     tests = [("Tests on the close run", state["tests"])] if state.get("tests") else []
-    result = state.get("review")
-    if not result:  # no review yet: no pull request to read checks from
-        return [], tests
-    from forge import review
-
-    findings = [finding for _, finding in review.blocking(result)]
-    return findings, tests + _failing(state.get("branch", ""))
+    result = state.get("review") or {}
+    last_ci = next((e for e in reversed(time_records.read(top, "events"))
+                    if e.get("item") == item and e.get("event") == "CI result"), {})
+    if result or last_ci.get("outcome") == "failed":
+        tests.extend(_failing(state["branch"]))
+    return [finding for _, finding in review.blocking(result)], tests
 
 
 def _failing(branch: str) -> list[tuple[str, str]]:
@@ -790,7 +786,7 @@ def _test_place(top: Path) -> str:
 def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
            findings: list[dict[str, Any]], failing: list[tuple[str, str]],
            note: str | None = None, question: str | None = None,
-           round_number: int = 1, continued: bool = False, changes: str = "") -> tuple[str, str]:
+           round_number: int = 1, changes: tuple[str, set[str]] | None = None) -> tuple[str, str]:
     """The brief from templates/brief.md, where `<!-- if NAME -->` blocks stay only when NAME is
     on, and its subject: the task's name, or the fix's why."""
     on: set[str] = set()
@@ -857,22 +853,21 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
                       allowance=state.get("allow_large") or "No recorded allowance")
         known_non_ui = bool(state.get("fix_kind_explicit") and fix_kind and not user_facing)
         topic_text = "\n".join((values["why"], values["done"]))
-    values["prototype_proof"] = ""
-    sample_data = not match["task"] and repo.sample_data(top)
-    if sample_data:
-        values["prototype_proof"] = sample_proof()
-    elif not match["task"] and repo.is_prototype(top):
-        from forge import design
-
+    sample_data = repo.sample_data(top)
+    values["prototype_proof"] = sample_proof() if sample_data else ""
+    if not sample_data:
+        on.add("automated")
+    if not sample_data and not match["task"] and repo.is_prototype(top):
         if design.working_build(top, story.landed_ref(top)):
             template = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
             values["prototype_proof"] = template.split("<!-- prototype-proof -->\n", 1)[1].split(
                 "<!-- sample-data-proof -->\n", 1)[0].strip()
     if user_facing:
         on.add("user-facing")
-    inline_design = user_facing or untyped_fix or continued
+    summary, changed = changes or ("", None)
+    inline_design = user_facing or untyped_fix or changed is not None
     values["design_context"], owned_design = design_context(
-        top, design_text, user_facing, inline_design=inline_design)
+        top, design_text, user_facing, inline_design=inline_design, changed=changed)
     values["theme_file"] = " (`apps/web/src/index.css`)" if (top / "apps/web/src/index.css").is_file() else ""
     if owned_design and inline_design:
         on.add("screen-design")
@@ -889,7 +884,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
             for f in findings) or "None."
         values["checks"] = "\n\n".join(
             f"### {name}\n\n```\n{tail}\n```" for name, tail in failing) or "None."
-    if continued:
+    if changed is not None:
         brief = values["summary"] + "\n\nThe earlier brief in this conversation still applies.\n"
         brief += f"Work in the checkout at `{values['checkout']}`.\n"
         brief += "\n" + START_HERE + "\n"
@@ -922,10 +917,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if user_facing:
             brief += "\n" + LIVE_RUN + "\n"
         brief += ("\nBefore you stop, " + values["test_step"] + "\n")
-        if sample_data:
-            brief += ("\nWhile `sample_data = true`, `forge close` does not run tests or CI. "
-                      "Commit your browser-walk results in the `Proof list:`.\n")
-        else:
+        if not sample_data:
             brief += ("\n`forge close` pushes the committed branch and runs CI on every platform. "
                       "CI output reaches you in your next round. If you need CI evidence, commit and "
                       "stop instead of asking the coordinator to push or run CI. CI is the merge gate. "
@@ -937,7 +929,7 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         if findings or failing:
             brief += (f"\n## Fix round\n\n### Open serious findings\n\n{values['findings']}\n"
                       f"\n### Failing checks\n\n{values['checks']}\n")
-        return brief + changes + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
+        return brief + summary + "\n" + values["handover"] + "\n" + values["prototype_proof"] + "\n", subject
     values["standards"] = (HERE / "standards.md").as_posix()
     values["release_notes"] = (HERE / "release-notes").as_posix()
     values["conventions"] = str(CONVENTIONS)
@@ -964,6 +956,8 @@ def _brief(match: re.Match[str], top: Path, state: dict[str, Any],
         on.add("database")
     else:
         on.add("database-reference")
+    if sample_data:
+        on.discard("browser")
     text = (HERE / "templates" / "brief.md").read_text(encoding="utf-8")
     text = text.split("<!-- prototype-proof -->\n", 1)[0]
     text = re.sub(r"<!-- if ([\w-]+) -->\n(.*?)<!-- end -->\n",
@@ -992,7 +986,7 @@ def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
 
 
 def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
-                   inline_design: bool = True) -> tuple[str, str]:
+                   inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
     """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
     from forge import autoreview, roles, sync
 
@@ -1022,6 +1016,9 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
     generated = autoreview.generated_paths(top, review_base, "HEAD", [
         name for name in names if (top / name).is_file()]) if review_base else set()
     for name in names:
+        if changed is not None and name not in changed:
+            parts.append(f"`{name}` (unchanged)")
+            continue
         path = top / name
         if path.is_file() and name in generated:
             size = repo.git("cat-file", "-s", f"HEAD:{name}", cwd=top)

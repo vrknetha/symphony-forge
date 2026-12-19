@@ -1,0 +1,276 @@
+{
+  "accounting_since": "2026-12-15T16:13:39.640492+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-SLOTS",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "_native_observer() in src/forge/runner_events.py",
+      "file": "src/forge/runner_events.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 171,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The macOS queue observer still scans the directory every second and can delay admission",
+      "work": 2
+    },
+    {
+      "area": "_queue() in src/forge/land.py",
+      "file": "src/forge/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1083,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A network retry pauses admission for every independent close",
+      "work": 3
+    },
+    {
+      "area": "test_1_a_check_wait_admits_independent_close_but_keeps_order_and_backpressure() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 108,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/machine.py",
+      "file": "src/forge/machine.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 441,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Queued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "work": 2
+    },
+    {
+      "area": "test_2_reduced_limit_retries_only_when_unrestricted_slots_are_free() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 243,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "The Windows capacity test can discard the required busy-runner observation",
+      "work": 2
+    },
+    {
+      "area": "test_2_reduced_limit_retries_only_when_unrestricted_slots_are_free() in tests/test_land_releases_check_wait_slots.py",
+      "file": "tests/test_land_releases_check_wait_slots.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 380,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 6,
+      "security": false,
+      "title": "Standard: Clean up the entire land process tree when the capacity test fails",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "90081f0274c29dcac8fb2fe7b13327ab29644fa38bbbafd53cd1cd3550286f80",
+    "changed": "0958fb94f17bdc9a7674b725b4b2389d0bb8e4204456fbf2b68f565378db0bb2",
+    "commit": "8772a28287878757d11d2ec0b670718aa576640f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The reduced-capacity test fails while both closes are held in review.\nThe standard requires that \u201cTests own and clean up every process they start, even after a crash.\u201d The finally block releases both reviews and immediately kills only the land --all parent. The separate land processes launched at src/forge/land.py:1159 can continue running against the temporary repository during teardown. [Popen.kill()](https://docs.python.org/3.11/library/subprocess.html#subprocess.Popen.kill) targets the immediate child. Allow bounded graceful completion after releasing the reviews, then terminate and reap the remaining process tree if necessary.\nAdds work: bounded process-tree cleanup; F 2 x H 2 = 4; 2 x C = 4",
+        "file": "tests/test_land_releases_check_wait_slots.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 380,
+        "priority": "P1",
+        "title": "Standard: Clean up the entire land process tree when the capacity test fails",
+        "work": 2
+      }
+    ],
+    "id": "f9117e69-f801-4c8f-bcc3-eff6431617be",
+    "last_finding_number": 6,
+    "status": "clean"
+  },
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T03:50:13.152768+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f16199d2-d9ef-48cf-9cc3-a37d4566e07a"
+    },
+    {
+      "at": "2026-12-14T16:50:47.778988+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "160874db-521c-4166-96e1-bec66676b391"
+    },
+    {
+      "at": "2026-12-15T03:59:03.411640+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T04:23:29.568975+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "efd1cda3-08d2-479b-a9c3-eec80985534b"
+    },
+    {
+      "at": "2026-12-15T07:05:49.877850+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "aab66d0a-8b15-4515-a949-e23548844583"
+    },
+    {
+      "at": "2026-12-15T07:05:49.877932+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "41ad6f96-65bf-45ab-a8de-551706d892f5"
+    },
+    {
+      "at": "2026-12-15T08:56:49.547248+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9144a285-21c1-48aa-ab0f-eb4d89a61aee"
+    },
+    {
+      "at": "2026-12-15T08:56:49.547351+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "51493223-c9a0-430f-ae4f-8efd5857b13c"
+    },
+    {
+      "at": "2026-12-15T16:13:39.625246+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T16:15:06.586180+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T16:46:15.015615+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T16:46:22.261365+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:21:16.208927+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:21:16.210184+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T17:22:06.789010+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T17:22:58.946831+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:38:03.440637+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:38:03.441874+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T17:38:24.018290+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T17:38:46.255029+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:44:58.874361+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T17:48:41.837473+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T17:57:22.958458+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T18:03:20.985610+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T18:17:44.637973+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T17:38:03.441874+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_land_releases_check_wait_slots.py",
+    "reason": "Continue with recommended: tighten test_2 in tests/test_land_releases_check_wait_slots.py:316 to log busy responses specifically and require a busy observation while both closes are held before measuring the untimed wait.",
+    "wait_id": "b65db4a2-39c8-4938-ae5c-69d4e085cb12",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "34097c0f-4415-4a57-b344-0360a73f0956",
+    "head": "97f2ed3be1a4b1cf7946e04c1318009eeef4a331",
+    "keys": {},
+    "round": 5
+  },
+  "touch_ids": [
+    "a16e98f0d460a2852d04158a",
+    "ee637daa61ea5c2a114e37ae"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}

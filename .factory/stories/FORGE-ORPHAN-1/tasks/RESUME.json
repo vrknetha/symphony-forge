@@ -1,0 +1,254 @@
+{
+  "accounting_since": "2026-12-16T02:11:04.432133+00:00",
+  "branch": "task/FORGE-ORPHAN-1-RESUME",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "partition() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 176,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Honor published owner stops when a recovered item already has a checkout",
+      "work": 2
+    },
+    {
+      "area": "tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 170,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The runner resumes or finishes each recovered item through the normal checks and follows the repo\u2019s merge setting.",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 688,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Existing repos recover earlier work on the first eligible runner pass after the local default branch has the upgrade",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 825,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_resumes_recovered_work() in tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 269,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    },
+    {
+      "area": "_schedule_pending_retry() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 206,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve the cleanup retry limit across runner rescans",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_resumes_recovered_work() in tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 390,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Cleanup retry test depends on private recovery records",
+      "work": 2
+    },
+    {
+      "area": "inventory() in src/forge/runner_recovery.py",
+      "file": "src/forge/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 122,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Defer recovered work when a failed PR refresh leaves owner stops unknown",
+      "work": 2
+    },
+    {
+      "area": "test_2_runner_resumes_recovered_work() in tests/test_orphan_runner.py",
+      "file": "tests/test_orphan_runner.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 427,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: Recovered planning test depends on the private story record",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c95212b06dfbf6ce0b6309f9982ec74634fee41789ad860428f327986f0646ba",
+    "changed": "b5e18ef1a6607bf83179b64540ba6db1884d811c022ae7515d3bbc01e4a32d8c",
+    "commit": "ac414452b1cc778b2cf3e4b102408bbe81f2d9f4",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 8,
+      "2": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A teammate publishes an owner stop after the last cached PR snapshot, and GitHub temporarily fails to list open PRs.\nAt runner_recovery.py:122, the runner substitutes the cached snapshot after a failed live read. The exclusion at lines 176\u2013179 then relies on the stale PR body, allowing the recovered item into the dispatch list despite the newer owner stop. This also affects worktree-less items. Preserve the distinction between a successful refresh and unavailable PR state, and defer affected pickup until the runner can verify the published stop.",
+        "file": "src/forge/runner_recovery.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 122,
+        "priority": "P1",
+        "title": "Defer recovered work when a failed PR refresh leaves owner stops unknown",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The runner recovers a planning branch and reaches owner approval.\nLines 427\u2013430 read and rewrite `.factory/stories/<key>/story.json` directly to supply the title asserted at line 441. A change to where Forge stores that title would break the test even if the command still recovered the plan correctly. The test standard requires that \u201cA behaviour-preserving refactor must not break a test.\u201d Use the planning fixture or the ordinary story command to establish the displayed title and retain the command-level approval assertions.",
+        "file": "tests/test_orphan_runner.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 427,
+        "priority": "P1",
+        "title": "Gate: Recovered planning test depends on the private story record",
+        "work": 2
+      }
+    ],
+    "id": "4de0baba-2776-4462-b378-b581825628a6",
+    "last_finding_number": 9,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T10:34:41.484952+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "22ed6f12-a824-4d15-8350-86f4dc567850"
+    },
+    {
+      "at": "2026-12-10T10:34:41.484952+00:00",
+      "dependency": "FORGE-ORPHAN-1/CLEAN",
+      "ended_at": "2026-12-15T13:21:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2d0deae8-a3d7-4b7c-b00a-80f37701ea2b"
+    },
+    {
+      "at": "2026-12-14T02:52:54.161483+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d436cd96-2fc1-409e-be42-8bd564a924b5"
+    },
+    {
+      "at": "2026-12-14T11:05:13.975884+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3da5e096-87e2-4caf-b870-76a9b2a5aeb8"
+    },
+    {
+      "at": "2026-12-14T16:50:22.177936+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3a6a4e38-846a-464c-9dc5-caebe1585e73"
+    },
+    {
+      "at": "2026-12-15T01:13:04.207813+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "afe6a4b3-30e9-4ffd-a045-f7600d3040aa"
+    },
+    {
+      "at": "2026-12-16T02:11:04.416208+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T02:21:54.641816+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T03:18:09.425459+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T03:20:54.006452+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T04:42:26.335451+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T06:09:18.325010+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T06:28:23.064804+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "934923b1-85f6-4d11-a829-ac931164ab98",
+    "head": "053e1ee88a9cd5b364a8aad693088f7a4840dd0d",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

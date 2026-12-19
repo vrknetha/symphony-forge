@@ -1,0 +1,340 @@
+{
+  "accounting_since": "2026-12-16T08:10:11.883053+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-MERGES",
+  "human_touches": 3,
+  "known": [
+    {
+      "area": "Subscription.open_pulls() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 364,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+      "work": 3
+    },
+    {
+      "area": "RunnerWatch.sync() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 556,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Runner can record a merge for the wrong pull request",
+      "work": 2
+    },
+    {
+      "area": "RunnerWatch.poll() in src/forge/github_watch.py",
+      "file": "src/forge/github_watch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 581,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Closed dependency PRs permanently stop receiving updates",
+      "work": 2
+    },
+    {
+      "area": "_watched_remote_stops() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 672,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Unrelated open pull requests prevent the no-work return",
+      "work": 2
+    },
+    {
+      "area": "wait_for_stop() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 697,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unchanged GitHub reads wake the wait command for repeated local scans",
+      "work": 3
+    },
+    {
+      "area": "test_1_wait_reports_a_teammates_stop_without_a_local_checkout() in tests/test_wait_for_teammate_stop.py",
+      "file": "tests/test_wait_for_teammate_stop.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 57,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. One wait returns when a new stop arrives or no work remains, without timer polling",
+      "work": 3
+    },
+    {
+      "area": "test_9_trace_two_ready_pull_requests_through_the_runner() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 788,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 5. One watcher groups GitHub build and merge checks",
+      "work": 3
+    },
+    {
+      "area": "test_5_concurrent_waiters_share_updates() in tests/test_github_watch.py",
+      "file": "tests/test_github_watch.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 135,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests build their own data, don't depend on order, and never sleep",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "168cdf2689737a3e1cc04fdf1a88510ddcc87f9a5d791114c91e409fcfae6007",
+    "changed": "ba5321f6dfdce71e7ee9602d1aa279e707b66db3d34b2d74e42f0833aa29c3ee",
+    "commit": "0e6d8932cd2d53b3048a82e8291fd88a5a0bab49",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a teammate pushes new work to a previously merged branch before opening its replacement PR.\nThe new branch lookup accepts a historical MERGED result and records the current remote-tracking tip as confirmed, even when that tip contains commits made after the returned PR merged. This can make `forge next --wait` report `No work is left.` while the replacement work is active. This is new evidence in the passive wait fallback, separate from the earlier runner batch-selection issue. Reject demonstrably older merged heads while preserving confirmation of newer heads that the passive checkout has not fetched. Extend the new test with a historical merged PR preceding the outstanding work.",
+        "file": "src/forge/github_watch.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 542,
+        "priority": "P1",
+        "title": "Not done: 2. One wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens",
+        "work": 2
+      }
+    ],
+    "id": "d118d282-efa7-4df1-b6ff-deba41c9d701",
+    "last_finding_number": 8,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "ended_at": "2026-12-15T17:42:28+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a277d489-24a9-4455-ac7f-e42b52e8290d"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "ended_at": "2026-12-15T18:32:39Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "773c6f9f-fd3f-457b-98d1-00fd183d2da5"
+    },
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "ended_at": "2026-12-15T18:32:39Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8312d297-d23a-4b3c-a25f-2307b9016e39"
+    },
+    {
+      "at": "2026-12-14T02:53:28.286818+00:00",
+      "dependency": "FORGE-RUNAGE-1/PICKUP",
+      "ended_at": "2026-12-14T11:03:58Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2aa94578-f30b-455e-8cb2-6e24e0a47ea8"
+    },
+    {
+      "at": "2026-12-14T11:05:48.289073+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ca05f976-982a-486d-8c72-5c14666942b5"
+    },
+    {
+      "at": "2026-12-14T16:50:47.811888+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a8d3f471-fec1-40b3-ba40-0afd34548f51"
+    },
+    {
+      "at": "2026-12-15T01:13:04.387512+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "72bd9a46-5c9b-48e9-8064-c22f639def5e"
+    },
+    {
+      "at": "2026-12-15T07:05:50.187090+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a1994199-d457-408a-af58-2a460900116b"
+    },
+    {
+      "at": "2026-12-15T08:56:50.009334+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9e814068-81a0-47db-8295-cf969eb86410"
+    },
+    {
+      "at": "2026-12-16T02:11:22.233968+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/WAIT",
+      "ended_at": "2026-12-16T02:34:20Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bcce12c6-5b1a-4471-bd95-7d8c3c9fe590"
+    },
+    {
+      "at": "2026-12-16T02:11:22.234024+00:00",
+      "dependency": "FORGE-ORPHAN-1/RESUME",
+      "ended_at": "2026-12-16T08:09:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7e0efda6-5c35-4c8a-93c5-a976d5405a83"
+    },
+    {
+      "at": "2026-12-16T08:10:11.864918+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:10:39.088834+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:47:46.880055+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T08:47:52.424041+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T09:26:19.629163+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T09:26:19.631174+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T09:27:06.569748+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T09:27:32.987093+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T09:50:50.613526+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T09:50:50.615438+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T10:52:07.478494+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T10:52:33.366363+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T11:10:26.062927+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T11:10:26.064924+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-16T11:26:00.325630+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-16T11:26:26.579473+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T11:34:56.947489+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-16T11:10:26.064924+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/github_watch.py",
+    "reason": "Owner chose one more round to resolve outstanding remote branches without a known PR identity through an authoritative GitHub branch lookup when a PR opens and merges between refreshes",
+    "wait_id": "3c65054d-c973-425e-bd22-7a1111a88437",
+    "worker_round": 4
+  },
+  "stuck": {
+    "close": "d6b0afba-510d-4f26-bff8-bd90cad3ed67",
+    "head": "4a7546552d3e7c5496c7c4a837c335621dcdf2d2",
+    "keys": {
+      "the open P0 not done: 2. one wait returns when a new stop arrives or no work remains, without timer polling or coordinator model tokens in src/forge/github_watch.py": 4
+    },
+    "round": 4
+  },
+  "touch_ids": [
+    "052159b714d6671b4479cc70",
+    "7d373250cbd68f90f2ae1f9f",
+    "daaf9c4ab11bafdfd0a31d5f"
+  ],
+  "touch_tracking": true,
+  "touches": 3,
+  "worker": "antigravity"
+}
