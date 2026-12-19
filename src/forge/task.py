@@ -15,12 +15,15 @@ from forge import repo, slack_post
 from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
+from forge.workflows.plan_records import (
+    COORDINATOR_GUIDES as COORDINATOR_GUIDES,
+    _overlap as _overlap,
+    cell_list as cell_list,
+    developer as developer,
+    owner as owner,
+)
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
-COORDINATOR_GUIDES = frozenset({
-    "src/forge/templates/skill.md", "docs/commands.md",
-    ".claude/skills/forge/SKILL.md", ".codex/skills/forge/SKILL.md",
-})
 
 REFUSALS = {
     "bad_task": ("{item!r} is not a task; a task is named KEY/TASK.", "forge next"),
@@ -77,12 +80,6 @@ REFUSALS = {
 # --- the story doc ---------------------------------------------------------------------
 
 
-def cell_list(cell: str) -> list[str]:
-    """A comma-separated cell (Scope, Tests, After) as a list; "none" and "—" are empty."""
-    items = (part.strip().strip("`").strip() for part in cell.split(","))
-    return [item for item in items if item.lower() not in ("", "none", "—", "-")]
-
-
 def approval_hash(text: str) -> str | None:
     """The hash an approval binds: "What changes for you" and "Done when", nothing else."""
     from forge import story
@@ -92,7 +89,9 @@ def approval_hash(text: str) -> str | None:
 
 def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
     """Publish a task's owner choice in its builder plan and bring it to the worker."""
-    from forge import plan_scope, read_notes, score, story
+    from forge import story
+    from forge.state import score
+    from forge.workflows import plan_scope, read_notes
 
     match = repo.ITEM.fullmatch(item)
     if not match or not match["task"]:
@@ -349,15 +348,6 @@ def github_login(top: Path, *, warn: bool = True) -> str | None:
             print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
         return None
     return repo.command_fact("GitHub login", top, read)
-
-
-def developer(row: dict[str, Any]) -> str | None:
-    return (row.get("Developer") or "").strip("` ") or None
-
-
-def owner(text: str) -> str | None:
-    found = re.search(r"^Owner:[ \t]*`?([^`\s]+)", text, re.M)
-    return found[1] if found else None
 
 
 def assign(args: argparse.Namespace) -> None:
@@ -680,19 +670,6 @@ def _started(main: str, top: Path | None = None,
 
     return {item: scope for item, scope in machine.started_parts(top or repo.root(), main, history).items()
             if scope is not None}
-
-
-def _overlap(a: str, b: str) -> bool:
-    """Two Scope entries (files, folders or globs) that may touch the same file: their literal
-    prefixes, up to the first wildcard, are disjoint only when neither contains the other."""
-    # ponytail: prefix rule, may refuse some disjoint globs; widen only with a real need
-    if a == b and a in COORDINATOR_GUIDES:
-        return False
-    if any(segment in {"tests", "test", "__tests__", "spec"}
-           for entry in (a, b) for segment in entry.split("/")):
-        return False
-    a, b = (re.split(r"[*?[]", entry, maxsplit=1)[0] for entry in (a, b))
-    return a.startswith(b) or b.startswith(a)
 
 
 def waits_for(part: str, after: list[str], scope: list[str] | None = None,

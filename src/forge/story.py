@@ -27,9 +27,45 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, claude_sdk, codex, design, machine, plan_scope, read_notes, repo, review, review_process, score, task, worker
+from forge import agent_tools, claude_sdk, codex, machine, repo, review, review_process, task, worker
 from forge.git.transport import landed_ref as landed_ref
-from forge.read_notes import (
+from forge.state import score
+from forge.workflows import design, plan_scope, read_notes
+from forge.workflows.plan_records import (
+    APPROVED as APPROVED,
+    BUILDERS as BUILDERS,
+    COLUMNS as COLUMNS,
+    DETAILS as DETAILS,
+    KEY as KEY,
+    NUMBERED as NUMBERED,
+    READ_LOOP_REFUSAL,
+    _cell_paths as _cell_paths,
+    _numbered as _numbered,
+    _plan as _plan,
+    _plan_ref as _plan_ref,
+    _store as _store,
+    _text as _text,
+    _with_developers as _with_developers,
+    _write as _write,
+    above_builders as above_builders,
+    add_worktree as add_worktree,
+    approval_hash as approval_hash,
+    changed_since_read as changed_since_read,
+    completed as completed,
+    details as details,
+    json_of as json_of,
+    live_worktree_entries as live_worktree_entries,
+    merged_at as merged_at,
+    parse as parse,
+    plan_ref as plan_ref,
+    sections as sections,
+    show as show,
+    state_of as state_of,
+    stories_here as stories_here,
+    worktree_entries as worktree_entries,
+    worktrees as worktrees,
+)
+from forge.workflows.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
     _notes, _record as _record, passed as passed, read_question as read_question, stopped as stopped,
     undisposed as undisposed,
@@ -65,8 +101,7 @@ REFUSALS = {
     "changed": ("{doc} changed after its last round of cold read.", "forge read {target}"),
     "not_passed": ("Round {round} of the cold read of {doc} hasn't passed, so it needs another round.",
                    "forge read {target}"),
-    "read_loop": ("Round {round} of the cold read of {target} stopped with open notes, so Forge asks the owner. {question}",
-                  'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'),
+    "read_loop": READ_LOOP_REFUSAL,
     "bad_choice": ("Record the human's choice only on a stopped cold-read loop, with a non-empty --reason.",
                    'forge read {target} --resolve <accept|more|split> --reason "<human\'s choice>"'),
     "bad_must_prove": ("Finding {number} in {notes} has an invalid must-prove disposition: {reason}.",
@@ -81,12 +116,6 @@ REFUSALS = {
 }
 
 TEMPLATES = Path(__file__).parent / "templates"
-KEY = re.compile(r"[A-Z][A-Z0-9-]*")
-COLUMNS = ("ID", "Name", "What it delivers", "Covers", "Scope", "Tests", "After", "User-facing")
-APPROVED = ("What changes for you", "Done when")  # the sections an approval binds
-NUMBERED = re.compile(r"^(\d+)\.\s+", re.M)
-BUILDERS = re.compile(r"^## For the builders[ \t]*$", re.M)
-DETAILS = re.compile(r"^### Done-when details[ \t]*\n(.*?)(?=^#{1,3} |\Z)", re.M | re.S)
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
 
 
@@ -559,196 +588,10 @@ def done(args: Any) -> int:
 # --- the story doc -------------------------------------------------------------------------
 
 
-def sections(text: str) -> dict[str, str]:
-    """The doc's `## ` sections, heading to body, in order."""
-    found: dict[str, str] = {}
-    for block in re.split(r"^## ", text.replace("\r\n", "\n"), flags=re.M)[1:]:
-        heading, _, body = block.partition("\n")
-        found.setdefault(heading.strip(), body)
-    return found
-
-
-def parse(text: str, top: Path | None = None, ref: str | None = None,
-          history: dict[str, Any] | None = None, key: str | None = None,
-          *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
-    """A story doc's Done-when items, their details and its task rows, once its shape is sound.
-    With the checkout `top`, resolve After entries against other stories, reading first at `ref`
-    when given. A dependency can point to a roadmap story whose plan is still pending.
-
-    Raises ValueError naming what is malformed, and the task row when a row is wrong.
-    """
-    found = sections(text)
-    if next(iter(found), None) != "What changes for you":
-        raise ValueError('it must start with "What changes for you"')
-    for name in ("Done when", "Tasks", "Risks"):
-        if name not in found:
-            raise ValueError(f'it has no "{name}" section')
-    moving = re.search(r"^New moving parts:.*$", found["Tasks"], re.M)
-    if not moving:
-        raise ValueError('its Tasks section has no "New moving parts:" line')
-    done = {n: " ".join(item.split())
-            for n, item in _numbered(found["Done when"], "Done when items").items()}
-    notes = details(text)
-    extra = [n for n in notes if n not in done]
-    if extra:
-        raise ValueError(f"its Done-when details have an entry {extra[0]}, which is no Done-when item")
-    table = [[cell.strip() for cell in line.strip().strip("|").split("|")]
-             for line in found["Tasks"].splitlines() if line.strip().startswith("|")]
-    header = table[0] if table else []
-    missing = [name for name in COLUMNS if name not in header]
-    if missing:
-        raise ValueError(f'its Tasks table has no "{missing[0]}" column')
-    tasks: dict[str, dict[str, Any]] = {}
-    for cells in table[1:]:
-        if all(set(cell) <= set(":- ") for cell in cells):
-            continue  # the |---| line
-        row = dict(zip(header, cells + [""] * len(header)))
-        task = row["ID"].strip("` ")
-        if not re.fullmatch(r"[A-Z0-9][A-Z0-9-]*", task):
-            raise ValueError(f"Tasks row {task or '?'}: an ID is capital letters, digits and hyphens")
-        if task in tasks:
-            raise ValueError(f"Tasks row {task}: the ID is used twice")
-        covers = [int(n) for n in re.findall(r"\d+", row["Covers"])]
-        wrong = [n for n in covers if n not in done]
-        if wrong:
-            raise ValueError(f"Tasks row {task}: Covers {wrong[0]} is not a Done-when item")
-        scope = _cell_paths(row["Scope"])
-        if not scope:
-            raise ValueError(f"Tasks row {task}: Scope is empty")
-        tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,
-                       "after": plan_scope.after_ids(task, row["After"])}
-    plan_scope.validate_after(tasks, top, key, ref, history, warn)
-    return {"done": done, "details": notes, "tasks": list(tasks.values())}
-
-
-def plan_ref(top: Path, key: str, history: dict[str, Any] | None = None) -> str:
-    """The published story unless the local story already includes it; once per story for a snapshot."""
-    if history is None:
-        return _plan_ref(top, key)
-    found = history.setdefault("plan refs", {})
-    if key not in found:
-        found[key] = _plan_ref(top, key, history)
-    return found[key]
-
-
-def state_of(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The story's state record at a ref, from the snapshot when there is one."""
-    if history is None:
-        return json_of(show(top, ref, repo.state_path(key)))
-    full = f"refs/heads/{ref}" if ref.startswith("story/") else f"refs/remotes/{ref}" if ref.startswith("origin/story/") else ref
-    return history["ref_states"].get(full, {}).get(repo.state_path(key), {})
-
-
-def _plan_ref(top: Path, key: str, history: dict[str, Any] | None = None) -> str:
-    local, remote = f"story/{key}", f"origin/story/{key}"
-    landed = landed_ref(top)
-    rel = f"plans/{key}.md"
-    local_doc = history["docs"].get(f"{local}:{rel}") if history is not None else show(top, local, rel)
-    remote_doc = history["docs"].get(f"{remote}:{rel}") if history is not None else show(top, remote, rel)
-    source = local if local_doc is not None else landed
-    if remote_doc is not None:
-        tips = history["tips"] if history is not None else {}
-        same = tips.get(f"refs/heads/{local}") is not None and tips.get(f"refs/heads/{local}") == tips.get(f"refs/remotes/{remote}")
-        if local_doc is None or (not same and repo.run("git", "merge-base", "--is-ancestor", remote, local, cwd=top).returncode):
-            source = remote
-    state = state_of(top, key, source, history)
-    # A failed approval push leaves the initial claim behind the first merged part.
-    if (not state.get("approval") and all(step.get("step") == "start" for step in state.get("steps", []))
-            and state_of(top, key, landed, history).get("approval")):
-        return landed
-    return source
-
-
-def _with_developers(text: str, assignments: dict[str, str | None], include: bool) -> str:
-    """Normalize the optional column so independent row assignments merge independently."""
-    lines, column, table = [], None, False
-    for line in text.splitlines(keepends=True):
-        if line.startswith("## "):
-            table = line.strip() == "## Tasks"
-        if table and line.lstrip().startswith("|"):
-            cells = line.strip().strip("|").split("|")
-            if cells[0].strip() == "ID":
-                column = next((i for i, cell in enumerate(cells) if cell.strip() == "Developer"), None)
-            if column is not None and column < len(cells):
-                cells.pop(column)
-            if include:
-                value = ("Developer" if cells[0].strip() == "ID" else "---"
-                         if set(cells[0].strip()) <= set("-: ") else assignments.get(cells[0].strip("` ")) or "")
-                cells.append(f" {value} ")
-            line = "|" + "|".join(cells) + "|\n"
-        lines.append(line)
-    return "".join(lines)
-
-
-def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
-    """Read the published plan with local edits, without changing either checkout."""
-    rel = f"plans/{key}.md"
-    def read(one: str) -> str | None:
-        return history["docs"].get(f"{one}:{rel}") if history is not None else show(top, one, rel)
-    if ref and (text := read(ref)) is not None:
-        return text
-    if plan_ref(top, key, history) == landed_ref(top):
-        return read(landed_ref(top)) or ""
-    tree = ((history["worktrees"].get(f"story/{key}") if KEY.fullmatch(key) else None)
-            if history is not None else stories_here(top).get(key))
-    local_ref, remote = f"story/{key}", f"origin/story/{key}"
-    local = _text(tree / rel) if tree and (tree / rel).is_file() else read(local_ref)
-    published = read(remote)
-    if local is None or published is None or local == published:
-        return local if local is not None else published or read(landed_ref(top)) or ""
-    base_ref = repo.git("merge-base", local_ref, remote, cwd=top)
-    base = show(top, base_ref, rel) or ""
-    def merge():
-        tables = [task.rows(task.sections(text)) for text in (base, local, published)]
-        before, ours, theirs = [{tid: task.developer(row) for tid, row in table.items()} for table in tables]
-        assignments = {tid: ours.get(tid) if ours.get(tid) != before.get(tid) else theirs.get(tid)
-                       for tid in ours.keys() | theirs.keys()}
-        owner = task.owner(local) if task.owner(local) != task.owner(base) else task.owner(published)
-        columns = [any("Developer" in row for row in table.values()) for table in tables]
-        with tempfile.TemporaryDirectory(prefix="forge-plan-") as folder:
-            files = [Path(folder) / name for name in ("local", "base", "published")]
-            for file, text in zip(files, (local, base, published)):
-                text = re.sub(r"(?m)^Owner:[^\n]*\n?", f"Owner: {owner}\n" if owner else "", text)
-                file.write_text(_with_developers(text, assignments, columns[1] if columns[1] != columns[0] else columns[2]), encoding="utf-8")
-            merged = repo.run("git", "merge-file", "-p", *(str(file) for file in files), cwd=top)
-        if merged.returncode:
-            raise repo.Refused(f"Local and published edits to plans/{key}.md conflict; reconcile them before continuing.",
-                               f"git diff story/{key} origin/story/{key} -- plans/{key}.md")
-        return merged.stdout
-    return repo.command_fact(("merged plan", key, base, local, published), top, merge)
-
-
-def details(text: str) -> dict[int, str]:
-    """The numbered entries of `### Done-when details`, each with its wrapped lines; {} when the doc
-    has no such section. Raises ValueError naming a number used twice."""
-    found = DETAILS.search(text.replace("\r\n", "\n"))
-    return _numbered(found[1] if found else "", "Done-when details")
-
-
 def item(doc: dict[str, Any], number: int, covered: bool) -> str:
     """Done-when item `number` of a parsed doc: its sentence, then its details when covered."""
     more = doc["details"].get(number) if covered else None
     return f"{number}. {doc['done'][number]}" + (f"\n   {more}" if more else "")
-
-
-def _numbered(body: str, name: str) -> dict[int, str]:
-    parts = NUMBERED.split(body)
-    found: dict[int, str] = {}
-    for number, entry in zip(parts[1::2], parts[2::2]):
-        if int(number) in found:
-            raise ValueError(f"its {name} use the number {number} twice")
-        found[int(number)] = entry.strip()
-    return found
-
-
-def approval_hash(text: str) -> str | None:
-    """What an approval binds: sha256 of the stripped "What changes for you" body, a newline, and the
-    stripped "Done when" body. None when the text lacks either section.
-    """
-    found = sections(text)
-    if not all(name in found for name in APPROVED):
-        return None
-    return hashlib.sha256("\n".join(found[name].strip() for name in APPROVED).encode("utf-8")).hexdigest()
 
 
 # --- the cold read gate and forge-pr-check -------------------------------------------------
@@ -786,23 +629,6 @@ def gate(target: str, rel: str, notes: str, doc_hash: str, text: str | None = No
         repo.refuse(REFUSALS["not_passed"], doc=rel, target=target, round=record.get("round") or 1)
     if changed_since_read(record["read_hash"], doc_hash, text, top):
         repo.refuse(REFUSALS["changed"], doc=rel, target=target)
-
-
-def above_builders(text: str) -> str:
-    """What an approval shows: the doc from its title down to `## For the builders`, or all of it."""
-    return BUILDERS.split(text.replace("\r\n", "\n"), 1)[0]
-
-
-def changed_since_read(read_hash: str | None, doc_hash: str, text: str | None = None,
-                       top: Path | None = None) -> bool:
-    """Whether a doc changed since the round that read `read_hash`: any change without its `text`,
-    else only one above `## For the builders`, which needs no new approval and so no new round."""
-    if doc_hash == read_hash or text is None:
-        return doc_hash != read_hash
-    old = repo.read_blob(top, read_hash or "-")
-    return (old is None
-            or _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(old)), {}, False)
-            != _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(text)), {}, False))
 
 
 def rounds(notes: str | None, state: str | None = None) -> bool:
@@ -849,18 +675,6 @@ def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
 # --- worktrees and the default branch ------------------------------------------------------
 
 
-def worktree_entries(top: Path) -> list[dict[str, str]]:
-    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
-    listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
-    return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
-            for entry in listing.split("\0\0") if entry]
-
-
-def live_worktree_entries(top: Path) -> list[dict[str, str]]:
-    return [entry for entry in worktree_entries(top)
-            if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
-
-
 def missing_worktree(top: Path, branch: str) -> Path | None:
     for entry in worktree_entries(top):
         if entry.get("branch") == f"refs/heads/{branch}":
@@ -868,21 +682,6 @@ def missing_worktree(top: Path, branch: str) -> Path | None:
             if not path.is_dir():
                 return path
     return None
-
-
-def worktrees(top: Path) -> dict[str, Path]:
-    """Every available checked-out branch and its worktree folder."""
-    def read() -> dict[str, Path]:
-        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
-                for entry in live_worktree_entries(top)
-                if entry.get("branch", "").startswith("refs/heads/")}
-    return dict(repo.command_fact("worktrees", top, read))
-
-
-def stories_here(top: Path) -> dict[str, Path]:
-    """Each story's own worktree, by key."""
-    return {branch[6:]: path for branch, path in worktrees(top).items()
-            if branch.startswith("story/") and KEY.fullmatch(branch[6:])}
 
 
 def story_checkout(key: str, top: Path | None = None) -> Path:
@@ -898,14 +697,6 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
     """Reuse a usable story checkout or create one from its verified source."""
     from forge import recovery
     return recovery.pick_up_plan(top, key, source)
-
-
-def add_worktree(top: Path, branch: str, start: str) -> Path:
-    """A branch in its own worktree; start at itself to check out an existing branch."""
-    main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
-    path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
-    repo.git("worktree", "add", "-q", *([] if start == branch else ["-b", branch]), str(path), start, cwd=top)
-    return path
 
 
 def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
@@ -929,62 +720,6 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
         add = f"git worktree add {repo.quote(str(folder))} story/{key} && "
     return (f"The default branch has changes to plans/{key}.md that story/{key} lacks; merge them in with "
             f"{add}git -C {repo.quote(str(folder))} merge {ref}")
-
-
-def show(top: Path, ref: str, path: str) -> str | None:
-    """A file's text at a commit, or None when it isn't there."""
-    return repo.read_blob(top, f"{ref}:{path}")
-
-
-def merged_at(top: Path, ref: str, path: str) -> str:
-    """When a file first reached the default branch (a task's merge date) in UTC, or ""."""
-    date = repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%cI", ref, "--", path,
-                    cwd=top)
-    return datetime.fromisoformat(date).astimezone(timezone.utc).isoformat(timespec="seconds") if date else ""
-
-
-def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Read completion from the last task's squash message; older saved outcomes win."""
-    state = (history["stories"].get(key, {}) if history is not None else
-             json_of(show(top, ref, repo.state_path(key))))
-    if state.get("status") == "done":
-        return state
-    text = (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None else
-            show(top, ref, f"plans/{key}.md") or "")
-    try:
-        tasks = parse(text)["tasks"]
-    except ValueError:
-        return state
-    dates = {row["id"]: (history["dates"].get(repo.state_path(f"{key}/{row['id']}"), "")
-                         if history is not None else merged_at(top, ref, repo.state_path(f"{key}/{row['id']}")))
-             for row in tasks}
-    if not dates or not all(dates.values()):
-        return state
-    # The file's first appearance identifies its merge, even after later edits to task state.
-    fallback = state
-    for tid in dates:
-        message = (history["messages"][repo.state_path(f"{key}/{tid}")] if history is not None else
-                   repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
-                            ref, "--", repo.state_path(f"{key}/{tid}"), cwd=top))
-        for line in reversed(message.splitlines()):
-            if line.startswith("Forge-story-done: "):
-                record = json_of(line.removeprefix("Forge-story-done: "))
-                if record.get("key") == key and isinstance(record.get("outcome"), str):
-                    outcome = {**state, "status": "done", "outcome": record["outcome"],
-                               "merged": dates, "finished": max(dates.values())}
-                    if not record.get("queued_default"):
-                        return outcome
-                    fallback = outcome
-    return fallback
-
-
-def json_of(text: str | None) -> dict[str, Any]:
-    """A JSON object read from git, or {} when it's missing or unreadable."""
-    try:
-        data = json.loads(text or "{}")
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 # --- helpers -------------------------------------------------------------------------------
@@ -1089,11 +824,6 @@ def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prom
     return run(fresh_prompt, session_id=session)
 
 
-def _store(top: Path, data: bytes, path: str = "") -> str:
-    return subprocess.run(["git", "hash-object", "-w", "--stdin", *([f"--path={path}"] if path else [])],
-                          cwd=top, input=data, capture_output=True, check=True).stdout.decode().strip()
-
-
 def _diff(old: str, new: str, path: str) -> str:
     """A unified diff, line endings aside, so a Windows checkout's CRLF isn't a change."""
     return "\n".join(difflib.unified_diff(old.splitlines(), new.splitlines(), f"a/{path}", f"b/{path}",
@@ -1160,22 +890,8 @@ def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> st
     return f"The fix {fix} is now the story's first task, {item}, in {fix_top}."
 
 
-def _cell_paths(cell: str) -> list[str]:
-    return [part for part in (piece.strip(" `") for piece in cell.split(","))
-            if part not in ("", "-", "\u2014", "none")]
-
-
 def _rel(top: Path, path: Path) -> str:
     return path.relative_to(top).as_posix()
-
-
-def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.is_file() else ""
-
-
-def _write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(text.encode("utf-8"))  # bytes, so Windows writes the same LF file
 
 
 COMMANDS = [
