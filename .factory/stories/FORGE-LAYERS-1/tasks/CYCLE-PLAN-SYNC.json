@@ -2,8 +2,130 @@
   "accounting_since": "2026-12-19T21:06:18.193043+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-PLAN-SYNC",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/workflows/review.py",
+      "file": "src/forge/workflows/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 466,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "run() in src/forge/workflows/fullrun.py",
+      "file": "src/forge/workflows/fullrun.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 254,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Calling fullrun.run(top) now fails when the full suite starts",
+      "work": 2
+    },
+    {
+      "area": "_upgrade() in src/forge/workflows/upgrade.py",
+      "file": "src/forge/workflows/upgrade.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 320,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 2
+    },
+    {
+      "area": "husky_folder() in src/forge/workflows/resources.py",
+      "file": "src/forge/workflows/resources.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 196,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: duplicate hook generators \u2192 one shared implementation",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "edffba72fa1e0fcacf4036216593aeb0f4e5379033073933e61159cc9f7a0f34",
+    "changed": "45623a934993699424249a89a7abe28cd30cb2461855f96cd91a774def821d75",
+    "commit": "ef6ae30033de4f161620508dd47dab17ae18b675",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports the test runner from forge.workflows.review.\nThe patch moves test_run to fasttest.py but removes review.test_run without forwarding it. The adjacent helpers retain their old names through aliases. Updating close, merge and mainred fixes those callers while leaving the previous import path broken. Restore the export through a shared implementation that preserves the acyclic dependency order.",
+        "file": "src/forge/workflows/review.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 466,
+        "priority": "P1",
+        "title": "Not done: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a caller invokes the existing full-suite runner with its original argument.\nThe new run_test parameter defaults to None, but this line calls it unconditionally. The updated fasttest command supplies the callback, while existing callers of fullrun.run(top) reach a TypeError after preparing the suite. Preserve the original callable contract by providing a working default through an acyclic dependency.",
+        "file": "src/forge/workflows/fullrun.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 254,
+        "priority": "P1",
+        "title": "Calling fullrun.run(top) now fails when the full suite starts",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - verifying that the refactor preserves startup and client upgrade behavior.\nThe item 4 proof entry lists setup, test selection, binary review and task start. It omits the existing help and hook startup check in tests/test_commands_load_only_their_owner.py and the upgrade checks identified in the task, including tests/test_upgrade_command.py and tests/test_upgrade_to_installed_release.py. The two additional check entries cover imports and repository rules. Map the missing behavior to its existing checks so close can verify those results. The supplied patch also leaves all four files listed under required test changes untouched.",
+        "file": "src/forge/workflows/upgrade.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 320,
+        "priority": "P1",
+        "title": "Gate: proof list",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Simplicity\nCase: normal use - sync installs hook shims and task cleanup verifies their expected contents.\nresources.shims duplicates the generator retained in githooks.py:153. Sync now installs the resources version, while task.py:975 uses the githooks version to decide whether an untracked shim is safe to delete. The patch also duplicates the compatibility shell script, pin command, hook command builder, install_line and latest_default across the two modules. Keep one implementation for each shared operation and forward existing names, loading setup-only helpers lazily where the startup budget requires it. This removes the need to maintain matching hook-generation logic in two places.",
+        "file": "src/forge/workflows/resources.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 196,
+        "priority": "P1",
+        "title": "Simpler: duplicate hook generators \u2192 one shared implementation",
+        "work": 2
+      }
+    ],
+    "id": "2eb47e40-c602-46f3-a16d-5dea3916f77a",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "05768c1fec08a6d2aa4df0c442a4b9d174062038c9df2b20dd74889091d6c22a",
+      "product": "650bcb6f6113ff703fee8dbbe8aeb37872143a7db257b80535f380a4540a9c52",
+      "proof": "9629721e680a93ff72fd77c253194cf4fe3578730cdb475ecd455a99d23717a2",
+      "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -37,6 +159,10 @@
       "at": "2026-12-19T21:06:37.316387+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T21:39:03.686677+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

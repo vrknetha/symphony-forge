@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/fullrun.py\tCalling fullrun.run(top) now fails when the full suite starts\tFORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "kind": "bug",
+      "path": "src/forge/workflows/fullrun.py",
+      "line": 254,
+      "text": "Calling fullrun.run(top) now fails when the full suite starts",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/upgrade.py\tGate: proof list\tFORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "kind": "bug",
+      "path": "src/forge/workflows/upgrade.py",
+      "line": 320,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_task.py\ttest_13_approval_scope fails identically on origin/main with 'This repo has no forge.toml.'. (pre-existing)",
+      "kind": "bug",
+      "path": "tests/test_task.py",
+      "line": 86,
+      "text": "test_13_approval_scope fails identically on origin/main with 'This repo has no forge.toml.'. (pre-existing)",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/review.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/review.py",
+      "line": 466,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/resources.py\tSimpler: duplicate hook generators \u2192 one shared implementation\tFORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "kind": "simplify",
+      "path": "src/forge/workflows/resources.py",
+      "line": 196,
+      "text": "Simpler: duplicate hook generators \u2192 one shared implementation",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-PLAN-SYNC",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
