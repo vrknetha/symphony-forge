@@ -274,6 +274,105 @@ def _receipt(request: Request) -> str:
     return hashlib.sha256(json.dumps(asdict(request), sort_keys=True).encode("utf-8")).hexdigest()
 
 
+def _guest_event_ids(top: Path) -> set[str]:
+    from forge.state import event_log as state_event_log
+
+    return {
+        row["id"]
+        for row in state_event_log.history_rows(repo.forge_dir(top))
+        if isinstance(row.get("id"), str)
+    }
+
+
+def _collect_usage(top: Path, item: str, activity: str, before_ids: set[str]) -> list[dict[str, Any]]:
+    from forge import run_usage
+    from forge.state import event_log as state_event_log
+
+    new_rows = [
+        row for row in state_event_log.history_rows(repo.forge_dir(top))
+        if row.get("id") not in before_ids
+        and row.get("event") == run_usage.EVENT
+        and row.get("item") == item
+        and row.get("activity") == activity
+    ]
+    receipts = run_usage.attempts(new_rows, item=item)
+    for receipt in receipts:
+        receipt.pop("starter", None)
+    return receipts
+
+
+def _sanitize_receipt(raw: Any, item: str, activity: str, starter_name: str | None) -> dict[str, Any] | None:
+    from forge import run_usage
+
+    if not isinstance(raw, dict):
+        return None
+    attempt_id = raw.get("attempt_id")
+    if not isinstance(attempt_id, str) or not attempt_id.strip():
+        return None
+    if raw.get("activity") != activity or raw.get("item") not in (None, item):
+        return None
+    return run_usage.build_receipt(
+        item,
+        activity,
+        attempt_id=attempt_id,
+        run_id=raw.get("run_id"),
+        family=raw.get("family"),
+        model=raw.get("model"),
+        starter_name=starter_name,
+        billing=raw.get("billing") or "unknown",
+        started_at=raw.get("started_at"),
+        ended_at=raw.get("ended_at"),
+        duration_seconds=raw.get("duration_seconds"),
+        status=raw.get("status") or "unknown",
+        role=raw.get("role"),
+        thread_id=raw.get("thread_id"),
+        parent_attempt_id=raw.get("parent_attempt_id"),
+        tokens=raw,
+    )
+
+
+def _import_usage(top: Path, item: str, saved: dict[str, Any], result: Result | None, *,
+                  round_number: int | None = None) -> None:
+    from forge import run_usage
+    from forge.state import event_log as state_event_log
+
+    activity = {"work": "build", "read": "read"}.get(saved.get("operation") or "")
+    if activity is None:
+        return
+    laptop_starter = run_usage.starter(top)
+    incoming = result.usage if result is not None and isinstance(result.usage, list) else []
+    sanitized = [
+        receipt for raw in incoming
+        if (receipt := _sanitize_receipt(raw, item, activity, laptop_starter)) is not None
+    ]
+    if not sanitized:
+        round_id = saved.get("round_id")
+        if not isinstance(round_id, str) or not round_id:
+            return
+        outcome = result.outcome if result is not None and result.outcome in run_usage.TERMINAL_STATUSES else "failed"
+        sanitized = [run_usage.build_receipt(
+            item,
+            activity,
+            attempt_id=f"remote:{round_id}",
+            family=saved.get("tool"),
+            starter_name=laptop_starter,
+            billing="unknown",
+            status=outcome,
+            role="primary",
+        )]
+    existing = {
+        row["attempt_id"]: row
+        for row in run_usage.attempts(state_event_log.history_rows(repo.forge_dir(top)), item=item)
+    }
+    for receipt in sanitized:
+        attempt_id = receipt["attempt_id"]
+        previous = existing.get(attempt_id)
+        if previous is not None and run_usage._merge_receipt(previous, receipt) == previous:
+            continue
+        run_usage.record_attempt(top, receipt, round_number=round_number)
+        existing[attempt_id] = receipt if previous is None else run_usage._merge_receipt(previous, receipt)
+
+
 def plan_turn(top: Path, item: str, config: dict[str, Any], family: str, chosen: dict[str, str],
               prompt: str, paths: tuple[str, ...]) -> str | None:
     require_recovered(top, item)
@@ -341,6 +440,8 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
     operation, files = request.operation, request.inputs["files"]
     label = TURN_NAMES[operation]
     codex._record(path, box_round=None)
+    if operation == "read":
+        _import_usage(top, request.item, saved, result, round_number=request.inputs.get("read_round"))
     if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
             or result.head != request.source or not isinstance(result.output, str)
             or not isinstance(result.files, dict) or not result.files.keys() <= files.keys()
@@ -440,6 +541,7 @@ def recover(top: Path, item: str) -> Result | None:
     except (box.ProviderError, OSError) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         raise repo.Refused(f"Forge cannot collect the build on {host}: {reason}.", retry) from error
+    _import_usage(top, item, saved, result)
     git = repo.git
     head = git("rev-parse", "HEAD", cwd=top)
     if (git("rev-parse", ref, cwd=top) != result.head
@@ -485,11 +587,13 @@ def execute(request: Request, top: Path) -> Result:
     state = repo.read_state(item, top) or {}
     options = {"design": inputs["design"], "model": request.model, "effort": request.effort}
     final = ""
+    before_ids = _guest_event_ids(top)
     with machine.agent_slot(top, "work", item, request.model, request.effort):
         try:
             if request.tool == "codex":
                 first = codex.run(top, item, inputs["kind"], inputs["name"], brief, "full-access",
-                                  approval=inputs["approval"], note=inputs["note"], **options)
+                                  approval=inputs["approval"], note=inputs["note"],
+                                  usage_activity="build", **options)
                 outcome = "completed" if first["status"] == "completed" else "failed"
                 output = (first.get("text") or "") if outcome == "completed" else ""
             else:
@@ -505,16 +609,17 @@ def execute(request: Request, top: Path) -> Result:
                 nudge = worker.commit_nudge(top, request.source)
                 if request.tool == "codex":
                     again = codex.run(top, item, inputs["kind"], inputs["name"], nudge,
-                                      "full-access", first["conversation"], "", inputs["approval"], **options)
+                                      "full-access", first["conversation"], "", inputs["approval"],
+                                      usage_activity="build", usage_role="nudge", **options)
                     if again["status"] == "completed":
                         final = (again.get("text") or "").strip()
                     else:
                         outcome = "failed"
                 else:
                     session = codex.record(top, item)[request.tool]["id"]
-                    final = (worker._agy_turn(item, top, nudge, chosen, kind, session)
+                    final = (worker._agy_turn(item, top, nudge, chosen, kind, session, usage_role="nudge")
                              if request.tool == "antigravity"
-                             else worker._run(item, top, nudge, models, budget, resume=session))
+                             else worker._run(item, top, nudge, models, budget, resume=session, usage_role="nudge"))
             repo.require_finished_merge(top, item)
         except (repo.Refused, OSError) as error:
             print(str(error), flush=True)
@@ -522,9 +627,10 @@ def execute(request: Request, top: Path) -> Result:
         finally:
             if not repo.merge_open(top):
                 worker._restore_settings(item, top, state)
+    usage = _collect_usage(top, item, "build", before_ids)
     return Result(outcome, output,
                   git("rev-parse", "HEAD", cwd=top),
-                  git("status", "--porcelain", "-uall", cwd=top), final)
+                  git("status", "--porcelain", "-uall", cwd=top), final, usage=usage)
 
 
 def _plan(request: Request, top: Path) -> Result:
@@ -613,21 +719,28 @@ def _read(request: Request, top: Path) -> Result:
             files[doc.as_posix()] is None):
         raise ValueError("Forge received unexpected cold-read paths.")
     agy = request.tool == "antigravity"
-    with tempfile.TemporaryDirectory() as tmp, (
-            antigravity.clean_git(Path(tmp), checkout=top) if agy else contextlib.nullcontext()):
-        if agy:
-            antigravity.require_unfiltered(top, list(files))
-        _overlay(top, files)
-        before = review_process.snapshot(top, isolated=True)
-        with machine.agent_slot(top, "read", item, request.model, request.effort,
-                                read_round=request.inputs["read_round"]):
-            output = _reader_output(request, top)
-        if (review_process.snapshot(top, isolated=True) != before
-                or repo.git("rev-parse", story.landed_ref(top), cwd=top) != request.base
-                or any(_file_bytes(top, name) != content for name, content in files.items())):
-            raise ValueError("The Linux reader changed its input files.")
-    return Result("completed", output, repo.git("rev-parse", "HEAD", cwd=top), "",
-                  receipt=_receipt(request), files={})
+    before_ids = _guest_event_ids(top)
+    outcome, output = "completed", ""
+    try:
+        with tempfile.TemporaryDirectory() as tmp, (
+                antigravity.clean_git(Path(tmp), checkout=top) if agy else contextlib.nullcontext()):
+            if agy:
+                antigravity.require_unfiltered(top, list(files))
+            _overlay(top, files)
+            before = review_process.snapshot(top, isolated=True)
+            with machine.agent_slot(top, "read", item, request.model, request.effort,
+                                    read_round=request.inputs["read_round"]):
+                output = _reader_output(request, top)
+            if (review_process.snapshot(top, isolated=True) != before
+                    or repo.git("rev-parse", story.landed_ref(top), cwd=top) != request.base
+                    or any(_file_bytes(top, name) != content for name, content in files.items())):
+                raise ValueError("The Linux reader changed its input files.")
+    except (repo.Refused, OSError, ValueError, subprocess.CalledProcessError) as error:
+        print(str(error), flush=True)
+        outcome, output = "failed", ""
+    usage = _collect_usage(top, item, "read", before_ids)
+    return Result(outcome, output, repo.git("rev-parse", "HEAD", cwd=top), "",
+                  receipt=_receipt(request), files={}, usage=usage)
 
 
 def _reader_output(request: Request, top: Path) -> str:
@@ -638,7 +751,7 @@ def _reader_output(request: Request, top: Path) -> str:
     chosen = {key: value for key, value in {"model": request.model, "effort": request.effort}.items() if value}
     if request.tool == "codex":
         ran = codex.run(top, item, "Grill", f"Read · {item}"[:60], prompt, "read-only",
-                        round_number=request.inputs["read_round"], **chosen)
+                        round_number=request.inputs["read_round"], usage_activity="read", **chosen)
         if ran["status"] != "completed":
             raise ValueError("Codex did not complete the cold read.")
         said = ran["text"] or ""
