@@ -1,4 +1,5 @@
 """Every review and plan read records its model, effort, chat and token use when it ends."""
+import json
 import subprocess
 import sys
 
@@ -155,3 +156,79 @@ def test_1_reviews_and_reads_record_model_effort_chat_and_tokens(env, monkeypatc
         end = run_end(repo, 'read')
         assert_read_usage(repo)
         assert (end['model'], end['effort']) == ('opus', 'high')
+
+
+def test_2_headless_claude_receipts_record_cache_split_nudges_and_failures(env, monkeypatch):
+    """Done-when 1: headless Claude builds, commit nudges and plan reads emit per-attempt receipts."""
+    from test_round_usage_totals import TOKEN_FIELDS, usage_attempts
+
+    repo = env.repo
+    setup(repo)
+    where = new_story(repo, 'SHOP')
+    (where / 'plans' / 'SHOP.md').write_text(DOC, 'utf-8')
+    repo.enable_claude_sdk()
+    edge = repo.bin / 'claude_agent_sdk/__init__.py'
+    edge.write_text(edge.read_text('utf-8').replace(
+        'yield ResultMessage(session_id=session, result=os.environ.get(\n'
+        '        "STUB_CLAUDE_RESULT", "stub claude: built it\\n"))',
+        'usage_seq = json.loads(os.environ.get("STUB_CLAUDE_USAGES", "[]"))\n'
+        '    n = len(log.read_text("utf-8").splitlines())\n'
+        '    picked = usage_seq[min(n - 1, len(usage_seq) - 1)] if usage_seq else '
+        '{"input_tokens": 10, "output_tokens": 5}\n'
+        '    yield ResultMessage(session_id=session, result=os.environ.get(\n'
+        '        "STUB_CLAUDE_RESULT", "stub claude: built it\\n"), usage=picked)'),
+        encoding='utf-8')
+
+    # Plan read with explicit 5m and 1h cache-write split plus unsplit remainder.
+    monkeypatch.setenv('STUB_CLAUDE_USAGES', json.dumps([{
+        'input_tokens': 10,
+        'cache_read_input_tokens': 800,
+        'cache_creation_input_tokens': 110,
+        'cache_creation': {'ephemeral_5m_input_tokens': 30, 'ephemeral_1h_input_tokens': 60},
+        'output_tokens': 120,
+    }]))
+    read = repo.forge('read', 'SHOP')
+    assert read.returncode == 0, read.stdout + read.stderr
+    read_receipts = usage_attempts(repo, 'SHOP')
+    assert len(read_receipts) == 1
+    r = read_receipts[0]
+    assert (r['activity'], r['family'], r['model'], r['role'], r['billing'], r['status']) == (
+        'read', 'claude', 'opus', 'primary', 'unknown', 'completed')
+    assert r['starter'] and r['duration_seconds'] is not None and r['thread_id']
+    assert {k: r[k] for k in TOKEN_FIELDS} == {
+        'uncached_input_tokens': 10,
+        'cache_read_tokens': 800,
+        'cache_write_5m_tokens': 30,
+        'cache_write_1h_tokens': 60,
+        'cache_write_tokens': 20,
+        'output_tokens': 120,
+        'reasoning_tokens': None,
+    }
+
+    # Build with unspecified cache write, ANTHROPIC_API_KEY in env (must stay unknown billing),
+    # then a commit nudge reporting measured zero usage.
+    item, folder = env.start_fix()
+    monkeypatch.setenv('ANTHROPIC_API_KEY', 'sk-test-not-proof')
+    monkeypatch.setenv('STUB_CLAUDE_LEAVE', str(folder / 'dirty.txt'))
+    monkeypatch.setenv('STUB_CLAUDE_COMMIT_FROM', '2')
+    monkeypatch.setenv('STUB_CLAUDE_USAGES', json.dumps([
+        {'input_tokens': 100, 'cache_creation_input_tokens': 50, 'output_tokens': 20},
+        {'input_tokens': 0, 'output_tokens': 0},
+    ]))
+    repo.write('forge.local.toml', 'workers = "claude"\n')
+    monkeypatch.delenv('CLAUDECODE', raising=False)
+    monkeypatch.delenv('CODEX_THREAD_ID', raising=False)
+    monkeypatch.setenv('FORGE_RUNNER', '1')
+    built = repo.forge('work', item)
+    assert built.returncode == 0, built.stdout + built.stderr
+    build_receipts = usage_attempts(repo, item)
+    assert [b['role'] for b in build_receipts] == ['primary', 'nudge']
+    assert all(b['activity'] == 'build' and b['family'] == 'claude' and b['billing'] == 'unknown'
+               for b in build_receipts)
+    assert build_receipts[0]['cache_write_tokens'] == 50
+    assert build_receipts[0]['cache_write_5m_tokens'] is None
+    assert build_receipts[0]['cache_write_1h_tokens'] is None
+    assert build_receipts[1]['uncached_input_tokens'] == 0
+    assert build_receipts[1]['output_tokens'] == 0
+    assert sum(b['uncached_input_tokens'] or 0 for b in build_receipts) == 100
+    assert sum(b['output_tokens'] or 0 for b in build_receipts) == 20

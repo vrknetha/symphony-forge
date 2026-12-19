@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +91,70 @@ def codex_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
         "cache_write_tokens": write,
         "output_tokens": out,
         "reasoning_tokens": reasoning,
+    }
+
+
+def claude_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
+    """Normalize Claude structured usage into receipt token fields, splitting 5m and 1h cache writes.
+
+    When neither duration bucket is reported, cache_creation_input_tokens stays in cache_write_tokens.
+    Any positive remainder above reported 5m + 1h buckets also stays in cache_write_tokens.
+    """
+    if not isinstance(reported, dict) or not reported:
+        return empty_tokens()
+    creation = reported.get("cache_creation")
+    split = creation if isinstance(creation, dict) else {}
+    write_5m = valid_tokens(split.get("ephemeral_5m_input_tokens"))
+    write_1h = valid_tokens(split.get("ephemeral_1h_input_tokens"))
+    write_total = valid_tokens(reported.get("cache_creation_input_tokens"))
+    if write_5m is None and write_1h is None:
+        write_unspecified = write_total
+    elif write_total is not None:
+        remainder = write_total - (write_5m or 0) - (write_1h or 0)
+        write_unspecified = remainder if remainder > 0 else None
+    else:
+        write_unspecified = None
+    return {
+        "uncached_input_tokens": valid_tokens(reported.get("input_tokens")),
+        "cache_read_tokens": valid_tokens(reported.get("cache_read_input_tokens")),
+        "cache_write_5m_tokens": write_5m,
+        "cache_write_1h_tokens": write_1h,
+        "cache_write_tokens": write_unspecified,
+        "output_tokens": valid_tokens(reported.get("output_tokens")),
+        "reasoning_tokens": None,
+    }
+
+
+def antigravity_tokens(reported: dict[str, Any] | None) -> dict[str, int | None]:
+    """Normalize Antigravity ACP session/prompt usage into receipt token fields."""
+    if not isinstance(reported, dict) or not reported:
+        return empty_tokens()
+    return {
+        "uncached_input_tokens": valid_tokens(reported.get("inputTokens")),
+        "cache_read_tokens": valid_tokens(reported.get("cachedReadTokens")),
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": valid_tokens(reported.get("outputTokens")),
+        "reasoning_tokens": valid_tokens(reported.get("thoughtTokens")),
+    }
+
+
+def antigravity_tokens_from_run(ran: dict[str, Any] | None) -> dict[str, int | None]:
+    """Recover Antigravity receipt token fields from the legacy run dict written by transport.turn."""
+    if not isinstance(ran, dict):
+        return empty_tokens()
+    inp = valid_tokens(ran.get("input_tokens"))
+    cached = valid_tokens(ran.get("cached_input_tokens"))
+    uncached = max(0, inp - cached) if inp is not None and cached is not None else inp
+    return {
+        "uncached_input_tokens": uncached,
+        "cache_read_tokens": cached,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": valid_tokens(ran.get("output_tokens")),
+        "reasoning_tokens": valid_tokens(ran.get("reasoning_output_tokens")),
     }
 
 
@@ -525,3 +590,159 @@ class CodexTracker:
             entry["raw_usage"] = dict(helper["usage"]) if isinstance(helper["usage"], dict) else None
         status = _clean_text(helper.get("status")) or "completed"
         self._close_helper_entry(entry, status, helper.get("duration_seconds"))
+
+
+class AttemptTracker:
+    """Record one provider attempt receipt from start through terminal status."""
+
+    def __init__(
+        self,
+        top: Path,
+        item: str,
+        activity: str,
+        *,
+        family: str,
+        role: str = "primary",
+        run_id: str | None = None,
+        round_number: int | None = None,
+        model: str | None = None,
+        starter_name: str | None = None,
+        billing: str = "unknown",
+        thread_id: str | None = None,
+    ) -> None:
+        self.top = top
+        self.item = item
+        self.activity = activity
+        self.family = family
+        self.role = _clean_text(role) or "primary"
+        self.run_id = _clean_text(run_id)
+        self.round_number = round_number if type(round_number) is int else None
+        self.model = _clean_text(model)
+        self.starter_name = starter_name if starter_name is not None else starter(top)
+        self.billing = normalize_billing(billing)
+        self.thread_id = _clean_text(thread_id)
+        self.attempt_id = new_attempt_id()
+        self.started_at = repo.now()
+        self._clock = time.monotonic()
+        self.tokens: dict[str, int | None] = empty_tokens()
+        self._closed = False
+
+    def start(self) -> AttemptTracker:
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.attempt_id,
+            run_id=self.run_id,
+            family=self.family,
+            model=self.model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.started_at,
+            status="started",
+            role=self.role,
+            thread_id=self.thread_id,
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+        return self
+
+    def update(
+        self,
+        *,
+        model: Any = None,
+        billing: Any = None,
+        thread_id: Any = None,
+        tokens: dict[str, int | None] | None = None,
+    ) -> None:
+        if self._closed:
+            return
+        if cleaned := _clean_text(model):
+            self.model = cleaned
+        if billing is not None:
+            new_billing = normalize_billing(billing)
+            if new_billing != "unknown":
+                self.billing = new_billing
+        if cleaned := _clean_text(thread_id):
+            self.thread_id = cleaned
+        if isinstance(tokens, dict):
+            self.tokens = normalize_tokens(tokens)
+
+    def record_claude_event(self, event: dict[str, Any]) -> None:
+        """Capture provider-reported model, session, billing and token split from a Claude event."""
+        kind = event.get("type")
+        if kind == "system" and event.get("subtype") == "init":
+            self.update(model=event.get("model"))
+        elif kind == "control_response":
+            response = event.get("response") or {}
+            if response.get("request_id") == "forge-live-settings":
+                applied = (response.get("response") or {}).get("applied") or {}
+                self.update(model=applied.get("model"))
+        elif kind == "result":
+            model = _clean_text(event.get("model"))
+            if not model and isinstance(event.get("modelUsage"), dict) and len(event["modelUsage"]) == 1:
+                model = _clean_text(next(iter(event["modelUsage"])))
+            usage = event.get("usage")
+            self.update(
+                model=model,
+                billing=event.get("billing"),
+                thread_id=event.get("session_id"),
+                tokens=claude_tokens(usage) if isinstance(usage, dict) else None,
+            )
+
+    def finish(self, status: str) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        receipt = build_receipt(
+            self.item,
+            self.activity,
+            attempt_id=self.attempt_id,
+            run_id=self.run_id,
+            family=self.family,
+            model=self.model,
+            starter_name=self.starter_name,
+            billing=self.billing,
+            started_at=self.started_at,
+            ended_at=repo.now(),
+            duration_seconds=time.monotonic() - self._clock,
+            status=_clean_text(status) or "completed",
+            role=self.role,
+            thread_id=self.thread_id,
+            tokens=self.tokens,
+        )
+        record_attempt(self.top, receipt, round_number=self.round_number)
+
+
+@contextmanager
+def track(
+    top: Path,
+    item: str,
+    activity: str | None,
+    *,
+    family: str,
+    role: str = "primary",
+    ran: dict[str, Any] | None = None,
+) -> Iterator[AttemptTracker | None]:
+    """Emit start and terminal receipts for an attempt when activity is set."""
+    if activity is None:
+        yield None
+        return
+    meta = ran if isinstance(ran, dict) else {}
+    tracker = AttemptTracker(
+        top,
+        item,
+        activity,
+        family=family,
+        role=role,
+        run_id=meta.get("run_id"),
+        round_number=meta.get("round"),
+    ).start()
+    try:
+        yield tracker
+    except KeyboardInterrupt:
+        tracker.finish("interrupted")
+        raise
+    except BaseException:
+        tracker.finish("failed")
+        raise
+    else:
+        tracker.finish(_clean_text(meta.get("outcome")) or "completed")

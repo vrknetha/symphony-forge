@@ -107,9 +107,25 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     assert any(e["event"] == "run start" and e["family"] == "antigravity" for e in events("BOARD/HELP"))
     assert any(e["event"] == "run end" and (e["family"], e["model"], e["effort"], e["input_tokens"])
                == ("antigravity", "gemini-4-neon", "low", 1200) for e in events("BOARD/HELP"))
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    assert len(help_receipts) == 1
+    hr = help_receipts[0]
+    assert (hr["activity"], hr["family"], hr["model"], hr["role"], hr["billing"], hr["status"]) == (
+        "build", "antigravity", "gemini-4-neon", "primary", "unknown", "completed")
+    assert hr["starter"] and hr["duration_seconds"] is not None and hr["thread_id"]
+    assert {k: hr[k] for k in TOKEN_FIELDS} == {
+        "uncached_input_tokens": 200, "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None, "cache_write_1h_tokens": None, "cache_write_tokens": None,
+        "output_tokens": 300, "reasoning_tokens": 120,
+    }
     monkeypatch.setenv("STUB_AGY_NO_CACHE", "1")
     work(repo, "BOARD/API")
     assert any(e["event"] == "run end" and e["input_tokens"] == 200 for e in events("BOARD/API"))
+    api_receipts = usage_attempts(repo, "BOARD/API")
+    assert len(api_receipts) == 1 and api_receipts[0]["cache_read_tokens"] is None
+    assert api_receipts[0]["uncached_input_tokens"] == 200
     second = [r for r in calls(log) if "argv" in r][-1]
     assert Path(second["cwd"]).resolve() == second_folder.resolve()
     other_profile = Path(second["argv"][2])
@@ -145,6 +161,10 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     refused = repo.forge("work", "BOARD/HELP")
     assert "Antigravity offers no model gemini-9 on this account; it offers gemini-4-argon, gemini-3.8-flash." in refused.stderr
     assert [e for e in events("BOARD/HELP") if e["event"] == "run end"][-1]["outcome"] == "failed"
+    failed_help = usage_attempts(repo, "BOARD/HELP")[-1]
+    assert failed_help["status"] == "failed" and failed_help["model"] is None
+    assert not has_usage(failed_help)
+    assert sum(1 for r in usage_attempts(repo, "BOARD/HELP") if not has_usage(r)) == 1
     head = repo.git("rev-parse", "HEAD", cwd=folder)
     monkeypatch.setenv("STUB_AGY_VERSION", "1.5.11")
     refused = repo.forge("work", "BOARD/HELP")
@@ -191,6 +211,9 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
     assert [r["params"]["sessionId"] for r in nudge if r.get("method") == "session/resume"] == [original, original]
     assert "commit" in [r["params"]["prompt"][0]["text"] for r in nudge
                         if r.get("method") == "session/prompt"][-1].lower()
+    from test_round_usage_totals import usage_attempts
+    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    assert [r["role"] for r in help_receipts[-2:]] == ["primary", "nudge"]
     monkeypatch.delenv("STUB_AGY_DIRTY")
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     monkeypatch.setenv("STUB_AGY_FORGET", "1")

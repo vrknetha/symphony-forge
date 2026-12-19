@@ -78,11 +78,14 @@ def worker_step(name: str, inputs: dict[str, Any]) -> str:
     return ("editing " if name in ("Edit", "Write", "fileChange") else "reading ") + " ".join(str(path).split()) if path else "using " + name
 
 
-def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, Any]) -> str:
+def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, Any], *,
+                  tracker: Any = None) -> str:
     """Read the same tool actions and result diagnostics for Claude workers and readers, and keep
     the model, effort, session and token use for the run's end."""
     from forge.event_log import record_progress
 
+    if tracker is not None:
+        tracker.record_claude_event(event)
     run_id = ran["run_id"]
     if event.get("type") == "system" and event.get("subtype") == "init":
         chosen = {key: event[key] for key in ("model", "effort") if key in event}
