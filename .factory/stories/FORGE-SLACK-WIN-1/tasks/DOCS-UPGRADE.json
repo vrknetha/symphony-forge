@@ -1,0 +1,133 @@
+{
+  "accounting_since": "2026-12-19T02:09:20.636045+00:00",
+  "branch": "task/FORGE-SLACK-WIN-1-DOCS-UPGRADE",
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c0f562c12bf1f9617a7d3eecfe28bde54883d628669dd41c75899637eb7e3efe",
+    "changed": "3a8120c8993c68b8c347720f8f2a2cfc4014d96538079b94cc65887c299ac0c6",
+    "commit": "c1bc4053f8d4623243d3740b98e14eed2cf299c3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "115b4d83-013c-4de7-abda-cdc03859e2d0",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6e03ce2ea3cc032a5d7c7c701924e4c76c6bb461bf73a6266993ff1b3f051c4d",
+      "proof": "60191ccb339fa1c9b6a04ea7d0f6f9481ffbfaaf4c72deb0ef47068b876f3daa",
+      "requirements": "a7ad7be474ffc583e768639ae7b74f8f4525efc769525f050c27f408089533b4",
+      "review_level": "P1",
+      "tests_workflows": "2c809b77e79a7daf1b19e4aab5fbeb510e9940a10762255ec2d79972c406778e"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T09:46:44.475453+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/DELIVERY",
+      "ended_at": "2026-12-18T14:28:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "94fe7a77-7362-4541-b6bf-5b696a0536eb"
+    },
+    {
+      "at": "2026-12-17T16:08:50.184419+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "ended_at": "2026-12-17T17:12:15Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "decb8f49-40c8-4533-8ff7-d86388104773"
+    },
+    {
+      "at": "2026-12-17T17:13:58.931445+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9c66fcfd-208d-4bf9-926e-c6f9e8b6a136"
+    },
+    {
+      "at": "2026-12-17T17:48:24.653194+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "67f5c794-ee42-4296-a304-6bd507c3d4c0"
+    },
+    {
+      "at": "2026-12-18T13:14:43.417069+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "567fd95e-f46e-4573-b7be-dcabceb2fdb6"
+    },
+    {
+      "at": "2026-12-18T13:21:54.497779+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "ended_at": "2026-12-18T13:37:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "46ba9233-4b53-4c45-9029-0dcbdd60320f"
+    },
+    {
+      "at": "2026-12-18T22:35:12.564966+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T23:05:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "99dd7bdc-94ec-4db0-869f-970642bd44f6"
+    },
+    {
+      "at": "2026-12-18T23:06:11.262569+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/MANIFEST-GUIDES",
+      "ended_at": "2026-12-19T01:28:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "04e21b23-e1fa-4921-8ffd-e86b484886aa"
+    },
+    {
+      "at": "2026-12-19T01:30:37.037937+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "ended_at": "2026-12-19T02:08:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "58c1f34a-003f-4d71-9644-0a88bfbb614a"
+    },
+    {
+      "at": "2026-12-19T02:09:20.620515+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:09:49.264270+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:18:28.725095+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T02:23:18.834349+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:27:34.915638+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "adc6dfc8-0b12-4649-b5af-acb910d228eb",
+    "head": "02dd8d8a074980048ea76263572c1e1176b51e14",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
