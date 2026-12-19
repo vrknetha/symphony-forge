@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T18:26:53.875320+00:00",
+  "base": "492a2d1b48c61db3d18d832462afe82e51fafa2f",
+  "branch": "fix/fix-upgrade-test-pr-database-path",
+  "done_when": "tests/test_upgrade_to_installed_release.py compares shipped .forge/pr-database.py against src/forge/workflows/pr_database.py and test_1_upgrade_to_installed_release_continues_during_runs[new] passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "d3c2908eee47129127c95d20b53953d5a0b0fa4e",
+    "item": "FORGE-LAYERS-1/TEST",
+    "kind": "fix-forward",
+    "origin": "FORGE-LAYERS-1/TEST",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T18:26:53.858178+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Point test_upgrade_to_installed_release.py:749 to src/forge/workflows/pr_database.py after FORGE-LAYERS-1/TEST moved it"
+}
