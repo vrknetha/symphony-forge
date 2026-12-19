@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T21:06:18.193043+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-PLAN-SYNC",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -31,7 +32,19 @@
     {
       "at": "2026-12-19T21:06:18.178984+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T21:06:37.316387+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5a64ab5ccab8ab25792cd3a3c750324a6a420dc9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
