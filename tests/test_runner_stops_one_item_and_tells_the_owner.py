@@ -325,6 +325,8 @@ subprocess.run = desktop
     assert basket_questions() == [True]
     assert published_question()["accepted"] is True
     assert pending not in land.repo.forge("next").stdout
+    from test_close import answer_stop
+    answer_stop(land.repo, "ASK", "accept", kind="read", cwd=folder)
     answered = land.repo.forge("read", "ASK", "--resolve", "accept", "--reason",
                                "Keep a separate copy", cwd=folder)
     assert answered.returncode == 0, answered.stderr

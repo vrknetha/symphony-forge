@@ -144,6 +144,8 @@ def test_3_signoff_questions_and_split_include_only_held_findings(repo, tmp_path
     assert "One more round, split or accept?" in stopped.stderr
     assert "Order submission fails" in stopped.stderr
     assert "Order labels need work" not in stopped.stderr
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", "split", kind="signoff", cwd=fix)
     split = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", "--resolve", "split",
                        "--reason", "The owner defers order submission", cwd=fix)
     assert split.returncode == 0, split.stdout + split.stderr
@@ -200,6 +202,8 @@ def test_4_only_declared_sample_prototypes_allow_the_owner_to_accept_p0(
         calls = queue.with_suffix(".calls.jsonl")
         before = calls.read_text("utf-8")
         assert len(before.splitlines()) == 1
+        from test_close import answer_stop
+        answer_stop(repo, "client-signoff", "accept", kind="signoff", cwd=fix)
         resolved = accept("--resolve", "accept", "--reason", "The owner accepts the sample risk")
         assert resolved.returncode == 0, resolved.stdout + resolved.stderr
         assert calls.read_text("utf-8") == before
