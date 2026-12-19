@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-19T02:33:03.095187+00:00",
+  "base": "0a6eecf7c606d6cb6564d34e3c7c7d5ff4c027d3",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-32",
+  "done_when": "These tests pass on the default branch: tests/test_split_folds_into_downstream_task.py::test_8_split_folds_into_downstream_task_with_clubbed_overlap[new], tests/test_stuck_worker_asks.py::test_3_switch_runs_the_next_round_on_the_other_tool",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T02:33:03.079814+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_split_folds_into_downstream_task.py::test_8_split_folds_into_downstream_task_with_clubbed_overlap[new], tests/test_stuck_worker_asks.py::test_3_switch_runs_the_next_round_on_the_other_tool"
+}
