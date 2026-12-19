@@ -761,7 +761,14 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
         trees = [top]
     seen: dict[tuple[str, ...], dict[str, Any]] = {}
     for tree in trees:
-        cfg = repo.config(tree) if (tree / "forge.toml").is_file() else repo.DEFAULTS
+        read_files = [notes for folder in ("specs", "decisions", "stories")
+                      for notes in sorted((tree / "docs" / folder).glob("*.read.md"))]
+        cfg = repo.DEFAULTS
+        if read_files and (tree / "forge.toml").is_file():
+            try:
+                cfg = repo.config(tree)
+            except repo.Refused:
+                cfg = repo.DEFAULTS
         for state_file in (*sorted((tree / ".factory" / "fixes").glob("*.json")),
                            *sorted((tree / ".factory" / "stories").glob("*/tasks/*.json"))):
             try:
@@ -802,34 +809,33 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
             }
             if key not in seen or (entry["stop_at"] or "") > (seen[key]["stop_at"] or ""):
                 seen[key] = entry
-        for folder in ("specs", "decisions", "stories"):
-            for notes in sorted((tree / "docs" / folder).glob("*.read.md")):
-                doc = notes.with_name(notes.name.removesuffix(".read.md") + ".md")
-                if not doc.is_file():
+        for notes in read_files:
+            doc = notes.with_name(notes.name.removesuffix(".read.md") + ".md")
+            if not doc.is_file():
+                continue
+            try:
+                record, findings = story._record(notes.read_text(encoding="utf-8"))
+                if not read_notes.legacy_stop(record, findings, cfg["cold_read_rounds"]):
                     continue
-                try:
-                    record, findings = story._record(notes.read_text(encoding="utf-8"))
-                    if not read_notes.legacy_stop(record, findings, cfg["cold_read_rounds"]):
-                        continue
-                    _, body = story._record(doc.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    continue
-                sitem = doc.stem
-                rel = doc.relative_to(tree).as_posix()
-                ident = read_identity(rel, record)
-                key = ("read", rel, ident)
-                entry = {
-                    "target": sitem,
-                    "kind": "read",
-                    "rel": rel,
-                    "identity": ident,
-                    "title": _read_title(doc, body, sitem),
-                    "can_split": True,
-                    "stop_tool": "",
-                    "stop_at": record.get("read_at"),
-                }
-                if key not in seen:
-                    seen[key] = entry
+                _, body = story._record(doc.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            sitem = doc.stem
+            rel = doc.relative_to(tree).as_posix()
+            ident = read_identity(rel, record)
+            key = ("read", rel, ident)
+            entry = {
+                "target": sitem,
+                "kind": "read",
+                "rel": rel,
+                "identity": ident,
+                "title": _read_title(doc, body, sitem),
+                "can_split": True,
+                "stop_tool": "",
+                "stop_at": record.get("read_at"),
+            }
+            if key not in seen:
+                seen[key] = entry
         signoff_file = tree / ".factory" / "client-signoff.json"
         if signoff_file.is_file():
             try:

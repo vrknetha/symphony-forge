@@ -31,6 +31,7 @@ import pytest
 from conftest import Repo
 from test_agy_chat_approval import _answer as _agy_answer
 from test_agy_chat_approval import _event as _agy_event
+from test_antigravity_build import install_agy
 from test_close import ROOT, STORY_DOC, env  # noqa: F401 -- pytest fixture
 from test_land import land  # noqa: F401 -- pytest fixture
 from test_proto_signoff import _client as _so_client, _decision as _so_decision
@@ -1144,6 +1145,7 @@ def test_3_resolve_verifies_host_exchange_and_keeps_terminal_and_slack_fallbacks
     assert all(rec.get("consumed") for rec in _store_files(repo.path).values())
 
     # Isolated typed stuck switch verification (no eligible tool receipts).
+    install_agy(repo, monkeypatch)
     typed_sw, typed_sw_tree = land.start(
         "typed-sw", "fix/typed-sw", ".factory/fixes/typed-sw.json",
         {"kind": "fix", "why": "Typed switch", "done_when": "Typed switch done",
