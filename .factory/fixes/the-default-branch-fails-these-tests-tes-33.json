@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T14:00:56.243285+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T14:01:35.413124+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8ae94f849838f0e0e9d455deaae16a371a50bed5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help"
+  "why": "The default branch fails these tests: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help",
+  "worker": "antigravity"
 }
