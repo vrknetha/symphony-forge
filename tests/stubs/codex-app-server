@@ -29,6 +29,7 @@ THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
 SEND_LOCK = threading.Lock()
+FORKED_HELPERS = {}
 
 
 def log(**entry):
@@ -79,6 +80,18 @@ def emit_helpers(ran, *, before_vanish=False):
                   "agentsStates": states, "startedAtMs": 1000}
         if helper.get("model"):
             collab["model"] = helper["model"]
+        if helper.get("forkedFromId") and hids:
+            FORKED_HELPERS[hids[0]] = helper["forkedFromId"]
+        if helper.get("threadStarted") and hids:
+            thread = {
+                "id": hids[0], "cliVersion": VERSION, "createdAt": 0, "updatedAt": 0,
+                "cwd": ".", "ephemeral": False, "modelProvider": "openai", "preview": "",
+                "sessionId": "stub-session", "source": "appServer",
+                "status": {"type": "idle"}, "parentThreadId": THREAD, "turns": [],
+            }
+            if helper.get("forkedFromId"):
+                thread["forkedFromId"] = helper["forkedFromId"]
+            notify("thread/started", thread=thread)
         notify("item/started", threadId=THREAD, turnId=TURN, item=collab)
         if helper.get("usage") and hids:
             notify("thread/tokenUsage/updated", threadId=hids[0], turnId=f"helper-turn-{ran}-{index}",
@@ -308,12 +321,15 @@ def main():
         elif method == "thread/name/set":
             reply(message, {})
         elif method == "thread/read":
-            thread = {"id": params.get("threadId", THREAD), "cliVersion": VERSION, "createdAt": 0,
+            tid = params.get("threadId", THREAD)
+            thread = {"id": tid, "cliVersion": VERSION, "createdAt": 0,
                       "updatedAt": 0, "cwd": cwd, "ephemeral": False, "modelProvider": "openai",
                       "preview": "", "sessionId": "stub-session", "source": "appServer",
                       "status": {"type": "idle"},
                       "turns": [{"id": TURN, "items": [], "status": "interrupted"}],
                       "stubUnknownField": True}
+            if tid in FORKED_HELPERS:
+                thread["forkedFromId"] = FORKED_HELPERS[tid]
             reply(message, {"thread": thread})
         elif method == "turn/start":
             turns += 1

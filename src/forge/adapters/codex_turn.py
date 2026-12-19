@@ -91,6 +91,30 @@ def accept(method: str, params: dict[str, Any] | None) -> dict[str, Any]:
     return {"decision": "accept"}
 
 
+def _thread_meta(info: Any) -> dict[str, Any]:
+    if not isinstance(info, dict):
+        return {"forked_from_id": None, "model": None, "verified": False}
+    forked_from = info.get("forkedFromId")
+    model = info.get("model")
+    return {
+        "forked_from_id": forked_from if isinstance(forked_from, str) and forked_from else None,
+        "model": model if isinstance(model, str) and model else None,
+        "verified": True,
+    }
+
+
+def _collab_targets(item_obj: dict[str, Any], parent_thread: str) -> tuple[list[str], list[str]]:
+    agents_states = item_obj.get("agentsStates") or {}
+    receivers = [tid for tid in (item_obj.get("receiverThreadIds") or [])
+                 if isinstance(tid, str) and tid and tid != parent_thread]
+    all_hids = list(dict.fromkeys([
+        *receivers,
+        *(tid for tid in agents_states.keys()
+          if isinstance(tid, str) and tid and tid != parent_thread),
+    ]))
+    return list(dict.fromkeys(receivers)) if receivers else all_hids, all_hids
+
+
 class Client(CodexClient):
     """The SDK's client, which prints the app-server's id as soon as it starts, before Codex()
     waits on initialize, so Forge has it on record even when Codex never answers."""
@@ -115,6 +139,16 @@ class Client(CodexClient):
                 callback = self.on_thread_usage
             if callback is not None:
                 callback(thread, snapshot, seq)
+        if method == "thread/started" and isinstance(params, dict):
+            info = params.get("thread")
+            if isinstance(info, dict) and isinstance(info.get("id"), str) and info["id"]:
+                tid = info["id"]
+                meta = _thread_meta(info)
+                with self.usage_lock:
+                    self.thread_meta[tid] = meta
+                    callback = self.on_thread_started
+                if callback is not None:
+                    callback(tid, meta)
         if method == "account/updated" and isinstance(params, dict):
             mode = params.get("authMode")
             if isinstance(mode, str):
@@ -136,7 +170,9 @@ class Client(CodexClient):
         self.usage_before_turn = {}
         self.usage_replayed = set()
         self.usage_seq = {}
+        self.thread_meta = {}
         self.on_thread_usage = None
+        self.on_thread_started = None
         self.auth_mode = None
         with STARTING:
             super().start()
@@ -155,17 +191,23 @@ class Client(CodexClient):
 class HelperState:
     """Track active helper executions, verified per-thread baselines and live usage updates."""
 
-    def __init__(self, parent_thread: str, persisted: dict[str, Any] | None, client: Client) -> None:
+    def __init__(self, parent_thread: str, persisted: dict[str, Any] | None, client: Client,
+                 persisted_models: dict[str, Any] | None = None) -> None:
         self.lock = threading.Lock()
         self.parent_thread = parent_thread
         self.client = client
         self.known_baselines: dict[str, dict[str, int]] = {}
+        self.known_models: dict[str, str] = {}
         if isinstance(persisted, dict):
             for tid, usage in persisted.items():
                 if isinstance(tid, str) and tid != parent_thread and isinstance(usage, dict):
                     clean = {k: v for k, v in usage.items() if type(v) is int}
                     if clean:
                         self.known_baselines[tid] = clean
+        if isinstance(persisted_models, dict):
+            for tid, model in persisted_models.items():
+                if isinstance(tid, str) and tid != parent_thread and isinstance(model, str) and model:
+                    self.known_models[tid] = model
         with client.usage_lock:
             for tid, usage in client.usage_by_thread.items():
                 if tid != parent_thread and usage:
@@ -175,6 +217,38 @@ class HelperState:
         self.last_closed_seq: dict[str, int] = {}
         self.seq = 0
         self.in_turn = False
+
+    def on_thread_started(self, tid: str, meta: dict[str, Any]) -> None:
+        with self.lock:
+            if tid == self.parent_thread:
+                return
+            if isinstance(meta.get("model"), str) and meta["model"]:
+                self.known_models[tid] = meta["model"]
+            entry = self.active.get(tid)
+            if entry is None:
+                return
+            if not entry.get("model") and isinstance(meta.get("model"), str) and meta["model"]:
+                entry["model"] = meta["model"]
+            if meta.get("forked_from_id") and entry["baseline"] == {}:
+                entry["baseline"] = None
+                entry["verified"] = False
+                entry["last_usage"] = None
+
+    def _resolve_thread_meta(self, hid: str) -> None:
+        # Must run outside self.lock so the SDK reader thread can deliver notifications.
+        with self.lock:
+            if hid in self.known_baselines or hid in self.active:
+                return
+        with self.client.usage_lock:
+            if hid in self.client.thread_meta:
+                return
+        try:
+            response = self.client._request_raw("thread/read", {"threadId": hid, "includeTurns": False})
+            meta = _thread_meta(response.get("thread") if isinstance(response, dict) else None)
+        except Exception:
+            meta = _thread_meta(None)
+        with self.client.usage_lock:
+            self.client.thread_meta.setdefault(hid, meta)
 
     def begin_turn(self) -> None:
         with self.lock:
@@ -229,9 +303,17 @@ class HelperState:
                       model: str | None, started_at_ms: Any, completed_at_ms: Any) -> dict[str, Any]:
         if hid in self.active:
             self._finish_locked(hid, "completed")
+        with self.client.usage_lock:
+            meta = dict(self.client.thread_meta.get(hid) or {})
+        if isinstance(model, str) and model:
+            self.known_models[hid] = model
+        else:
+            model = self.known_models.get(hid) or meta.get("model")
+            if isinstance(model, str) and model:
+                self.known_models[hid] = model
         if hid in self.known_baselines:
             baseline, verified = dict(self.known_baselines[hid]), True
-        elif is_fresh:
+        elif is_fresh and meta.get("verified") is True and not meta.get("forked_from_id"):
             baseline, verified = {}, True
         else:
             baseline, verified = None, False
@@ -265,6 +347,7 @@ class HelperState:
     def _update_meta_locked(self, entry: dict[str, Any], model: Any, started_at_ms: Any, completed_at_ms: Any) -> None:
         if isinstance(model, str) and model:
             entry["model"] = model
+            self.known_models[entry["thread_id"]] = model
         if type(started_at_ms) is int and entry.get("started_at_ms") is None:
             entry["started_at_ms"] = started_at_ms
         if type(completed_at_ms) is int:
@@ -283,6 +366,8 @@ class HelperState:
             entry["last_seq"] = seq
         if entry["last_cumulative"] is not None:
             self.known_baselines[hid] = dict(entry["last_cumulative"])
+        if isinstance(entry.get("model"), str) and entry["model"]:
+            self.known_models[hid] = entry["model"]
         self.last_closed_seq[hid] = max(entry["last_seq"], seq)
         emit(helper_finish={
             "key": entry["key"],
@@ -295,6 +380,16 @@ class HelperState:
         })
 
     def on_item(self, item_obj: dict[str, Any], *, resumed: bool) -> None:
+        item_type = item_obj.get("type")
+        if item_type == "collabAgentToolCall" and item_obj.get("tool") in SPAWN_TOOLS:
+            targets, _ = _collab_targets(item_obj, self.parent_thread)
+            for hid in targets:
+                self._resolve_thread_meta(hid)
+        elif (item_type == "subAgentActivity" and item_obj.get("kind") == "started"
+              and not resumed):
+            hid = item_obj.get("agentThreadId")
+            if isinstance(hid, str) and hid and hid != self.parent_thread:
+                self._resolve_thread_meta(hid)
         with self.lock:
             item_type = item_obj.get("type")
             item_id = item_obj.get("id") if isinstance(item_obj.get("id"), str) else None
@@ -303,19 +398,13 @@ class HelperState:
             if item_type == "collabAgentToolCall":
                 tool = item_obj.get("tool")
                 agents_states = item_obj.get("agentsStates") or {}
-                receivers = [tid for tid in (item_obj.get("receiverThreadIds") or [])
-                             if isinstance(tid, str) and tid and tid != self.parent_thread]
-                all_hids = list(dict.fromkeys([
-                    *receivers,
-                    *(tid for tid in agents_states.keys()
-                      if isinstance(tid, str) and tid and tid != self.parent_thread),
-                ]))
+                targets, all_hids = _collab_targets(item_obj, self.parent_thread)
                 is_work = tool in WORK_TOOLS or (tool == "resumeAgent" and bool(item_obj.get("prompt")))
                 if tool in SPAWN_TOOLS or is_work:
                     is_spawn = tool in SPAWN_TOOLS
                     source = "collab_spawn" if is_spawn else "collab_resume"
                     call_status = item_obj.get("status")
-                    for hid in (list(dict.fromkeys(receivers)) if receivers else all_hids):
+                    for hid in targets:
                         existing = self.active.get(hid)
                         if existing is not None and item_id and existing["item_id"] == item_id:
                             self._update_meta_locked(existing, model, started_ms, completed_ms)
@@ -602,8 +691,10 @@ def main() -> int:
             thread.id,
             request.get("helper_usage") if resumed is not None else None,
             client,
+            request.get("helper_models") if resumed is not None else None,
         )
         client.on_thread_usage = helper_state.on_usage
+        client.on_thread_started = helper_state.on_thread_started
         for attempt in range(RETRIES + 1):
             outer_attempt = attempt
             if attempt > 0 and thread.id in client.usage_replayed:

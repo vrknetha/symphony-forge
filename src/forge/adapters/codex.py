@@ -253,14 +253,29 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
         def save_helper_usage(helper: dict[str, Any]) -> None:
             conv = result.get("conversation")
             hid = helper.get("thread_id") if isinstance(helper, dict) else None
-            cumulative = helper.get("cumulative") if isinstance(helper, dict) else None
-            if not (conv and isinstance(hid, str) and hid and isinstance(cumulative, dict) and cumulative):
+            if not (conv and isinstance(hid, str) and hid and isinstance(helper, dict)):
                 return
-            all_saved = dict(_json(record).get("helper_usage") or {})
-            conv_map = dict(all_saved.get(conv) or {})
-            conv_map[hid] = cumulative
-            all_saved[conv] = conv_map
-            _record(record, helper_usage=all_saved)
+            cumulative = helper.get("cumulative")
+            model = helper.get("model")
+            has_cumulative = isinstance(cumulative, dict) and bool(cumulative)
+            has_model = isinstance(model, str) and bool(model)
+            if not (has_cumulative or has_model):
+                return
+            saved = _json(record)
+            updates: dict[str, Any] = {}
+            if has_cumulative:
+                all_saved = dict(saved.get("helper_usage") or {})
+                conv_map = dict(all_saved.get(conv) or {})
+                conv_map[hid] = cumulative
+                all_saved[conv] = conv_map
+                updates["helper_usage"] = all_saved
+            if has_model:
+                all_models = dict(saved.get("helper_models") or {})
+                model_map = dict(all_models.get(conv) or {})
+                model_map[hid] = model
+                all_models[conv] = model_map
+                updates["helper_models"] = all_models
+            _record(record, **updates)
         try:
             for line in driver.stdout:
                 try:
@@ -282,9 +297,13 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                     # One line, and stdin stays open: the driver ends its group once Forge's closes.
                     prepare(request)
                     if usage_tracker is not None and request.get("thread"):
-                        saved_helpers = (_json(record).get("helper_usage") or {}).get(request["thread"])
+                        saved = _json(record)
+                        saved_helpers = (saved.get("helper_usage") or {}).get(request["thread"])
                         if isinstance(saved_helpers, dict) and saved_helpers:
                             request["helper_usage"] = saved_helpers
+                        saved_models = (saved.get("helper_models") or {}).get(request["thread"])
+                        if isinstance(saved_models, dict) and saved_models:
+                            request["helper_models"] = saved_models
                     write(json.dumps(request))
                     if ran.get("run_id") and os.environ.get("FORGE_BOX_GUEST") != "1":
                         with contextlib.suppress(OSError, subprocess.CalledProcessError):
@@ -336,6 +355,7 @@ def turn(checkout: Path, item: str, kind: str, command: str, log: Path, *,
                 elif "helper_start" in said:
                     if usage_tracker is not None:
                         usage_tracker.start_helper(said["helper_start"])
+                    save_helper_usage(said["helper_start"])
                     text = ""
                 elif "helper_update" in said:
                     if usage_tracker is not None:
