@@ -76,7 +76,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -91,13 +91,18 @@
     {
       "at": "2026-12-19T19:16:58.726696+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-19T19:17:05.705636+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "15c4e0cf17f5f75b66e13a0532e98eec350bd243",
+    "close": "9276a99b-0407-49e8-b3e7-8ff8b5eb58b7",
+    "head": "3c0b078918773b2199a85d52632dbf9f75d22fe9",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
