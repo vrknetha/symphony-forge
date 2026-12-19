@@ -326,7 +326,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                         repo.refuse(REFUSALS["docs_stale"], item=item, problem=problem)
                     if repo.test_place(config) != "ci" or not (set(config["checks"]) - {"forge-pr-check"}):
                         command = (config["fast_test"] or config["test"]).replace("{base}", head)
-                        failed, tested = review.test_run(worktree, command, head, always=True)
+                        from forge.workflows import fasttest
+                        failed, tested = fasttest.test_run(worktree, command, head, always=True)
                         print(tested, flush=True)
                         if failed:
                             repo.refuse(REFUSALS["retest_failed"], item=item,

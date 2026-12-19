@@ -1,20 +1,41 @@
 """Full tests for main commits, with GitHub as the result's one home."""
+import codecs
+import configparser
+import contextlib
+import io
 import json
 import os
 import re
+import shlex
 import shutil
+import subprocess
 import sys
+import tempfile
+import threading
+import time
+import tomllib
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
 from forge import repo, review
-from forge.workflows import resources, story
+from forge.workflows import plan_records, resources
+from forge.workflows.selection import (
+    INVOCATION_HEADER,
+    RESULTS,
+    RESULTS_HEADER,
+    RETRY_HEADER,
+    TEST_LOG_LIMIT,
+    XDIST,
+    node_worker_budget,
+    node_worker_environment,
+    vitest_failures,
+)
 
 STATUS = "forge-full-suite"
 COMPANION_STATUS = "forge-companion-suite"
-FALLBACK_PATH = ".github/workflows/forge-nightly-fallback.yml"
+FALLBACK_PATH = resources.FALLBACK_PATH
 
 
 def fallback_eligible(top: Path, cfg: dict) -> bool:
@@ -85,14 +106,7 @@ def next_step(top: Path, reason: str, *, latest_cut: bool = True) -> str:
 
 
 def latest(top: Path) -> str:
-    """Refresh the default branch once before a full run or a gate reads its commit."""
-    default = repo.default_branch(top)
-    fetched = repo.run("git", "fetch", "--quiet", "origin",
-                       f"refs/heads/{default}:refs/remotes/origin/{default}", cwd=top)
-    if fetched.returncode:
-        raise repo.Refused(f"Forge cannot fetch the latest commit on {default}.",
-                           "git fetch origin, then try again")
-    return repo.git("rev-parse", f"origin/{default}", cwd=top)
+    return resources.latest_default(top)
 
 
 def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
@@ -110,8 +124,8 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
         product = [path for path in paths
                    if not path.startswith((*review.BOOKKEEPING, "docs/decisions/"))]
         if "forge.toml" in product:
-            before = story.show(top, base, "forge.toml") or ""
-            after = story.show(top, target, "forge.toml") or ""
+            before = plan_records.show(top, base, "forge.toml") or ""
+            after = plan_records.show(top, target, "forge.toml") or ""
             if re.sub(r"(?m)^version[ \t]*=.*\n?", "", before, count=1) == re.sub(
                     r"(?m)^version[ \t]*=.*\n?", "", after, count=1):
                 product.remove("forge.toml")
@@ -224,6 +238,499 @@ def prepare_worker_brief(top: Path, prompt: str, test_step: str, *, is_fix: bool
     return updated.replace("{forge-test-step}", test_step + note)
 
 
+def pytest_options(arguments: list[str]) -> str:
+    options = os.environ.get("PYTEST_ADDOPTS", "")
+    names = ["pytest.ini", ".pytest.ini", "tox.ini", "setup.cfg",
+             "pyproject.toml", "pytest.toml", ".pytest.toml"]
+    names += [arguments[index + 1] for index, value in enumerate(arguments[:-1])
+              if value in {"-c", "--config-file"}]
+    names += [value.split("=", 1)[1] for value in arguments if value.startswith("--config-file=")]
+    for name in names:
+        if not Path(name).is_file():
+            continue
+        if Path(name).suffix == ".toml":
+            try:
+                config = tomllib.loads(Path(name).read_text("utf-8"))
+            except tomllib.TOMLDecodeError:
+                continue  # Let pytest report an invalid config if it uses this file.
+            section = config.get("tool", {}).get("pytest", {}) if Path(name).name == "pyproject.toml" else config.get("pytest", {})
+            value = section.get("ini_options", section).get("addopts", "")
+            options += " " + (" ".join(value) if isinstance(value, list) else value)
+        else:
+            config = configparser.ConfigParser(interpolation=None)
+            config.read(name, encoding="utf-8")
+            section = "tool:pytest" if Path(name).suffix == ".cfg" else "pytest"
+            options += " " + config.get(section, "addopts", fallback="")
+    return options
+
+
+def narrow_command(command: str, excluded: list[str], workers: str, always: list[str], *,
+                   launchers: bool = True) -> str:
+    command = node_worker_budget(command, workers)
+    # Preserve the shell's setup and quoting; alter only pytest's argument tokens.
+    paths = {Path(path).resolve() for path in excluded}
+    tokens = list(re.finditer(r'''(?:[^\s"';&|<>]+|"[^"]*"|'[^']*')+|[;&|<>]+''', command))
+    pytest_tokens = [index for index, token in enumerate(tokens)
+                     if Path(token.group().strip("\"'")).name in {"pytest", "pytest.exe"}]
+    if not launchers and not pytest_tokens:
+        return command
+    replacements = []
+    for token in tokens:
+        value = token.group().strip("\"'")
+        if Path(value.split("::", 1)[0]).resolve() in paths:
+            replacements.append((token.start(), token.end(), ""))
+    options = ["-p", "_forge_pytest_selection"] if launchers or excluded or always else []
+    configured = command + " " + pytest_options([token.group().strip("\"'") for token in tokens])
+    if XDIST.search(configured):
+        caps = [int(cap) for cap in re.findall(r'''(?:^|[\s"'=])--maxprocesses(?:=|\s+)["']?(\d+)''', configured)
+                if int(cap) > 0]
+        options.append("--maxprocesses=" + str(min([int(workers), *caps])))
+    options += always  # forge.toml's always_test, whatever roots the command names
+    # CLI options win over ini and PYTEST_ADDOPTS, including fixed xdist counts.
+    additions = (subprocess.list2cmdline(options) if os.name == "nt" else shlex.join(options))
+    for index in pytest_tokens:
+        end = next((part.start() for part in tokens[index + 1:]
+                    if part.group()[0] in ";&|<>"), len(command))
+        replacements.append((end, end, " " + additions + " "))
+    if not pytest_tokens:
+        # A test launcher must forward its arguments to pytest, just as for a full run.
+        command += " " + additions
+    for start, end, value in sorted(replacements, reverse=True):
+        command = command[:start] + value + command[end:]
+    return command
+
+
+def test_output(process, *, lines=True):
+    """Report long silent waits while preserving partial output as activity."""
+    last_output = last_notice = time.monotonic()
+    stopped = threading.Event()
+
+    def watch():
+        nonlocal last_notice
+        while not stopped.wait(1):
+            now = time.monotonic()
+            if now - max(last_output, last_notice) >= 600 and process.poll() is None:
+                print(f"Tests have had no output for {int((now - last_output) // 60)} minutes. "
+                      "You can stop this run with forge stop.", flush=True)
+                last_notice = now
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
+    pending = ""
+    decoder = io.IncrementalNewlineDecoder(
+        codecs.getincrementaldecoder("utf-8")("replace"), translate=lines)
+    try:
+        for chunk in iter(lambda: process.stdout.buffer.read1(65536), b""):
+            last_output = time.monotonic()
+            text = decoder.decode(chunk)
+            if not lines:
+                yield text
+                continue
+            pending += text
+            while "\n" in pending:
+                line, pending = pending.split("\n", 1)
+                yield line + "\n"
+            if len(pending) >= 65536:
+                yield pending
+                pending = ""
+        pending += decoder.decode(b"", final=True)
+        if pending:
+            yield pending
+    finally:
+        stopped.set()
+        watcher.join()
+
+
+CASE_REPORT = "Forge test cases: "
+
+
+def failure_report(report, out, log, command, returncode, template, case_reports):
+    lines = []
+    if returncode == 5:
+        lines.append("No tests ran. Check the task's Tests column and the test command or filters.")
+    failures = set()
+    pytest_cases = []
+    pytest_complete = True
+    for outcome, node in re.findall(r"^(failed|error) (.+)$", report, re.M):
+        failures.add(node)
+        path, separator, title = node.partition("::")
+        if Path(path).suffix.lower() not in {".py", ".pyw"}:
+            continue
+        if separator and title:
+            pytest_cases.append(["pytest", "", path, title])
+        else:
+            pytest_complete = False
+    failures.update(vitest_failures(out))
+
+    runners = [entry for entry in (case_reports or []) if isinstance(entry, dict) and
+               entry.get("runner") in ("vitest", "playwright")]
+    failed_cases = list(pytest_cases)
+    complete = bool(runners) and pytest_complete
+    for entry in runners:
+        complete = complete and entry.get("attached") is True and entry.get("complete") is True
+        runner = entry["runner"]
+        cases = entry.get("cases")
+        if not isinstance(cases, list):
+            complete = False
+            continue
+        for case in cases:
+            if not isinstance(case, dict):
+                complete = False
+                continue
+            path, title = case.get("path"), case.get("title")
+            if not isinstance(path, str) or not path or not isinstance(title, str) or not title:
+                complete = False
+                continue
+            project = case.get("project", "")
+            if not isinstance(project, str):
+                complete = False
+                continue
+            outcome = case.get("outcome")
+            if outcome not in ("passed", "failed", "skipped"):
+                complete = False
+            elif outcome == "failed":
+                failed_cases.append([runner, project, path, title])
+                failures.add(f"{path}::{title} ({runner}{f' [{project}]' if project else ''})")
+
+    if runners:
+        try:
+            group = int(os.environ.get("FORGE_GROUP", "1"))
+            groups = int(os.environ.get("FORGE_GROUPS", "1"))
+            if group < 1 or groups < 1 or group > groups:
+                complete = False
+        except ValueError:
+            group, groups, complete = 1, 1, False
+        case_rows = sorted({tuple(case) for case in failed_cases})
+        marker = {"command": command, "template": template, "group": group, "groups": groups,
+                  "unsharded": any(entry.get("unsharded") is True for entry in runners),
+                  "complete": bool(complete), "failed": [list(case) for case in case_rows]}
+        lines.append(CASE_REPORT + json.dumps(marker, separators=(",", ":")))
+
+    lines += ["Failed tests:", *([f"- {node}" for node in sorted(failures)] or
+                                 ["Test names are not available from this test command."]),
+              f"Full test log: {log.as_posix()}"]
+    return lines
+
+
+def test_process(top, item, command, env, entry, ran, log):
+    """Capture supported runner outcomes for proof and automatic repair checks."""
+    if env.get("FORGE_CASE_CAPTURE") != "1" and env.get("FORGE_NOTE_PROOF_RESULTS") != "1":
+        return _run_test_process(top, item, command, env, entry, ran, log), []
+    from forge.workflows import proof
+
+    previous = env.get("FORGE_CASE_REPORT_DIR")
+    with tempfile.TemporaryDirectory(prefix="forge-case-report-") as folder:
+        env["FORGE_CASE_REPORT_DIR"] = folder
+        try:
+            done = _run_test_process(top, item, command, env, entry, ran, log)
+            reports = []
+            for report_path in sorted(Path(folder).glob("*.json")):
+                runner = report_path.name.split("-", 1)[0]
+                try:
+                    parsed = json.loads(report_path.read_text("utf-8"))
+                    reports.append(parsed if isinstance(parsed, dict) else {
+                        "runner": runner, "attached": False, "complete": False, "cases": []})
+                except (OSError, ValueError):
+                    reports.append({"runner": runner, "attached": False,
+                                    "complete": False, "cases": []})
+            if env.get("FORGE_NOTE_PROOF_RESULTS") == "1" and env.get("FORGE_TEST_RESULTS"):
+                result_path = Path(env["FORGE_TEST_RESULTS"])
+                result_path.parent.mkdir(parents=True, exist_ok=True)
+                with result_path.open("a", encoding="utf-8") as results:
+                    if not result_path.stat().st_size or "# forge junit results" not in result_path.read_text("utf-8"):
+                        results.write("# forge junit results\n")
+                    for runner_report in reports:
+                        for case in runner_report.get("cases", []):
+                            if not isinstance(case, dict):
+                                continue
+                            status = case.get("outcome")
+                            if status not in ("passed", "failed", "skipped"):
+                                continue
+                            path, title = case.get("path"), case.get("title")
+                            if not path or not title:
+                                continue
+                            project = case.get("project", "")
+                            selectors = " > ".join(filter(None, [project, title]))
+                            results.write(f"{status} {path}::{selectors}\n")
+                    for report in Path(folder).glob("*.xml"):
+                        results.write(proof.junit_results(top, report))
+            return done, reports
+        finally:
+            if previous is None:
+                env.pop("FORGE_CASE_REPORT_DIR", None)
+            else:
+                env["FORGE_CASE_REPORT_DIR"] = previous
+
+
+def _write_test_tail(sink, text):
+    chunk = text.encode("utf-8")
+    if sink.tell() + len(chunk) > TEST_LOG_LIMIT:
+        # Leave room for more output so a noisy run does not copy the tail on every write.
+        sink.seek(max(0, sink.tell() - TEST_LOG_LIMIT // 2))
+        tail = sink.read()
+        sink.seek(0)
+        sink.write(tail)
+        sink.truncate()
+    sink.write(chunk)
+    sink.flush()
+
+
+def _run_test_process(top, item, command, env, entry, ran, log):
+    """Stream one attempt's progress and stop its process group on interruption."""
+    from forge.workflows import codex, machine
+
+    with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
+            command, shell=True, cwd=top, env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf-8", errors="replace", **codex.GROUP) as process:
+        try:
+            machine.started(entry, process.pid)
+            sink.seek(0, os.SEEK_END)
+            total, completed, finished = None, 0, set()
+            for line in test_output(process):
+                if os.environ.get("GITHUB_ACTIONS") == "true" or line.startswith(("Test selection:", "Runner cores (nproc):")):
+                    print(line, end="", flush=True)
+                _write_test_tail(sink, line)
+                found = re.search(r"collected (\d+) items?(.*)|\[(\d+) items?\]", line)
+                if found:
+                    selected = re.search(r" / (\d+) selected", found[2] or "")
+                    total = int(selected[1] if selected else found[1] or found[3])
+                    completed = 0
+                    finished.clear()
+                marks = re.search(r"(?:^|\s)([.FsxXE]+)\s+\[\s*\d+%\]", line)
+                result = re.search(r"(\S+::.*?)\s+(?:PASSED|FAILED|SKIPPED|XFAIL|XPASS|ERROR)\b.*\[\s*\d+%\]", line)
+                if not result and re.search(r"\[\s*\d+%\]", line):
+                    result = re.search(r"\b(?:PASSED|FAILED|SKIPPED|XFAIL|XPASS|ERROR)\s+(\S+::.*?)\s*$", line)
+                tap = re.match(r"(?:ok|not ok) (\d+)\b|1\.\.(\d+)", line)
+                if tap and tap[2]:
+                    total = int(tap[2])
+                if result:
+                    finished.add(result[1])  # teardown errors repeat the same test's id
+                    completed = len(finished)
+                elif tap and tap[1]:
+                    completed = int(tap[1])
+                elif marks:
+                    # A quiet error can be setup or a second report for teardown.
+                    # Keep done unknown until a percentage gives an exact count.
+                    completed = completed + len(marks[1]) if completed is not None and "E" not in marks[1] else None
+                    if completed is None and total is not None:
+                        percent = int(re.search(r"(\d+)%", line)[1])
+                        lower, upper = (percent * total + 99) // 100, min(total, ((percent + 1) * total + 99) // 100 - 1)
+                        completed = lower if lower == upper else None
+                if found or marks or result or tap:
+                    repo.record_progress(top, item, ran["run_id"], done=completed, total=total)
+                    with machine._queue() as runs:
+                        for run in runs:
+                            if run["id"] == entry["id"]:
+                                run["progress"] = {"done": completed, "total": total}
+            code = process.wait()
+            sink.seek(0)
+            done = subprocess.CompletedProcess(command, code, sink.read().decode("utf-8", "replace"))
+        except BaseException:
+            if process.poll() is None:
+                codex._stop(codex.identity(process.pid) or {"pid": process.pid}, True)
+                process.wait()
+            raise
+    return done
+
+
+def test_run(top: Path, command: str, base: str, *, always: bool = False,
+             closing: bool = True, case_capture: bool = False, timing_item: str | None = None) -> tuple[int, str]:
+    """Run or skip tests; report a bounded tail, failed tests and the log path."""
+    from forge.git.item_records import branch_item as _branch_item
+    from forge.workflows import machine, proof, review_retry
+
+    _DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "
+                  "did not run `{command}` (docs only: tests skipped).")
+    _SKIPPED = ("`{command}` already passed on this machine on these same committed files, so close did "
+                "not run it again.")
+    GAP = "No local test names "
+    RENDERED = ("Rendered problem: ", "Rendered check: ", "Done-when proof:")
+    template, command = command, repo.grouped(top, command)
+    branch = proof.pull_request_branch(top) or "HEAD"
+    tracked = _branch_item(branch, top)
+    item = tracked[0] if tracked else branch
+    timing_item = timing_item or item
+    note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
+    js_note_proof = closing and proof.js_note_tests(top, item, note_head)
+    proof_base = base
+    if closing:
+        _, recorded_base = proof._proof(top, item, "HEAD")
+        proof_base = recorded_base or base
+    start, clock = repo.now(), time.monotonic()
+    outcome = "skipped"
+    results = proof.results_path(top)
+    receipt = {}
+    if results.is_file():
+        with contextlib.suppress(ValueError):
+            receipt = json.loads(results.read_text("utf-8").partition("\n")[0].removeprefix("# "))
+    # Close empties the results once, before the command; each pytest in it only appends.
+    results.unlink(missing_ok=True)
+    try:
+        if closing and repo.test_place(repo.config(top)) == "local":
+            passed, lines = proof.check(top, item, proof_base, "", ran=False, head=note_head, include_notes=False)
+            if not passed:
+                return 1, "\n".join(lines)
+            if lines:
+                print("\n".join(lines), flush=True)
+        if not command:
+            valid, lines = proof.check(top, item, proof_base, "", head=note_head) if closing else (True, [])
+            return int(not valid), "\n".join([
+                "Sample-data mode skips tests and CI." if repo.sample_data(top)
+                else "forge.toml names no test command, so close ran none.", *lines])
+        # Worker tests always run. Close skips untested documentation before entering the test lane.
+        if not always and proof.docs_only(top, base, proof_base=proof_base):
+            said = _DOCS_ONLY.format(command=command)
+            valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
+                            if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
+            return int(not valid), "\n".join([said, *lines])
+
+        dirty = (proof.uncommitted(top) if closing and _branch_item(branch, top) and not repo.sample_data(top)
+                 and repo.test_place(repo.config(top)) == "local" else [])
+        if dirty:
+            return 1, "\n".join([
+                "Done-when proof: The checkout has uncommitted changes, so this run did not test the "
+                "committed code.", *(f"Done-when proof: {path} is not committed." for path in dirty),
+                "Done-when proof: Commit it, delete it, or add it to .gitignore if it is test output, "
+                "then close again."])
+        passed = None if always else proof.passed_record(top, command, base=proof_base)
+        skipped = _SKIPPED.format(command=command)
+        if (passed and passed.exists()
+                and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
+            results.write_text(passed.read_text("utf-8"), "utf-8")
+            if closing:
+                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                           head=note_head)
+                if valid:
+                    valid, lines = proof.replay(top, item, proof_base)
+                if not valid:
+                    return 1, "\n".join(lines)
+                skipped = "\n".join([skipped, *lines])
+            return 0, skipped
+        entry = machine.join("test", top, timing_item, None, None)
+        preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
+        try:
+            if (passed and passed.exists()  # the close this one waited for passed the same files
+                    and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
+                results.write_text(passed.read_text("utf-8"), "utf-8")
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
+                                               head=note_head)
+                    if valid:
+                        machine.leave(entry)  # the old-code run asks for a place of its own
+                        valid, lines = proof.replay(top, item, proof_base)
+                    if not valid:
+                        return 1, "\n".join(lines)
+                    skipped = "\n".join([skipped, *lines])
+                return 0, skipped
+
+            env = {**os.environ, "FORGE_WORKER": "1"}
+            if js_note_proof:
+                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
+            if case_capture:
+                env["FORGE_CASE_CAPTURE"] = "1"
+            node_worker_environment(env, preload_folder.name)
+            # Every pytest the command starts, the client's own or Forge's picker, loads Forge's
+            # results hook, which no command option can turn off.
+            hook = repo.forge_dir(top) / "pytest"
+            hook.mkdir(exist_ok=True)
+            (hook / "_forge_test_results.py").write_text(RESULTS, "utf-8")
+            env.update(FORGE_TEST_RESULTS=str(results),
+                       FORGE_TEST_REPO=str(top),
+                       PYTHONDONTWRITEBYTECODE="1",
+                       PYTHONPATH=os.pathsep.join([str(hook), os.environ.get("PYTHONPATH", "")]),
+                       PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
+                                                             "_forge_test_results"])))
+            env.pop("FORGE_WORKER_TESTS", None)
+            if not closing:
+                env["FORGE_WORKER_TESTS"] = "1"
+            start, clock = repo.now(), time.monotonic()
+            with repo.record_run(top, timing_item, "test", lane_id=entry["id"],
+                                 test_branch=branch if tracked else "") as ran:
+                # Worker tests establish the product; close keeps that binding if it still fits.
+                product = (proof.tested_product(top, clean=True) if not closing else
+                           receipt.get("product", "") if isinstance(receipt, dict) else "")
+                log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
+                flaky = []
+                grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
+                for attempt in range(2):
+                    entry.update(output_path=log.as_posix(), run_id=ran["run_id"])
+                    workers = machine.test_cpus(entry)
+                    cap = f" --maxprocesses={workers}" if XDIST.search(command) else ""
+                    env.update(FORGE_TEST_LANE=entry["id"], FORGE_TEST_CPUS=workers,
+                               PYTEST_XDIST_AUTO_NUM_WORKERS=workers,
+                               PYTEST_ADDOPTS=f"{os.environ.get('PYTEST_ADDOPTS', '')} -rs{cap}".strip())
+                    with contextlib.chdir(top):
+                        capped = narrow_command(command, [], workers, [], launchers=False)
+                    done, case_reports = test_process(top, timing_item, capped, env, entry, ran, log)
+                    entry["ended_at"] = repo.now()
+                    evidence = results.read_text("utf-8") if results.is_file() else ""
+                    invocations = [json.loads(line[len(INVOCATION_HEADER):])
+                                   for line in evidence.splitlines()
+                                   if line.startswith(INVOCATION_HEADER)]
+                    if (not attempt and done.returncode == 5 and grouped
+                            and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
+                        done = subprocess.CompletedProcess(command, 0, done.stdout +
+                                                           "\nThis group got no tests to run.\n")
+                    if not closing or attempt or done.returncode == 0:
+                        break
+                    if any(run.get("product_failure") for run in invocations):
+                        break  # A failed assertion, setup or collection needs a repair, not a retry.
+                    failed = sorted({node.split("::", 1)[0] for status, node in
+                                     re.findall(r"^(failed|error) (.+)$", evidence, re.M)})
+                    if not failed or INVOCATION_HEADER not in evidence:
+                        break  # A command failure without named tests cannot be retried by file.
+                    # A test lane belongs to its command, which has now exited.
+                    machine.leave(entry)
+                    entry = machine.join("test", top, timing_item, None, None)
+                    with results.open("a", encoding="utf-8") as sink:
+                        sink.write(RETRY_HEADER)
+                    env["FORGE_RETRY_FILES"] = str(results)
+                    flaky = failed
+                if flaky and done.returncode == 0:
+                    done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
+                if closing:
+                    valid, lines = proof.check(top, item, proof_base,
+                                              results.read_text("utf-8") if results.is_file() else "",
+                                              head=note_head)
+                    done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
+                                                       done.stdout + "\n" + "\n".join(lines))
+                outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
+            if product and product == proof.tested_product(top):
+                evidence = results.read_text("utf-8") if results.is_file() else done.stdout
+                results.write_text("# " + json.dumps({"product": product, "exit": done.returncode})
+                                   + "\n" + evidence, "utf-8")
+            if done.returncode == 0 and passed:
+                passed.parent.mkdir(exist_ok=True)
+                # The run's per-test results, so a close that skips this run still lists them.
+                passed.write_text(results.read_text("utf-8") if results.is_file() else "", "utf-8")
+        finally:
+            preload_folder.cleanup()
+            machine.leave(entry)
+        if closing and done.returncode == 0 and os.environ.get("FORGE_GROUP", "1") == "1":
+            valid, lines = proof.replay(top, item, proof_base)  # after this run's place is free
+            done = subprocess.CompletedProcess(command, int(not valid), done.stdout + "\n" + "\n".join(lines))
+        out = [line.rstrip() for line in done.stdout.splitlines()]
+        shown = {n for n, line in enumerate(out) if any(mark in line for mark in RENDERED)}
+        picked = sorted(({i for n, line in enumerate(out) if "skip" in line.lower()
+                          for i in (n - 1, n) if i >= 0} | set(range(max(0, len(out) - 30), len(out)))
+                         | {n for n, line in enumerate(out) if line.startswith((GAP, "Done-when proof:"))}) - shown)
+        lines = [out[i] for i in picked]
+        if len(lines) > 80:  # the tail is the last 30 picked; the earliest skip lines fill the rest
+            lines = [*lines[:50], f"({len(lines) - 80} skip lines cut here)", *lines[-30:]]
+        lines = [*(out[i] for i in sorted(shown)), *lines]
+        if done.returncode:
+            report = results.read_text("utf-8") if results.is_file() else ""
+            lines += failure_report(report, out, log, command, done.returncode,
+                                             template, case_reports)
+        return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
+    except BaseException:
+        outcome = "interrupted"
+        raise
+    finally:
+        repo.record_timing(top, timing_item, "test run", start, clock, outcome)
+
+
 def run(top: Path) -> int:
     command = repo.config(top)["test"]
     if not command:
@@ -258,11 +765,10 @@ def run(top: Path) -> int:
             "then forge test --full.", "")
     print(f"Full run command: {repo.grouped(top, command)}", flush=True)
     with release_trace(top, sha) as trace:
-        status, report = review.test_run(top, command, sha, always=True)
+        status, report = test_run(top, command, sha, always=True)
     print(report)
     results = review.results_path(top)
     evidence = results.read_text("utf-8") if results.is_file() else ""
-    from forge.workflows.selection import INVOCATION_HEADER, RESULTS_HEADER
 
     empty_group = (int(os.environ.get("FORGE_GROUPS", "1")) > 1
                    and any(json.loads(line[len(INVOCATION_HEADER):]).get("collected", 0) > 0

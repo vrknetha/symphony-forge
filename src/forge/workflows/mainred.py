@@ -177,7 +177,8 @@ def _run_test(top: Path, item: str, command: str, base: str, group: int, groups:
     try:
         os.environ["FORGE_GROUP"] = str(group)
         os.environ["FORGE_GROUPS"] = str(groups)
-        return review.test_run(top, command, base, always=True, closing=False, case_capture=True,
+        from forge.workflows import fasttest
+        return fasttest.test_run(top, command, base, always=True, closing=False, case_capture=True,
                                timing_item=item)
     finally:
         if previous_group is None:

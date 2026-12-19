@@ -218,20 +218,8 @@ def check_settings_change(item: str, top: Path, state: dict[str, Any], default: 
 
 
 def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
-    """Only this item's own Done-when can permit forge.toml edits."""
-    done = state.get("done_when", "")
-    if (match := repo.ITEM.fullmatch(item))["task"]:
-        from forge import story
-
-        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
-        row = rows(sections(text)).get(match["task"], {})
-        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
-        try:
-            parsed = plan_records.parse(text)
-        except ValueError as exc:
-            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
-        done = "\n".join(story.item(parsed, n, True) for n in parsed["done"] if n in covers)
-    return "forge.toml" in done
+    from forge.workflows import githooks
+    return githooks.settings_allowed(item, top, state)
 
 
 from forge.workflows.pins import main_ref as main_ref
@@ -664,13 +652,7 @@ def _started(main: str, top: Path | None = None,
             if scope is not None}
 
 
-def waits_for(part: str, after: list[str], scope: list[str] | None = None,
-              busy: dict[str, list[str]] | None = None) -> list[str]:
-    """Published prerequisites and started parts whose scopes block the part KEY/TASK; a part
-    never waits for itself."""
-    blockers = [item for item, owned in (busy or {}).items()
-                if any(_overlap(a, b) for a in (scope or []) for b in owned)]
-    return [item for item in dict.fromkeys(after + blockers) if item != part]
+from forge.workflows.plan_scope import waits_for as waits_for
 
 
 def _patch_changes(patch: str) -> list[tuple[set[str], set[str]]]:
@@ -811,7 +793,7 @@ def allow_large(args: argparse.Namespace) -> None:
     if found is None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
-    from forge import board, close, owner_choices, owner_touches
+    from forge import board, owner_choices, owner_touches
     if os.environ.get("FORGE_WORKER") or ("/" in name and any(
             run.get("kind") in ("work", "worker") for run in board.active_runs(top, name))):
         refuse(REFUSALS["worker_allow"])
@@ -828,7 +810,7 @@ def allow_large(args: argparse.Namespace) -> None:
                       repo.write_state(name, state, top), top=top)
     _stop_records.lift(top, name, keep_stop=True)
     if answered:
-        close.share_wait(top, name, state)
+        owner_choices.share_wait(top, name, state)
     print(f"{kind.capitalize()} {name} may now go over the {limit}.")
     if answered and unbuilt_fix(name, state, top):
         print(f"Next: forge work {name}")
@@ -856,7 +838,7 @@ def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
 
 
 def amend(args: argparse.Namespace) -> None:
-    from forge import close, escapes, owner_choices, owner_touches
+    from forge import escapes, owner_choices, owner_touches
     has_done = args.done is not None or args.append is not None
     has_reg = (getattr(args, "regression_of", None) is not None
                or getattr(args, "escape_kind", None) is not None)
@@ -868,7 +850,7 @@ def amend(args: argparse.Namespace) -> None:
     require_active(args.item, allow_size=True)
     top = pick_up(args.item, [f"fix/{args.item}", f"forge/{args.item}"], allow_size=True)
     if top is None:
-        repo.refuse(close.REFUSALS["not_started"], item=args.item)
+        repo.refuse(("Forge has not started {item} in any worktree of this repo.", "forge next"), item=args.item)
     state = repo.read_state(args.item, top) or {}
     base = escapes.default_ref(top) if has_reg else ""
     if has_reg and _merged(base, args.item, top):
@@ -911,7 +893,7 @@ def amend(args: argparse.Namespace) -> None:
     if has_done:
         _stop_records.lift(top, args.item, keep_stop=True)
         if answered:
-            close.share_wait(top, args.item, state)
+            owner_choices.share_wait(top, args.item, state)
         print(f"Fix {args.item} is now done when: {state['done_when']}")
     if regression is not None:
         print(f"Fix {args.item} is linked as a {regression['kind']} regression of "
@@ -973,7 +955,7 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
                      restore_lock: bool):
     import contextlib
     import tempfile
-    from forge.workflows import githooks, run_records, sync
+    from forge.workflows import githooks, run_records
 
     if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
         return None
@@ -991,7 +973,7 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
         untracked = {moved / name for name in repo.git(
             "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
         for shim, expected in githooks.shims(moved, repo.config(moved)).items():
-            if shim in untracked and not shim.is_symlink() and sync.read(shim) == expected:
+            if shim in untracked and not shim.is_symlink() and githooks.read(shim) == expected:
                 shim.unlink()
         if not _removable(moved, ref, head): return None
         return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
@@ -1017,7 +999,8 @@ def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
 
 
 def fix_drop(args: argparse.Namespace) -> None:
-    from forge import antigravity, close, story
+    from forge import antigravity, story
+    from forge.workflows import close_remote
 
     item = args.item
     command = f'forge fix drop {item} --undo' if args.undo else f'forge fix drop {item} --because "<reason>"'
@@ -1048,8 +1031,8 @@ def fix_drop(args: argparse.Namespace) -> None:
     lock = _item_file(top, item, ".lock", "Build")
     if held or lock.exists() and _alive(_json(lock)) is not False:
         raise repo.Refused(f"A Forge run on this machine holds fix {item}. Wait for it to finish.", command)
-    prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
-                             "--json", "number,state"))
+    prs = json.loads(close_remote.gh(top, "pr", "list", "--head", branch, "--state", "all",
+                                     "--json", "number,state"))
     if _merged(main, item, top) or any(pr.get("state") == "MERGED" for pr in prs):
         raise repo.Refused(f"Fix {item} is already merged. Start a new fix instead.",
                            'forge fix start "<why>" --done "<done when>"')
@@ -1087,7 +1070,7 @@ def fix_drop(args: argparse.Namespace) -> None:
         dropped = state["drop"]
         if number := dropped.get("pull_request"):
             if any(pr.get("number") == number and pr.get("state") == "CLOSED" for pr in prs):
-                close._gh(path, "pr", "reopen", str(number))
+                close_remote.gh(path, "pr", "reopen", str(number))
         previous = dropped["status"]
         state["status"] = "waiting for checks" if previous == "ready" else previous
         dropped["restored_at"] = repo.now()
@@ -1110,7 +1093,7 @@ def fix_drop(args: argparse.Namespace) -> None:
             repo.commit_state(f"Drop the fix: {state['why']}", repo.write_state(item, state, path), top=path)
             git("push", "-q", "origin", branch, cwd=path)
         if pr:
-            close._gh(path, "pr", "close", str(pr["number"]), "--comment", state["drop"]["because"])
+            close_remote.gh(path, "pr", "close", str(pr["number"]), "--comment", state["drop"]["because"])
         antigravity.clean_item(top, item, path)
         kept = worktree_files(path)
         print(f"Dropped fix {item}. Its remote branch keeps the work.")

@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import quote
 
 from forge import repo, review
+from forge.workflows import resources
 from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 
 REFUSALS = {
@@ -39,22 +40,11 @@ REFUSALS = {
                 "forge close {item}"),
 }
 CODE_LIMIT = 5
-CI_SETUP_PATH = ".github/actions/forge-setup/action.yml"
+CI_SETUP_PATH = resources.CI_SETUP_PATH
 CI_SETUP_STEP = "      - uses: ./.github/actions/forge-setup\n"
-CI_SETUP = """\
-name: Client CI setup
-description: Set up tools and run client checks
-runs:
-  using: composite
-  steps:
-  - run: ':'
-    shell: bash
-"""
-WORKFLOW_DIGEST = "# Generated workflow digest: "
-
-
-def workflow_digest(body: str) -> str:
-    return WORKFLOW_DIGEST + hashlib.sha256(body.encode("utf-8")).hexdigest()
+CI_SETUP = resources.CI_SETUP
+WORKFLOW_DIGEST = resources.WORKFLOW_DIGEST
+workflow_digest = resources.workflow_digest
 
 
 # The pull request workflow runs tests. The default branch owns the separate status publisher.
@@ -587,11 +577,11 @@ CHOOSE = r"""          pin() {
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     from forge import board_facts
-    from forge.workflows import pr_database, quicktest, sync
+    from forge.workflows import githooks, pr_database, quicktest, resources
 
     if repo.sample_data(top, cfg):
         return {}
-    package = json.loads(sync.read(top / "package.json") or "{}")
+    package = json.loads(githooks.read(top / "package.json") or "{}")
     manager = package.get("packageManager")
     dev_manager = package.get("devEngines", {}).get("packageManager")
     dev_manager = next((m for m in (dev_manager if isinstance(dev_manager, list) else [dev_manager])
@@ -618,11 +608,11 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             # The action reads packageManager itself; otherwise name a version: engines.pnpm, then
             # devEngines, then the lockfile's format (9.x is written by pnpm 9 and 10: take 10; 6 -> 8).
             # A nested project's own manifest names its pnpm range when the root has none.
-            inner = json.loads(sync.read(top / Path(lockfile).parent / "package.json") or "{}") if lockfile else {}
+            inner = json.loads(githooks.read(top / Path(lockfile).parent / "package.json") or "{}") if lockfile else {}
             version = (package.get("engines", {}).get("pnpm") or (dev_manager or {}).get("version")
                        or inner.get("engines", {}).get("pnpm"))
             if not isinstance(version, str) or not version.strip():
-                head = sync.read(top / lockfile) if lockfile else ""
+                head = githooks.read(top / lockfile) if lockfile else ""
                 match = re.search(r"lockfileVersion: '?(\d+)", head or "")
                 version = {"5": "7", "6": "8", "9": "10"}.get(match.group(1) if match else "", "10")
             pnpm_setup += f"        with:\n          version: {json.dumps(version)}\n"
@@ -675,7 +665,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     test = "forge test --change" if ci_tests else cfg["test"]
     dispatch_workflow = board_facts.full_workflow(cfg)
     full_run = repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
-    test_install = ("      - run: " + ("uv tool install ." if source else sync.install_line(cfg["version"]))
+    test_install = ("      - run: " + ("uv tool install ." if source else githooks.install_line(cfg["version"]))
                     + "\n        if: steps.parent-tests.outputs.reuse != 'true'\n"
                     if ci_tests else "")
     if source and ci_tests:
@@ -935,10 +925,10 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<node>", node)
                 .replace("<full-node>", full_node)
                 .replace("<full-install>", "uv tool install ." if source
-                         else sync.install_line(cfg["version"]))
+                         else githooks.install_line(cfg["version"]))
                 .replace("<test-install>", test_install)
                 .replace("<select-command>", "uv run --no-project --with " + (
-                    "." if source else sync.install_line(cfg["version"]).removeprefix("uv tool install "))
+                    "." if source else githooks.install_line(cfg["version"]).removeprefix("uv tool install "))
                     + " python .forge/review-tests.py || python -I -S .forge/review-tests.py")
                 .replace("<test>", json.dumps(test))
                 .replace("<group-warning>", "      - run: " + json.dumps(
@@ -955,50 +945,29 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         workflow = f"{header}\n{workflow_digest(body)}\n{body}"
     trusted = (REVIEW_WORKFLOW.replace("<repair-trigger>", "  push:\n" if dispatch_workflow else "")
                .replace("<queue-review>", QUEUE_REVIEW.replace(
-                   "<base-install>", "uv tool install ." if source else sync.install_line(cfg["version"]))
+                   "<base-install>", "uv tool install ." if source else githooks.install_line(cfg["version"]))
                    .replace("<queue-release>", "" if source else QUEUE_RELEASE))
                .replace("<repair-launch>", REPAIR_LAUNCH if dispatch_workflow else "")
                .replace("<choose>", "" if source else CHOOSE)
                .replace("<version>", cfg["version"])
-               .replace("<install>", "uv tool install ." if source else sync.install_line("${FORGE_RELEASE#v}"))
+               .replace("<install>", "uv tool install ." if source else githooks.install_line("${FORGE_RELEASE#v}"))
                .replace("<runner>", json.dumps(regular_runner))
                .replace("<dispatch-workflow>", quote(dispatch_workflow or "", safe="")))
     from forge.state import docskip
     shipped = {WORKFLOW_PATH: workflow,
                REVIEW_WORKFLOW_PATH: trusted,
-               ".forge/records-only/action.yml": (sync.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
-               ".forge/review-tests.py": (sync.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
+               ".forge/records-only/action.yml": (resources.TEMPLATES / "records-only-action.yml").read_text(encoding="utf-8"),
+               ".forge/review-tests.py": (resources.TEMPLATES / "review-tests.py").read_text(encoding="utf-8")
                    .replace("# <docs-only-rule>", Path(docskip.__file__).read_text(encoding="utf-8"))}
     if db_tests:
         shipped[pr_database.SCRIPT_PATH] = Path(pr_database.__file__).read_text(encoding="utf-8")
     return shipped
 
 
-def workflow_entries(text: str) -> dict:
-    # GitHub Actions uses YAML 1.2. Keep scalars as text instead of reading "on" as a boolean.
-    from yaml import BaseLoader, YAMLError, load
-
-    try:
-        return (load(text, Loader=BaseLoader) or {}).get("jobs", {})
-    except YAMLError as problem:
-        # The parser's error can include workflow contents.
-        raise ValueError("invalid workflow YAML") from problem
+workflow_entries = resources.workflow_entries
 
 
-def removed_entries(current: dict, replacement: dict, generated: dict) -> list[str]:
-    removed = []
-    for job_id, job in current.items():
-        if job_id not in replacement and job_id not in generated:
-            removed.append(job.get("name") or job_id)
-        old_steps = generated.get(job_id, {}).get("steps", [])
-        new_steps = replacement.get(job_id, {}).get("steps", [])
-        steps = job.get("steps", [])
-        for index, step in enumerate(steps, 1):
-            # Use the full step, so a client edit to a generated step also counts.
-            if steps[:index].count(step) > max(old_steps.count(step), new_steps.count(step)):
-                name = step.get("name") or step.get("id") or step.get("uses") or f"step {index}"
-                removed.append(f"{job_id} / {name}")
-    return removed
+removed_entries = resources.removed_entries
 
 
 def pr_check(args: argparse.Namespace) -> int:
@@ -1013,12 +982,12 @@ def pr_check(args: argparse.Namespace) -> int:
     cfg = repo.config(top)  # the base checkout's forge.toml, never the head's
     item, state = _started(top, head, branch)
     if "/" in item and (parent := state.get("stacked_on")):
-        from forge.workflows import task
+        from forge.git.item_records import merged as item_merged
 
         event = os.environ.get("GITHUB_EVENT_PATH")
         default = (json.loads(Path(event).read_text(encoding="utf-8"))["repository"]["default_branch"]
                    if event else repo.default_branch(top))
-        if not task._merged(f"origin/{default}", parent, top):
+        if not item_merged(f"origin/{default}", parent, top):
             _mark_review_pending()
             repo.refuse(REFUSALS["stacked"], item=item, parent=parent, default=default)
     changed = repo.git("diff", "--name-only", f"{base}...{head}", cwd=top).splitlines()
@@ -1036,7 +1005,7 @@ def pr_check(args: argparse.Namespace) -> int:
             own, cfg["interfaces"], top, fix_base, head)
         if problem:
             repo.refuse(REFUSALS["promote"], branch=branch, problem=problem, fix=item)
-    from forge.workflows import story
+    from forge.workflows import plan_records, story
 
     doc_problem = story.check_pr_docs(top, head, changed)
     if doc_problem:
@@ -1052,7 +1021,7 @@ def pr_check(args: argparse.Namespace) -> int:
         if not passed:
             return 1
         if "tests" in cfg.get("checks", []):
-            head_cfg = repo._config_text(story.show(top, head, "forge.toml") or "")
+            head_cfg = repo._config_text(plan_records.show(top, head, "forge.toml") or "")
             if (docskip.only_docs(top, base, review.DOC_EXCLUDES,
                                   allow_settings=not head_cfg["always_test"], head=head)
                     and not docskip.names_plan_test(review.commit_paragraph(
@@ -1122,13 +1091,13 @@ def _review_base(top: Path, head: str, event_base: str) -> str:
 def _check_specs(top: Path, head: str, changed: list[str]) -> None:
     """Refuse an unconfirmed spec at head whose latest round of cold read had findings or which
     changed after it. A draft with no cold read yet, and a confirmed spec, keep today's rules."""
-    from forge.workflows import story
+    from forge.workflows import plan_records, read_notes, story
 
     for path in dict.fromkeys(re.sub(r"\.read\.md$", ".md", path) for path in changed):
         slug = re.fullmatch(r"docs/specs/([a-z0-9]+(?:-[a-z0-9]+)*)\.md", path)
-        text = story.show(top, head, path) if slug else None
-        notes = story.show(top, head, f"docs/specs/{slug[1]}.read.md") if text is not None else None
-        if notes is not None and story._record(text)[0].get("status") != "confirmed":
+        text = plan_records.show(top, head, path) if slug else None
+        notes = plan_records.show(top, head, f"docs/specs/{slug[1]}.read.md") if text is not None else None
+        if notes is not None and read_notes._record(text)[0].get("status") != "confirmed":
             story.gate(slug[1], path, notes, repo.git("rev-parse", f"{head}:{path}", cwd=top))
 
 
@@ -1143,14 +1112,14 @@ def promote_problem(changed: list[str], interfaces: list[str], top: Path, base: 
         # "/" + path lets "**/routes/**" match a top-level routes/ folder too.
         if any(fnmatch(path, pattern) or fnmatch("/" + path, pattern) for pattern in interfaces):
             return f"changes the interface path {path}"
-    from forge.workflows import story, sync, worker
+    from forge.workflows import plan_records, sync, worker
 
     tests = repo.git("diff", "--name-only", "--no-renames", base, head, "--", *worker.TEST_PATHS, cwd=top)
     generated = repo.generated_files(top, code, head)
     code = [path for path in code if path not in tests.splitlines() and path not in generated]
     if len(code) > CODE_LIMIT:
         # Sync's output for the forge.toml the change pins: an upgrade's check runs that release.
-        cfg = repo._config_text(story.show(top, head, "forge.toml") or "")
+        cfg = repo._config_text(plan_records.show(top, head, "forge.toml") or "")
         output = sync.synced(top, cfg, base, head, code)
         code = [path for path in code if path not in output]
     if len(code) > CODE_LIMIT:
@@ -1169,7 +1138,7 @@ def _started(top: Path, head: str, branch: str) -> tuple[str, dict[str, Any]]:
     """The task or fix whose state at head names this branch."""
     # ponytail: reads every task and fix state at the head, one git call each; batch them
     # (git cat-file --batch) when a repo holds thousands.
-    from forge.workflows import story
+    from forge.workflows import plan_records
 
     listing = repo.git("ls-tree", "-r", "-z", "--name-only", head, "--", ".factory/stories",
                        ".factory/fixes", cwd=top)
@@ -1178,7 +1147,7 @@ def _started(top: Path, head: str, branch: str) -> tuple[str, dict[str, Any]]:
                              path)
         if not match:
             continue
-        state = story.json_of(story.show(top, head, path))
+        state = plan_records.json_of(plan_records.show(top, head, path))
         if state.get("branch") == branch:
             return (f"{match[1]}/{match[2]}" if match[1] else match[3]), state
     repo.refuse(REFUSALS["not_started"], branch=branch)

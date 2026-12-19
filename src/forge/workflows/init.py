@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote
 
-from forge import __version__, owner_touches, pr_database, repo, story
+from forge import __version__, owner_touches, pr_database, repo
 from forge.adapters import antigravity
-from forge.workflows import githooks, quicktest, sync, upgrade
+from forge.workflows import githooks, plan_records, quicktest, sync, upgrade
 from forge.workflows.quicktest import NODE_TEST
 
 COMMANDS = [{
@@ -658,7 +658,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
     interactive = sys.stdin.isatty() and sys.stdout.isatty() and all(value is None for value in flags)
     if not interactive:
         _require_answers(args)
-    ref, default = story.landed_ref(top), repo.default_branch(top)
+    ref, default = plan_records.landed_ref(top), repo.default_branch(top)
     heads = repo.run("git", "rev-parse", "HEAD", f"{ref}^{{commit}}", cwd=top).stdout.split()
     if len(heads) != 2 or heads[0] != heads[1] or repo.git("status", "--porcelain", cwd=top):
         repo.refuse(REFUSALS["not_current"], ref=ref, default=default)
@@ -719,7 +719,7 @@ def _commit_adoption(top: Path, args: argparse.Namespace, ref: str, default: str
                    and (top / rel).exists() and sync.read(top / rel) != text)
     if taken:
         repo.refuse(REFUSALS["taken"], paths=", ".join(taken))
-    path = story.add_worktree(top, ADOPT_BRANCH, ref)
+    path = plan_records.add_worktree(top, ADOPT_BRANCH, ref)
     sync.write_file(path, "forge.toml", toml)
     sync.write_file(path, "plans/roadmap.json", ROADMAP)
     never = ", ".join(args.never_touch or []) or "nothing named yet"

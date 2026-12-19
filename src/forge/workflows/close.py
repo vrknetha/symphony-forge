@@ -451,7 +451,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         event_round = None if mechanical else review.round_number(top, item, state)
         # shortcut: an interrupted review waits for tests; add cancellation if immediate interruption is needed.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            testing = (pool.submit(review.test_run, top, command, review_ref, always=switch)
+            from forge.workflows import fasttest
+            testing = (pool.submit(fasttest.test_run, top, command, review_ref, always=switch)
                        if local_tests else None)
             try:
                 if mechanical:
@@ -487,7 +488,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         repo.add_step(state, "review")
     elif local_tests:
         command = review.close_test(top, review_ref)
-        failed, tested = review.test_run(top, command, review_ref, always=switch)
+        from forge.workflows import fasttest
+        failed, tested = fasttest.test_run(top, command, review_ref, always=switch)
         print(tested, flush=True)
         evidence = (evidence[0], done_when_proof.proof_list(top, review_ref, tested))
         if failed:
@@ -748,47 +750,10 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     repo.refuse(REFUSALS["stuck"], item=item, question=ask_tool.format_stuck_question(question, item=item, tool=tool, can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
 
 
-def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:
-    """The item's open pull request, found on GitHub by its branch; None without one, without
-    GitHub or when the branch was never pushed."""
-    branch = state.get("branch") or repo.current_branch(top)
-    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", cwd=top).returncode:
-        return None
-    with contextlib.suppress(repo.Refused, subprocess.CalledProcessError, ValueError):
-        pr = _pull_request(top, branch)
-        return pr if pr and pr.get("state") == "OPEN" else None
-    return None
+branch_pr = owner_choices.branch_pr
 
 
-def share_wait(top: Path, item: str, state: dict[str, Any], push: bool = False, *,
-               question: tuple[str, str] | None = None, clear_question: str | None = None) -> None:
-    """Publish a person wait: on the pull request once open, or in branch state before one exists."""
-    if blocked_in_ci(top, state):
-        return
-    branch = state.get("branch") or repo.current_branch(top)
-    current = repo.read_state(item, top) or state
-    what = "answered question clearance" if clear_question else "worker question"
-    if clear_question and (current.get("worker_question") or {}).get("wait_id") == clear_question:
-        current.pop("worker_question", None)
-        repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
-        state.pop("worker_question", None)
-        push = True
-    if pr := branch_pr(top, state):
-        if push:
-            checks.push_after_checks(top, branch)
-            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
-        _refresh_record(top, item, state, pr)
-        return
-    if question:
-        current["worker_question"] = {"question": question[0], "wait_id": question[1], "at": repo.now()}
-        repo.commit_state(f"{item} waits for an answer", repo.write_state(item, current, top), top=top)
-        state["worker_question"], push = current["worker_question"], True
-    if push and repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
-        try:
-            checks.push_after_checks(top, branch)
-            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
-        except (repo.Refused, subprocess.CalledProcessError) as exc:
-            stops.share_wait_failed(top, item, branch, what, exc)
+share_wait = owner_choices.share_wait
 
 
 def merger(top: Path, state: dict[str, Any]) -> str:
@@ -987,21 +952,10 @@ def _synced(top: Path, item: str, changed_files: list[str]) -> None:
                     path=top, item=item)
 
 
-def generated_fix_proof(done: str, evidence: str, item: str) -> str:
-    """Generated fixes give their first review the same proof as a worker commit."""
-    return (f"Proof list:\n- {done} Evidence: {evidence} "
-            f"forge close {item} reports the review result and test evidence from the repo's chosen test place "
-            "(including any skip reason).")
+generated_fix_proof = sync.generated_fix_proof
 
 
-def synced_changes(top: Path) -> list[str]:
-    """The files forge sync changed in a checkout, deletions included, without its new hook shims."""
-    # No rename detection, so each entry is one plain path; a rename lists its deletion and addition.
-    status = repo.run("git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
-                      cwd=top).stdout
-    # sync's new hook shims are never committed, even when the hooks folder is in the checkout (husky).
-    hooks = repo.git("rev-parse", "--git-path", "hooks/", cwd=top)
-    return [entry[3:] for entry in status.split("\0") if entry and not entry.startswith(f"?? {hooks}")]
+synced_changes = sync.synced_changes
 
 
 def _save(top: Path, item: str, state: dict[str, Any], message: str, *paths: str) -> None:
@@ -1022,48 +976,10 @@ def _draft(top: Path, *args: str, item: str) -> str:
     return ""
 
 
-def _pull_request(top: Path, branch: str) -> dict[str, Any] | None:
-    """The branch's open pull request, else its merged one, else None."""
-    from forge import release
-
-    production = release.setting(top)
-    prs = json.loads(_gh(top, "pr", "list", "--head", branch, "--state", "all",
-                         "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
-    return next((pr for state in ("OPEN", "MERGED") for pr in prs
-                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
-                None)
+_pull_request = owner_choices._pull_request
 
 
-def _refresh_record(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None = None,
-                    *, runner_stop: dict[str, Any] | None | Literal[False] = False) -> str:
-    from forge import owner_touches
-
-    if blocked_in_ci(top, state):
-        return (pr or {}).get("body") or ""
-    pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
-    if not pr:
-        return ""
-    if runner_stop is False and (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
-        return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
-    ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
-    if ended_at:
-        state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
-    if runner_stop is False:
-        body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
-    else:
-        from forge import runner_recovery
-
-        body = runner_recovery.stop_body(pr.get("body") or "", runner_stop)
-    if not ended_at and runner_stop is False:
-        body = _bounded_body(body)
-    elif len(body.encode("utf-8")) > 65536:
-        repo.refuse(REFUSALS["publish"], problem="the pull request description is too long",
-                    action="shorten the notes outside How it went")
-    if body != (pr.get("body") or ""):
-        path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
-        path.write_bytes(body.encode("utf-8"))
-        _gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path), item=item)
-    return body
+_refresh_record = owner_choices._refresh_record
 
 
 def _publish(top: Path, item: str, state: dict[str, Any], branch: str, default: str,

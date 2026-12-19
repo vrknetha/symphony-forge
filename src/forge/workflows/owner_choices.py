@@ -110,12 +110,123 @@ def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
             else saved.get("question"))
 
 
+def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
+    from forge import review
+
+    acceptance = (("this accepts a P0 if one remains. A person declared only sample data and no back end, "
+                   "so owner acceptance is allowed here. " if sample_data else "")
+                  + "the findings stay in the item's Known issues with your reason, and sign-off continues.")
+    return review.stop_question(top, "client-signoff", {
+        "why": "Client sign-off", "done_when": "The prototype matches the client's answers", "review": result},
+        accept=acceptance)
+
+
+def _pull_request(top: Path, branch: str) -> dict | None:
+    """The branch's open pull request, else its merged one, else None."""
+    from forge import release
+    from forge.workflows import close_remote
+
+    production = release.setting(top)
+    prs = json.loads(close_remote.gh(
+        top, "pr", "list", "--head", branch, "--state", "all",
+        "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
+    return next((pr for state in ("OPEN", "MERGED") for pr in prs
+                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
+                None)
+
+
+def branch_pr(top: Path, state: dict) -> dict | None:
+    """The item's open pull request, found on GitHub by its branch; None without one, without
+    GitHub or when the branch was never pushed."""
+    import contextlib
+    import subprocess
+
+    branch = state.get("branch") or repo.current_branch(top)
+    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", cwd=top).returncode:
+        return None
+    with contextlib.suppress(repo.Refused, subprocess.CalledProcessError, ValueError):
+        pr = _pull_request(top, branch)
+        return pr if pr and pr.get("state") == "OPEN" else None
+    return None
+
+
+def _refresh_record(top: Path, item: str, state: dict, pr: dict | None = None,
+                    *, runner_stop: dict | None | object = False) -> str:
+    from forge import owner_touches
+    from forge.pr_block import bounded_body
+    from forge.workflows import close_remote
+
+    if close_remote.blocked_in_ci(top, state):
+        return (pr or {}).get("body") or ""
+    pr = pr or _pull_request(top, state.get("branch") or repo.current_branch(top))
+    if not pr:
+        return ""
+    if runner_stop is False and (repo.forge_dir(top) / "backfill-pending").exists() and not time_records.from_body(pr.get("body") or ""):
+        return pr.get("body") or ""  # A partial local record would make the retry skip older evidence.
+    ended_at = pr.get("mergedAt") if pr.get("state") == "MERGED" else None
+    if ended_at:
+        state = {**state, "status": "merged", "touch_merge": owner_touches.merge_status(top, item, pr)}
+    if runner_stop is False:
+        body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
+    else:
+        from forge import runner_recovery
+
+        body = runner_recovery.stop_body(pr.get("body") or "", runner_stop)
+    if not ended_at and runner_stop is False:
+        body = bounded_body(body)
+    elif len(body.encode("utf-8")) > 65536:
+        repo.refuse(("GitHub refused to update this pull request, so this command stopped.\n{problem}",
+                     "{action}, then retry this command"),
+                    problem="the pull request description is too long",
+                    action="shorten the notes outside How it went")
+    if body != (pr.get("body") or ""):
+        path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
+        path.write_bytes(body.encode("utf-8"))
+        close_remote.gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(path), item=item)
+    return body
+
+
+def share_wait(top: Path, item: str, state: dict, push: bool = False, *,
+               question: tuple[str, str] | None = None, clear_question: str | None = None) -> None:
+    """Publish a person wait: on the pull request once open, or in branch state before one exists."""
+    import subprocess
+    from forge import checks, stops
+    from forge.workflows import close_remote
+
+    if close_remote.blocked_in_ci(top, state):
+        return
+    branch = state.get("branch") or repo.current_branch(top)
+    current = repo.read_state(item, top) or state
+    what = "answered question clearance" if clear_question else "worker question"
+    if clear_question and (current.get("worker_question") or {}).get("wait_id") == clear_question:
+        current.pop("worker_question", None)
+        repo.commit_state(f"Clear the answered question for {item}", repo.write_state(item, current, top), top=top)
+        state.pop("worker_question", None)
+        push = True
+    if pr := branch_pr(top, state):
+        if push:
+            checks.push_after_checks(top, branch)
+            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
+        _refresh_record(top, item, state, pr)
+        return
+    if question:
+        current["worker_question"] = {"question": question[0], "wait_id": question[1], "at": repo.now()}
+        repo.commit_state(f"{item} waits for an answer", repo.write_state(item, current, top), top=top)
+        state["worker_question"], push = current["worker_question"], True
+    if push and repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
+        try:
+            checks.push_after_checks(top, branch)
+            stops.clear_failure(top, f"share-wait:{item}", remove_matching=f"for {item} ({branch}):")
+        except (repo.Refused, subprocess.CalledProcessError) as exc:
+            stops.share_wait_failed(top, item, branch, what, exc)
+
+
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import close, codex, nextstep, owner_touches
+    from forge import codex, nextstep, owner_touches
     from forge.workflows import plan_records
 
-    pr = close.branch_pr(top, state) or {}
+    pr = branch_pr(top, state) or {}
     question = worker_question(top, item, pr)
     if not question:
         return False
@@ -180,9 +291,8 @@ def documents(top: Path, trees: dict[str, Path]) -> list[str]:
     if signoff is not None:
         _, path, saved = signoff
         if saved.get("stop"):
-            from forge.workflows import records
             lines += ["Client sign-off needs your choice.",
-                      records.signoff_question(path, saved["review"], sample_data=repo.sample_data(path)),
+                      signoff_question(path, saved["review"], sample_data=repo.sample_data(path)),
                       f"Next: cd {repo.quote(str(path))} && {plan_records.SIGNOFF_CHOICE}"]
     return lines
 

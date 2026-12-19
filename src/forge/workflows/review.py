@@ -35,7 +35,8 @@ from forge.workflows.review_history import (
     _open_blocking, _previous as _previous, _reworded_dismissal, _rulings as _rulings,
     _settled as _settled, _with_declines, area as area, blocking as blocking, declines as declines,
 )
-from forge.workflows.task import branch_item, sections
+from forge.git.item_records import branch_item
+from forge.state.item_records import sections
 
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
 AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
@@ -54,11 +55,11 @@ from forge.workflows.read_notes import PATHLIKE as PATHLIKE, plain as plain
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge.workflows import sync
+    from forge.workflows import resources
 
     return {f"{host}/skills/test-audit/{name}":
-            sync._synced_text(f".codex/skills/test-audit/{name}",
-                              f"skills/test-audit/{name}")
+            resources._synced_text(f".codex/skills/test-audit/{name}",
+                                   f"skills/test-audit/{name}")
             for host in (".claude", ".codex")
             for name in ("NOTICE.md", "SKILL.md")}
 
@@ -74,12 +75,7 @@ REFUSALS = {
 # ponytail: STORY's story.py owns full doc parsing; these read only what review and close need.
 
 
-def rows(tasks: str) -> list[dict[str, str]]:
-    """The Tasks table's rows, keyed by lower-case header."""
-    table = [[cell.strip() for cell in line.strip().strip("|").split("|")]
-             for line in tasks.splitlines() if line.lstrip().startswith("|")]
-    header = [cell.lower() for cell in table[0]] if table else []
-    return [dict(zip(header, cells)) for cells in table[2:]]  # [1] is the |---| line
+rows = proof.rows
 
 
 def cells(value: str) -> list[str]:
@@ -87,22 +83,7 @@ def cells(value: str) -> list[str]:
     return [part.strip(" `") for part in value.split(",") if part.strip(" `—-")]
 
 
-def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
-    """A task's story doc, sections and row, from the given commit or its live plan."""
-    from forge.workflows import story  # story imports review indirectly
-    key, _, name = item.partition("/")
-    path = top / "plans" / f"{key}.md"
-    # Like forge task start: the story branch's copy while it exists, so a plan edit made there
-    # after approval reaches the review; else this checkout's, which close merged from the default.
-    text = story.show(top, commit or f"story/{key}", f"plans/{key}.md")
-    if text is None:
-        text = path.read_text(encoding="utf-8") if commit is None and path.is_file() else ""
-    doc = sections(text)
-    row = next((r for r in rows(doc.get("Tasks", "")) if r.get("id", "").strip("`") == name), None)
-    if row is None:
-        repo.refuse(REFUSALS["bad_doc"], key=key, task=name, item=item)
-    story._parsed(text, f"plans/{key}.md")  # pyright: ignore[reportPrivateUsage] -- validates the story document structure
-    return text, doc, row
+task = proof.task
 
 
 # --- what a review covers --------------------------------------------------------------
@@ -116,15 +97,15 @@ from forge.workflows.plan_records import (
 
 
 def owner_decisions(top: Path, base: str, files: list[str], state: dict[str, Any]) -> set[str]:
-    from forge.workflows import story
+    from forge.workflows import plan_records
 
     named = owner_records(state).intersection(files)
     decisions = named & {"plans/ideas.md"}
     intent = OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
     words = set(re.findall(r"\b\w+\b", intent.lower()))
     for path in named - decisions:
-        old = story.json_of(repo.read_blob(top, f"{base}:{path}"))
-        new = story.json_of(repo.read_blob(top, f"HEAD:{path}"))
+        old = plan_records.json_of(repo.read_blob(top, f"{base}:{path}"))
+        new = plan_records.json_of(repo.read_blob(top, f"HEAD:{path}"))
         if (new.get("status") == "done" and "outcome" in words
                 and isinstance(new.get("outcome"), str) and new["outcome"].strip()
                 and new["outcome"] != old.get("outcome")):
@@ -247,9 +228,9 @@ def blocking_level(top: Path, item: str, state: dict[str, Any], base: str,
     if ("/" in item or state.get("kind") != "fix" or
             state.get("allow_large") != "Prototype before sign-off"):
         return "P0" if docskip.only_docs(top, docs_base or base, DOC_EXCLUDES, head=commit) else "P1"
-    from forge.workflows import story  # story imports review indirectly
+    from forge.workflows import plan_records
     # A prototype fix is light only before sign-off, on the base, the head or the default branch.
-    return "P0" if repo.is_prototype(top, refs=(base, commit, story.landed_ref(top))) else "P1"
+    return "P0" if repo.is_prototype(top, refs=(base, commit, plan_records.landed_ref(top))) else "P1"
 
 
 _DISMISSAL_REFUSALS = {
@@ -339,7 +320,7 @@ def question(name: str, delivers: str, flagged: list[str], who: str, accept: str
 
 def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = "") -> str:
     """A stopped item's question for the human: what it is, its open serious findings, the choices."""
-    from forge.workflows import owner_choices, story as story_  # story imports review
+    from forge.workflows import plan_records
 
     name, delivers = plain(state.get("why") or item), plain(state.get("done_when", ""))
     if "/" in item:  # a task: its row in the story's plan, which its worktree holds
@@ -347,7 +328,7 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
         doc = top / "plans" / f"{key}.md"
         text = doc.read_text(encoding="utf-8") if doc.is_file() else ""
         try:
-            row = next((row for row in story_.parse(text)["tasks"] if row["id"] == task), {})
+            row = next((row for row in plan_records.parse(text)["tasks"] if row["id"] == task), {})
         except ValueError:
             row = {}
         title = re.search(r"^# (.+)$", text, re.M)
@@ -358,7 +339,8 @@ def stop_question(top: Path, item: str, state: dict[str, Any], *, accept: str = 
               if finding.get("follow_up") != score.ROUND_LIMIT_FOLLOW_UP]
     rows = [(display_number(result, n), plain(finding["title"], finding.get("body", "")), score.of(finding))
             for n, finding in enumerate(result.get("findings", []), 1) if id(finding) in opened]
-    can_split = not owner_choices.split_fix(state)
+    can_split = not (state.get("split_fix") or (state.get("stacked_on") and
+                     state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
     choices = "one more round, split or accept" if can_split else "one more round or accept"
     who = score.who(rows, f"Ask the human to choose {choices} the remaining findings, in these words:")
     return question(name, delivers, score.table(rows), who,
@@ -374,7 +356,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                  base: str, previous: dict[str, Any], tested: str, engine: str, prototype: bool = False,
                  screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
-    from forge.workflows import antigravity, story, worker  # story imports review indirectly
+    from forge.workflows import antigravity, plan_records, worker
     doc_text = ""
     user_facing = state.get("fix_kind") == "ui"
     text = (Path(__file__).parents[1] / "templates" / "review.md").read_text(encoding="utf-8")
@@ -414,7 +396,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     if "/" in item:
         doc_text, doc, row = task(top, item)
         user_facing = row.get("user-facing", "").lower() in ("yes", "true")
-        parsed = story.parse(doc_text)
+        parsed = plan_records.parse(doc_text)
         covers = {int(n) for n in re.findall(r"\d+", row.get("covers", ""))}
         scope, tests = cells(row.get("scope", "")), cells(row.get("tests", ""))
         values.update(
@@ -423,9 +405,9 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
             scope=_bullets(scope), tests=_bullets(tests),
             outside=_bullets(p for p in changed if not any(
                 p.startswith(s.rstrip("/") + "/") or fnmatch(p, s) for s in scope + tests)),
-            covered=_bullets(story.item(parsed, n, False) for n in parsed["done"] if n in covers),
+            covered=_bullets(f"{n}. {parsed['done'][n]}" for n in parsed["done"] if n in covers),
             guidance=_bullets(parsed["details"][n] for n in covers if n in parsed["details"]),
-            context=_bullets(story.item(parsed, n, False) for n in parsed["done"] if n not in covers),
+            context=_bullets(f"{n}. {parsed['done'][n]}" for n in parsed["done"] if n not in covers),
             risks=doc.get("Risks", "Risks: none"), notes=doc.get("Notes", "none"),
             moving_parts=re.search(r"^New moving parts:.*$", doc_text, re.M)[0].strip())
         chosen = ["task", "proof-list", "rules"]
@@ -473,28 +455,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
     return prompt
 
 
-def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD") -> str:
-    """The command close runs: forge.toml's fast_test, with {base} as the merge base with `base`,
-    else supported runner selection for close and change runs, or pytest selection for workers."""
-    from forge.workflows import quicktest
-
-    cfg = repo.config(top)
-    # A changed-test command can select nothing when only documentation changed.
-    if (closing and cfg["fast_test"] and cfg["test"]
-            and docskip.only_docs(top, base, DOC_EXCLUDES, head=head, allow_required=True,
-                                  allow_settings=not cfg["always_test"])
-            and docskip.names_plan_test(commit_paragraph(top, base, "Proof list:", head))):
-        return cfg["test"].replace("{base}", repo.git("merge-base", base, head, cwd=top))
-    command = cfg["fast_test"] or cfg["test"]
-    select = (closing or
-              any(kind == "python" for kind, _, _ in quicktest.test_parts(top, command)))
-    if command and not cfg["fast_test"] and select:
-        merge_base = repo.git("merge-base", base, head, cwd=top)
-        code = (f"import sys; sys.path.insert(0, {str(Path(__file__).parents[2])!r}); "
-                f"from forge.workflows.fasttest import close_tests; sys.exit(close_tests({merge_base!r}))")
-        words = [sys.executable, "-c", code]
-        return subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
-    return command.replace("{base}", repo.git("merge-base", base, head, cwd=top)) if command else ""
+close_test = proof.close_test
 
 
 # Close shows these fasttest lines, which a later runner's output can push out of the tail.
@@ -502,208 +463,12 @@ GAP = "No local test names "
 RENDERED = ("Rendered problem: ", "Rendered check: ", "Done-when proof:")  # close never cuts these
 
 
-def pull_request_branch(top: Path) -> str:
-    """The checked-out branch; a detached CI checkout has the pull request's own branch. A name only
-    the environment holds, as in a test that runs inside CI, names no item of this repo and is not used."""
-    ref = os.environ.get("GITHUB_HEAD_REF", "")
-    return repo.current_branch(top) or (ref if branch_item(ref, top) else "")
+pull_request_branch = proof.pull_request_branch
 
 
-def test_run(top: Path, command: str, base: str, *, always: bool = False,
-             closing: bool = True, case_capture: bool = False, timing_item: str | None = None) -> tuple[int, str]:
-    """Run or skip tests; report a bounded tail, failed tests and the log path."""
-    template, command = command, repo.grouped(top, command)
-    branch = pull_request_branch(top) or "HEAD"
-    tracked = branch_item(branch, top)
-    item = tracked[0] if tracked else branch
-    timing_item = timing_item or item
-    note_head = "HEAD" if os.environ.get("GITHUB_ACTIONS") == "true" else None
-    js_note_proof = closing and proof.js_note_tests(top, item, note_head)
-    proof_base = base
-    if closing:
-        _, recorded_base = proof._proof(top, item, "HEAD")
-        proof_base = recorded_base or base
-    start, clock = repo.now(), time.monotonic()
-    outcome = "skipped"
-    results = results_path(top)
-    receipt = {}
-    if results.is_file():
-        with contextlib.suppress(ValueError):
-            receipt = json.loads(results.read_text("utf-8").partition("\n")[0].removeprefix("# "))
-    # Close empties the results once, before the command; each pytest in it only appends.
-    results.unlink(missing_ok=True)
-    try:
-        if closing and repo.test_place(repo.config(top)) == "local":
-            passed, lines = proof.check(top, item, proof_base, "", ran=False, head=note_head, include_notes=False)
-            if not passed:
-                return 1, "\n".join(lines)
-            if lines:
-                print("\n".join(lines), flush=True)
-        if not command:
-            valid, lines = proof.check(top, item, proof_base, "", head=note_head) if closing else (True, [])
-            return int(not valid), "\n".join([
-                "Sample-data mode skips tests and CI." if repo.sample_data(top)
-                else "forge.toml names no test command, so close ran none.", *lines])
-        # Worker tests always run. Close skips untested documentation before entering the test lane.
-        if not always and docs_only(top, base, proof_base=proof_base):
-            said = DOCS_ONLY.format(command=command)
-            valid, lines = (proof.check(top, item, proof_base, "", head=note_head)
-                            if closing and repo.test_place(repo.config(top)) == "local" else (True, []))
-            return int(not valid), "\n".join([said, *lines])
-        from forge.workflows import records  # imports review indirectly
-
-        dirty = (proof.uncommitted(top) if closing and branch_item(branch, top) and not repo.sample_data(top)
-                 and repo.test_place(repo.config(top)) == "local" else [])
-        if dirty:
-            return 1, "\n".join([
-                "Done-when proof: The checkout has uncommitted changes, so this run did not test the "
-                "committed code.", *(f"Done-when proof: {path} is not committed." for path in dirty),
-                "Done-when proof: Commit it, delete it, or add it to .gitignore if it is test output, "
-                "then close again."])
-        passed = None if always else passed_record(top, command, base=proof_base)
-        skipped = SKIPPED.format(command=command)
-        if (passed and passed.exists()
-                and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
-            results.write_text(passed.read_text("utf-8"), "utf-8")
-            if closing:
-                valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                           head=note_head)
-                if valid:
-                    valid, lines = proof.replay(top, item, proof_base)
-                if not valid:
-                    return 1, "\n".join(lines)
-                skipped = "\n".join([skipped, *lines])
-            return 0, skipped
-        entry = machine.join("test", top, timing_item, None, None)
-        preload_folder = tempfile.TemporaryDirectory(prefix="forge-node-")
-        try:
-            if (passed and passed.exists()  # the close this one waited for passed the same files
-                    and (not js_note_proof or "# forge junit results" in passed.read_text("utf-8"))):
-                results.write_text(passed.read_text("utf-8"), "utf-8")
-                if closing:
-                    valid, lines = proof.check(top, item, proof_base, results.read_text("utf-8"),
-                                               head=note_head)
-                    if valid:
-                        machine.leave(entry)  # the old-code run asks for a place of its own
-                        valid, lines = proof.replay(top, item, proof_base)
-                    if not valid:
-                        return 1, "\n".join(lines)
-                    skipped = "\n".join([skipped, *lines])
-                return 0, skipped
-            from forge.workflows import fasttest
-
-            env = {**os.environ, "FORGE_WORKER": "1"}
-            if js_note_proof:
-                env["FORGE_NOTE_PROOF_RESULTS"] = "1"
-            if case_capture:
-                env["FORGE_CASE_CAPTURE"] = "1"
-            fasttest.node_worker_environment(env, preload_folder.name)
-            # Every pytest the command starts, the client's own or Forge's picker, loads Forge's
-            # results hook, which no command option can turn off.
-            hook = repo.forge_dir(top) / "pytest"
-            hook.mkdir(exist_ok=True)
-            (hook / "_forge_test_results.py").write_text(fasttest.RESULTS, "utf-8")
-            env.update(FORGE_TEST_RESULTS=str(results),
-                       FORGE_TEST_REPO=str(top),
-                       PYTHONDONTWRITEBYTECODE="1",
-                       PYTHONPATH=os.pathsep.join([str(hook), os.environ.get("PYTHONPATH", "")]),
-                       PYTEST_PLUGINS=",".join(filter(None, [os.environ.get("PYTEST_PLUGINS"),
-                                                             "_forge_test_results"])))
-            env.pop("FORGE_WORKER_TESTS", None)
-            if not closing:
-                env["FORGE_WORKER_TESTS"] = "1"
-            start, clock = repo.now(), time.monotonic()
-            with repo.record_run(top, timing_item, "test", lane_id=entry["id"],
-                                 test_branch=branch if tracked else "") as ran:
-                # Worker tests establish the product; close keeps that binding if it still fits.
-                product = (records.tested_product(top, clean=True) if not closing else
-                           receipt.get("product", "") if isinstance(receipt, dict) else "")
-                log = repo.forge_dir(top) / f"test-{ran['run_id']}.log"
-                flaky = []
-                grouped = int(os.environ.get("FORGE_GROUPS", "1")) > 1
-                for attempt in range(2):
-                    entry.update(output_path=log.as_posix(), run_id=ran["run_id"])
-                    workers = machine.test_cpus(entry)
-                    cap = f" --maxprocesses={workers}" if fasttest.XDIST.search(command) else ""
-                    env.update(FORGE_TEST_LANE=entry["id"], FORGE_TEST_CPUS=workers,
-                               PYTEST_XDIST_AUTO_NUM_WORKERS=workers,
-                               PYTEST_ADDOPTS=f"{os.environ.get('PYTEST_ADDOPTS', '')} -rs{cap}".strip())
-                    with contextlib.chdir(top):
-                        capped = fasttest.narrow_command(command, [], workers, [], launchers=False)
-                    done, case_reports = fasttest.test_process(top, timing_item, capped, env, entry, ran, log)
-                    entry["ended_at"] = repo.now()
-                    evidence = results.read_text("utf-8") if results.is_file() else ""
-                    invocations = [json.loads(line[len(fasttest.INVOCATION_HEADER):])
-                                   for line in evidence.splitlines()
-                                   if line.startswith(fasttest.INVOCATION_HEADER)]
-                    if (not attempt and done.returncode == 5 and grouped
-                            and any(run["exit"] == 5 and run.get("splits", 1) > 1 for run in invocations)):
-                        done = subprocess.CompletedProcess(command, 0, done.stdout +
-                                                           "\nThis group got no tests to run.\n")
-                    if not closing or attempt or done.returncode == 0:
-                        break
-                    if any(run.get("product_failure") for run in invocations):
-                        break  # A failed assertion, setup or collection needs a repair, not a retry.
-                    failed = sorted({node.split("::", 1)[0] for status, node in
-                                     re.findall(r"^(failed|error) (.+)$", evidence, re.M)})
-                    if not failed or fasttest.INVOCATION_HEADER not in evidence:
-                        break  # A command failure without named tests cannot be retried by file.
-                    # A test lane belongs to its command, which has now exited.
-                    machine.leave(entry)
-                    entry = machine.join("test", top, timing_item, None, None)
-                    with results.open("a", encoding="utf-8") as sink:
-                        sink.write(fasttest.RETRY_HEADER)
-                    env["FORGE_RETRY_FILES"] = str(results)
-                    flaky = failed
-                if flaky and done.returncode == 0:
-                    done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
-                if closing:
-                    valid, lines = proof.check(top, item, proof_base,
-                                              results.read_text("utf-8") if results.is_file() else "",
-                                              head=note_head)
-                    done = subprocess.CompletedProcess(command, done.returncode or int(not valid),
-                                                       done.stdout + "\n" + "\n".join(lines))
-                outcome = ran["outcome"] = "passed" if done.returncode == 0 else "failed"
-            if product and product == records.tested_product(top):
-                evidence = results.read_text("utf-8") if results.is_file() else done.stdout
-                results.write_text("# " + json.dumps({"product": product, "exit": done.returncode})
-                                   + "\n" + evidence, "utf-8")
-            if done.returncode == 0 and passed:
-                passed.parent.mkdir(exist_ok=True)
-                # The run's per-test results, so a close that skips this run still lists them.
-                passed.write_text(results.read_text("utf-8") if results.is_file() else "", "utf-8")
-        finally:
-            preload_folder.cleanup()
-            machine.leave(entry)
-        if closing and done.returncode == 0 and os.environ.get("FORGE_GROUP", "1") == "1":
-            valid, lines = proof.replay(top, item, proof_base)  # after this run's place is free
-            done = subprocess.CompletedProcess(command, int(not valid), done.stdout + "\n" + "\n".join(lines))
-        out = [line.rstrip() for line in done.stdout.splitlines()]
-        shown = {n for n, line in enumerate(out) if any(mark in line for mark in RENDERED)}
-        picked = sorted(({i for n, line in enumerate(out) if "skip" in line.lower()
-                          for i in (n - 1, n) if i >= 0} | set(range(max(0, len(out) - 30), len(out)))
-                         | {n for n, line in enumerate(out) if line.startswith((GAP, "Done-when proof:"))}) - shown)
-        lines = [out[i] for i in picked]
-        if len(lines) > 80:  # the tail is the last 30 picked; the earliest skip lines fill the rest
-            lines = [*lines[:50], f"({len(lines) - 80} skip lines cut here)", *lines[-30:]]
-        lines = [*(out[i] for i in sorted(shown)), *lines]
-        if done.returncode:
-            report = results.read_text("utf-8") if results.is_file() else ""
-            lines += fasttest.failure_report(report, out, log, command, done.returncode,
-                                             template, case_reports)
-        return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
-    except BaseException:
-        outcome = "interrupted"
-        raise
-    finally:
-        repo.record_timing(top, timing_item, "test run", start, clock, outcome)
 
 
-def docs_only(top: Path, base: str, *, proof_base: str | None = None) -> bool:
-    """Skip tests for docs unless a plan check names one."""
-    return (docskip.only_docs(top, base, DOC_EXCLUDES,
-                             allow_settings=not repo.config(top)["always_test"])
-            and not docskip.names_plan_test(commit_paragraph(top, proof_base or base, "Proof list:")))
+docs_only = proof.docs_only
 
 
 DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "
@@ -712,21 +477,7 @@ SKIPPED = ("`{command}` already passed on this machine on these same committed f
            "not run it again.")
 
 
-def passed_record(top: Path, command: str, *, base: str | None = None) -> Path | None:
-    """Where this machine records that `command` passed on HEAD's committed files, Forge's own
-    records aside (a review commit changes nothing the tests read). None when an uncommitted edit or
-    untracked file could change the result, so such a run is never recorded or skipped."""
-    if proof.uncommitted(top):
-        return None
-    listing = repo.git("ls-tree", "-r", "-z", "--full-tree", "HEAD", cwd=top).split("\0")
-    files = [entry for entry in listing if not entry.partition("\t")[2].startswith(".factory/")]
-    if base is None:
-        base = repo.git("merge-base", "HEAD", f"origin/{repo.default_branch(top)}", cwd=top)
-    key = hashlib.sha256("\0".join([command, os.environ.get("FORGE_GROUP", "1"),
-                                   os.environ.get("FORGE_GROUPS", "1"),
-                                   commit_paragraph(top, base, "Proof list:"),
-                                   *files]).encode("utf-8")).hexdigest()
-    return machine._repos_file().parent / "passed-tests" / key
+passed_record = proof.passed_record
 
 
 def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
@@ -741,24 +492,10 @@ def before_coding(top: Path, base: str, head: str = "HEAD") -> str:
     return ""
 
 
-def commit_paragraph(top: Path, base: str, label: str, head: str = "HEAD") -> str:
-    """Copy the newest worker proof list; other labels require the latest worker commit."""
-    for _, message, files in repo.commit_log(top, base, head):
-        # Any words between the label and its colon on that line still name the paragraph.
-        found = re.search(r"^" + re.escape(label.removesuffix(":")) + r"\b[^\n]*?:.*",
-                          message, re.M | re.S)
-        owner_proof = label == "Proof list:" and found and any(re.fullmatch(OWNER_RECORD, f) for f in files)
-        if owner_proof or (not (files and all(f.startswith(BOOKKEEPING) for f in files))
-                           and (found or label != "Proof list:")):
-            return found[0].strip() if found else ""
-    return ""
+commit_paragraph = proof.commit_paragraph
 
 
-def results_path(top: Path) -> Path:
-    """Where Forge's pytest hook writes this branch's last test run's per-test results."""
-    branch = pull_request_branch(top)
-    item = (branch_item(branch, top) or (branch, {}))[0]
-    return repo.forge_dir(top) / f"test-results-{item.replace('/', '-')}.txt"
+results_path = proof.results_path
 
 
 # --- the round -------------------------------------------------------------------------
@@ -817,7 +554,7 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     engine, remote = review_retry.placement(top,
         {**cfg, "reviews": ""} if signoff_prompt and cfg.get("reviews") == "antigravity" else cfg,
         state.get("worker"), item, bool(signoff_prompt))
-    from forge.workflows import antigravity, design, records, review_screens, story  # story imports review indirectly
+    from forge.workflows import antigravity, design, plan_records, review_screens
     prototype = (light and not signoff_prompt and state.get("kind") == "fix"
                  and repo.is_prototype(top, cfg, (base, "HEAD")) and design.working_build(top, base))
     head = repo.git("rev-parse", "HEAD", cwd=top)
@@ -840,10 +577,10 @@ def run(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
             screenshots = review_screens.local(top, head)
         prompt = signoff_prompt or instructions(top, item, state, cfg, base, previous, tested, engine, prototype, screenshots)
         block = (Path(__file__).parents[1] / "templates" / "review.md").read_text(encoding="utf-8")
-        if rules := story.agents_section(top, "Review rules"):
+        if rules := plan_records.agents_section(top, "Review rules"):
             own = block.split("<!-- review-rules -->\n", 1)[1].split("\n<!-- ", 1)[0]
             prompt += "\n\n" + string.Template(own.strip()).substitute(review_rules=rules)
-        if constitution := records.constitution(top):
+        if constitution := proof.constitution(top):
             own = block.split("<!-- constitution -->\n", 1)[1].split("\n<!-- ", 1)[0]
             prompt += "\n\n" + string.Template(own.strip()).substitute(constitution=constitution)
         tree, out = tmp / "tree", tmp / "review.json"
@@ -1061,8 +798,6 @@ def record_event(top: Path, item: str, result: dict[str, Any], serious: list[tup
 def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, Any],
                  commit: str | None = None) -> bool:
     """Classify new and saved findings against the item's approved work."""
-    from forge.workflows import records
-
     findings = result.get("findings", [])
     if not findings:
         return False
@@ -1097,7 +832,7 @@ def bound_review(top: Path, item: str, state: dict[str, Any], result: dict[str, 
         must = score.MUST.match(title)
         raised = missed and any(p.search(finding["body"]) for p, _ in score.FLOORS[:2])
         constitution = (normalized.startswith("constitution: ") and score.holds(finding, result.get("blocking_level"))
-                        and records.constitution(top))
+                        and proof.constitution(top))
         if approved_missed or raised or constitution or (must and must[1].strip().casefold() in kinds):
             if not finding.get("required_done_when") or finding.get("follow_up"):
                 finding["required_done_when"] = True

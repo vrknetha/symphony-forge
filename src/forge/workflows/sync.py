@@ -20,8 +20,9 @@ from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Any
 
-from forge import design_skills, githooks, prcheck, repo, roles
+from forge import design_skills, repo, roles
 from forge.workflows import commands, companion, resources
+from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 
 COMMANDS = [{
     "words": "sync", "run": "sync", "changes_state": True,
@@ -54,32 +55,14 @@ REFUSALS = {
 TEMPLATES = resources.TEMPLATES
 SOURCE = resources.SOURCE
 BEGIN, END = "<!-- forge:begin -->", "<!-- forge:end -->"
-WORKFLOW_PATH = prcheck.WORKFLOW_PATH
+# Generated workflow paths shared with prcheck and selection.
 # A Forge host hook command: v1's, or the copied-in Forge's ("$(git rev-parse ...)/forge" hook x).
 FORGE_COMMAND = re.compile(r'forge"? hook ')
 
 
-LAUNCHER = ".forge/hooks.sh"
-COMPATIBLE_FORGE = """\
-forge_compatible() {
-  command -v forge >/dev/null 2>&1 || return 1
-  [ -z "$forge_pin" ] && return 0
-  installed=$(forge --version </dev/null 2>/dev/null) || return 1
-  installed=${installed%"$(printf '\\r')"}
-  [ "$installed" = "forge v$forge_pin" ] && return 0
-  case "$installed" in
-    'forge v'*) ;;
-    *) return 1 ;;
-  esac
-  awk -v installed="${installed#forge v}" -v pin="$forge_pin" 'BEGIN {
-    split(installed, a, "."); split(pin, b, ".")
-    for (i = 1; i <= 3; i++)
-      if (a[i] + 0 != b[i] + 0) exit !(a[i] + 0 > b[i] + 0)
-    exit 1
-  }'
-}
-""".rstrip("\n")
-UVX_PIN = 'uvx -q --from "symphony-forge==$forge_pin" forge'
+LAUNCHER = resources.LAUNCHER
+COMPATIBLE_FORGE = resources.COMPATIBLE_FORGE
+UVX_PIN = resources.UVX_PIN
 SOURCE_PROJECT = """\
 forge_root=$(git -C "${CLAUDE_PROJECT_DIR:-.}" rev-parse --show-toplevel) || return 2
 if [ -f "$forge_root/src/forge/cli.py" ] && [ -f "$forge_root/uv.lock" ]; then
@@ -89,19 +72,7 @@ CODEX_SESSION_END_TIMEOUT = 3
 EXECUTABLE = {f"{host}/skills/impeccable/scripts/impeccable" for host in (".claude", ".codex")}
 
 
-def command(hook: str, *, antigravity: bool = False) -> str:
-    """A host hook command that fails closed (decision 0038, ported), with forge from the launcher.
-
-    If forge can't launch, the inner guard turns that into exit 2; if sh itself can't, the outer
-    one does. Exit 2 is the code both hosts treat as blocking.
-    """
-    if antigravity:
-        # Git runs shell aliases at the worktree root. Both cmd.exe and sh keep the
-        # double-quoted argument intact, even when the worktree path has spaces.
-        return (f'git -c "alias.forge-hook=!. ./{LAUNCHER} && forge hook {hook} || exit 2" '
-                'forge-hook || exit 2')
-    return (f"sh -c '. \"$(git -C \"${{CLAUDE_PROJECT_DIR:-.}}\" rev-parse --show-toplevel)/{LAUNCHER}\" && forge hook {hook} || exit 2'"
-            " || exit 2")
+command = resources.hook_command
 
 
 # Both hosts' hooks source this, since a host may run hooks with a PATH that lacks forge's install
@@ -148,7 +119,7 @@ def launcher(cfg: dict[str, Any]) -> str:
             .replace("<version>", version))
 
 
-HOSTS = githooks.HOSTS
+HOSTS = resources.HOSTS
 
 CODEX_CONFIG = """\
 # Codex runs the project hooks in .codex/hooks.json only with this on; forge sync keeps it on.
@@ -175,20 +146,17 @@ AGENTS = re.compile(r"^[ \t]*\[[ \t]*agents[ \t]*\][ \t]*(#.*)?$", re.M)
 FEATURES = re.compile(r"^[ \t]*\[[ \t]*features[ \t]*\][ \t]*(#.*)?$", re.M)
 TABLE = re.compile(r"^[ \t]*\[", re.M)
 
-shims = githooks.shims
+shims = resources.shims
 
 # Every story and fix adds to the roadmap, so git merges it with Forge's rule instead of by line.
 ROADMAP_RULE = "plans/roadmap.json merge=forge-roadmap"
 # The spotted list grows on every branch too, and merges by the same rule.
 SPOTTED_RULE = "plans/spotted.json merge=forge-roadmap"
 
-def install_line(version: str) -> str:
-    """The command that installs the pinned Forge (the pin refusal's own Next line)."""
-    return repo.REFUSALS["pin"][1].format(package_version=version.removeprefix("v"))
+install_line = resources.install_line
 
 
-def read(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.is_file() else ""
+read = resources.read
 
 
 def write_file(top: Path, rel: str, text: str) -> None:
@@ -529,9 +497,7 @@ def merge_hook(args: argparse.Namespace) -> int:
 
 
 def _synced_text(source: str, packaged: str) -> str:
-    """Read the checkout's copy in editable installs, or the bundled copy in built installs."""
-    checked_in = SOURCE / source
-    return (checked_in if checked_in.is_file() else TEMPLATES / packaged).read_text(encoding="utf-8")
+    return resources._synced_text(source, packaged)
 
 
 def ui_candidates(paths: Iterable[str]) -> set[str]:
@@ -566,8 +532,6 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
            hashes: dict[str, str] | None = None) -> set[str]:
     """The paths whose content at head ("" for the index) is exactly what forge sync writes over
     the base commit's files with this config, so a fix's size doesn't count them."""
-    from forge import fullrun
-
     ui_paths = ui_candidates(paths) if cfg.get("repo") == "client" else set()
 
     def entries(*args: str) -> dict[str, str]:
@@ -588,11 +552,11 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
               ".codex/config.toml", ".gitattributes", ".gitignore", "package.json", ".nvmrc",
               ".node-version", "pnpm-lock.yaml", "package-lock.json", "pyproject.toml",
               ".forge/database-tests.toml"}
-    inputs.update({githooks.ANTIGRAVITY_SKILLS, githooks.ANTIGRAVITY_HOOKS}.intersection(paths))
-    inputs.update({prcheck.CI_SETUP_PATH, fullrun.FALLBACK_PATH,
+    inputs.update({resources.ANTIGRAVITY_SKILLS, resources.ANTIGRAVITY_HOOKS}.intersection(paths))
+    inputs.update({resources.CI_SETUP_PATH, resources.FALLBACK_PATH,
                    ".claude/skills/forge/migrate-skill.md",
                    ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
-    hooks = githooks.husky_folder(top)
+    hooks = resources.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
                       for name in ("pre-commit", "pre-push"))
@@ -651,10 +615,10 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
             target.write_bytes(content)
         wanted = files(snapshot, cfg, husky=hooks.relative_to(top).as_posix() if hooks else "",
                        check_syntax=False, ui_paths=ui_paths)
-        if (prcheck.CI_SETUP_PATH in paths and WORKFLOW_PATH in wanted
+        if (resources.CI_SETUP_PATH in paths and WORKFLOW_PATH in wanted
                 and cfg.get("repo") != "forge-source"
-                and not (snapshot / prcheck.CI_SETUP_PATH).exists()):
-            wanted[prcheck.CI_SETUP_PATH] = prcheck.CI_SETUP
+                and not (snapshot / resources.CI_SETUP_PATH).exists()):
+            wanted[resources.CI_SETUP_PATH] = resources.CI_SETUP
     candidates = [path for path in paths if path in wanted]
     if not candidates:
         return set()
@@ -698,7 +662,7 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
     previous = repo._pin(repo.read_blob(top, f"origin/{repo.default_branch(top)}:forge.toml") or "")
     removed = []
     migrated = []
-    for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH):
+    for rel in (WORKFLOW_PATH, REVIEW_WORKFLOW_PATH):
         if rel not in wanted:
             continue
         if rel != WORKFLOW_PATH and (not previous or f"v{previous}" == cfg["version"]):
@@ -713,10 +677,10 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
         if header:
             _, _, remainder = current.partition("\n")
             marker, _, body = remainder.partition("\n")
-            if marker == prcheck.workflow_digest(body):
+            if marker == resources.workflow_digest(body):
                 continue
             # The digest distinguishes different renders of the same release.
-            marked = re.fullmatch(rf"{prcheck.WORKFLOW_DIGEST}[0-9a-f]{{64}}", marker)
+            marked = re.fullmatch(rf"{resources.WORKFLOW_DIGEST}[0-9a-f]{{64}}", marker)
             marker_pattern = f"{marker}$" if marked else "# Generated by forge sync for Forge "
             commit = repo.git("log", "-1", "--format=%H",
                               f"-G^{marker_pattern}", "HEAD", "--", rel, cwd=top)
@@ -727,20 +691,20 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
             if marked and baseline:
                 _, _, baseline_body = baseline.partition("\n")
                 baseline_marker, _, baseline_body = baseline_body.partition("\n")
-                if baseline_marker != prcheck.workflow_digest(baseline_body):
+                if baseline_marker != resources.workflow_digest(baseline_body):
                     baseline = ""
             if current == baseline:
                 continue
         try:
-            jobs = prcheck.workflow_entries(current)
-            generated = prcheck.workflow_entries(baseline)
+            jobs = resources.workflow_entries(current)
+            generated = resources.workflow_entries(baseline)
         except ValueError:
             repo.refuse(("Forge cannot read the YAML in {path}.",
                          "Correct the workflow on the default branch before you continue the upgrade."),
                         path=rel)
-        replacement = prcheck.workflow_entries(wanted[rel])
+        replacement = resources.workflow_entries(wanted[rel])
         if rel != WORKFLOW_PATH:
-            removed.extend(prcheck.removed_entries(jobs, replacement, generated))
+            removed.extend(resources.removed_entries(jobs, replacement, generated))
             continue
         for job_id, job in jobs.items():
             if job_id not in replacement and job_id not in generated:
@@ -768,9 +732,9 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
         repo.refuse(("Forge cannot move these CI entries safely: {entries}.",
                      "Move them to a client workflow before you run Forge again."),
                     entries=", ".join(removed))
-    setup = top / prcheck.CI_SETUP_PATH
+    setup = top / resources.CI_SETUP_PATH
     if not migrated:
-        return "" if setup.exists() or setup.is_symlink() else prcheck.CI_SETUP
+        return "" if setup.exists() or setup.is_symlink() else resources.CI_SETUP
 
     from yaml import safe_dump
 
@@ -780,7 +744,7 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
         if read(setup) != content:
             repo.refuse(("Client CI setup already exists at {path}.",
                          "Move the new CI steps into that file before you run Forge again."),
-                        path=prcheck.CI_SETUP_PATH)
+                        path=resources.CI_SETUP_PATH)
         return ""
     return content
 
@@ -804,13 +768,13 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
         if text or rel == "AGENTS.md":
             write_file(top, rel, text)
     wanted = files(top, cfg, ui_paths=ui_paths)
-    wanted_workflows = {rel: wanted[rel] for rel in (WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH)
+    wanted_workflows = {rel: wanted[rel] for rel in (WORKFLOW_PATH, REVIEW_WORKFLOW_PATH)
                         if rel in wanted and rel not in keep}
     if WORKFLOW_PATH in wanted_workflows:
         setup = _client_ci_setup(top, cfg.get("shared", cfg), wanted_workflows)
         if setup:
             # Save the client steps before replacing the generated workflow.
-            wanted = {prcheck.CI_SETUP_PATH: setup, **wanted}
+            wanted = {resources.CI_SETUP_PATH: setup, **wanted}
     changed = [rel for rel in differing(top, wanted) if rel not in keep]
     if changed:
         repo._work_branch(top)  # the shared rule: a born default branch or a detached HEAD refuses
@@ -818,7 +782,7 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
     for rel in changed:
         if wanted[rel]:
             write_file(top, rel, wanted[rel])
-            if rel == prcheck.CI_SETUP_PATH and repo.run(
+            if rel == resources.CI_SETUP_PATH and repo.run(
                 "git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top
             ).returncode == 0:
                 # Commit the new client action with the workflow that calls it.
@@ -898,7 +862,7 @@ def install_shims(top: Path, cfg: dict[str, Any]) -> bool:
     """
     common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top))
     changed = False
-    if folder := githooks.husky_folder(top):
+    if folder := resources.husky_folder(top):
         for hook in ("pre-commit", "pre-push"):
             path = folder / "_" / hook
             kept = path.with_name(f"{hook}.pre-forge")
@@ -907,11 +871,11 @@ def install_shims(top: Path, cfg: dict[str, Any]) -> bool:
                     repo.refuse(REFUSALS["hook_link"], path=candidate)
             current = read(path)
             if kept.exists():
-                if current and githooks.SHIM_MARK not in current and current != read(kept):
+                if current and resources.SHIM_MARK not in current and current != read(kept):
                     repo.refuse(REFUSALS["hook_kept"], path=path, kept=kept)
                 kept.replace(path)
                 changed = True
-            elif githooks.SHIM_MARK in current:
+            elif resources.SHIM_MARK in current:
                 path.unlink()
                 changed = True
     for path, text in shims(top, cfg).items():
@@ -919,7 +883,7 @@ def install_shims(top: Path, cfg: dict[str, Any]) -> bool:
             repo.refuse(REFUSALS["hook_link"], path=path)
         current = read(path)
         if current != text:
-            if (path.exists() or path.is_symlink()) and githooks.SHIM_MARK not in current:
+            if (path.exists() or path.is_symlink()) and resources.SHIM_MARK not in current:
                 kept = path.with_name(f"{path.name}.pre-forge")
                 if kept.exists() or kept.is_symlink():
                     repo.refuse(REFUSALS["hook_kept"], path=path, kept=kept)
@@ -998,18 +962,50 @@ def _set_review_value(text: str, expected: dict, entry: dict, key: str, value: s
     raise ValueError(f"Forge could not safely set the Codex review {key}")
 
 
+RULE_ID = re.compile(r"\bR-\d+\b")
+
+
+def _spec_lines(top: Path) -> list[tuple[str, int, str]]:
+    return [(path.relative_to(top).as_posix(), number, line)
+            for path in sorted((top / "docs/specs").rglob("*.md"))
+            if path.name != "README.md" and not path.name.endswith(".read.md")
+            for number, line in enumerate(read(path).splitlines(), 1)]
+
+
+def old_spec_lines(top: Path) -> list[str]:
+    # ponytail: misses unnumbered checks and repeated BR rules; widen when a client needs it.
+    return [f"{rel}:{number}: {line}" for rel, number, line in _spec_lines(top)
+            if re.match(r"[\s>*|-]*(?:\d+\.\s*)?\**(?:VAL|UAT|AC)-\d+\b", line)
+            and not RULE_ID.search(line)]
+
+
+def generated_fix_proof(done: str, evidence: str, item: str) -> str:
+    """Generated fixes give their first review the same proof as a worker commit."""
+    return (f"Proof list:\n- {done} Evidence: {evidence} "
+            f"forge close {item} reports the review result and test evidence from the repo's chosen test place "
+            "(including any skip reason).")
+
+
+def synced_changes(top: Path) -> list[str]:
+    """The files forge sync changed in a checkout, deletions included, without its new hook shims."""
+    # No rename detection, so each entry is one plain path; a rename lists its deletion and addition.
+    status = repo.run("git", "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all",
+                      cwd=top).stdout
+    # sync's new hook shims are never committed, even when the hooks folder is in the checkout (husky).
+    hooks = repo.git("rev-parse", "--git-path", "hooks/", cwd=top)
+    return [entry[3:] for entry in status.split("\0") if entry and not entry.startswith(f"?? {hooks}")]
+
+
 def sync(args: argparse.Namespace) -> None:
     from forge import agent_tools, codex, quicktest, release_notes
     top = repo.root()
     cfg = repo.config(top)
-    from forge import upgrade
-
     preflight_ui(cfg)
     settings = top / "forge.toml"
     text = settings.read_bytes().decode("utf-8")
     item = repo.current_branch(top).removeprefix("fix/")
     migrated = []
-    upgrading = item.startswith(upgrade.PREFIX) and upgrade.made(
+    upgrading = item.startswith(resources.UPGRADE_PREFIX) and resources.upgrade_made(
         item, repo.read_state(item, top) or {}, cfg["version"])
     if upgrading:
         try:
@@ -1042,9 +1038,7 @@ def sync(args: argparse.Namespace) -> None:
     for rel in changed:
         print(f"Wrote {rel}")
     if first:
-        from forge import records
-
-        lines = records.old_spec_lines(top)
+        lines = old_spec_lines(top)
         if lines:
             print("These spec lines seem to repeat a rule instead of naming its R- ID:")
             print("\n".join(lines))

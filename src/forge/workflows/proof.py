@@ -4,16 +4,162 @@ from __future__ import annotations
 import collections
 import fnmatch
 import glob
+import hashlib
 import os
 import re
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import docskip, repo
+from forge.git.item_records import branch_item
+from forge.state.item_records import sections
+from forge.workflows import lane_state as machine, plan_records
+from forge.workflows.event_log import BOOKKEEPING, DOC_EXCLUDES
+from forge.workflows.plan_records import OWNER_RECORD
+
+_BAD_DOC_REFUSAL = ("plans/{key}.md has no usable Tasks row for {task}.",
+                    "fix that row in plans/{key}.md, then forge close {item}")
+
+
+def rows(tasks: str) -> list[dict[str, str]]:
+    """The Tasks table's rows, keyed by lower-case header."""
+    table = [[cell.strip() for cell in line.strip().strip("|").split("|")]
+             for line in tasks.splitlines() if line.lstrip().startswith("|")]
+    header = [cell.lower() for cell in table[0]] if table else []
+    return [dict(zip(header, cells)) for cells in table[2:]]  # [1] is the |---| line
+
+
+def task(top: Path, item: str, commit: str | None = None) -> tuple[str, dict[str, str], dict[str, str]]:
+    """A task's story doc, sections and row, from the given commit or its live plan."""
+    key, _, name = item.partition("/")
+    path = top / "plans" / f"{key}.md"
+    # Like forge task start: the story branch's copy while it exists, so a plan edit made there
+    # after approval reaches the review; else this checkout's, which close merged from the default.
+    text = plan_records.show(top, commit or f"story/{key}", f"plans/{key}.md")
+    if text is None:
+        text = path.read_text(encoding="utf-8") if commit is None and path.is_file() else ""
+    doc = sections(text)
+    row = next((r for r in rows(doc.get("Tasks", "")) if r.get("id", "").strip("`") == name), None)
+    if row is None:
+        repo.refuse(_BAD_DOC_REFUSAL, key=key, task=name, item=item)
+    try:
+        plan_records.parse(text, repo.root(), key=key)
+    except ValueError as exc:
+        repo.refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{key}.md", problem=exc)
+    return text, doc, row
+
+
+def commit_paragraph(top: Path, base: str, label: str, head: str = "HEAD") -> str:
+    """Copy the newest worker proof list; other labels require the latest worker commit."""
+    for _, message, files in repo.commit_log(top, base, head):
+        # Any words between the label and its colon on that line still name the paragraph.
+        found = re.search(r"^" + re.escape(label.removesuffix(":")) + r"\b[^\n]*?:.*",
+                          message, re.M | re.S)
+        owner_proof = label == "Proof list:" and found and any(re.fullmatch(OWNER_RECORD, f) for f in files)
+        if owner_proof or (not (files and all(f.startswith(BOOKKEEPING) for f in files))
+                           and (found or label != "Proof list:")):
+            return found[0].strip() if found else ""
+    return ""
+
+
+def close_test(top: Path, base: str, *, closing: bool = True, head: str = "HEAD") -> str:
+    """The command close runs: forge.toml's fast_test, with {base} as the merge base with `base`,
+    else supported runner selection for close and change runs, or pytest selection for workers."""
+    from forge.workflows import quicktest
+
+    cfg = repo.config(top)
+    # A changed-test command can select nothing when only documentation changed.
+    if (closing and cfg["fast_test"] and cfg["test"]
+            and docskip.only_docs(top, base, DOC_EXCLUDES, head=head, allow_required=True,
+                                  allow_settings=not cfg["always_test"])
+            and docskip.names_plan_test(commit_paragraph(top, base, "Proof list:", head))):
+        return cfg["test"].replace("{base}", repo.git("merge-base", base, head, cwd=top))
+    command = cfg["fast_test"] or cfg["test"]
+    select = (closing or
+              any(kind == "python" for kind, _, _ in quicktest.test_parts(top, command)))
+    if command and not cfg["fast_test"] and select:
+        merge_base = repo.git("merge-base", base, head, cwd=top)
+        code = (f"import sys; sys.path.insert(0, {str(Path(__file__).parents[2])!r}); "
+                f"from forge.workflows.fasttest import close_tests; sys.exit(close_tests({merge_base!r}))")
+        words = [sys.executable, "-c", code]
+        return subprocess.list2cmdline(words) if os.name == "nt" else shlex.join(words)
+    return command.replace("{base}", repo.git("merge-base", base, head, cwd=top)) if command else ""
+
+
+def pull_request_branch(top: Path) -> str:
+    """The checked-out branch; a detached CI checkout has the pull request's own branch. A name only
+    the environment holds, as in a test that runs inside CI, names no item of this repo and is not used."""
+    ref = os.environ.get("GITHUB_HEAD_REF", "")
+    return repo.current_branch(top) or (ref if branch_item(ref, top) else "")
+
+
+def docs_only(top: Path, base: str, *, proof_base: str | None = None) -> bool:
+    """Skip tests for docs unless a plan check names one."""
+    return (docskip.only_docs(top, base, DOC_EXCLUDES,
+                             allow_settings=not repo.config(top)["always_test"])
+            and not docskip.names_plan_test(commit_paragraph(top, proof_base or base, "Proof list:")))
+
+
+def passed_record(top: Path, command: str, *, base: str | None = None) -> Path | None:
+    """Where this machine records that `command` passed on HEAD's committed files, Forge's own
+    records aside (a review commit changes nothing the tests read). None when an uncommitted edit or
+    untracked file could change the result, so such a run is never recorded or skipped."""
+    if uncommitted(top):
+        return None
+    listing = repo.git("ls-tree", "-r", "-z", "--full-tree", "HEAD", cwd=top).split("\0")
+    files = [entry for entry in listing if not entry.partition("\t")[2].startswith(".factory/")]
+    if base is None:
+        base = repo.git("merge-base", "HEAD", f"origin/{repo.default_branch(top)}", cwd=top)
+    key = hashlib.sha256("\0".join([command, os.environ.get("FORGE_GROUP", "1"),
+                                   os.environ.get("FORGE_GROUPS", "1"),
+                                   commit_paragraph(top, base, "Proof list:"),
+                                   *files]).encode("utf-8")).hexdigest()
+    return machine._repos_file().parent / "passed-tests" / key
+
+
+def tested_product(top: Path, *, clean: bool = False) -> str:
+    """Identify the committed product that sign-off reviews, excluding its decision records."""
+    excluded = (*BOOKKEEPING, "docs/decisions/")
+    # Generated test output is untracked; only the start must also be free of test inputs
+    # that the review clone cannot see.
+    if repo.git("status", "--porcelain", *([] if clean else ["--untracked-files=no"]), "--", ".",
+                *(f":(exclude){name}" for name in excluded), cwd=top):
+        return ""
+    entries = repo.git("ls-tree", "-r", "-z", "--full-tree", "HEAD", cwd=top).split("\0")
+    files = [entry for entry in entries if not entry.partition("\t")[2].startswith(excluded)]
+    return hashlib.sha256("\0".join(files).encode("utf-8")).hexdigest()
+
+
+def constitution(top: Path) -> str:
+    """The approved constitution on the default branch as last fetched, or no text."""
+    from forge.workflows import read_notes
+
+    ref = plan_records.landed_ref(top)
+    text = plan_records.show(top, ref, "docs/product/CONSTITUTION.md")
+    if text is None:
+        return ""
+    # Next already lists the default branch while checking dependency refreshes.
+    names = repo.command_fact(("default file names", ref), top,
+                             lambda: repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top))
+    for name in names.split("\0"):
+        if re.fullmatch(r"docs/decisions/\d{4}-(?:app-constitution|prototype-plan)\.md", name):
+            fields, _ = read_notes._record(plan_records.show(top, ref, name) or "")
+            if fields.get("status") == "accepted":
+                return text
+    return ""
+
+
+def results_path(top: Path) -> Path:
+    """Where Forge's pytest hook writes this branch's last test run's per-test results."""
+    branch = pull_request_branch(top)
+    item = (branch_item(branch, top) or (branch, {}))[0]
+    return repo.forge_dir(top) / f"test-results-{item.replace('/', '-')}.txt"
 
 LINE = re.compile(r"^\s*(?:-\s*)?(?P<key>\d+(?:\s*,\s*\d+)*|Done when|note\s+\d+)\s*:\s*(?P<rest>.*)$",
                   re.I)
@@ -116,27 +262,25 @@ def _line(line: str) -> tuple[list[str], str, tuple[str, int, int] | None] | Non
 
 def _proof(top: Path, item: str, commit: str, base: str | None = None) -> tuple[str, str]:
     """The newest proof paragraph and the base that bounds its branch history."""
-    from forge.workflows import review
-    from forge.workflows import githooks, story
+    from forge.git.item_records import fix_base
 
     state = _state(top, item, commit)
     if not state:
         return "", ""
     if base is None:
-        base = githooks.fix_base(top, state, story.landed_ref(top), commit)
-    return review.commit_paragraph(top, base, "Proof list:", commit), base
+        base = fix_base(top, state, plan_records.landed_ref(top), commit)
+    return commit_paragraph(top, base, "Proof list:", commit), base
 
 
 def _state(top: Path, item: str, commit: str) -> dict[str, Any]:
-    from forge.workflows import story
 
     if "/" in item:
         key, _, task = item.partition("/")
         path = f".factory/stories/{key}/tasks/{task}.json"
     else:
         path = f".factory/fixes/{item}.json"
-    text = story.show(top, commit, path)
-    return story.json_of(text) if text else {}
+    text = plan_records.show(top, commit, path)
+    return plan_records.json_of(text) if text else {}
 
 
 def _parsed(proof: str) -> dict[str, list[str]]:
@@ -174,11 +318,10 @@ def entries(top: Path, item: str, commit: str, base: str | None = None) -> dict[
 def _covered(top: Path, item: str, commit: str, note_head: str | None = None) -> list[str]:
     if "/" not in item:
         return ["Done when"]
-    from forge.workflows import review
-    from forge.workflows import read_notes, story
+    from forge.workflows import read_notes
 
-    text, _, row = review.task(top, item, commit)
-    parsed = story.parse(text)
+    text, _, row = task(top, item, commit)
+    parsed = plan_records.parse(text)
     covers = {int(number) for number in re.findall(r"\d+", row.get("covers", ""))}
     done = [str(number) for number in parsed["done"] if number in covers]
     owed = [f"note {note.number}" for note in read_notes.owed(top, item, note_head) if not note.owner]
@@ -317,12 +460,11 @@ def _result_for(name: str, outcomes: dict[str, str], files: set[str]) -> list[tu
 
 
 def _generated_only(top: Path, base: str, head: str) -> bool:
-    from forge.workflows import review
     from forge.workflows import sync
 
     changed = {path for path in repo.git("diff", "--name-only", "--no-renames",
                                          f"{base}...{head}", cwd=top).splitlines()
-               if path and not path.startswith(review.BOOKKEEPING)}
+               if path and not path.startswith(BOOKKEEPING)}
     changed.discard("forge.toml")
     if not changed:
         return True
@@ -336,14 +478,13 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
 
 def _missing_docs_fix_proof(top: Path, base: str, head: str, proof: str) -> bool:
     from forge import docskip
-    from forge.workflows import review
 
     has_proof = any(
         parsed and "Done when" in parsed[0] and parsed[2]
         and (parsed[2][0] != "check:" or parsed[1][parsed[2][2]:].strip())
         for parsed in map(_line, proof.splitlines())
     )
-    return not has_proof and docskip.only_docs(top, base, review.DOC_EXCLUDES,
+    return not has_proof and docskip.only_docs(top, base, DOC_EXCLUDES,
                                                head=head, allow_required=True)
 
 
@@ -464,7 +605,6 @@ OLD_CODE_SECONDS = float(os.environ.get("FORGE_OLD_CODE_SECONDS", 300))
 def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], gone: list[str]) -> str:
     """Run close's test command on the code before the fix, in a temporary copy. Returns the run's
     per-test results, then a `# error` line with the first error line of its output."""
-    from forge.workflows import review
     from forge.workflows import codex, machine, selection
 
     temp = Path(tempfile.mkdtemp(prefix="forge-before-")).resolve()
@@ -478,7 +618,7 @@ def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], 
         if gone:
             repo.git("rm", "-q", "--", *gone, cwd=temp)
         # The copy's own command, with every CI group's files in this one run.
-        command = review.close_test(temp, base).replace("{group}", "1").replace("{groups}", "1")
+        command = close_test(temp, base).replace("{group}", "1").replace("{groups}", "1")
         hook = repo.forge_dir(top) / "pytest"
         hook.mkdir(exist_ok=True)
         (hook / "_forge_test_results.py").write_text(selection.RESULTS, "utf-8")
@@ -527,7 +667,6 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
     Refuse a test that passes there; warn when it cannot run there. Never touches `top`."""
     if "/" in item:
         return True, []
-    from forge.workflows import review
 
     head = repo.git("rev-parse", "HEAD", cwd=top)
     proof, _ = _proof(top, item, head, base)
@@ -539,7 +678,7 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
     fixtures = (":(glob)**/conftest.py",)  # shared test setup travels with the tests
     tests = files("--diff-filter=ACMRT", spec=tuple(repo.TEST_PATHS))
     code = files(spec=(".", *(path.replace(":(glob)", ":(exclude,glob)") for path in (*repo.TEST_PATHS, *fixtures)),
-                       *review.DOC_EXCLUDES, ":(exclude)forge.toml"))
+                       *DOC_EXCLUDES, ":(exclude)forge.toml"))
     # Ignore rules and generated files change no runtime code, as in a fix's size count.
     code = [path for path in code if Path(path).name not in (".gitignore", ".gitattributes")]
     generated = repo.generated_files(top, code, head)
@@ -549,9 +688,9 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
                                and name.partition("::")[0] in tests))
     if not (names and code):
         return True, []
-    command = review.close_test(top, base)
+    command = close_test(top, base)
     # The old code is part of the key: a fix that merges main keeps its files but not its base.
-    record = review.passed_record(top, f"replay {repo.git('rev-parse', base, cwd=top)} {command}", base=base)
+    record = passed_record(top, f"replay {repo.git('rev-parse', base, cwd=top)} {command}", base=base)
     saved = record.with_name(record.name + ".old-code") if record else None
     if saved and saved.is_file():
         report = saved.read_text("utf-8")
@@ -593,9 +732,7 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
 def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
     """Check docs-only proof before CI close, then render the proof for review."""
     if not local_tests and "/" not in item:
-        from forge.workflows import review
-
-        proof = review.commit_paragraph(top, base, "Proof list:")
+        proof = commit_paragraph(top, base, "Proof list:")
         if (_missing_docs_fix_proof(top, base, "HEAD", proof)
                 and not repo.sample_data(top, ref="HEAD") and not _generated_only(top, base, "HEAD")):
             raise repo.Refused(DOCS_FIX_PROOF, f"forge work {item}")
@@ -604,24 +741,23 @@ def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
 
 def proof_list(top: Path, base: str, report: str | None = None) -> str:
     """Write each proof entry with the results of the latest close-test attempt."""
-    from forge.workflows import review, selection
-    from forge.workflows.task import branch_item
+    from forge.workflows import selection
 
     branch = repo.current_branch(top)
     current = branch_item(branch, top) if branch else None
     item = current[0] if current else ""
-    proof = review.commit_paragraph(top, base, "Proof list:")
+    proof = commit_paragraph(top, base, "Proof list:")
     has_tests = any(name != "check:" for names in _parsed(proof).values() for name in names)
-    command = review.close_test(top, base) if has_tests else ""
-    passed = review.passed_record(top, command, base=base) if command else None
-    results = review.results_path(top) if has_tests else None
+    command = close_test(top, base) if has_tests else ""
+    passed = passed_record(top, command, base=base) if command else None
+    results = results_path(top) if has_tests else None
     if passed and passed.is_file():
         report = passed.read_text("utf-8")
     elif report is not None and results:
         report = results.read_text("utf-8") if results.is_file() else ""
     files = _tree(top, "HEAD") if item and has_tests else set()
     outcomes = _results(report or "")
-    skipped_docs = bool(_parsed(proof)) and review.docs_only(top, base)
+    skipped_docs = bool(_parsed(proof)) and docs_only(top, base)
     ran_none = bool(_parsed(proof)) and (not command or skipped_docs)
     cfg = repo.config(top)
     ci_skipped = skipped_docs and repo.test_place(cfg) == "ci" and "tests" in cfg["checks"]
