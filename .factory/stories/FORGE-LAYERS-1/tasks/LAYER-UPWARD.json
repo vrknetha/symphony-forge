@@ -22,62 +22,64 @@
       "gain": 3,
       "harm": 3,
       "line": 87,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Restore CI pool reporting for existing check_wait callers",
       "work": 2
+    },
+    {
+      "area": "check_wait() in src/forge/github.py",
+      "file": "src/forge/github.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 10,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Must: Reduce unexpected root implementations to zero",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d9829673eab79b2dde4dab9cc1f65286a1bfe665d64fa3060b077efc82820639",
-    "changed": "9172839a562b84d3afbc49804ca880ac4a2a0d5c10d3f1f254e4ef16b383b7e3",
-    "commit": "0c6c188e2e29c815d282103d2c76dd6ee039e567",
+    "branch_diff": "f0759d22db9df479abf7bff0ff5d200469bf3cc8a341155f518f595c37dbbac5",
+    "changed": "cf521cb668d46523a313c22b95ecf2d20ef2e1478c69fc47218863d92a261d4c",
+    "commit": "fb668e95ef333a143a1676f0d95335e369998ddb",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - existing callers import CI helpers from forge.github.\nThe extraction removes RunnerCI, runner_conflicts_with_waiting, pool_states, ci_pool_state and the other CI helpers from forge.git.github without updating the existing forge.github compatibility shim. Consequently, callers using the promised root import path lose those names. The updated runner tests import the new owner directly and miss this regression. Forward the moved exports from forge.github to workflows.ci_pools while retaining the Git operations from git.github, and exercise the compatibility path in the existing tests.",
-        "file": "src/forge/workflows/ci_pools.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - running the required import checker before handback.\nThe new check_wait wrapper and module proxy leave src/forge/github.py classified as an unexpected root implementation. The supplied verification result explicitly reports one, while the coordinator requires zero before handback. The anticipated CHECK allowlist entry has not resolved this failure. Keep the compatibility behavior and obtain a passing result by using a recognized forwarding pattern or coordinating the required checker exception.",
+        "file": "src/forge/github.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
         "gain": 4,
-        "harm": 3,
-        "line": 328,
+        "harm": 2,
+        "line": 10,
         "priority": "P1",
-        "title": "Not done: Keep existing import paths working through thin re-exports.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a caller uses the existing check_wait signature and reports queued checks.\nThe new default write_ci_pool=None makes report_pools silently discard every update. Previously it persisted the wait and notified the slot when pool state changed. The two updated checks.py callers supply the writer, but callers using the compatibility API receive a working-looking reporter that leaves the runner and land queue unaware of busy pools. Bind the workflow writer at the compatibility boundary so existing callers retain the original behavior without introducing an upward Git import.",
-        "file": "src/forge/git/github.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 87,
-        "priority": "P1",
-        "title": "Restore CI pool reporting for existing check_wait callers",
+        "title": "Must: Reduce unexpected root implementations to zero",
         "work": 2
       }
     ],
-    "id": "d33701ff-9711-4020-a7bd-79aeb614e480",
-    "last_finding_number": 2,
+    "id": "b3f9f211-5487-494b-b57a-accd541685fe",
+    "last_finding_number": 3,
     "review_inputs": {
-      "cited": "7fe213bee16c905b9971f585d7665a32c94a88476ef1052a932a9822bd907e6d",
-      "product": "f736681414ca9a7a5b9eeeab62d5e0cfab21fed4f2c391116b6ed36277ca7bae",
-      "proof": "27af53ab894c67386a77f447b51f7bbf17613fdd798ad88f7a4cbd29aa031f40",
+      "cited": "1c840b3d2d23364c959baf535fefafdd64b53147f483fe9c81f62603387ee782",
+      "product": "10901c1ed99177af7057ba4eec69b5cef13788460bc71d73c665a8269242b9bf",
+      "proof": "ba3a46a3474e5cec07b439693f292c0c0949120e245744a782b3102fd065e7b6",
       "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
       "review_level": "P1",
-      "tests_workflows": "71f0170e621d25d5ad49056d5b13378a13e305bbec4620147d81e3a60855d618"
+      "tests_workflows": "f67395c2b9c852fd1718a8a98477d7438dc575a6f040109c4853ce8f51849df1"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-19T19:09:01.689767+00:00",
@@ -96,6 +98,10 @@
       "at": "2026-12-19T19:17:05.705636+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T19:23:19.729454+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

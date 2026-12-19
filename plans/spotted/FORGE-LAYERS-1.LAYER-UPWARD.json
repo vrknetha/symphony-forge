@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/github.py\tMust: Reduce unexpected root implementations to zero",
+      "kind": "edge",
+      "path": "src/forge/github.py",
+      "line": 10,
+      "text": "Must: Reduce unexpected root implementations to zero",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/ci_pools.py\tNot done: Keep existing import paths working through thin re-exports.",
       "kind": "edge",
       "path": "src/forge/workflows/ci_pools.py",
