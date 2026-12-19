@@ -14,13 +14,26 @@
     "origin": "FORGE-THROUGHPUT-1/MERGES",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T05:12:55.401749+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T05:13:17.251387+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "90f561952a4b140b0ef1614a06a04ea0820fa880",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Prevent background runner crash when order_ready or runner_conflicts_with_waiting reads a concurrently removed worktree"
+  "why": "Prevent background runner crash when order_ready or runner_conflicts_with_waiting reads a concurrently removed worktree",
+  "worker": "antigravity"
 }
