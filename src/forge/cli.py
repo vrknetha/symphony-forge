@@ -114,12 +114,13 @@ class _RootParser(_Parser):
 
 
 def declaration_path(owner: str) -> Path:
-    """Resolve an owner's declaration file in workflows/ or root without importing workflows."""
+    """Resolve an owner's declaration file in workflows/, adapters/ or root without importing them."""
     root = Path(__file__).resolve().parent
-    moved = root / "workflows" / f"{owner}.py"
-    if moved.is_file() and re.search(r"^(?:COMMANDS|GROUP_HELP)\s*=",
-                                     moved.read_text(encoding="utf-8"), re.M):
-        return moved
+    for layer in ("workflows", "adapters"):
+        moved = root / layer / f"{owner}.py"
+        if moved.is_file() and re.search(r"^(?:COMMANDS|GROUP_HELP)\s*=",
+                                         moved.read_text(encoding="utf-8"), re.M):
+            return moved
     return root / f"{owner}.py"
 
 
@@ -242,8 +243,12 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         check_pin(item=named if isinstance(named, str) else (named[0] if named else ""),
                   words=args.words, tool=getattr(args, "tool", None))
     module, name = args.handler.split(":")
-    moved = Path(__file__).resolve().parent / "workflows" / f"{module}.py"
-    target = f"forge.workflows.{module}" if moved.is_file() else f"forge.{module}"
+    root = Path(__file__).resolve().parent
+    target = next(
+        (f"forge.{layer}.{module}" for layer in ("workflows", "adapters")
+         if (root / layer / f"{module}.py").is_file()),
+        f"forge.{module}",
+    )
     try:
         function = getattr(importlib.import_module(target), name, None)
     except ModuleNotFoundError as exc:
