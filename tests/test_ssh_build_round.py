@@ -311,6 +311,29 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert "stub claude: built it" in missing.stdout
 
 
+def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+
+
+def _bundle_header(bundle: Path) -> tuple[set[str], dict[str, str]]:
+    prereqs: set[str] = set()
+    heads: dict[str, str] = {}
+    with bundle.open("rb") as raw:
+        for line_bytes in raw:
+            line = line_bytes.decode("utf-8", errors="replace").rstrip("\r\n")
+            if not line:
+                break
+            if line.startswith("#"):
+                continue
+            if line.startswith("-"):
+                prereqs.add(line[1:].split(" ", 1)[0])
+            else:
+                tip, sep, ref = line.partition(" ")
+                if sep:
+                    heads[ref] = tip
+    return prereqs, heads
+
+
 @pytest.mark.parametrize("case", [
     "older_base",
     "unchanged_base",
@@ -320,7 +343,7 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     "empty_delta",
     "failed_fetch",
 ])
-def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data, case):
+def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data, tmp_path, case):
     host, clone, task, _ = _task(repo, monkeypatch, sdk_data, tools="codex")
     if case != "empty_delta":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
@@ -333,6 +356,7 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
     # Seed the remote clone with the current default branch before testing each case.
     host.git("-C", str(clone), "fetch", "-q", str(repo.path / ".git"), f"{initial_base}:{base_ref}")
     expected_base = initial_base
+    fail_marker = host.home / "fail-fetch-once"
 
     if case in ("older_base", "failed_fetch"):
         repo.write("default-advanced.txt", "advanced default branch\n")
@@ -342,20 +366,7 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
         repo.git("fetch", "-q", "origin", "main", cwd=task)
         expected_base = repo.git("rev-parse", "origin/main")
         if case == "failed_fetch":
-            real_git = shlex.quote(shutil.which("git") or "git")
-            marker = shlex.quote(str(host.home / "fail-fetch-once"))
-            (host.home / "fail-fetch-once").touch()
-            host.program(
-                "git",
-                f'if [ -f {marker} ]; then\n'
-                f'    for arg; do\n'
-                f'        case "$arg" in\n'
-                f'            *input.bundle*) rm -f {marker}; echo "simulated fetch failure" >&2; exit 1 ;;\n'
-                f'        esac\n'
-                f'    done\n'
-                f'fi\n'
-                f'exec {real_git} "$@"',
-            )
+            fail_marker.touch()
     elif case == "unchanged_base":
         (task / "task-change.txt").write_text("new task commit on unchanged base\n", encoding="utf-8")
         repo.git("add", "task-change.txt", cwd=task)
@@ -366,11 +377,19 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
         foreign = host.git("-C", str(clone), "commit-tree", f"{initial_base}^{{tree}}", "-m", "Remote-only")
         host.git("-C", str(clone), "update-ref", base_ref, foreign)
     elif case == "non_ancestor":
-        (task / "side-branch.txt").write_text("not an ancestor of main\n", encoding="utf-8")
-        repo.git("add", "side-branch.txt", cwd=task)
-        repo.git("commit", "-q", "-m", "Side commit", cwd=task)
-        side_tip = repo.git("rev-parse", "HEAD", cwd=task)
+        side_tip = repo.git(
+            "commit-tree", f"{initial_base}^{{tree}}", "-p", initial_base,
+            "-m", "Divergent remote commit", cwd=task,
+        )
+        # Keep side_tip reachable locally on a non-HEAD ref so only the ancestry check rejects it.
+        repo.git("update-ref", "refs/heads/divergent-remote", side_tip, cwd=task)
+        (task / "task-change.txt").write_text("newer task commit outside divergent tip\n", encoding="utf-8")
+        repo.git("add", "task-change.txt", cwd=task)
+        repo.git("commit", "-q", "-m", "Add task commit", cwd=task)
         host.git("-C", str(clone), "fetch", "-q", str(task), f"{side_tip}:{base_ref}")
+        assert _git(task, "cat-file", "-e", f"{side_tip}^{{commit}}").returncode == 0
+        assert _git(task, "merge-base", "--is-ancestor", side_tip, expected_base).returncode != 0
+        assert _git(task, "rev-list", "-n", "1", "HEAD", expected_base, f"^{side_tip}").stdout.strip()
     elif case == "empty_delta":
         # Advance origin/main and remote base_ref to story/BOARD HEAD so no commit is ahead.
         story_tip = repo.git("rev-parse", "story/BOARD")
@@ -379,6 +398,34 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
         host.git("-C", str(clone), "fetch", "-q", str(repo.path / ".git"), f"{story_tip}:{base_ref}")
         expected_base = story_tip
         assert repo.git("rev-parse", "origin/main") == story_tip
+
+    pre_head = repo.git("rev-parse", "story/BOARD") if case == "empty_delta" else repo.git("rev-parse", "HEAD", cwd=task)
+    captured_dir = host.home / "captured-bundles"
+    real_git = shlex.quote(shutil.which("git") or "git")
+    quoted_dir = shlex.quote(str(captured_dir))
+    quoted_marker = shlex.quote(str(fail_marker))
+    host.program(
+        "git",
+        f'bundle=""\n'
+        f'for arg; do\n'
+        f'    case "$arg" in\n'
+        f'        *input.bundle*)\n'
+        f'            if [ -f "$arg" ]; then bundle="$arg"; break; fi ;;\n'
+        f'    esac\n'
+        f'done\n'
+        f'if [ -n "$bundle" ]; then\n'
+        f'    mkdir -p {quoted_dir}\n'
+        f'    n=0\n'
+        f'    while [ -e {quoted_dir}/"$n.bundle" ]; do n=$((n + 1)); done\n'
+        f'    cp "$bundle" {quoted_dir}/"$n.bundle"\n'
+        f'    if [ -f {quoted_marker} ]; then\n'
+        f'        rm -f {quoted_marker}\n'
+        f'        echo "simulated fetch failure" >&2\n'
+        f'        exit 1\n'
+        f'    fi\n'
+        f'fi\n'
+        f'exec {real_git} "$@"',
+    )
 
     before = len(host.calls())
     if case == "empty_delta":
@@ -394,25 +441,46 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
         run_worktree = Path(proof["cwd"])
 
     transfers = [cmd for cmd in host.calls()[before:] if "input.bundle" in cmd]
+    captured = sorted(captured_dir.glob("*.bundle"), key=lambda path: int(path.stem))
+    empty_bare = tmp_path / "empty-bare.git"
+    repo.git("init", "-q", "--bare", str(empty_bare))
+
     assert any("rev-parse --verify -q" in cmd and base_ref in cmd for cmd in host.calls()[before:])
+    expected_head = pre_head if run_worktree is None else host.git("-C", str(run_worktree), "rev-parse", "HEAD~1")
     if case == "older_base":
-        assert len(transfers) == 1
-        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
+        assert len(transfers) == len(captured) == 1
+        prereqs, heads = _bundle_header(captured[0])
+        assert prereqs == {initial_base}
+        assert heads["HEAD"] == expected_head and heads[base_ref] == expected_base
+        assert _git(empty_bare, "bundle", "verify", str(captured[0])).returncode != 0
         assert fetch_base in transfers[0]
     elif case == "unchanged_base":
-        assert len(transfers) == 1
-        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
+        assert len(transfers) == len(captured) == 1
+        prereqs, heads = _bundle_header(captured[0])
+        assert prereqs == {initial_base}
+        assert heads["HEAD"] == expected_head and base_ref not in heads
+        assert _git(empty_bare, "bundle", "verify", str(captured[0])).returncode != 0
         assert fetch_base not in transfers[0]
     elif case == "failed_fetch":
-        assert len(transfers) == 2
-        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
-        assert "FORGE_INCREMENTAL_FETCH_FAILED" not in transfers[1]
+        assert len(transfers) == len(captured) == 2
+        first_prereqs, first_heads = _bundle_header(captured[0])
+        retry_prereqs, retry_heads = _bundle_header(captured[1])
+        assert first_prereqs == {initial_base}
+        assert first_heads["HEAD"] == expected_head and first_heads[base_ref] == expected_base
+        assert _git(empty_bare, "bundle", "verify", str(captured[0])).returncode != 0
+        assert retry_prereqs == set()
+        assert retry_heads == first_heads
+        assert _git(empty_bare, "bundle", "verify", str(captured[1])).returncode == 0
         assert fetch_base in transfers[1]
     else:
-        assert len(transfers) == 1
-        assert "FORGE_INCREMENTAL_FETCH_FAILED" not in transfers[0]
+        assert len(transfers) == len(captured) == 1
+        prereqs, heads = _bundle_header(captured[0])
+        assert prereqs == set()
+        assert heads["HEAD"] == expected_head and heads[base_ref] == expected_base
+        assert _git(empty_bare, "bundle", "verify", str(captured[0])).returncode == 0
         assert fetch_base in transfers[0]
 
     if run_worktree is not None:
+        assert _git(task, "merge-base", "--is-ancestor", pre_head, expected_head).returncode == 0
         assert host.git("-C", str(run_worktree), "rev-parse", "origin/main") == expected_base
         assert host.git("-C", str(run_worktree), "rev-parse", "HEAD") == repo.git("rev-parse", "HEAD", cwd=task)
