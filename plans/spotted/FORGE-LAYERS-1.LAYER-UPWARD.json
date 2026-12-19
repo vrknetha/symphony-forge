@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/github.py\tDisputed keep GitHub compatibility: The new proxy drops PR check and run lookups",
+      "kind": "edge",
+      "path": "src/forge/github.py",
+      "line": 21,
+      "text": "Disputed keep GitHub compatibility: The new proxy drops PR check and run lookups",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/github.py\tMust: Reduce unexpected root implementations to zero",
       "kind": "edge",
       "path": "src/forge/github.py",
