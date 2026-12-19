@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-19T18:41:30.836815+00:00",
+  "base": "492a2d1b48c61db3d18d832462afe82e51fafa2f",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-34",
+  "done_when": "These tests pass on the default branch: tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs[new]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T18:41:30.818925+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_upgrade_to_installed_release.py::test_1_upgrade_to_installed_release_continues_during_runs[new]"
+}
