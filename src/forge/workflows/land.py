@@ -21,7 +21,8 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, ask_tool, board, codex, machine, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
-from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, nextstep
+from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, nextstep, pins
+from forge.workflows.pins import _release_lock, checkout_command, release_for_handoff
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -42,8 +43,6 @@ _say_lock = threading.Lock()
 def say(text: str = "") -> None:
     with _say_lock:
         print(f"{text}\n", end="", flush=True)
-_active_lock = None
-_worktree_releases: set[Callable[[], None]] = set()
 
 
 @contextmanager
@@ -67,18 +66,11 @@ def using_worktree(top: Path, item: str):
             lease.close()
             Path(lease.name).unlink()
 
-    _worktree_releases.add(release)
+    pins._worktree_releases.add(release)
     try:
         yield
     finally:
-        _worktree_releases.remove(release)
-        release()
-
-
-def release_for_handoff() -> None:
-    """Release this process's locks before it waits for the replacement command."""
-    _release_lock()
-    for release in _worktree_releases:
+        pins._worktree_releases.remove(release)
         release()
 
 
@@ -94,27 +86,6 @@ def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
                 yield False
                 return
         yield True
-
-
-def _release_lock() -> None:
-    """Release this process's per-item land lock before handing off to another Forge release."""
-    global _active_lock
-    if _active_lock is not None:
-        codex._unlock(_active_lock)
-        _active_lock.close()
-        _active_lock = None
-
-
-def checkout_command(top: Path) -> list[str] | None:
-    """Run the Forge source project even before its version is available as a package."""
-    if not all((top / name).is_file() for name in ("src/forge/cli.py", "uv.lock", "forge.toml")):
-        return None
-    try:
-        if tomllib.loads((top / "forge.toml").read_text("utf-8")).get("repo") == "forge-source":
-            return [shutil.which("uv") or "uv", "run", "--frozen", "--project", str(top), "forge"]
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError):
-        pass  # Let the normal config check report malformed settings.
-    return None
 
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
@@ -227,10 +198,9 @@ def _land(args: argparse.Namespace) -> int:
     queued = os.environ.pop(QUEUED, "") == "1"
     if item == merge.ENABLE:
         repo.refuse(merge.REFUSALS["owner_merges"], item=item)
-    global _active_lock
     main_root = repo.root()
-    _active_lock = _active_lock or round_notes.land_lock(main_root, item)
-    if _active_lock is None:
+    pins._active_lock = pins._active_lock or round_notes.land_lock(main_root, item)
+    if pins._active_lock is None:
         repo.refuse(REFUSALS["item_locked"], item=item)
     try:
         with using_worktree(main_root, item):

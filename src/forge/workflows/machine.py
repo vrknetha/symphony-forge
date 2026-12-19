@@ -117,10 +117,11 @@ def _repos_file() -> Path:
     return Path(config or Path.home() / ("AppData/Roaming" if os.name == "nt" else ".config")) / "forge" / "repos"
 
 
-def main_checkout(path: Path) -> Path:
-    """Resolve the main checkout from Git's folder shared by all worktrees."""
-    return Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir",
-                         cwd=path)).resolve().parent
+from forge.workflows.event_log import (
+    _identities as _identities,
+    _running as _running,
+    main_checkout as main_checkout,
+)
 
 
 def remembered(*, add: Path | None = None) -> list[Path]:
@@ -1144,57 +1145,22 @@ def _queue(*, read_only: bool = False, finished: dict[str, Any] | None = None) -
                 _lane_event(run, "lane left", end_known=known)
 
 
-def _identities(pids: set[int]) -> dict[int, dict[str, Any] | None]:
-    """Observe each process once; POSIX can list the whole set with one ps call."""
-    from forge import codex
-
-    if os.name == "nt":
-        return {pid: codex.identity(pid) for pid in pids}
-    if not pids:
-        return {}
-    done = repo.run("env", "TZ=UTC", "LC_ALL=C", "LANG=C", "ps", "-ww", "-o",
-                    "pid=,stat=,lstart=,command=", "-p", ",".join(map(str, sorted(pids))))
-    if done.returncode == 1 and not (done.stdout + done.stderr).strip():
-        return {pid: None for pid in pids}
-    if done.returncode:
-        return {pid: {"pid": pid} for pid in pids}
-    identities: dict[int, dict[str, Any] | None] = {}
-    malformed = False
-    for line in done.stdout.splitlines():
-        fields = line.split(None, 7)
-        try:
-            pid = int(fields[0])
-        except (IndexError, ValueError):
-            malformed = True
-            continue
-        if pid not in pids:
-            continue
-        if len(fields) > 1 and fields[1].startswith("Z"):
-            identities[pid] = None
-        elif len(fields) < 8 or not fields[7].strip():
-            identities[pid] = {"pid": pid}
-        else:
-            identities[pid] = {"pid": pid, "started": "UTC " + " ".join(fields[2:7]),
-                               "command": fields[7].strip()}
-    for pid in pids - identities.keys():
-        identities[pid] = {"pid": pid} if malformed else None
-    return identities
+def _release_for_event(top: Path, event: dict[str, Any]) -> None:
+    if event["event"] == "item finished" or event["event"] == "run end" and event.get("kind") == "work":
+        root = main_checkout(top).as_posix()
+        for entry in entries():
+            if (entry.get("native") and entry["kind"] == "work"
+                    and entry["repo_root"] == root and entry["item"] == event["item"]
+                    and (event["event"] == "item finished" or entry.get("round") == event.get("round"))):
+                leave(entry)
 
 
-def _running(process: dict[str, Any] | None,
-             identities: dict[int, dict[str, Any] | None] | None = None) -> bool:
-    """Whether a recorded process still runs; one recorded by id alone runs while its id does."""
-    from forge import codex
+def _register_event_hooks() -> None:
+    from forge.workflows import event_log
 
-    if not process:
-        return False
-    if identities is not None:
-        current = identities.get(process["pid"])
-        if "started" not in process:
-            return current is not None
-        if current is not None and ("command" not in current or codex._legacy_identity(process)):
-            return True
-        return current is not None and current["started"] == process["started"]
-    if "started" not in process:
-        return codex.identity(process["pid"]) is not None
-    return codex._alive(process) is not False  # pyright: ignore[reportPrivateUsage] -- reuses codex liveness check
+    event_log._append_hooks["machine"] = _release_for_event
+    event_log._live_lanes = lambda top: {entry["id"]: entry for entry in entries(read_only=True)
+                                         if entry.get("repo_root") == main_checkout(top).as_posix()}
+
+
+_register_event_hooks()

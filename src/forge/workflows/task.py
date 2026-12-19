@@ -23,7 +23,6 @@ from forge.workflows.plan_records import (
     cell_list as cell_list,
     developer as developer,
     owner as owner,
-    publish_start as publish_start,
     unbuilt_fix as unbuilt_fix,
 )
 
@@ -228,10 +227,7 @@ def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
     return "forge.toml" in done
 
 
-def main_ref() -> str:
-    """The default branch as the remote has it, freshly fetched: merged work lives there."""
-    repo.fetch_tags(prune=True).check_returncode()
-    return f"origin/{repo.default_branch()}"
+from forge.workflows.pins import main_ref as main_ref
 
 
 def _folder(name: str) -> Path:
@@ -292,6 +288,7 @@ def _new_checkout(item: str, branch: str, folder: str, base: str, state: dict[st
             carry[1].extend(plan_records.add_to_roadmap(path, [entry]))
         repo.commit_state(f"Bring in the approved plan from {carry[0]}", *carry[1], top=path)
     repo.commit_state(message, rel, top=path)
+    from forge.workflows.story import publish_start
     publish_start(path, branch)
     return path
 
@@ -957,6 +954,60 @@ def worktree_files(path: Path) -> list[str]:
         entry[3:] == "uv.lock" and entry[:2] not in ("??", "!!") or
         entry[:2] == "??" and path / entry[3:] in generated or
         entry[:2] == "!!" and entry.endswith("/") and Path(entry[3:]).name in repo.CACHES)]
+
+
+def _removable(path: Path, ref: str, head: str) -> bool:
+    return (not (path / ".gitmodules").exists()
+            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
+            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
+            and not worktree_files(path))
+
+
+def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
+                     restore_lock: bool):
+    import contextlib
+    import tempfile
+    from forge.workflows import githooks, run_records, sync
+
+    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
+        return None
+    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
+    moved = scratch / "worktree"
+    try:
+        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
+        if done.returncode: return done
+        if run_records._checkout_in_use(moved) or not _removable(moved, ref, head): return None
+        if restore_lock:
+            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
+                return None  # Tests do not stage their lockfile changes.
+            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
+                repo.git("checkout", "--", "uv.lock", cwd=moved)
+        untracked = {moved / name for name in repo.git(
+            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
+        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
+            if shim in untracked and not shim.is_symlink() and sync.read(shim) == expected:
+                shim.unlink()
+        if not _removable(moved, ref, head): return None
+        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
+    finally:
+        if moved.exists():
+            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
+            if restored.returncode and report is not None:
+                report(f"Forge kept the worktree at {moved}: {run_records._last(restored)}",
+                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
+        with contextlib.suppress(OSError):
+            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
+
+
+def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
+    from forge.workflows import run_records
+
+    if run_records._git_status(top, "--", "forge.toml") and not settings_allowed(item, top, state):
+        merging = repo.merge_open(top)
+        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
+        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
+        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
+              flush=True)
 
 
 def fix_drop(args: argparse.Namespace) -> None:

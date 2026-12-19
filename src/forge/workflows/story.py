@@ -58,7 +58,6 @@ from forge.workflows.plan_records import (
     completed as completed,
     details as details,
     json_of as json_of,
-    live_worktree_entries as live_worktree_entries,
     merged_at as merged_at,
     missing_worktree as missing_worktree,
     parse as parse,
@@ -68,14 +67,84 @@ from forge.workflows.plan_records import (
     show as show,
     state_of as state_of,
     stories_here as stories_here,
-    worktree_entries as worktree_entries,
-    worktrees as worktrees,
 )
 from forge.workflows.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
-    _notes, _record as _record, gate as gate, passed as passed, read_question as read_question,
+    _notes, _record as _record, gate as gate, open_notes as open_notes, passed as passed,
     rounds as rounds, stopped as stopped, undisposed as undisposed,
 )
+
+
+def worktree_entries(top: Path) -> list[dict[str, str]]:
+    from forge import codex
+
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
+    return plan_records.worktree_entries(top)
+
+
+def live_worktree_entries(top: Path) -> list[dict[str, str]]:
+    return [entry for entry in worktree_entries(top)
+            if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
+
+
+def worktrees(top: Path) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder."""
+    def read() -> dict[str, Path]:
+        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
+                for entry in live_worktree_entries(top)
+                if entry.get("branch", "").startswith("refs/heads/")}
+    return repo.command_fact("worktrees", top, read)
+
+
+def publish_start(top: Path, branch: str) -> None:
+    """Create the remote claim only if nobody else has made it."""
+    from forge.workflows import slack_post
+
+    # Keep the original commit reachable after squash merges and branch cleanup.
+    tag = f"refs/tags/forge-start/{branch}"
+    repo.git("update-ref", tag, "HEAD", "", cwd=top)
+    pushed = repo.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
+                      f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
+                      "origin", branch, tag, cwd=top)
+    if pushed.returncode:
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        slack_post.announce_if_created(top, branch, pushed.stdout)
+
+
+def read_question(doc: str, notes: str, *, target: str = "") -> str:
+    """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
+    blocking notes."""
+    from forge import review
+
+    flagged = []
+    record, findings = _record(notes)
+    latest = _latest(record, findings)
+    for number, block in open_notes(findings).items():
+        title, _, body = FINDING.sub("", block, count=1).partition("\n")
+        if number in latest:
+            flagged.append((number, review.plain(title, "\n".join(line for line in body.splitlines()
+                                                   if not DISPOSITION.match(line))), score.parse(body)))
+    title = re.search(r"^# (.+)$", doc, re.M)
+    found = sections(doc)
+    gives = review.plain(found.get("What changes for you") or found.get("Behaviour", ""))
+    return review.question(review.plain(title[1]) if title else "", gives, score.table(flagged),
+                           "Ask the human to choose one more round, split or accept before another read, "
+                           "in these words:",
+                           "keep these problems as known and mark the read accepted; approving or "
+                           "confirming the doc is still a separate step.",
+                           "Done when" if "What changes for you" in found else
+                           "Behaviour and Acceptance criteria", target=target)
+
+
+def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
+    """The owner question and command for a read stopped before the upgrade."""
+    cd = f"cd {repo.quote(str(where))} && " if where else ""
+    record, _ = _record(notes)
+    stop, command = plan_records.READ_LOOP_REFUSAL
+    return [line.format(target=target, round=record["round"], question=read_question(doc, notes, target=target))
+            for line in (stop, "Next: " + cd + command)]
 
 TEMPLATES = Path(__file__).parents[1] / "templates"
 NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
@@ -150,7 +219,7 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
             repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
         changed.append(repo.write_state(key, state, path))
         repo.commit_state(f"Start the story: {title}", *changed, top=path)
-        plan_records.publish_start(path, f"story/{key}")
+        publish_start(path, f"story/{key}")
     print(f"Started the story {key} in {path}.")
     if fix_top:
         print(_promote(fix_top, fix, key, fix_state))
@@ -314,7 +383,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     conflict = is_story and here is not None and config.get("reviews") == here
-    reader, gone, remote = roles.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
+    from forge.workflows import review_retry
+    reader, gone, remote = review_retry.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
     if reader == "antigravity" and not isolated:
         protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
@@ -832,7 +902,7 @@ def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> st
     new = repo.write_state(item, {**state, "branch": branch, "from_fix": fix}, fix_top)
     repo.commit_state("Turn the fix into the first part of its story", *([old] if tracked else []), new,
                       top=fix_top)
-    plan_records.publish_start(fix_top, branch)
+    publish_start(fix_top, branch)
     return f"The fix {fix} is now the story's first task, {item}, in {fix_top}."
 
 

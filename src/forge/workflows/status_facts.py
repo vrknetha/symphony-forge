@@ -15,17 +15,7 @@ STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|task
                    r"|fixes/(?P<fix>[a-z0-9][a-z0-9-]*))\.json")
 
 
-def when(value: Any) -> datetime | None:
-    return _timestamp(value) if isinstance(value, str) else None
-
-
-@functools.lru_cache(maxsize=8192)
-def _timestamp(value: str) -> datetime | None:
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return parsed if parsed.tzinfo else None
-    except (AttributeError, TypeError, ValueError):
-        return None
+from forge.workflows.event_log import _timestamp as _timestamp, when as when
 
 
 def parsed_when(text: Any) -> datetime | None:

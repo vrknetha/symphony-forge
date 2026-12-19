@@ -11,6 +11,7 @@ import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import Any
 
 from forge import repo, run_usage
 from forge.adapters import autoreview as transport, review_process
@@ -19,6 +20,159 @@ from forge.state.run_files import write_record
 from forge.workflows import autoreview, machine, roles
 
 command = partial(transport.command, antigravity_script=Path(review_process.__file__))
+
+
+def signed_in(top: Path, family: str) -> bool | None:
+    from forge.workflows import antigravity, init
+
+    if family == "antigravity":
+        return antigravity.signed_in(top)[0]
+    executable = os.environ.get(f"{family.upper()}_BIN") or family
+    return init.signed_in(family, top, executable=executable)
+
+
+def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
+                  available: Callable[[str], bool] | None = None,
+                  *, check_installed: bool = True) -> str:
+    """Select the reviewer for this build and honor explicit family exclusions."""
+    from forge.workflows import agent_tools
+
+    selected = cfg.get("reviews")
+    tools = cfg["tools"]
+    def require(family: str, explicit: bool) -> str:
+        if not check_installed or (available and available(family)):
+            return family
+        return _require_reviewer(family, tools, explicit)
+
+    if not selected and tools == "both" and not built_by:
+        # Old work without a builder record has no family to exclude.
+        if not check_installed:
+            return "codex"
+        if available:
+            for family in ("codex", "claude"):
+                if available(family):
+                    return family
+        return "codex" if not agent_tools.tool("codex", cli=True).health() else "claude"
+    family = selected or tools
+    if family == "both":
+        family = roles.CODEX_BUILD_REVIEW_EXCEPTION if built_by == "codex" else "codex"
+    if cfg.get("_merge_reviewer"):
+        return require(family, bool(selected))
+    earlier = roles.earlier_builders(item) if selected or built_by in repo.FAMILIES else set()
+    unbuilt = [candidate for candidate in repo.FAMILIES if candidate not in earlier and candidate != built_by]
+    conflict = bool(selected and (family == built_by or family in earlier))
+    override = bool(cfg.get("_reviewer_reason") and family in earlier and family != built_by)
+    if built_by in repo.FAMILIES and (earlier - {built_by}) and (check_installed or conflict or not unbuilt):
+        top = repo.root()
+        def _usable(candidate: str) -> bool:
+            if available is not None and available(candidate):
+                return True
+            return not agent_tools.tool(candidate, cli=True).health() and signed_in(top, candidate) is not False
+        has_unbuilt = any(_usable(candidate) for candidate in unbuilt) if (check_installed or conflict) else False
+        if not has_unbuilt:
+            candidates = [candidate for candidate in dict.fromkeys((family, *repo.FAMILIES))
+                          if candidate != built_by]
+            for candidate in candidates[:-1]:
+                try:
+                    return require(candidate, True)
+                except repo.Refused:
+                    pass
+            return require(candidates[-1], True)
+    if conflict and not override:
+        name = roles.FAMILY_NAMES[family]
+        hint = (f"ask the owner to choose another family with forge close {item} --reviewer <family>"
+                + (f' or pass forge close {item} --reviewer {family} --reason "<why>" if no third family can review'
+                   if family in earlier and family != built_by else ""))
+        repo.refuse((f"{name} built {item}, so Forge will not let {name} review it.", hint))
+    return require(family, bool(selected))
+
+
+def _require_reviewer(family: str, tools: str, selected: bool) -> str:
+    from forge.workflows import agent_tools
+
+    driver = agent_tools.tool(family, cli=True)
+    if message := driver.health():
+        if family == "antigravity":
+            from forge.workflows import antigravity
+            repo.refuse((message, antigravity.INSTALL))
+        name = roles.FAMILY_NAMES[family]
+        if not selected:
+            repo.refuse(repo.REFUSALS["tool_missing"], tool=tools, name=name)
+        repo.refuse(repo.REFUSALS["missing_tool"], tool=name)
+    return family
+
+
+def plan_reader(top: Path, target: str, cfg: dict[str, Any], here: str, recorded: str,
+                paths: tuple[str, ...], retry: str, conflict: bool) -> tuple[str, bool, dict[str, Any] | None]:
+    from forge.workflows import agent_tools, box_rounds
+
+    if not conflict:
+        remote = box_rounds.read_candidate(top, target, cfg, here, recorded, paths, retry)
+        reader, gone = (remote["tool"], False) if remote else read_family(cfg, here, recorded)
+        return reader, gone, remote
+
+    problems = []
+    for family in dict.fromkeys((cfg.get("review_backup"), *repo.FAMILIES)):
+        if not family or family == here or cfg["tools"] not in ("both", family):
+            continue
+        remote = box_rounds.read_candidate(top, target, {**cfg, "reviews": family}, here, recorded, paths, retry)
+        if remote:
+            return family, False, remote
+        driver = agent_tools.tool(family)
+        if problem := driver.health():
+            problems.append(problem)
+            continue
+        if driver.route != "cli" and (problem := agent_tools.tool(family, cli=True).health()):
+            problems.append(problem)
+            continue
+        status = signed_in(top, family)
+        if status:
+            return family, False, None
+        name = roles.FAMILY_NAMES[family]
+        problems.append(f"{name} is signed out." if status is False else
+                        f"Forge could not check the sign-in for {name}.")
+    detail = " ".join(problems) or f'tools = "{cfg["tools"]}" excludes every other reader.'
+    repo.refuse((f"{roles.FAMILY_NAMES[here]} wrote this plan. No independent reader is available. {detail}",
+                 "Check the allowed tools and run forge doctor. " + retry))
+
+
+def read_family(cfg: dict[str, Any], here: str, recorded: str,
+                available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
+    from forge.workflows import agent_tools
+
+    configured = cfg.get("reviews")
+    if configured == here:
+        name = roles.FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
+    if available is not None:
+        selected = configured or cfg["tools"]
+        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
+            family for family in (recorded, "codex", "claude")
+            if family in ("codex", "claude") and (family != here or family == recorded))))
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
+    if configured == "antigravity":
+        return configured, False
+    installed = {family: not agent_tools.tool(family, native=here == family).health()
+                 for family in ("claude", "codex")}
+    gone = recorded in installed and not installed[recorded]
+    other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if here == "antigravity" and not any(installed.values()):
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both",
+                    name=agent_tools.tool(other).private_sdk)
+    return other, gone
 
 
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
@@ -41,15 +195,15 @@ def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,
         if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
             return family
         try:
-            roles.review_family({**cfg, "reviews": family}, built_by, item)
+            review_family({**cfg, "reviews": family}, built_by, item)
         except repo.Refused as error:
             reason = str(error).partition("\n")[0].rstrip(".")
             action = f"install {name} or check its installation with forge doctor, {retry}"
         else:
-            signed_in = roles.signed_in(top, family)
-            if signed_in is True:
+            status = signed_in(top, family)
+            if status is True:
                 return family
-            if signed_in is False:
+            if status is False:
                 reason, action = "it is signed out", f"sign in to {name}, {retry}"
             else:
                 reason, action = "Forge could not check its sign-in", f"check sign-in for {name} with forge doctor, {retry}"
@@ -82,7 +236,7 @@ def close_config(top: Path, cfg: dict, state: dict, item: str, requested: str | 
                 repo.refuse((f"{name} built {item}. No independent reviewer is signed in and available.",
                              f"ask the owner to choose an eligible reviewer with forge close {item} --reviewer <family>"))
             return {**cfg, "reviews": alternative}
-    roles.review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None,
+    review_family(cfg, built_by, item, (lambda _: True) if cfg["boxes"] == "ssh" else None,
                         check_installed=check_installed)
     return cfg
 
@@ -95,13 +249,13 @@ def _signed_in_family(top: Path, cfg: dict, built_by: str | None, item: str,
         if family in excluded or cfg["tools"] not in ("both", family):
             continue
         try:
-            roles.review_family({**cfg, "reviews": family}, built_by, item,
+            review_family({**cfg, "reviews": family}, built_by, item,
                                 (lambda _: True) if cfg["boxes"] == "ssh" else None)
         except repo.Refused:
             continue
         if box_rounds.candidate(top, cfg, family, "", operation="review", problems=[]):
             return family
-        if roles.signed_in(top, family):
+        if signed_in(top, family):
             return family
     return ""
 
@@ -128,7 +282,7 @@ def placement(top: Path, cfg: dict, built_by: str | None, item: str, signoff: bo
         return remote is not None
 
     try:
-        family = roles.review_family(cfg, built_by, item, available if not signoff else None)
+        family = review_family(cfg, built_by, item, available if not signoff else None)
     finally:
         if remote is None and problems:
             print(f"Forge will run this review on this laptop because {problems[0]}.", flush=True)

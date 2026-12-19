@@ -273,7 +273,8 @@ def retry_pending_cleanups(
             retries.pop(key, None)
             stops.lift(top, item)
             with contextlib.suppress(OSError, subprocess.SubprocessError, repo.Refused):
-                event_log.clean_finished_item(top, item)
+                from forge.workflows import doctor
+                doctor.clean_finished_item(top, item)
             completed.append(item)
         elif _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait):
             active.add(item)

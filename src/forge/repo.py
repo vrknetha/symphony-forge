@@ -36,8 +36,10 @@ def __getattr__(name: str) -> Any:
     if name in ("work_log", "record_timing", "record_event", "record_progress", "record_run"):
         from forge.workflows import event_log
         return getattr(event_log, name)
-    if name in ("start_base", "_starts_work", "_start_pin", "check_pin", "resume_pin",
-                "run_release", "uv_env", "_older"):
+    if name in ("start_base", "_starts_work", "run_release", "uv_env", "_older"):
         from forge.workflows import pins
         return getattr(pins, name)
+    if name in ("_start_pin", "check_pin", "resume_pin"):
+        from forge.workflows import upgrade
+        return getattr(upgrade, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
