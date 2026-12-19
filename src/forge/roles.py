@@ -173,7 +173,7 @@ def review_family(cfg: dict[str, Any], built_by: str | None, item: str,
     unbuilt = [candidate for candidate in repo.FAMILIES if candidate not in earlier and candidate != built_by]
     conflict = bool(selected and (family == built_by or family in earlier))
     override = bool(cfg.get("_reviewer_reason") and family in earlier and family != built_by)
-    if built_by in repo.FAMILIES and (check_installed or conflict or not unbuilt):
+    if built_by in repo.FAMILIES and (earlier - {built_by}) and (check_installed or conflict or not unbuilt):
         top = repo.root()
         def _usable(candidate: str) -> bool:
             if available is not None and available(candidate):
