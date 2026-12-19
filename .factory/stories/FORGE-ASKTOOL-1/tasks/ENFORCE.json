@@ -244,7 +244,7 @@
     },
     "status": "blocked"
   },
-  "round": 8,
+  "round": 9,
   "status": "fixing",
   "steps": [
     {
@@ -410,6 +410,11 @@
       "choice": "more",
       "round": 8,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-19T01:53:16.591459+00:00",
+      "round": 9,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -422,13 +427,13 @@
     "worker_round": 8
   },
   "stuck": {
-    "close": "c0dc2fdb-43d5-46e7-bf1b-1424e16d8c7d",
-    "head": "953afd8823239a77b62a870678408657b0d56bce",
+    "close": "64fda9eb-512c-4b65-8fe3-5eaa7ada7f7f",
+    "head": "bd6b72850689229e038c09bb1a27d25260139a7f",
     "keys": {
-      "the open P0 not done: 2. resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices in src/forge/ask_tool.py": 2,
-      "the open P0 not done: plan check 3: the host exchange does not uniquely identify the decision in src/forge/ask_tool.py": 1
+      "the open P0 not done: 2. resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices in src/forge/ask_tool.py": 3,
+      "the open P0 not done: plan check 3: the host exchange does not uniquely identify the decision in src/forge/ask_tool.py": 2
     },
-    "round": 7
+    "round": 8
   },
   "touch_ids": [
     "1cf9bbaea6344b3d79e4aa2d",
