@@ -571,8 +571,7 @@ def _proof_paragraph(text: str) -> str:
 def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owner: dict[str, Any],
                  subagent: str) -> bool:
     """What a build round does once its worker ends; True keeps the place for the commit nudge."""
-    from forge import worker
-    from forge.workflows import task
+    from forge.workflows import run_records, task
 
     top, head = Path(pending["checkout"]), pending["head"]
     incoming = pending.get("incoming", "")
@@ -587,10 +586,10 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                               run_id=pending["run_id"], outcome="failed", **UNKNOWN_USAGE)
             repo.require_finished_merge(top, item)
         codex._record(path, pending={**pending, "nudged": True, "replies": replies, "subagent": subagent})
-        print(f"Send this to subagent {subagent}, then hand back again:\n{worker.commit_nudge(top, head, incoming)}")
+        print(f"Send this to subagent {subagent}, then hand back again:\n{run_records.commit_nudge(top, head, incoming)}")
         return True
     state = repo.read_state(item, top) or {}
-    worker._restore_settings(item, top, state)
+    run_records._restore_settings(item, top, state)
     # A session subagent has no worker guard in the commit hook, so a committed change comes back too.
     if not task.settings_allowed(item, top, state):
         # Reconstruct the round's inherited settings plus incoming default-branch changes.
@@ -621,7 +620,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     if left and not pending.get("nudged"):
         codex._record(path, pending={**pending, "nudged": True, "replies": replies})
         print(f"Send this to subagent {subagent}, then hand back again:\n"
-              f"{worker.commit_nudge(top, head, incoming)}")
+              f"{run_records.commit_nudge(top, head, incoming)}")
         return True
     # Native builders report their proof in text, but close reads only commit messages.
     from forge import proof as proof_list, review
@@ -635,7 +634,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
             repo.git("commit", "-q", "-o", "--allow-empty", "-m", "Record the proof list",
                      "-m", "\n\n".join(filter(None, [report, check])), cwd=top)
     outcome = "completed"
-    asked = worker.questions(*replies)
+    asked = run_records.questions(*replies)
     identity = repo.record_event(top, item, "worker question", question=asked) if asked else None
     codex._record(path, question=asked or None, question_id=identity,
                   builder_report=builder_report(top, replies) if not asked else None,
