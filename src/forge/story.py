@@ -232,7 +232,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         return 0
     if stopped(record, findings, limit):
         repo.refuse(REFUSALS["read_loop"], target=target, round=record["round"],
-                    question=read_question(_text(doc), old))
+                    question=read_question(_text(doc), old, target=target))
     doc_hash = repo.git("hash-object", "--", str(doc), cwd=top)
     if doc_hash == record.get("read_hash") and read_notes.at_limit(record, findings, limit):
         return _accept_read_limit(top, doc, notes, record, findings, is_story, isolated)
@@ -322,19 +322,20 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
             diff = spec_diff = "(not available)"
         fill.update(round=round_number, diff=diff, spec_diff=spec_diff, next=max(blocks, default=0) + 1)
         dispositions = "\n".join(block for block in blocks.values() if DISPOSITION.search(block))
-        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions)
+        open_notes = "\n".join(block for block in blocks.values() if not DISPOSITION.search(block))
+        fresh_prompt += "\n" + Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
+        fresh_prompt += ("\n\nEarlier undispositioned notes:\n" + open_notes) if open_notes else ""
         prompt = fresh_prompt if missing else Template(again).safe_substitute(fill, dispositions=dispositions or "None.")
     session = saved.get("claude")
     if record.get("reader") and record["reader"].split(" ")[0] != reader:
         prompt = fresh_prompt
     if gone and (session if reader == "claude" else saved.get("conversation")):
         prompt, why = fresh_prompt, ""
-    context = "\n\nEarlier rounds' notes and answers:\n" + (findings or "None.")
-    context += "\n\nThe doc's Notes and decisions:\n" + sections(text.decode("utf-8")).get("Notes", "None.")
+    context = ""
     if constitution := records.constitution(top):
-        context += ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
-                    "report a plan that goes against it as a note titled "
-                    "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
+        context = ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
+                   "report a plan that goes against it as a note titled "
+                   "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
     prompt += context
     fresh_prompt += context
     result = {"before": before, "read_hash": read_hash, "round": round_number,

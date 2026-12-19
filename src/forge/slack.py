@@ -180,6 +180,8 @@ def config(directory: Path) -> dict:
             merged_project["alias"] = repo_slack["alias"]
         if "name" not in merged_project and "name" in repo_slack:
             merged_project["name"] = repo_slack["name"]
+        if "deliver" not in merged_project and "deliver" in repo_slack:
+            merged_project["deliver"] = repo_slack["deliver"]
         merged_project["bots"] = {**repo_bots, **(private_bots or {})}
         proj_people = _merge_people(repo_people, private_people)
         if proj_people or private_people is not None:
@@ -202,6 +204,9 @@ def config(directory: Path) -> dict:
                 not isinstance(proj_name, str) or not proj_name.strip()
                 or "\n" in proj_name or "\r" in proj_name):
             raise ValueError("Set name to a non-empty single-line string in [projects] in slack.toml.")
+        deliver = merged_project.get("deliver")
+        if deliver is not None and (not isinstance(deliver, str) or deliver not in ("addressed", "all")):
+            raise ValueError('Set deliver to "addressed" or "all" in [projects] in slack.toml.')
         names = merged_project.get("names")
         if names is not None and (
                 not isinstance(names, dict)
@@ -385,6 +390,8 @@ def _build_status(directory: Path, data: dict) -> dict:
         }
         if project.get("alias"):
             proj_entry["alias"] = project["alias"]
+        if project.get("deliver"):
+            proj_entry["deliver"] = project["deliver"]
         projects.append(proj_entry)
         for sess_name in project["sessions"]:
             info = live_by_key.get((channel, sess_name))

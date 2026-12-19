@@ -180,3 +180,226 @@ def _no_cycle(tasks: dict[str, dict[str, Any]], key: str | None) -> None:
 
     for task in tasks:
         visit(task, [])
+
+
+PART_FILE_LIMIT = 8
+
+
+def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, str]],
+                 text: str = "") -> str:
+    """First unstarted downstream task that depends on `name` and overlaps its effective Scope."""
+    from forge import machine, story, task
+
+    source_scope = _effective_scope(text, name, task.cell_list(existing[name].get("Scope", "")))
+    if not source_scope:
+        return ""
+    local = {
+        tid: [dep.removeprefix(f"{key}/") for dep in after_ids(tid, entry.get("After", ""))
+              if dep.removeprefix(f"{key}/") in existing]
+        for tid, entry in existing.items()
+    }
+
+    def depends_on(tid: str, seen: set[str] | None = None) -> bool:
+        visited = set() if seen is None else seen
+        if tid in visited:
+            return False
+        visited.add(tid)
+        return any(dep == name or depends_on(dep, visited) for dep in local.get(tid, ()))
+
+    main = story.landed_ref(top)
+    started = machine.started_parts(top, main, None)
+    candidates: list[tuple[int, int, str]] = []
+    for index, (tid, entry) in enumerate(existing.items()):
+        if tid == name or tid == f"{name}-FOLLOWUP" or tid.startswith(f"{name}-FOLLOWUP-"):
+            continue
+        if not depends_on(tid):
+            continue
+        item = f"{key}/{tid}"
+        if item in started or task._merged(main, item, top):
+            continue
+        scope = _effective_scope(text, tid, task.cell_list(entry.get("Scope", "")))
+        if not any(task._overlap(a, b) for a in source_scope for b in scope):
+            continue
+        candidates.append((0 if name in local.get(tid, ()) else 1, index, tid))
+    return min(candidates)[2] if candidates else ""
+
+
+def _scope_match(a: str, b: str) -> bool:
+    """Exact file match, directory boundary match, or full glob match (preserving literal '['/']')."""
+    from fnmatch import fnmatchcase
+    from forge.task import COORDINATOR_GUIDES
+
+    if a == b and a in COORDINATOR_GUIDES:
+        return False
+    a, b = a.replace("\\", "/"), b.replace("\\", "/")
+
+    def _match(pattern: str, other: str) -> bool:
+        if "*" in pattern or "?" in pattern:
+            escaped = pattern.replace("[", "\x00").replace("]", "[]]").replace("\x00", "[[]")
+            return fnmatchcase(other, escaped)
+        if pattern.endswith("/"):
+            return other.startswith(pattern)
+        return pattern == other or other.startswith(pattern + "/")
+
+    return _match(a, b) or _match(b, a)
+
+
+def _effective_scope(text: str, tid: str, scope: list[str]) -> list[str]:
+    """A task's Scope cell plus files from any small fixes already clubbed into it."""
+    found = list(scope)
+    marker = re.compile(rf"^(?:\d+\.\s+)?Clubbed small fix for {re.escape(tid)}:")
+    for line in text.splitlines():
+        stripped = line.strip()
+        if marker.match(stripped) and stripped.endswith(")"):
+            at = stripped.rfind("(files:")
+            if at != -1:
+                listing = stripped[at + len("(files:"): -1]
+                found.extend(path.strip().replace("\\", "/") for path in listing.split(",") if path.strip())
+    return sorted(dict.fromkeys(found))
+
+
+def _expand_scope(entries: list[str], tracked: list[str]) -> list[str] | None:
+    """Resolve literal, directory, and wildcard scope entries to distinct tracked paths.
+    Returns None when a directory or wildcard scope matches no tracked file."""
+    resolved: list[str] = []
+    for entry in entries:
+        norm = entry.replace("\\", "/")
+        is_glob = "*" in norm or "?" in norm
+        is_dir = norm.endswith("/") or any(path.startswith(norm + "/") for path in tracked)
+        if is_glob or is_dir:
+            matched = [path for path in tracked if _scope_match(norm, path)]
+            if not matched:
+                return None
+            resolved.extend(matched)
+        else:
+            resolved.append(norm)
+    return sorted(dict.fromkeys(resolved))
+
+
+def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
+                             story_key: str = "", idea: str = "") -> str:
+    """Club a small fix into an overlapping unstarted story task below For the builders when combined size fits."""
+    from forge import githooks, machine, owner_choices, story, task
+
+    unique_files = sorted({path.replace("\\", "/") for path in files if path.strip()})
+    if not unique_files:
+        return ""
+    fix_code = owner_choices.code_files(top, unique_files)
+    if len(fix_code) > githooks.LIMIT:
+        return ""
+    main = story.landed_ref(top)
+    refs = repo.git("for-each-ref", "--format=%(refname)", "refs/heads/story/",
+                    "refs/remotes/origin/story/", cwd=top).splitlines()
+    keys = {ref.split("/story/", 1)[1] for ref in refs}
+    for entry in repo.git("ls-tree", "--name-only", main, "--", "plans/", cwd=top).splitlines():
+        if entry.startswith("plans/") and entry.endswith(".md"):
+            keys.add(entry.removeprefix("plans/").removesuffix(".md"))
+    all_keys = sorted(k for k in keys if story.KEY.fullmatch(k))
+    open_stories: dict[str, tuple[str, str, str, dict[str, dict[str, str]]]] = {}
+    for key in all_keys:
+        rel = f"plans/{key}.md"
+        source = story.plan_ref(top, key)
+        if story.state_of(top, key, source).get("status") in ("done", "dropped"):
+            continue
+        raw = story.show(top, source, rel) or ""
+        existing = task.rows(task.sections(raw)) if raw else {}
+        open_stories[key] = (source, rel, raw, existing)
+    if not open_stories:
+        return ""
+    if story_key:
+        if story_key not in open_stories:
+            return ""
+        target_key = story_key
+    else:
+        haystack = f"{idea} {why} {done}"
+        named = [k for k in all_keys
+                 if re.search(rf"(?<![A-Za-z0-9_-]){re.escape(k)}(?![A-Za-z0-9_-])", haystack)]
+        if len(named) == 1:
+            if named[0] not in open_stories:
+                return ""
+            target_key = named[0]
+        elif not named and len(open_stories) == 1:
+            target_key = next(iter(open_stories))
+        else:
+            return ""
+
+    source, rel, raw, existing = open_stories[target_key]
+    if not existing:
+        return ""
+    started = machine.started_parts(top, main, None)
+    tracked = sorted({path for path in repo.git("ls-tree", "-r", "-z", "--name-only", source, cwd=top).split("\0") if path})
+    expanded_fix = _expand_scope(unique_files, tracked)
+    if expanded_fix is None:
+        return ""
+    fix_code = owner_choices.code_files(top, expanded_fix)
+    if len(fix_code) > githooks.LIMIT:
+        return ""
+    for tid, entry in existing.items():
+        item = f"{target_key}/{tid}"
+        if item in started or task._merged(main, item, top):
+            continue
+        scope = task.cell_list(entry.get("Scope", ""))
+        effective = _effective_scope(raw, tid, scope)
+        tests = task.cell_list(entry.get("Tests", ""))
+        match_scope = sorted(dict.fromkeys([*effective, *tests]))
+        if not match_scope or not any(_scope_match(a, b) for a in match_scope for b in unique_files):
+            continue
+        expanded_effective = _expand_scope(effective, tracked)
+        if expanded_effective is None:
+            continue
+        combined = sorted(set(owner_choices.code_files(top, expanded_effective)) | set(fix_code))
+        if len(combined) > PART_FILE_LIMIT:
+            continue
+        folder = story.stories_here(top).get(target_key)
+        if folder is not None and repo.git("status", "--porcelain", cwd=folder):
+            return ""
+        branch = f"story/{target_key}"
+        if folder is None:
+            if repo.git("branch", "--list", branch, cwd=top):
+                main_dir = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+                folder = main_dir.parent / f"{main_dir.name}-story-{target_key}"
+                repo.git("worktree", "add", "-q", str(folder), branch, cwd=top)
+            else:
+                folder = story.add_worktree(top, branch, source)
+        if repo.git("status", "--porcelain", cwd=folder):
+            return ""
+        if repo.run("git", "merge", "-q", "--ff-only", source, cwd=folder).returncode:
+            return ""
+        path = folder / rel
+        text = path.read_text(encoding="utf-8")
+        line = (f"Clubbed small fix for {tid}: {' '.join(why.split())} — "
+                f"Done when: {' '.join(done.split())} (files: {', '.join(unique_files)})")
+        updated, changed = add_details(text, [(entry.get("Covers", "") or "1", line)])
+        if changed:
+            story.parse(updated, folder, key=target_key)
+            path.write_text(updated, encoding="utf-8", newline="\n")
+            repo.commit_state(f"Club small fix into {item}", rel, top=folder)
+            if repo.run("git", "remote", "get-url", "origin", cwd=folder).returncode == 0:
+                repo.git("push", "-q", "-u", "origin", branch, cwd=folder)
+        return (f"Clubbed this small fix into unstarted task {item} below For the builders "
+                f"({len(combined)}/{PART_FILE_LIMIT} code files combined).\n"
+                f"Next: forge task start {item}")
+    return ""
+
+
+def add_details(text: str, entries: list[tuple[str, str]]) -> tuple[str, bool]:
+    """Append builder-only lines to Done-when details below For the builders."""
+    from forge import story
+
+    more = story.details(text)
+    changed = False
+    for covers, line in entries:
+        if line in text:
+            continue
+        for covered in (int(n) for n in re.findall(r"\d+", covers)):
+            more[covered] = (more.get(covered, "") + "\n   " + line).strip()
+            changed = True
+    if not changed:
+        return text, False
+    body = "\n".join(f"{n}. {entry}" for n, entry in sorted(more.items())) + "\n\n"
+    found = story.DETAILS.search(text)
+    if found:
+        return text[:found.start(1)] + body + text[found.end(1):], True
+    if not story.BUILDERS.search(text):
+        text = text.rstrip() + "\n\n## For the builders\n"
+    return text.rstrip() + "\n\n### Done-when details\n\n" + body, True
