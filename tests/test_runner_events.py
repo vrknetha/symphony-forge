@@ -298,6 +298,7 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
     assert (bin_dir / "merged-fix-watch-wake").exists(), log()
 
 
+@pytest.mark.platform
 def test_2_runner_events_shim_preserves_windows_tidy_retries(tmp_path):
     # Test-audit:
     # 1. Protects legacy two-argument Windows retry behavior on forge.runner_events.tidy_finished,
