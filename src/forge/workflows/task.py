@@ -12,11 +12,12 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import slack_post
-from forge.git.item_records import branch_item as branch_item, merged as _merged, show as show
+from forge.adapters.process_control import _alive
+from forge.git.item_records import _item_file, branch_item as branch_item, merged as _merged, show as show
 from forge.repo import git, refuse, run
 from forge.state.item_records import rows as rows, sections as sections
-from forge.workflows import plan_records, read_notes
+from forge.state.run_files import read_record as _json
+from forge.workflows import lane_state as _lane_state, plan_records, read_notes, slack_post, stop_records as _stop_records
 from forge.workflows.slack_post import publish_start as publish_start
 
 
@@ -810,7 +811,7 @@ def allow_large(args: argparse.Namespace) -> None:
     if found is None:
         refuse(REFUSALS["not_fix"], branch=branch or "A detached HEAD")
     name, state = found
-    from forge import board, close, owner_choices, owner_touches, stops
+    from forge import board, close, owner_choices, owner_touches
     if os.environ.get("FORGE_WORKER") or ("/" in name and any(
             run.get("kind") in ("work", "worker") for run in board.active_runs(top, name))):
         refuse(REFUSALS["worker_allow"])
@@ -825,7 +826,7 @@ def allow_large(args: argparse.Namespace) -> None:
     kind, limit = ("story part", "line limit") if "/" in name else ("fix", "fix limit")
     repo.commit_state(f"Allow the {kind} past the {limit}: {state['allow_large']}",
                       repo.write_state(name, state, top), top=top)
-    stops.lift(top, name, keep_stop=True)
+    _stop_records.lift(top, name, keep_stop=True)
     if answered:
         close.share_wait(top, name, state)
     print(f"{kind.capitalize()} {name} may now go over the {limit}.")
@@ -855,7 +856,7 @@ def require_fix_changes(item: str, state: dict, top: Path, files: list[str],
 
 
 def amend(args: argparse.Namespace) -> None:
-    from forge import close, escapes, owner_choices, owner_touches, stops
+    from forge import close, escapes, owner_choices, owner_touches
     has_done = args.done is not None or args.append is not None
     has_reg = (getattr(args, "regression_of", None) is not None
                or getattr(args, "escape_kind", None) is not None)
@@ -908,7 +909,7 @@ def amend(args: argparse.Namespace) -> None:
     repo.commit_state(f"{subject}\n\n" + "\n".join(rulings),
                       repo.write_state(args.item, state, top), top=top)
     if has_done:
-        stops.lift(top, args.item, keep_stop=True)
+        _stop_records.lift(top, args.item, keep_stop=True)
         if answered:
             close.share_wait(top, args.item, state)
         print(f"Fix {args.item} is now done when: {state['done_when']}")
@@ -922,7 +923,7 @@ def amend(args: argparse.Namespace) -> None:
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
                    allow_stopped: bool = False) -> None:
     """Check that the item can resume from its checkout."""
-    from forge import nextstep, owner_choices, stops, story
+    from forge import nextstep, owner_choices, story
 
     location = top or repo.root()
     if "/" in item:
@@ -932,7 +933,7 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
             refuse(REFUSALS["dropped"], key=key)
         if part_removed(location, item) and not _merged(plan_records.landed_ref(location), item, location):
             refuse(REFUSALS["no_task"], key=key, task=part)
-    if not allow_stopped and stops.stopped(location, item):
+    if not allow_stopped and _stop_records.stopped(location, item):
         raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
     location = next((path for branch, path in _story().worktrees(location).items()
                      if branch == f"fix/{item}"), location)
@@ -1016,7 +1017,7 @@ def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
 
 
 def fix_drop(args: argparse.Namespace) -> None:
-    from forge import antigravity, close, codex, machine, story
+    from forge import antigravity, close, story
 
     item = args.item
     command = f'forge fix drop {item} --undo' if args.undo else f'forge fix drop {item} --because "<reason>"'
@@ -1041,11 +1042,11 @@ def fix_drop(args: argparse.Namespace) -> None:
         if (args.undo or state.get("status") == "dropped" or dirty != f"M {rel}"
                 or git("diff", "--summary", "--", rel, cwd=path) or (path / rel).read_bytes() != expected):
             raise repo.Refused(f"Fix {item} has uncommitted changes. Commit or set them aside first.", command)
-    root = machine.main_checkout(top)
+    root = _lane_state.main_checkout(top)
     held = any(entry.get("item") == item and entry.get("repo_root") == root.as_posix()
-               for entry in machine.entries())
-    lock = codex._item_file(top, item, ".lock", "Build")
-    if held or lock.exists() and codex._alive(codex._json(lock)) is not False:
+               for entry in _lane_state.entries())
+    lock = _item_file(top, item, ".lock", "Build")
+    if held or lock.exists() and _alive(_json(lock)) is not False:
         raise repo.Refused(f"A Forge run on this machine holds fix {item}. Wait for it to finish.", command)
     prs = json.loads(close._gh(top, "pr", "list", "--head", branch, "--state", "all",
                              "--json", "number,state"))

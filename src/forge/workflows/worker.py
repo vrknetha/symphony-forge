@@ -16,12 +16,22 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, fasttest, fullrun, merge_timings, repo, review_process, run_usage
-from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, machine, native, owner_choices, read_notes, roles, round_notes, routing, run_records, story, task
+from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, machine, native, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows.agent_tools import (
+    CONVENTIONS as CONVENTIONS,
+    WORKER_REFUSALS as REFUSALS,
+    _run as _run,
+    _session_round as _session_round,
+)
+from forge.workflows.antigravity import _agy_turn as _agy_turn
+from forge.workflows.box_rounds import (
+    NUDGING as NUDGING,
+    _dirty_after_restore as _dirty_after_restore,
+)
+from forge.workflows.stop_records import _failing as _failing
 from forge.repo import git, refuse
 
 HERE = Path(__file__).resolve().parent.parent
-# The shipped how-to per concern of the client stack; the brief names it and the worker may read it.
-CONVENTIONS = (HERE / "templates" / "conventions").resolve()
 TEST_PATHS = repo.TEST_PATHS
 REVIEW_LOOP = (
     "A fix gets one full review. A story part gets up to two. Ordinary open findings become named follow-ups at the limit. "
@@ -34,7 +44,6 @@ REVIEW_LOOP = (
 LIVE_RUN = ("Before review round two, run the real flow once (not tests or stubs). "
             "Add `Live run: <what you ran> - <what you saw>` to your `Functional check:` paragraph.")
 RELATED_TEST_LIST_LIMIT = 2_000
-NUDGING = "The worker left changes uncommitted, so Forge asks it once to follow its test instructions and commit."
 SETTINGS = ("Workers never edit `forge.toml`. Never edit it even temporarily. It belongs to the "
             "coordinator, through a settings fix the owner asked for. Report a needed settings "
             "change in your last message instead. To run an extra suite, run its command directly "
@@ -57,29 +66,6 @@ FILE_OWNERSHIP = ("Do not change a file that another open task's Scope owns. "
 STORY_FILES = "Never delete story-level files, such as design images, to keep a part narrow."
 # Sent once, in the same conversation, when a round ends with changes left uncommitted.
 COMMIT_NUDGE = run_records.COMMIT_NUDGE
-
-REFUSALS = {
-    "merged": ("The pull request for {item} is already merged. Start a new fix for follow-up work.",
-               'forge fix start "<why>" --done "<done when>"'),
-    "no_checkout": ("{item} has no checkout here, so it hasn't been started.", "forge next"),
-    "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
-    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
-                      "If the message contains an image, reduce the image size before you retry.",
-                      "forge work {item}"),
-    "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
-                "prompt such as a hooks review. Its log is {log}.",
-                "forge doctor --fix, then forge work {item}"),
-    "sdk": ("{problem}", "forge doctor --fix"),
-    "claude_sdk": ("{problem}", "cd {top} && forge doctor --fix"),
-    "turn": ("The Codex turn didn't complete: {why}; its log is {log}.", "forge work {item}"),
-    "brief": ('"What changes for you" or "Done when" in the story doc of {item}\'s checkout isn\'t '
-              "what story {key} approved, so Forge sends no brief from it.",
-              "git -C {top} checkout {base} -- {doc}, commit it, then forge work {item}"),
-    "empty_note": round_notes.EMPTY_NOTE,
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
-}
-
 
 def checkout(item: str, tool: str | None = None) -> tuple[re.Match[str], Path]:
     """Find a work checkout before reading its settings."""
@@ -139,12 +125,11 @@ def prepare(item: str, tool: str | None = None, *,
             command: str = "work", allow_blocked_merge: bool = False) -> tuple[
                 re.Match[str], Path, tuple[str, str], box_rounds.Result | None]:
     """Merge before even the pin check reads settings; work consumes this one-shot result."""
-    from forge.workflows import stops
 
     pending = repo.command_fact("prepared work", Path.cwd(), dict)
     if item not in pending:
         match, top = checkout(item, tool)
-        repo.command_fact("worker stop reason", top, dict)[item] = stops.stop_reason(top, item, top)
+        repo.command_fact("worker stop reason", top, dict)[item] = stop_records.stop_reason(top, item, top)
         default = repo.default_branch(top)
         incoming = first = ""
         with codex.hold(top, item, "Build"):
@@ -281,8 +266,7 @@ def _work(args: argparse.Namespace) -> bool:
     cleared_branch = False
     if answered:
         from forge import owner_touches
-        from forge.workflows import stops
-
+    
         if not auto_answer_id:
             owner_touches.capture(top, item, state, f"worker-answer:{item}:{answered}")
             if (state.get("worker_question") or {}).get("wait_id") == answered:
@@ -290,7 +274,7 @@ def _work(args: argparse.Namespace) -> bool:
                 cleared_branch = True
             repo.commit_state(f"Record the owner's answer for {item}", repo.write_state(item, state, top), top=top)
         repo.record_event(top, item, "owner wait end", wait_id=answered)
-        stops.lift(top, item, keep_stop=True)
+        stop_records.lift(top, item, keep_stop=True)
     pending_merge = time_records.pending_merge_wait(top, item, (pr or {}).get("body") or "")
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
@@ -636,11 +620,6 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
 questions = run_records.questions
 
 
-def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
-    _restore_settings(item, top, state)
-    return repo.merge_open(top) or bool(_git_status(top, "-uall"))
-
-
 _git_status = run_records._git_status
 _restore_settings = task._restore_settings
 
@@ -729,36 +708,6 @@ def _fix_round(top: Path, item: str, state: dict[str, Any]) -> tuple[list[dict[s
     if result or last_ci.get("outcome") == "failed":
         tests.extend(_failing(state["branch"]))
     return [finding for _, finding in review.blocking(result)], tests
-
-
-def _failing(branch: str) -> list[tuple[str, str]]:
-    try:  # gh exits non-zero when a check fails, so read what it printed either way
-        checks = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link").stdout)
-    except ValueError:  # no pull request yet
-        return []
-    failing = []
-    for check in checks if isinstance(checks, list) else []:
-        if check.get("bucket") == "fail":
-            job = re.search(r"/job/(\d+)", check.get("link") or "")
-            log = ""
-            if job:
-                view = repo.run("gh", "run", "view", "--job", job[1], "--log-failed")
-                log = view.stdout
-                if view.returncode:
-                    # gh run view needs the whole workflow to finish, even for a completed job.
-                    download = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job[1]}/logs")
-                    if download.returncode == 0:
-                        log = download.stdout
-            lines = log.splitlines()
-            start = next((n for n in range(len(lines) - 1, -1, -1)
-                          if "Failed tests:" in lines[n]), len(lines))
-            end = next((n + 1 for n in range(start, len(lines))
-                        if "Full test log:" in lines[n]), start)
-            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end)) |
-                            {n for n, line in enumerate(lines)
-                             if fasttest.CASE_REPORT in line or "Done-when proof:" in line})
-            failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
-    return failing
 
 
 _test_place = run_records._test_place
@@ -1016,141 +965,6 @@ def _existing_tests(top: Path, item: str, scope: list[str]) -> str:
         path.write_text("\n".join(found) + "\n", encoding="utf-8")
         return f"{len(found)} files listed in `{path.as_posix()}`"
     return listed or "none found"
-
-
-def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str], kind: str,
-              resume: str | None, session: dict[str, Any] | None = None, *, usage_role: str = "primary") -> str:
-    with repo.record_run(top, item, "worker", family="antigravity", **chosen) as ran:
-        ran["model_kind"] = kind.lower()
-        try:
-            result = antigravity.turn(top, item, brief, cwd=top, mode="full", model=chosen["model"],
-                                      effort=chosen["effort"], again=f"forge work {item}", ran=ran,
-                                      resume=resume, usage_activity="build", usage_role=usage_role)
-        finally:
-            if session is not None and ran.get("chat"):
-                session["id"] = ran["chat"]
-        ran["outcome"] = "completed"
-    final = result["text"]
-    print(final, flush=True)
-    with repo.work_log(top, item).open("a", encoding="utf-8") as out:
-        out.write(final + "\n")
-    return final
-
-
-def _session_round(item: str, top: Path, brief: str, fresh_brief: str | None, models: list[str],
-            session: dict[str, Any] | None, resume: str | None, why: str | None,
-            budget: dict[str, str],
-            before_turn: Callable[[str], str] | None, *, family: str,
-            chosen: dict[str, str], kind: str) -> str:
-    """Resume with the short brief, or start again with the whole brief if the session is gone."""
-    path = codex._item_file(top, item, ".json", "Fix")
-    log = repo.work_log(top, item)
-    rounds = session["rounds"] if session else 0
-    on_agy = family == "antigravity"
-    driver = agent_tools.tool(family)
-    options = (dict(chosen=chosen, kind=kind) if on_agy else dict(models=models, budget=budget))
-    try:
-        if resume:
-            codex.remember(top, item)
-            if before_turn is not None:
-                brief = before_turn(brief)
-            size = log.stat().st_size if log.exists() else 0
-            try:
-                return driver.resume(top, item, brief, resume, **options)
-            except antigravity.NoSession:
-                pass
-            except repo.Refused:
-                # Claude refuses a session it doesn't have before the turn starts, with this line.
-                output = log.read_bytes()[size:].decode("utf-8", "replace")
-                if on_agy or "No conversation found" not in output:
-                    raise
-            why = f"{family.title()} no longer has session {resume}"
-        if why:
-            message = f"Starting a new {family.title()} session with the whole brief, because {why}."
-            print(message, flush=True)
-            with log.open("a", encoding="utf-8") as out:
-                out.write(message + "\n")
-        # A replaced session keeps the item's round count.
-        fresh_session = {"checkout": str(top), "start": git("rev-parse", "HEAD", cwd=top),
-                         "rounds": rounds}
-        if not on_agy:
-            session = {**fresh_session, "id": str(uuid.uuid4())}
-            codex._record(path, **{family: session})
-            if os.environ.get("FORGE_BOX_GUEST") != "1":
-                codex.remember(top, item, codex._json(path))
-        prompt = fresh_brief or brief
-        if before_turn is not None:
-            prompt = before_turn(prompt)
-        if on_agy:
-            try:
-                return driver.start(top, item, prompt, session=fresh_session, **options)
-            finally:
-                if "id" in fresh_session:
-                    session = fresh_session
-        return driver.start(top, item, prompt, session_id=session["id"], **options)
-    finally:
-        if session:
-            codex._record(path, **{family: {**session, "rounds": rounds + 1,
-                                           "head": git("rev-parse", "HEAD", cwd=top)}})
-
-
-def _run(item: str, top: Path, brief: str, models: list[str], budget: dict[str, str],
-         *, resume: str | None = None, session_id: str | None = None, usage_role: str = "primary") -> str:
-    """Drive the isolated Claude SDK; stream its messages to the terminal and the log."""
-    log = repo.work_log(top, item)
-    if problem := agent_tools.tool("claude").health():
-        refuse(REFUSALS["claude_sdk"], problem=problem, top=repo.quote(top))
-    command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
-    # Init writes the stock helper pair explicitly, so compare values here.
-    diagnostic_budget = repo.CLAUDE_GRILL_DEFAULT if budget == repo.SUBAGENT_DEFAULT else budget
-    request = {"prompt": brief, "cwd": str(top),
-               "model": models[models.index("--model") + 1],
-               "effort": models[models.index("--effort") + 1],
-               "permission_mode": "bypassPermissions", "add_dirs": [str(CONVENTIONS)],
-               "resume": resume, "session_id": session_id,
-               "agents": {name: {"description": description, "prompt": instructions,
-                                 **(diagnostic_budget if kind == "review" else budget)}
-                          for name, (kind, description, instructions) in
-                          {**roles.ROLES, "general-purpose": roles.ROLES["worker"]}.items()}}
-    final_result = None
-    buffer_limit = None
-    with repo.record_run(top, item, "worker", family="claude",
-                         model=models[models.index("--model") + 1],
-                         effort=models[models.index("--effort") + 1]) as ran, \
-            run_usage.track(top, item, "build", family="claude", role=usage_role, ran=ran) as tracker, \
-            log.open("a", encoding="utf-8", buffering=1) as out, subprocess.Popen(
-            command, cwd=top, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
-            env=machine.worker_env(), **codex.GROUP) as worker, \
-            machine.agent_process(worker, log):
-        out.write(f"--- forge work {item} at {repo.now()}\n")
-        worker._stdin_write(json.dumps(request))
-        for line in worker.stdout:
-            out.write(line)
-            try:
-                event = json.loads(line)
-            except ValueError:
-                event = None
-            if isinstance(event, dict):
-                if event.get("type") == "buffer_limit":
-                    buffer_limit = event["mib"]
-                line = repo.claude_output(top, item, ran, event, tracker=tracker)
-                # A result after no model turn (the prompt used up before the model ran) is no round.
-                if (event.get("type") == "result" and not event.get("parent_tool_use_id")
-                        and event.get("num_turns") != 0 and (event.get("result") or event.get("errors"))):
-                    final_result = line.rstrip("\n")
-            if line and (not isinstance(event, dict) or event.get("type") == "result"
-                         or os.environ.get("FORGE_BOX_GUEST") == "1"):
-                print(line, end="", flush=True)
-        worker.wait()
-        ran["outcome"] = "completed" if worker.returncode == 0 and final_result is not None else "failed"
-    if worker.returncode:
-        if buffer_limit is not None:
-            refuse(REFUSALS["claude_buffer"], limit=buffer_limit, item=item)
-        refuse(REFUSALS["failed"], status=worker.returncode, log=log, item=item)
-    if final_result is None:  # every Claude turn ends with a result event
-        refuse(REFUSALS["no_turn"], log=log, top=top, item=item)
-    return final_result
 
 
 COMMANDS = [{

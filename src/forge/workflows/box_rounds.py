@@ -18,7 +18,7 @@ from typing import Any
 from forge import codex, repo
 from forge.adapters import box
 from forge.adapters.box import TURN_NAMES as TURN_NAMES, Request as Request, Result as Result
-from forge.workflows import machine
+from forge.workflows import lane_state as machine
 
 
 def record(top: Path, item: str, **fields: Any) -> None:
@@ -576,9 +576,19 @@ def recover(top: Path, item: str) -> Result | None:
     return result
 
 
+NUDGING = "The worker left changes uncommitted, so Forge asks it once to follow its test instructions and commit."
+
+
+def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
+    from forge.workflows import run_records, task
+
+    task._restore_settings(item, top, state)
+    return repo.merge_open(top) or bool(run_records._git_status(top, "-uall"))
+
+
 def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
-    from forge import worker
+    from forge.workflows import agent_tools, antigravity, run_records, task
 
     if request.operation not in ("work", *TURN_NAMES) or request.tool not in repo.FAMILIES:
         raise ValueError("This Forge installation cannot run the requested operation and tool.")
@@ -616,12 +626,12 @@ def execute(request: Request, top: Path) -> Result:
                 budget = repo.subagent_budget(repo.config(top), "build" if inputs["design"] else kind.lower())
                 models = ["--model", request.model, "--effort", request.effort]
                 chosen = {"model": request.model, "effort": request.effort}
-                output = worker._session_round(item, top, brief, None, models, None, None, None,
-                                               budget, None, family=request.tool, chosen=chosen, kind=kind)
+                output = agent_tools._session_round(item, top, brief, None, models, None, None, None,
+                                                    budget, None, family=request.tool, chosen=chosen, kind=kind)
                 outcome = "completed"
-            if outcome == "completed" and worker._dirty_after_restore(top, item, state):
-                print(worker.NUDGING, flush=True)
-                nudge = worker.commit_nudge(top, request.source)
+            if outcome == "completed" and _dirty_after_restore(top, item, state):
+                print(NUDGING, flush=True)
+                nudge = run_records.commit_nudge(top, request.source)
                 if request.tool == "codex":
                     again = codex.run(top, item, inputs["kind"], inputs["name"], nudge,
                                       "full-access", first["conversation"], "", inputs["approval"],
@@ -632,16 +642,16 @@ def execute(request: Request, top: Path) -> Result:
                         outcome = "failed"
                 else:
                     session = codex.record(top, item)[request.tool]["id"]
-                    final = (worker._agy_turn(item, top, nudge, chosen, kind, session, usage_role="nudge")
+                    final = (antigravity._agy_turn(item, top, nudge, chosen, kind, session, usage_role="nudge")
                              if request.tool == "antigravity"
-                             else worker._run(item, top, nudge, models, budget, resume=session, usage_role="nudge"))
+                             else agent_tools._run(item, top, nudge, models, budget, resume=session, usage_role="nudge"))
             repo.require_finished_merge(top, item)
         except (repo.Refused, OSError) as error:
             print(str(error), flush=True)
             outcome, output = "failed", ""
         finally:
             if not repo.merge_open(top):
-                worker._restore_settings(item, top, state)
+                task._restore_settings(item, top, state)
     usage = _collect_usage(top, item, "build", before_ids)
     return Result(outcome, output,
                   git("rev-parse", "HEAD", cwd=top),

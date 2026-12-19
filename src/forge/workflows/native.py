@@ -15,7 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from forge import repo
-from forge.workflows import ask_tool, codex, contextsize, machine, round_notes
+from forge.workflows import ask_tool, codex, contextsize, lane_state as machine, round_notes
 
 UNKNOWN_USAGE = dict.fromkeys(codex.TOKENS)
 

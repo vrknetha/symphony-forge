@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from forge import repo
-from forge.workflows import githooks, machine, sync, task
+from forge.workflows import githooks, lane_state as machine, sync, task
 from forge.adapters import box, codex
 from forge.adapters.box_ssh import (
     CONFIG, DONE, KIT, NAME, PATH, PROBE_TOOLS, PYTHON, SETUP_REVIEW_AND_TRUST, SSH, _holds, _last, agy_profile, ssh,

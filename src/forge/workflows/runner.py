@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, repo
-from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, story, task, work_queue, workqueue
+from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, lane_state as machine, merge, native, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, story, task, work_queue, workqueue
 
 _SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
 _RESTART = 75

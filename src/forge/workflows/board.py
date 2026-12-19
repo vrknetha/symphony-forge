@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, repo
-from forge.workflows import approval, board_facts, board_graph, codex, item_time, machine, native, plan_scope, review_cause, status_facts, story, task
+from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, story, task
 
 COMMANDS = [{
     "words": "board", "run": "board", "changes_state": False,

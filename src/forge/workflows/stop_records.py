@@ -1,0 +1,259 @@
+"""Low-level stop, failure, and desktop-notice helpers for runner state."""
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from forge import repo
+from forge.git.item_records import _item_file
+from forge.state.locks import _one_at_a_time
+from forge.state.run_files import read_record
+from forge.workflows import plan_records
+
+KEY = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-\d+$")
+
+
+def _path(top: Path) -> Path:
+    return repo.forge_dir(top) / "runner.json"
+
+
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    stopped_list = [x for x in raw.get("stopped", []) if isinstance(x, str)]
+    told_raw = raw.get("told", {})
+    told_map = {k: v for k, v in told_raw.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(told_raw, dict) else {}
+    return {**raw, "stopped": stopped_list, "told": told_map}
+
+
+def _write(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _branch_item(branch: str, tree: Path) -> tuple[str, str] | None:
+    if branch.startswith("fix/"):
+        item = branch.removeprefix("fix/")
+        return (item, "fix") if repo.read_state(item, tree) is not None else None
+    if branch.startswith("task/"):
+        name = branch.removeprefix("task/")
+        for at in (n for n, char in enumerate(name) if char == "-"):
+            item = f"{name[:at]}/{name[at + 1:]}"
+            if (tree / ".factory/stories" / name[:at] / "tasks" / f"{name[at + 1:]}.json").is_file():
+                return item, "task"
+    return None
+
+
+def _worktree(top: Path, item: str) -> Path:
+    trees = plan_records.worktrees(top)
+    if f"story/{item}" in trees:
+        return trees[f"story/{item}"]
+    for branch, tree in trees.items():
+        if branch.startswith("story/"):
+            continue
+        found = _branch_item(branch, tree)
+        if found and found[0] == item:
+            return tree
+    return top
+
+
+def _sig(top: Path, item: str, tree: Path | None = None) -> str:
+    location = tree if tree is not None else _worktree(top, item)
+    head = ""
+    state_text = ""
+    if location.is_dir():
+        command = ["rev-parse", "HEAD"]
+        if KEY.fullmatch(item):
+            command = ["log", "-1", "--format=%H", "--", f"plans/{item}.md",
+                       f"plans/{item}.read.md", repo.state_path(item)]
+        head = repo.run("git", *command, cwd=location).stdout.strip()
+        state_file = location / repo.state_path(item)
+        if state_file.is_file():
+            with contextlib.suppress(OSError):
+                state_text = state_file.read_text(encoding="utf-8")
+    saved = read_record(_item_file(top, item, ".json", "Fix", create=False))
+    chat = (repo.read_state(item, top) or {}).get("chat", {})
+    question = saved.get("question") or chat.get("question") or ""
+    payload = json.dumps([head, state_text, question], sort_keys=True)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def stop_reason(top: Path, item: str, tree: Path | None = None) -> str:
+    saved = _read(_path(top)).get("refusals", {}).get(item)
+    return saved[1] if saved and saved[0] == _sig(top, item, tree) else ""
+
+
+def stopped(top: Path, item: str) -> bool:
+    """Whether the owner has stopped this item."""
+    return item in _read(_path(top))["stopped"]
+
+
+def add(top: Path, item: str) -> None:
+    """Record that the owner stopped this item."""
+    path = _path(top)
+    with _one_at_a_time(path):
+        data = _read(path)
+        if item not in data["stopped"]:
+            data["stopped"].append(item)
+            _write(path, data)
+
+
+def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = None) -> None:
+    """Clear the parked notice and its report history, optionally keeping a manual stop."""
+    path = _path(top)
+    with _one_at_a_time(path):
+        data = _read(path)
+        if notice is not None and data["told"].get(item) != notice:
+            return
+        changed = False
+        if data.get("runner_stops", {}).pop(item, None):
+            changed = True
+        if item in data["stopped"] and not keep_stop:
+            data["stopped"] = [x for x in data["stopped"] if x != item]
+            changed = True
+        if item in data["told"]:
+            data["told"].pop(item, None)
+            data.get("stop_messages", {}).pop(item, None)
+            data.get("stop_recipients", {}).pop(item, None)
+            changed = True
+        if item not in data["stopped"] and data.get("reported", {}).pop(item, None):
+            changed = True
+        if changed:
+            _write(path, data)
+
+
+def share_wait_failed(top: Path, item: str, branch: str, what: str, exc: Exception) -> None:
+    """Record a failed pre-PR wait push so the VM surfaces a checked recovery step."""
+    problem = (exc.problem if isinstance(exc, repo.Refused) else
+               (getattr(exc, "stderr", "") or str(exc))).strip().splitlines()[0]
+    retry = f"forge close {item}"
+    step = (f"{exc.step}, then {retry}" if isinstance(exc, repo.Refused) and exc.step and retry not in exc.step
+            else exc.step if isinstance(exc, repo.Refused) and exc.step else retry)
+    msg = f"Could not publish the {what} for {item} ({branch}): {problem}\nNext: {step}"
+    head = repo.run("git", "rev-parse", "HEAD", cwd=top).stdout.strip()
+    failure(top, msg, source=f"share-wait:{item}", identity=f"{branch}:{head}")
+    print(f"Warning: {msg}", file=sys.stderr, flush=True)
+
+
+def pending_failure(top: Path, source: str) -> bool:
+    return source in _read(_path(top)).get("last_failure", {})
+
+
+def failure(top: Path, message: str, *, source: str = "", identity: str = "") -> None:
+    """Save a terminal result even if the runner exits before a chat reads it."""
+    path = _path(top)
+    with _one_at_a_time(path):
+        data = _read(path)
+        if source:
+            seen = data.setdefault("last_failure", {})
+            if seen.get(source) == identity:
+                return
+            seen[source] = identity
+        data.setdefault("failures", []).append(message)
+        _write(path, data)
+
+
+def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
+    """Allow a new failure report after recovery, optionally removing recovered failure lines."""
+    path = _path(top)
+    if source not in _read(path).get("last_failure", {}) and not remove_matching:
+        return
+    with _one_at_a_time(path):
+        data = _read(path)
+        changed = data.get("last_failure", {}).pop(source, None) is not None
+        if remove_matching and data.get("failures"):
+            kept = [msg for msg in data["failures"] if remove_matching not in msg]
+            if len(kept) != len(data["failures"]):
+                data["failures"], changed = kept, True
+        if changed:
+            _write(path, data)
+
+
+def _notify(title: str, body: str) -> bool | None:
+    if os.name == "nt":
+        return None
+    if sys.platform == "darwin":
+        cmd = [
+            "osascript",
+            "-e", "on run argv",
+            "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+            "-e", "end run",
+            title,
+            body,
+        ]
+    else:
+        cmd = ["notify-send", title, body]
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except FileNotFoundError:
+        return None
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def shown_count(directory: Path, session_id: object, count: int) -> int:
+    """Read and update the per-session stop count file without importing full stop reporting."""
+    previous = 0
+    if isinstance(session_id, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", session_id):
+        shown = directory / f"shown-{session_id}.json"
+        try:
+            previous = json.loads(shown.read_text(encoding="utf-8")).get("count", 0)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, AttributeError):
+            previous = count
+        if previous != count:
+            _write(shown, {"count": count})
+            cutoff = time.time() - timedelta(days=7).total_seconds()
+            for old in directory.glob("shown-*.json"):
+                with contextlib.suppress(OSError):
+                    if old.stat().st_mtime < cutoff:
+                        old.unlink()
+    return previous
+
+
+def _failing(branch: str) -> list[tuple[str, str]]:
+    from forge.workflows import fasttest
+
+    try:  # gh exits non-zero when a check fails, so read what it printed either way
+        checks = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link").stdout)
+    except ValueError:  # no pull request yet
+        return []
+    failing = []
+    for check in checks if isinstance(checks, list) else []:
+        if check.get("bucket") == "fail":
+            job = re.search(r"/job/(\d+)", check.get("link") or "")
+            log = ""
+            if job:
+                view = repo.run("gh", "run", "view", "--job", job[1], "--log-failed")
+                log = view.stdout
+                if view.returncode:
+                    download = repo.run("gh", "api", f"repos/{{owner}}/{{repo}}/actions/jobs/{job[1]}/logs")
+                    if download.returncode == 0:
+                        log = download.stdout
+            lines = log.splitlines()
+            start = next((n for n in range(len(lines) - 1, -1, -1)
+                          if "Failed tests:" in lines[n]), len(lines))
+            end = next((n + 1 for n in range(start, len(lines))
+                        if "Full test log:" in lines[n]), start)
+            picked = sorted(set(range(max(0, len(lines) - 30), len(lines))) | set(range(start, end)) |
+                            {n for n, line in enumerate(lines)
+                             if fasttest.CASE_REPORT in line or "Done-when proof:" in line})
+            failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
+    return failing

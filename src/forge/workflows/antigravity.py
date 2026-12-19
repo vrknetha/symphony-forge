@@ -16,7 +16,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
 from forge import __version__, repo
-from forge.workflows import codex, deny, machine, read_notes
+from forge.workflows import codex, deny, lane_state as machine, read_notes
 from forge.adapters import antigravity as transport
 from forge.adapters.antigravity import (
     FULL_FLAGS, INSTALL as INSTALL, MINIMUM as MINIMUM, OLD as OLD, PROGRAM, SIGNED_OUT,
@@ -535,3 +535,22 @@ def _turn(top: Path, item: str, prompt: str, *, cwd: Path, mode: str, model: str
                 )
             if activity is not None and ran.get("model") is None and saved_model is not None:
                 ran["model"] = saved_model
+
+
+def _agy_turn(item: str, top: Path, brief: str, chosen: dict[str, str], kind: str,
+              resume: str | None, session: dict[str, Any] | None = None, *, usage_role: str = "primary") -> str:
+    with repo.record_run(top, item, "worker", family="antigravity", **chosen) as ran:
+        ran["model_kind"] = kind.lower()
+        try:
+            result = turn(top, item, brief, cwd=top, mode="full", model=chosen["model"],
+                          effort=chosen["effort"], again=f"forge work {item}", ran=ran,
+                          resume=resume, usage_activity="build", usage_role=usage_role)
+        finally:
+            if session is not None and ran.get("chat"):
+                session["id"] = ran["chat"]
+        ran["outcome"] = "completed"
+    final = result["text"]
+    print(final, flush=True)
+    with repo.work_log(top, item).open("a", encoding="utf-8") as out:
+        out.write(final + "\n")
+    return final
