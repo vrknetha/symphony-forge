@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T12:52:19.189502+00:00",
+  "branch": "task/FORGE-LAYERS-1-REMOTE-RUN",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-COMMANDS",
+      "ended_at": "2026-12-19T12:48:01.271228+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b37058ea-aa61-4772-8a7b-294a9af7df2c"
+    },
+    {
+      "at": "2026-12-19T02:03:35.629351+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/SSH-BUNDLE",
+      "ended_at": "2026-12-19T03:07:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "15553901-a347-4c50-b3d9-8cec6c9f99e3"
+    },
+    {
+      "at": "2026-12-19T12:52:19.174444+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
