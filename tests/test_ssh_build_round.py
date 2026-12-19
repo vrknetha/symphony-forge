@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -307,3 +309,110 @@ def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data
     assert missing.returncode == 0, missing.stdout + missing.stderr
     assert "Claude Code is missing" in missing.stdout
     assert "stub claude: built it" in missing.stdout
+
+
+@pytest.mark.parametrize("case", [
+    "older_base",
+    "unchanged_base",
+    "missing_ref",
+    "unknown_commit",
+    "non_ancestor",
+    "empty_delta",
+    "failed_fetch",
+])
+def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data, case):
+    host, clone, task, _ = _task(repo, monkeypatch, sdk_data, tools="codex")
+    if case != "empty_delta":
+        monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+        monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
+        monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
+    base_ref = "refs/remotes/origin/main"
+    fetch_base = f"+{base_ref}:{base_ref}"
+    initial_base = repo.git("rev-parse", "origin/main")
+
+    # Seed the remote clone with the current default branch before testing each case.
+    host.git("-C", str(clone), "fetch", "-q", str(repo.path / ".git"), f"{initial_base}:{base_ref}")
+    expected_base = initial_base
+
+    if case in ("older_base", "failed_fetch"):
+        repo.write("default-advanced.txt", "advanced default branch\n")
+        repo.git("add", "default-advanced.txt")
+        repo.git("commit", "-q", "-m", "Advance default branch")
+        repo.git("push", "-q", "origin", "main")
+        repo.git("fetch", "-q", "origin", "main", cwd=task)
+        expected_base = repo.git("rev-parse", "origin/main")
+        if case == "failed_fetch":
+            real_git = shlex.quote(shutil.which("git") or "git")
+            marker = shlex.quote(str(host.home / "fail-fetch-once"))
+            (host.home / "fail-fetch-once").touch()
+            host.program(
+                "git",
+                f'if [ -f {marker} ]; then\n'
+                f'    for arg; do\n'
+                f'        case "$arg" in\n'
+                f'            *input.bundle*) rm -f {marker}; echo "simulated fetch failure" >&2; exit 1 ;;\n'
+                f'        esac\n'
+                f'    done\n'
+                f'fi\n'
+                f'exec {real_git} "$@"',
+            )
+    elif case == "unchanged_base":
+        (task / "task-change.txt").write_text("new task commit on unchanged base\n", encoding="utf-8")
+        repo.git("add", "task-change.txt", cwd=task)
+        repo.git("commit", "-q", "-m", "Add task commit", cwd=task)
+    elif case == "missing_ref":
+        host.git("-C", str(clone), "update-ref", "-d", base_ref)
+    elif case == "unknown_commit":
+        foreign = host.git("-C", str(clone), "commit-tree", f"{initial_base}^{{tree}}", "-m", "Remote-only")
+        host.git("-C", str(clone), "update-ref", base_ref, foreign)
+    elif case == "non_ancestor":
+        (task / "side-branch.txt").write_text("not an ancestor of main\n", encoding="utf-8")
+        repo.git("add", "side-branch.txt", cwd=task)
+        repo.git("commit", "-q", "-m", "Side commit", cwd=task)
+        side_tip = repo.git("rev-parse", "HEAD", cwd=task)
+        host.git("-C", str(clone), "fetch", "-q", str(task), f"{side_tip}:{base_ref}")
+    elif case == "empty_delta":
+        # Advance origin/main and remote base_ref to story/BOARD HEAD so no commit is ahead.
+        story_tip = repo.git("rev-parse", "story/BOARD")
+        repo.git("push", "-q", "origin", f"{story_tip}:refs/heads/main")
+        repo.git("fetch", "-q", "origin", "main")
+        host.git("-C", str(clone), "fetch", "-q", str(repo.path / ".git"), f"{story_tip}:{base_ref}")
+        expected_base = story_tip
+        assert repo.git("rev-parse", "origin/main") == story_tip
+
+    before = len(host.calls())
+    if case == "empty_delta":
+        read_run = repo.forge("read", "BOARD")
+        assert read_run.returncode == 0, read_run.stdout + read_run.stderr
+        assert "could not send the build to devbox" not in read_run.stdout, read_run.stdout
+        run_worktree = None
+    else:
+        built = repo.forge("work", "BOARD/PAGE")
+        assert built.returncode == 0, built.stdout + built.stderr
+        assert "could not send the build to devbox" not in built.stdout, built.stdout
+        proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
+        run_worktree = Path(proof["cwd"])
+
+    transfers = [cmd for cmd in host.calls()[before:] if "input.bundle" in cmd]
+    assert any("rev-parse --verify -q" in cmd and base_ref in cmd for cmd in host.calls()[before:])
+    if case == "older_base":
+        assert len(transfers) == 1
+        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
+        assert fetch_base in transfers[0]
+    elif case == "unchanged_base":
+        assert len(transfers) == 1
+        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
+        assert fetch_base not in transfers[0]
+    elif case == "failed_fetch":
+        assert len(transfers) == 2
+        assert "FORGE_INCREMENTAL_FETCH_FAILED" in transfers[0]
+        assert "FORGE_INCREMENTAL_FETCH_FAILED" not in transfers[1]
+        assert fetch_base in transfers[1]
+    else:
+        assert len(transfers) == 1
+        assert "FORGE_INCREMENTAL_FETCH_FAILED" not in transfers[0]
+        assert fetch_base in transfers[0]
+
+    if run_worktree is not None:
+        assert host.git("-C", str(run_worktree), "rev-parse", "origin/main") == expected_base
+        assert host.git("-C", str(run_worktree), "rev-parse", "HEAD") == repo.git("rev-parse", "HEAD", cwd=task)
