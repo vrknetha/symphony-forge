@@ -1,0 +1,68 @@
+{
+  "accounting_since": "2026-12-19T07:27:26.023837+00:00",
+  "branch": "task/FORGE-LAYERS-1-PLAN-RECORDS",
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7662bec8c115786f00f73c2c0d2c71b5500fc36fde7b2d5edaec441c55be9776",
+    "changed": "6bb9e78c02c540b8390b806a70c6aa209e99f9ba8bdea6d50c6269180e4e031f",
+    "commit": "44505ed3ee198f9bf79b0d9e605bd501745e5a8d",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4df9e743-2ff3-454e-8aa1-3d0af1af85b8",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0932d0824b383678561ce001d8a2c81ba2d58c95a94ce8781b264f9a193641d2",
+      "proof": "216c343f48c935a7f8218febf98f6ec4a1bfbc11e9f15f3a0e35d12fac92dfa8",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T05:09:11.016007+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7893cb0e-f717-44ab-ab3d-ab52a39134e9"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512041+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6234a6f7-78e5-49ba-b302-ed0f7056c1ef"
+    },
+    {
+      "at": "2026-12-19T07:27:26.009410+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T07:27:49.504146+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T07:36:03.455606+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "dfe5abb1b269c4efab1fe0f4e5319e212923c641",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
