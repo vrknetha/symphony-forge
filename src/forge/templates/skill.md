@@ -115,7 +115,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | Run `forge-slack` (`setup`, `listen --background`, `status`, `stop`): [Slack setup, repo `[slack]`, hot-reload, item cards & anti-noise](run-reference.md#slack-coordinator-setup) |
+| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`): tag `<@USER_ID>`/`--to <name>`, not plain names; `deliver = "all"` sends ordinary posts to `sessions[0]` (`via: "channel_all"`); `files:read` downloads attachments; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -141,12 +141,9 @@ read cold, answers blocking notes, and repeats until the plan is ready or needs 
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
-If the reviewer helped build, the runner saves an independent choice or stops with a next step.
-Forge retries cancelled checks twice. A quota or usage limit switches reviewers at once and
-costs no attempt. Close tries the named backup after one review with no verdict. Without a
-backup, two unreadable replies can also trigger a switch. Set `review_backup` to `codex`,
-`claude` or `antigravity`. The next reviewer must be signed in, allowed by `tools` and have
-built no round. Close shows where it saved unreadable replies.
+If the reviewer helped build, the runner picks an independent choice or stops.
+If no unbuilt family is installed and signed in, close uses a non-latest builder; if one is but unavailable (e.g. out of quota), pass `--reviewer <non-latest> --reason "<why>"`.
+Forge retries cancelled checks twice. Quota limits switch reviewers free. Close tries `review_backup` (`codex`, `claude`, `antigravity`) after one verdictless review, or switches after two unreadable replies. The backup must be signed in, allowed by `tools`, and unbuilt. Close shows where unreadable replies are saved.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.
@@ -497,23 +494,21 @@ install Git hooks and keep those edits. `forge sync` can overwrite them.
 
 Keep one coordinator chat active for the same work. When the hook reports more than half of the
 context window, suggest a handoff at a quiet moment after a merge or while CI runs. The owner
-may continue in the same chat.
-Before starting a round that needs `forge handback`, leave enough
-context to finish it. Before you switch chats, finish any such rounds, including
-native plan reads and builds, and run their printed `forge handback` commands in
-the original chat. Give the next chat the current item, any work still running and
-the next step. In Claude Code, delete any session timers before `/clear`. They
-survive the clear.
+may continue in the same chat. Finish active `forge handback` rounds (native reads and
+builds) in the same chat before switching, and give the next chat the item, running work and
+next step. In Claude Code, delete session timers before `/clear`.
 
-Forge records step-end events in its run history. The events do not start a chat
-turn. Read the completion notice or the result of `forge next --wait` before deciding
-what needs attention. Use plain `forge next` when you need the full list.
-Never use repeating flow-check timers (`CronCreate` or `/loop`).
+Step-end events do not start a chat turn. Read completion notices or `forge next --wait` first
+(plain `forge next` for the full list). Never use repeating flow-check timers (`CronCreate` or `/loop`).
 
 When a run is waiting or stopped, read the [run reference](run-reference.md) for
 machine queues, board JSON fields and the Claude Code pane. Use `forge next` for
 the current next step. Only a person can stop a run, after host confirmation;
 workers never run `forge stop`.
+
+Ask owner decisions with the host question tool (`ask_question` in Antigravity, `AskUserQuestion`
+in Claude Code, `request_user_input` in Codex Plan Mode) or `resolve <target> <choice>` in Codex
+Default chat; `--resolve` verifies it (or terminal/`forge-slack`).
 
 `forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
@@ -521,14 +516,12 @@ It adds `team` for the team's summary.
 
 ### Forge rounds on a machine you own
 
-Forge can run Codex, Claude Code and Antigravity builds, plan writing, cold reads and close reviews
-on a team-owned Linux machine over `ssh`. Use the same sign-in for each tool on that machine.
-Close checks the pinned Autoreview helper on the machine before it starts a review. If the helper
-is missing or has the wrong version, Forge gives the host install steps and uses the laptop.
-The laptop records the findings and checks whether the change can proceed. The owner still approves plans.
-After owner approval of `boxes = "ssh"` in a settings fix whose `--done` names `forge.toml`,
-follow the [SSH setup and shutdown steps](run-reference.md#ssh-build-setup).
-If SSH drops during a plan turn, run `forge read <story>`.
+Builds, plan writing, cold reads and reviews (Codex, Claude Code, Antigravity) can run over `ssh` on a
+team-owned Linux machine with the same sign-ins. If its pinned Autoreview helper is missing or outdated,
+Forge prints install steps and reviews locally. The laptop records findings; the owner approves plans.
+Set `boxes = "ssh"` in `forge.toml` (approved settings fix) or set `boxes` to `"ssh"` or `"off"` in
+`forge.local.toml` for one clone: [SSH setup](run-reference.md#ssh-build-setup). If SSH drops during a
+plan turn, run `forge read <story>`.
 
 ## The Forge pane
 

@@ -409,7 +409,7 @@ def _failed(top: Path, region: str, stack: str) -> str:
 
 
 def _image(top: Path, region: str, pinned: str | None) -> str:
-    """Verify ownership of the pinned image, or resolve Canonical's current image on first setup."""
+    """Verify the pinned Ubuntu image, or resolve Canonical's current image on first setup."""
     image, error = pinned, ""
     if pinned is None:
         found, error = _aws(top, region, "ssm", "get-parameter", "--name", UBUNTU)
@@ -422,6 +422,10 @@ def _image(top: Path, region: str, pinned: str | None) -> str:
     if owner != CANONICAL:
         refuse(REFUSALS["image"], region=region,
                     detail=f"{image} belongs to {owner}, not Canonical ({CANONICAL})" if owner else error or "no image")
+    name = images[0].get("Name", "")
+    if not name.startswith("ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-"):
+        refuse(REFUSALS["image"], region=region,
+               detail=f"{image} is not Canonical's Ubuntu 24.04 x86-64 server image")
     return image
 
 

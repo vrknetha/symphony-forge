@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: Automatic Git claim notices on Windows bypass the real claim command\tFORGE-SLACK-WIN-1/DELIVERY",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 1869,
+      "text": "Test: Automatic Git claim notices on Windows bypass the real claim command",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/DELIVERY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: Thread-follow proof uses the CLI's reported timestamp instead of Slack's posted timestamp\tFORGE-SLACK-WIN-1/DELIVERY",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 1850,
+      "text": "Test: Thread-follow proof uses the CLI's reported timestamp instead of Slack's posted timestamp",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/DELIVERY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_transport.py\tNot done: A bot mention dropped because the sender is unlisted produces a warning and increments a count shown by `forge-slack status`.\tFORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "kind": "bug",
+      "path": "src/forge/slack_transport.py",
+      "line": 524,
+      "text": "Not done: A bot mention dropped because the sender is unlisted produces a warning and increments a count shown by `forge-slack status`.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tStandard: Keep the upgrade test independent of Unix temporary directories\tFORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 1027,
+      "text": "Standard: Keep the upgrade test independent of Unix temporary directories",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_upgrade_to_installed_release.py\tTest: New and upgraded repos receive the same delivery behavior and synced guides.\tFORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "kind": "bug",
+      "path": "tests/test_upgrade_to_installed_release.py",
+      "line": 1079,
+      "text": "Test: New and upgraded repos receive the same delivery behavior and synced guides.",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

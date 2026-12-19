@@ -12,13 +12,14 @@ def _bullets(items: Iterable[str]) -> str:
     return "\n".join(f"- {item}" for item in items) or "- none"
 
 
-def _previous(result: dict[str, Any]) -> str:
+def _previous(result: dict[str, Any], *, include_body: bool = True) -> str:
     findings = result.get("findings", [])
     dismissals = {d["finding"]: d["because"] for d in result.get("dismissals", [])
                   if not d.get("accepted")}
     return "\n".join(
-        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']}): "
-        f"{finding['body']}" + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
+        f"{n}. {finding['priority']} {finding['title']} ({finding['file']}:{finding['line']})"
+        + (f": {finding['body']}" if include_body else "")
+        + (f"; dismissed because {dismissals[n]}" if n in dismissals else "")
         for n, finding in enumerate(findings, 1)) or "- none"
 
 

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ci_waits_for_busy_runners.py\tGate: Runner proof can pass after the runner exits before completing the merges\tFORGE-DISPATCH-1/CI",
+      "kind": "bug",
+      "path": "tests/test_ci_waits_for_busy_runners.py",
+      "line": 234,
+      "text": "Gate: Runner proof can pass after the runner exits before completing the merges",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/CI",
+      "status": "done",
+      "closed_by": "fix-runner-vanished-worktree-order"
+    }
+  ]
+}

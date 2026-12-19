@@ -105,7 +105,7 @@ jobs:
 
   tests:
     needs: docs-check
-    if: cancelled() == false && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true'))
+    if: cancelled() == false && (<batch> || github.event_name == 'merge_group' || (github.event_name == 'pull_request' && needs.docs-check.result == 'success' && needs.docs-check.outputs.docs-only != 'true' && needs.docs-check.outputs.reuse != 'true'))
     name: test group ${{ matrix.group }} of ${{ <use-full-groups> && <shared-groups> || needs.docs-check.outputs.one-group == 'true' && 1 || <groups> }}
     strategy:
       fail-fast: false
@@ -163,8 +163,10 @@ jobs:
           TEST_GROUP_RESULT: ${{ needs.tests.result }}
           DOCS_CHECK: ${{ github.event_name != 'pull_request' && 'success' || needs.docs-check.result }}
           DOCS_ONLY: ${{ needs.docs-check.outputs.docs-only }}
+          REUSE: ${{ needs.docs-check.outputs.reuse }}
+          PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}
         shell: bash
-        run: test "$DOCS_CHECK" = success && { test "$TEST_GROUP_RESULT" = success || { test "$DOCS_ONLY" = true && test "$TEST_GROUP_RESULT" = skipped; }; }
+        run: test "$DOCS_CHECK" = success && { test "$TEST_GROUP_RESULT" = success || { test "$DOCS_ONLY" = true && test "$TEST_GROUP_RESULT" = skipped; } || { test "$DOCS_ONLY" != true && test "$REUSE" = true && test "$TEST_GROUP_RESULT" = skipped && { test "$PARENT_CONCLUSION" = success || { echo "Earlier test result was inherited (${PARENT_CONCLUSION:-unknown}). Re-run all jobs with 'gh run rerun ${GITHUB_RUN_ID:-<run>}'." >&2; exit 1; }; }; }; }
       - if: needs.docs-check.outputs.docs-only == 'true'
         run: "echo 'docs only: tests skipped'"
 

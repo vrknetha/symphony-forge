@@ -155,6 +155,8 @@ def test_1_a_sample_data_signoff_runs_only_the_gap_check(
         assert result.returncode == 1, result.stdout + result.stderr
         assert "--resolve <accept|more|split>" in result.stderr
         assert title in result.stderr
+        from test_close import answer_stop
+        answer_stop(repo, "client-signoff", "accept", kind="signoff", cwd=fix)
         result = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi",
                             "--resolve", "accept", "--reason", "The owner accepts this gap", cwd=fix)
         assert result.returncode == 0, result.stdout + result.stderr

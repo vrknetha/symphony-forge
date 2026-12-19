@@ -645,6 +645,19 @@ raise SystemExit(1)
 
             # 8. Stalled Claude channel on main cannot block delivery to healthy session ui.
             [inbox_sock] = list((config_root / "forge").rglob("*.sock"))
+
+            def main_status() -> dict:
+                probe = socket.socket(socket.AF_UNIX)
+                try:
+                    probe.settimeout(5.0)
+                    probe.connect(str(inbox_sock))
+                    probe.sendall(json.dumps({"action": "status"}).encode() + b"\n")
+                    with probe.makefile("rb") as stream:
+                        reply = json.loads(stream.readline())
+                finally:
+                    probe.close()
+                return next(s for s in reply["sessions"] if s["session"] == "main")
+
             stalled = socket.socket(socket.AF_UNIX)
             raw_sockets.append(stalled)
             stalled.connect(str(inbox_sock))
@@ -652,6 +665,10 @@ raise SystemExit(1)
                 "action": "channel", "channel": "C1", "session": "main",
                 "checkout": str(checkout.resolve()),
             }).encode() + b"\n")
+            _wait_until(
+                lambda: main_status()["mode"] == "channel",
+                message="stalled channel did not arm session main",
+            )
             # Intentionally NEVER read from `stalled` while flooding main with >64 messages.
             for idx in range(90):
                 _send_event(listener, f"flood-{idx}", text=f"<@U1> flood-payload-{idx}")
@@ -661,26 +678,40 @@ raise SystemExit(1)
             # Verify a blocked Claude wait exits with explicit restart/re-arm guidance when listener stops.
             stalled.close()
             raw_sockets.remove(stalled)
-            # Wait until listener drops stalled main channel so main is free for wait.
-            def open_main_wait():
-                proc = subprocess.Popen(
-                    [sys.executable, "-m", "forge.slack", "wait", "main"],
-                    cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            # Wait until listener drops stalled main channel, and drain any flood messages
+            # buffered if the stalled channel overflowed its outbox and disconnected mid-flood.
+            _wait_until(
+                lambda: main_status()["mode"] != "channel",
+                message="listener did not drop stalled channel for session main",
+            )
+            if main_status()["queued"]:
+                drain = socket.socket(socket.AF_UNIX)
+                try:
+                    drain.settimeout(5.0)
+                    drain.connect(str(inbox_sock))
+                    drain.sendall(json.dumps({
+                        "action": "channel", "channel": "C1", "session": "main",
+                        "checkout": str(checkout.resolve()),
+                    }).encode() + b"\n")
+                    with drain.makefile("rb") as stream:
+                        assert json.loads(stream.readline())["ok"] is True
+                finally:
+                    drain.close()
+                _wait_until(
+                    lambda: main_status()["mode"] == "unarmed" and main_status()["queued"] == 0,
+                    message="buffered flood messages on session main were not drained",
                 )
-                line = _read_line(proc.stderr)
-                if line == "Waiting for Slack messages on session main.":
-                    return proc
-                proc.wait(timeout=5)
-                return None
 
-            blocked_wait = None
-            deadline = time.monotonic() + 5.0
-            while time.monotonic() < deadline and blocked_wait is None:
-                blocked_wait = open_main_wait()
-                if blocked_wait is None:
-                    time.sleep(0.05)
-            assert blocked_wait is not None, "could not arm main wait after stalled channel closed"
+            blocked_wait = subprocess.Popen(
+                [sys.executable, "-m", "forge.slack", "wait", "main"],
+                cwd=checkout, env=client_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
             wait_procs.append(blocked_wait)
+            assert _read_line(blocked_wait.stderr) == "Waiting for Slack messages on session main."
+            _wait_until(
+                lambda: main_status()["mode"] == "wait",
+                message="main wait did not arm before listener stop",
+            )
 
             _stop_listener(listener, threads)
             listener = None
@@ -751,9 +782,13 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
             _send_event(listener, "unknown-session", text="<@U1> nope: unknown session")
             _send_event(listener, "unconfigured-bot", bot="B_ROGUE", text="<@U1>\nFrom U2 ops\nbad bot")
             _send_event(listener, "mismatched-from", bot="B2", text="<@U1>\nFrom U1 ui\nspoofed")
-            _send_event(listener, "missing-from", bot="B2", text="<@U1> missing from line")
+            _send_event(listener, "self-missing-from", bot="B1", text="<@U1> self inline without from")
 
             # Accepted cases:
+            # Old contract: authorized bot posts mentioning <@U1> without a From envelope were dropped.
+            # New contract: authorized [bots] posts mentioning <@U1> inline without --to wake main
+            # (while self-posts without addressing another local session remain ignored).
+            _send_event(listener, "missing-from", bot="B2", text="<@U1> missing from line")
             _send_event(listener, "bare-tag", text="<@U1> check main")
             _send_event(listener, "bare-tag", text="<@U1> repeated event")
             _send_event(listener, "bare-multiline", text="<@U1>\nNote: check multiline")
@@ -766,13 +801,16 @@ def test_3_project_addressing_bot_identity_and_from_line_routing():
             def take(name: str, count: int) -> list[dict]:
                 return [queues[name].get(timeout=5)["params"] for _ in range(count)]
 
-            main_msgs = take("main", 5)
+            main_msgs = take("main", 6)
             ui_msgs = take("ui", 4)
             api_msgs = take("api", 3)
 
             assert [m["meta"]["event_id"] for m in main_msgs] == [
-                "bare-tag", "bare-multiline", "all-human", "all-own-bot", "all-other-bot",
+                "missing-from", "bare-tag", "bare-multiline", "all-human", "all-own-bot", "all-other-bot",
             ]
+            assert main_msgs[0]["meta"]["sender"] == "U2"
+            assert "sender_session" not in main_msgs[0]["meta"]
+            assert main_msgs[0]["content"] == "<@U1> missing from line"
             assert [m["meta"]["event_id"] for m in ui_msgs] == [
                 "named-ui", "bot-to-ui", "all-human", "all-other-bot",
             ]

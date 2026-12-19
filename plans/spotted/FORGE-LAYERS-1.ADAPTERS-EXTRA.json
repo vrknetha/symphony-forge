@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/adapters/runner_events.py\tGate: Required adapter compatibility test changes are missing\tFORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "kind": "bug",
+      "path": "src/forge/adapters/runner_events.py",
+      "line": 1029,
+      "text": "Gate: Required adapter compatibility test changes are missing",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/cli.py\tTest: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.\tFORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "kind": "bug",
+      "path": "src/forge/cli.py",
+      "line": 247,
+      "text": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

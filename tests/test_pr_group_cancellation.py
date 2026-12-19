@@ -25,6 +25,11 @@ def test_1_new_push_cancels_groups_and_failed_groups_fail_the_summary(repo, gh, 
     condition = re.search(r"^    if: (.+)$", emitted["tests"], re.M)[1]
     guard = "${{ " + condition + " }}"
     assert expression(guard, event_name="pull_request")
+    for parent_conclusion in ("", "success", "failure"):
+        assert not expression(guard, event_name="pull_request", reuse="true",
+                              parent_conclusion=parent_conclusion)
+    assert expression(guard, event_name="merge_group", reuse="true")
+    assert expression(guard, event_name="push", reuse="true", **{"event.deleted": False})
     assert not expression(guard, event_name="pull_request", cancelled=True)
 
     # Without a status function, GitHub implicitly requires successful dependencies.

@@ -15,7 +15,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, antigravity, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
+from forge import agent_tools, antigravity, ask_tool, box_rounds, claude_sdk, codex, design, doctor, machine, merge_timings, native, owner_choices, read_notes, repo, review_process, roles, routing, story, task
 from forge import fasttest, fullrun, round_notes
 from forge.repo import git, refuse
 
@@ -249,7 +249,7 @@ def _work(args: argparse.Namespace) -> bool:
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
                          or codex.record(top, item).get("question")):
-        refuse(REFUSALS["question"], item=item, question=question)
+        refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
     claude_frontend = design and tool == "claude"
     # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
     later = (claude_frontend or (not is_native and (on_codex or design))) and bool(
@@ -343,7 +343,7 @@ def _work(args: argparse.Namespace) -> bool:
                  "Forge has no record of which worker its last round ran on")
         question = saved.get("question")
         if question and note is None:
-            refuse(REFUSALS["question"], item=item, question=question)
+            refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item))
         if previous and last != family:  # a failed start leaves nothing of the other to resume
             codex._record(codex._item_file(top, item, ".json", kind), conversation=None,
                           start=None, head=None, claude=None, antigravity=None)
@@ -555,7 +555,7 @@ def _work(args: argparse.Namespace) -> bool:
                 replies.append(remote_result.nudged)
             else:
                 driver = agent_tools.tool("codex")
-                options = dict(kind=kind, name=name, fresh=fresh, approval=approval,
+                options = dict(kind=kind, name=name, fresh=fresh, approval=approval, usage_activity="build",
                                note=note, fresh_prompt=fresh_brief, design=design, effort=chosen["effort"],
                                coordinator_notes=lambda: round_notes.take(top, item),
                                on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
@@ -568,7 +568,8 @@ def _work(args: argparse.Namespace) -> bool:
                     again = driver.resume(top, item, follow or round_notes.text(notes),
                                           result["conversation"], kind=kind, name=name, fresh="",
                                           approval=approval, design=design, effort=chosen["effort"],
-                                          same_thread=not follow)
+                                          same_thread=not follow, usage_activity="build",
+                                          usage_role="nudge" if follow else "primary")
                     if again["status"] != "completed":
                         result, outcome = again, "failed"
                     else:
@@ -586,7 +587,7 @@ def _work(args: argparse.Namespace) -> bool:
                               if outcome == "completed" and not asked else None,
                               question=asked or None, question_id=identity)
                 if asked:
-                    print(f"{asked}\nNext: forge work {item} --note \"<answer>\"")
+                    print(f"{ask_tool.format_worker_question(asked, target=item)}\nNext: forge work {item} --note \"<answer>\"")
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
@@ -624,7 +625,7 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
         if family == "codex":
             codex.run(top, item, kind, item, prompt, "full-access", saved.get("conversation"),
-                      model=chosen["model"], effort=chosen["effort"])
+                      model=chosen["model"], effort=chosen["effort"], usage_activity="build")
         else:
             session = saved.get(family)
             _session_round(item, top, prompt, None, models, session, session["id"] if session else None,

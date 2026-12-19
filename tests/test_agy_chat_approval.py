@@ -5,6 +5,8 @@ import json
 import os
 import re
 import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -109,7 +111,26 @@ def test_1_pre_invocation_requires_the_current_recorded_action(repo, monkeypatch
     with log.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(dict(_answer("Approve plan"), step_index=28)) + "\n")
     _silent(repo, event)
-    assert "Recorded the approval" in _message(repo, {**event, "initialNumSteps": 29})
+    verified = {**event, "initialNumSteps": 29}
+    source = Path(__file__).resolve().parents[1] / "src"
+    shim_env = {**os.environ, "PYTHONPATH": os.pathsep.join((str(source), os.environ.get("PYTHONPATH", "")))}
+    compat = subprocess.run(
+        [
+            sys.executable, "-c",
+            "import json, sys\n"
+            "from forge import agy_approval\n"
+            "from forge.adapters import agy_approval as canonical\n"
+            "assert agy_approval is canonical\n"
+            "payload, choices = json.loads(sys.argv[1]), json.loads(sys.argv[2])\n"
+            "action, reason = agy_approval.inspect(payload, choices)\n"
+            "assert reason == '' and action is not None and action.choice == 'Approve plan'\n"
+            "assert agy_approval.read(payload, choices) == canonical.read(payload, choices)\n",
+            json.dumps(verified), json.dumps(OPTIONS),
+        ],
+        env=shim_env, capture_output=True, text=True, timeout=15,
+    )
+    assert compat.returncode == 0, compat.stderr
+    assert "Recorded the approval" in _message(repo, verified)
 
 
 def test_2_tap_matches_the_shown_plan_and_counts_each_answer_once(repo, monkeypatch, tmp_path):

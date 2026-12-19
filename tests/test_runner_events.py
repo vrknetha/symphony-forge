@@ -10,6 +10,7 @@ which never asserts a quiet Git trace or failed watch subscriptions. No producti
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -295,3 +296,88 @@ def test_1_runner_wakes_on_either_event(mode, land, tmp_path, monkeypatch, claud
     assert (bin_dir / f"merged-task-{STORY}-ONE").exists(), log()
     assert (bin_dir / f"merged-task-{STORY}-TWO").exists(), log()
     assert (bin_dir / "merged-fix-watch-wake").exists(), log()
+
+
+@pytest.mark.platform
+def test_2_runner_events_shim_preserves_windows_tidy_retries(tmp_path):
+    # Test-audit:
+    # 1. Protects legacy two-argument Windows retry behavior on forge.runner_events.tidy_finished,
+    #    canonical refusal when pending_fn is omitted on Windows, POSIX single-pass behavior, and
+    #    shared object identity with forge.adapters.runner_events.
+    # 2. Regression: aliasing sys.modules['forge.runner_events'] to the adapter caused two-arg
+    #    tidy_finished(tidy_fn, top) on Windows to skip retries silently.
+    # 3. Closest existing test: tests/test_runner_events.py::test_1_runner_wakes_on_either_event,
+    #    which runs full runner wake flows on POSIX/native OS and cannot simulate the legacy two-arg
+    #    Windows retry contract. New cross-platform subprocess test using the existing pattern from
+    #    tests/test_slack_files.py::test_6_private_binary_write_preserves_crlf_and_prunes_retention.
+    # 4. No production seam needed; calls the public root shim and canonical adapter directly.
+    source = Path(__file__).resolve().parents[1] / "src"
+    env = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join((str(source), os.environ.get("PYTHONPATH", ""))),
+    }
+    script = """
+import os, sys, time
+from pathlib import Path
+from forge import recovery, runner_events
+from forge.adapters import runner_events as canonical
+
+for attr in ("EventWaiter", "_stat_sig", "apply_arrived", "next_deadline", "schedule_remote_check"):
+    assert getattr(runner_events, attr) is getattr(canonical, attr), attr
+
+root = Path(sys.argv[1])
+saved_name = os.name
+saved_sleep = time.sleep
+saved_pending = recovery.pending_cleanups
+sleeps = []
+time.sleep = lambda delay: sleeps.append(delay)
+
+try:
+    os.name = "posix"
+    tidy_calls = []
+    pending_calls = []
+    recovery.pending_cleanups = lambda top: (pending_calls.append(top) or {"X": {}})
+    runner_events.tidy_finished(lambda top: tidy_calls.append(top) or 0, root)
+    assert tidy_calls == [root] and pending_calls == [] and sleeps == []
+
+    os.name = "nt"
+    tidy_calls.clear()
+    pending_calls.clear()
+    responses = iter([{"X": {}}, {}])
+    recovery.pending_cleanups = lambda top: (pending_calls.append(top), next(responses))[1]
+    runner_events.tidy_finished(lambda top: tidy_calls.append(top) or 0, root)
+    assert tidy_calls == [root, root], tidy_calls
+    assert pending_calls == [root, root], pending_calls
+    assert sleeps == [0.1], sleeps
+
+    sleeps.clear()
+    tidy_calls.clear()
+    try:
+        canonical.tidy_finished(lambda top: tidy_calls.append(top) or 0, root)
+        raise AssertionError("canonical tidy_finished accepted missing pending_fn on Windows")
+    except ValueError as exc:
+        assert "pending_fn" in str(exc), exc
+    assert tidy_calls == [root], tidy_calls
+
+    sleeps.clear()
+    tidy_calls.clear()
+    explicit_calls = []
+    explicit_responses = iter([{"X": {}}, {}])
+    canonical.tidy_finished(
+        lambda top: tidy_calls.append(top) or 0,
+        root,
+        pending_fn=lambda top: (explicit_calls.append(top), next(explicit_responses))[1],
+    )
+    assert tidy_calls == [root, root], tidy_calls
+    assert explicit_calls == [root, root], explicit_calls
+    assert sleeps == [0.1], sleeps
+finally:
+    os.name = saved_name
+    time.sleep = saved_sleep
+    recovery.pending_cleanups = saved_pending
+"""
+    res = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        env=env, capture_output=True, text=True, timeout=15,
+    )
+    assert res.returncode == 0, res.stderr

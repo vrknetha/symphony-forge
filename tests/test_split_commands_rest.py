@@ -29,7 +29,9 @@ OWNERS = {
 
 
 def _assignments(module):
-    tree = ast.parse((SOURCE / f"{module}.py").read_text(encoding="utf-8"))
+    moved = SOURCE / "workflows" / f"{module}.py"
+    path = moved if moved.is_file() else SOURCE / f"{module}.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     return {target.id: node.value for node in tree.body if isinstance(node, ast.Assign)
             for target in node.targets if isinstance(target, ast.Name)}
 
