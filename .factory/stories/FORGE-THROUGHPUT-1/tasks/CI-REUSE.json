@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-19T02:02:44.488120+00:00",
   "branch": "task/FORGE-THROUGHPUT-1-CI-REUSE",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T02:02:44.473844+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:03:46.900914+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "4350595a64d280b5da401cc43cbdc4454f0b1642",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
