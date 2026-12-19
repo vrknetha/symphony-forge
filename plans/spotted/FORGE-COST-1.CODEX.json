@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/adapters/codex_turn.py\tForked helpers can count the parent's tokens again\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "src/forge/adapters/codex_turn.py",
+      "line": 235,
+      "text": "Forked helpers can count the parent's tokens again",
+      "from": "blocking",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/adapters/codex_turn.py\tNot done: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/CODEX",
       "kind": "bug",
       "path": "src/forge/adapters/codex_turn.py",
@@ -40,6 +51,17 @@
       "line": 64,
       "text": "_make_pre_move_source deletes src/forge/workflows/githooks.py while origin/main's src/forge/workflows/plan_scope.py imports githooks from forge.workflows, breaking both pre-move-source guide tests.",
       "from": "worker",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_round_usage_totals.py\tTest: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and starter.\tFORGE-COST-1/CODEX",
+      "kind": "bug",
+      "path": "tests/test_round_usage_totals.py",
+      "line": 239,
+      "text": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and starter.",
+      "from": "blocking",
       "item": "FORGE-COST-1/CODEX",
       "status": "open",
       "closed_by": null
