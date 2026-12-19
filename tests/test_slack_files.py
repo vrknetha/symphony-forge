@@ -790,9 +790,13 @@ def test_6_private_binary_write_preserves_crlf_and_prunes_retention(tmp_path):
 import os, stat, sys, time
 from pathlib import Path
 from forge import slack_files
+from forge.adapters import slack_files as canonical_slack_files
 
+assert slack_files is canonical_slack_files
+assert slack_files.RETENTION_MAX_AGE_SECONDS == canonical_slack_files.RETENTION_MAX_AGE_SECONDS
 root = Path(sys.argv[1])
 folder = slack_files.attachments_dir(root)
+assert folder == canonical_slack_files.attachments_dir(root)
 payload = b"a,b\\r\\n1,2\\r\\n"
 dest = folder / slack_files._safe_filename("F1", "../../CON.csv")
 assert dest.parent == folder

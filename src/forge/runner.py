@@ -301,7 +301,7 @@ def _item_dropped(top: Path, item: str) -> bool:
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
-    from forge import github_watch, mainred, runner_events
+    from forge import github_watch, mainred, recovery as _recovery, runner_events
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     running_ready: set[tuple[Path, str]] = set()
@@ -885,7 +885,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                         elsewhere = eligibility.waiting_elsewhere
                     if top in tidy_needed:
                         try:
-                            runner_events.tidy_finished(doctor.tidy_finished, top)
+                            runner_events.tidy_finished(doctor.tidy_finished, top, pending_fn=_recovery.pending_cleanups)
                         except Exception as exc:
                             if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                                 raise
