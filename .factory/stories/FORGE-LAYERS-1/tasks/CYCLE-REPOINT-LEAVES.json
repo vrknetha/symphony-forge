@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-19T23:39:47.581069+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-REPOINT-LEAVES",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T23:39:47.564446+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T23:40:15.366617+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "6774fa4068a21630fb134e1e6994869ba490748c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
