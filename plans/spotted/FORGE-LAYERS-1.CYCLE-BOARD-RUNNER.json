@@ -43,6 +43,28 @@
       "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_reads.py\tMust: Break the remaining import cycle between board_reads and task",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_reads.py",
+      "line": 31,
+      "text": "Must: Break the remaining import cycle between board_reads and task",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board.py\tGate: test_26_board does not verify snapshot caching",
+      "kind": "edge",
+      "path": "tests/test_board.py",
+      "line": 218,
+      "text": "Gate: test_26_board does not verify snapshot caching",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

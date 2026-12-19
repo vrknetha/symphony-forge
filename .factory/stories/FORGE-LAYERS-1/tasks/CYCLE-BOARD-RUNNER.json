@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 3,
       "line": 499,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 33,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 499,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,83 +48,89 @@
       "gain": 4,
       "harm": 2,
       "line": 30,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Gate: proof list",
       "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_reads.py",
+      "file": "src/forge/workflows/board_reads.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 31,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Must: Break the remaining import cycle between board_reads and task",
+      "work": 1
+    },
+    {
+      "area": "test_26_board() in tests/test_board.py",
+      "file": "tests/test_board.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 218,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_26_board does not verify snapshot caching",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "019061f6158430b226c8a5850ff28146719835f0f910d56e8c941fc3bc49574a",
-    "changed": "313e8ee8c1b773c0ba28bb275594b97bbd9513f0d2b1bd69f780c0cb8396b323",
-    "commit": "a94f9eb014ac4b3e83a0ac330ce9cecb66a66bad",
+    "branch_diff": "fca4614350abfdc6d128a95163f5ae0016eb99d48e47dcb1644e6ab2c50b3523",
+    "changed": "c109bcfa6c1d53b342b88d60943657dcae4abcf3b2ea45684f0727745cb83779",
+    "commit": "65b426370f0a9069e85053153b3be5e9c13cf7e8",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
+      "1": 5,
+      "2": 6
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports the board command or machine-readable board builder.\nThe change removes `COMMANDS`, `board` and `machine_board` from `forge.workflows.board` and defines them in `board_server.py` at lines 455, 465 and 499 without forwarding the original names. Updating CLI dispatch preserves the new route but leaves existing imports such as `from forge.workflows.board import machine_board` broken. Preserve the original exports while keeping the dependency graph acyclic.",
-        "file": "src/forge/workflows/board_server.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 499,
-        "priority": "P1",
-        "title": "Not done: Keep existing import paths working through thin re-exports.",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an existing caller invokes the item-time report or requests recovery instructions using its original arguments.\n`report(top, query)` now defaults `machine_board_fn` to `None` and calls it unconditionally at line 33, raising `TypeError` for a valid report. Similarly, `recovery.py:144\u2013145` replaces the previous detailed instructions with a status label when `item_lines` is omitted. The updated server and next-step callers supply callbacks, but existing callers lose their original behavior. Keep the original entry points functional and separate callback-dependent implementation from those entry points.",
-        "file": "src/forge/workflows/board_item_time.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 33,
-        "priority": "P1",
-        "title": "Preserve existing behavior when callers omit the new workflow callbacks",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - exporting the board with `forge board --out` or refreshing the live board.\nThe move leaves `@repo.command_cache(snapshot=True)` in `board.py:121`, where it now decorates `numbers_line`. The relocated `machine_board` has no decorator. In particular, the export at `board_server.py:494` runs after the explicit snapshot context has exited, and the live server uses ordinary command-cache contexts. This loses the original snapshot scope across the board's bulk and per-item Git reads. Move the decorator with `machine_board` and remove it from `numbers_line`.",
-        "file": "src/forge/workflows/board_server.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 499,
-        "priority": "P1",
-        "title": "Restore the snapshot cache decorator to machine_board",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - verifying that new and existing clients still receive working commands through init, adoption and upgrade.\nThe proof list for item 4 names command-loading and repository-rule tests, the import report and targeted runner checks. It identifies no client init, adoption or installed-release upgrade check, despite explicitly covering those outcomes. Map the existing client lifecycle checks, including `tests/test_upgrade_to_installed_release.py`, to item 4 so close can verify them against the final branch. This is a missing proof entry, not a claim that those tests failed.",
-        "file": "src/forge/cli.py",
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - running the required import check after extracting the shared board reads.\nThe new board_reads module imports task at line 31, while task.py imports board_reads inside start at line 400 and allow_large at line 798. This leaves a direct mutual import pair under the required check, which includes function-local imports. The reported empty intra-scope result excludes both files from the original scope list. Remove the unused task import from board_reads.py to break this cycle.",
+        "file": "src/forge/workflows/board_reads.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
         "gain": 4,
         "harm": 2,
-        "line": 30,
+        "line": 31,
         "priority": "P1",
-        "title": "Gate: proof list",
+        "title": "Must: Break the remaining import cycle between board_reads and task",
         "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - exporting the board or refreshing the live board without snapshot caching.\nThe new assertions at lines 218\u2013219 check only whether the functions expose __wrapped__. An ordinary cache decorator or another wrapping decorator can satisfy that assertion while machine_board loses snapshot semantics. Conversely, an equivalent explicit snapshot context would fail the assertion. Replace these implementation checks with a regression assertion that exercises the board's Git snapshot behavior through an export or refresh.",
+        "file": "tests/test_board.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 218,
+        "priority": "P1",
+        "title": "Gate: test_26_board does not verify snapshot caching",
+        "work": 2
       }
     ],
-    "id": "49ee80c1-45d8-4af7-9684-b31b535d5bd4",
-    "last_finding_number": 4,
+    "id": "0d5990b8-318f-49bb-beee-e006bc83efcd",
+    "last_finding_number": 6,
     "review_inputs": {
-      "cited": "acf73c29e0b687e378ad8e874dbe2b88ea82f4258d7783e86444367238ee037f",
-      "product": "14f7623075d2d40007df6a1f5d490cb16f60adc7e7674a902771bcff7f67730a",
-      "proof": "6e26d2291ee9001fdacc973e0779d2b08e2fe64fbd6e6f9f1917907fc2d3afef",
+      "cited": "e0835928bc2a15d329234e1cac872d0902b566d0f6cb5c1aed186905cb5d5abd",
+      "product": "9b1a3c36dfa79801deadb5849c4997dfd1ecbee9ea3884ab08be11ffad4294c6",
+      "proof": "1be301e416e4d1b132e3eb7658d59f1f8e34d4ee121a9f43cebf924112c529cf",
       "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
       "review_level": "P1",
-      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "tests_workflows": "8e575c154bd466e512e4c4347c8b7ad48a5bd603c022df15899630b04674e5ed"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -183,6 +189,10 @@
       "at": "2026-12-19T23:06:24.981544+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T23:29:42.380460+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
