@@ -2,8 +2,57 @@
   "accounting_since": "2026-12-19T02:02:44.488120+00:00",
   "branch": "task/FORGE-THROUGHPUT-1-CI-REUSE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_9_branch_history_is_read_once_for_docs_and_six_test_groups() in tests/test_record_only_failed_results.py",
+      "file": "tests/test_record_only_failed_results.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 413,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Prove that a reused failure skips the matrix and fails the required tests check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8808f7a04786880fc4d06ec533b43be805cee36ed019b240536f54848ba80ae5",
+    "changed": "1b60a1896b7c5e44e8726a537ddcb873c4213922667f1ce50261580b73e98324",
+    "commit": "e546dc8d60cd8a645fc63c10c52dd670b56a6ad3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. The failed-result case overwrites the successful selector's parent conclusion and hard-codes the matrix result as skipped. The matrix condition test in tests/test_pr_group_cancellation.py:28 also leaves parent_conclusion empty. A condition that launches the matrix specifically for inherited failures would therefore pass these assertions. Exercise a failed parent through the selector, evaluate the generated matrix condition with those outputs, and feed the resulting status and outputs into the required gate.\nCase: normal use - A record-only commit inherits failed tests from its parent.",
+        "file": "tests/test_record_only_failed_results.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 413,
+        "priority": "P1",
+        "title": "Test: Prove that a reused failure skips the matrix and fails the required tests check",
+        "work": 2
+      }
+    ],
+    "id": "c455528c-72dd-43c3-9931-91a832341dbf",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "9bbea7a38802cbb5baa763612dc990d001cef6ad9193400b0f52d8ed4a72e645",
+      "product": "339a1c6beff890356aa487c513f29a940995367a5131af54668f7e1713209641",
+      "proof": "ea7a47ecf038f3de9a9d89d7e84ca816b174c571ea6f79678bb96794f22e15f1",
+      "requirements": "f0bdd14346acc0eee23b871b918b5423c310a3610202b30400a9f44560cdce1a",
+      "review_level": "P1",
+      "tests_workflows": "674e1f8a611394d9f674106ac3fa37c27677b71bfe414debfe8fb95710f27292"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-19T02:02:44.473844+00:00",
@@ -13,6 +62,10 @@
       "at": "2026-12-19T02:03:46.900914+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:14:25.125813+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

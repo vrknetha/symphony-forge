@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_record_only_failed_results.py\tTest: Prove that a reused failure skips the matrix and fails the required tests check\tFORGE-THROUGHPUT-1/CI-REUSE",
+      "kind": "bug",
+      "path": "tests/test_record_only_failed_results.py",
+      "line": 413,
+      "text": "Test: Prove that a reused failure skips the matrix and fails the required tests check",
+      "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
