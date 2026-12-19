@@ -262,13 +262,13 @@ def _line(line: str) -> tuple[list[str], str, tuple[str, int, int] | None] | Non
 
 def _proof(top: Path, item: str, commit: str, base: str | None = None) -> tuple[str, str]:
     """The newest proof paragraph and the base that bounds its branch history."""
-    from forge.workflows import githooks
+    from forge.workflows import resources
 
     state = _state(top, item, commit)
     if not state:
         return "", ""
     if base is None:
-        base = githooks.fix_base(top, state, plan_records.landed_ref(top), commit)
+        base = resources.fix_base(top, state, plan_records.landed_ref(top), commit)
     return commit_paragraph(top, base, "Proof list:", commit), base
 
 

@@ -469,7 +469,7 @@ def pre_push(args: argparse.Namespace) -> None:
     for remote_ref, (sha, _) in updates.items():
         tag = remote_ref.removeprefix("refs/tags/")
         if remote_ref.startswith("refs/tags/") and set(sha) != {"0"}:
-            from forge.workflows import ideas, releases
+            from forge.workflows import fullrun, ideas, releases
 
             if releases.VERSION.fullmatch(tag):
                 if release_main is None:

@@ -85,8 +85,7 @@ def next_step(top: Path, reason: str, *, latest_cut: bool = True) -> str:
 
 
 def latest(top: Path) -> str:
-    from forge.workflows import githooks
-    return githooks.latest_default(top)
+    return resources.latest_default(top)
 
 
 def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:

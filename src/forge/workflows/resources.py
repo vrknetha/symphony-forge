@@ -137,6 +137,48 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
+def latest_default(top: Path) -> str:
+    """Refresh the default branch once before a full run or a gate reads its commit."""
+    from forge.git import transport as repo
+    default = repo.default_branch(top)
+    fetched = repo.run("git", "fetch", "--quiet", "origin",
+                       f"refs/heads/{default}:refs/remotes/origin/{default}", cwd=top)
+    if fetched.returncode:
+        raise repo.Refused(f"Forge cannot fetch the latest commit on {default}.",
+                           "git fetch origin, then try again")
+    return repo.git("rev-parse", f"origin/{default}", cwd=top)
+
+
+def fix_base(top: Path, state: dict, base: str, *tips: str) -> str:
+    """Exclude the unmerged parent and incoming default changes from a stacked fix's size."""
+    import re
+    from forge.git.item_records import merged as item_merged
+    from forge.git.transport import git, run
+    from forge.state.item_records import ITEM
+
+    fork = git("merge-base", base, *tips, cwd=top)
+    start, parent = str(state.get("base", "")), str(state.get("stacked_on", ""))
+    if not (ITEM.fullmatch(parent) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", start)
+            and run("git", "merge-base", "--is-ancestor", start, tips[0], cwd=top).returncode == 0
+            and not item_merged(fork, parent, top)):
+        return fork
+    if run("git", "merge-base", "--is-ancestor", fork, start, cwd=top).returncode == 0:
+        return start
+    # Default-only merges need both inherited trees; conflict resolutions count as own changes.
+    # shortcut: this merge order needs Git 2.38+, add a fallback if older Git clients need it.
+    merged = run("git", "merge-tree", "--write-tree", start, fork, cwd=top)
+    if merged.returncode not in (0, 1):
+        merged.check_returncode()
+    tree = merged.stdout.splitlines()[0]
+    # Reuse the inherited tree once close has connected it to the child's history.
+    for entry in git("log", "--format=%H %T", tips[0], "--not", start, fork, cwd=top).splitlines():
+        commit, inherited = entry.split()
+        if inherited == tree:
+            return commit
+    return git("-c", "user.name=Forge", "-c", "user.email=forge@localhost",
+               "commit-tree", tree, "-p", start, "-p", fork, "-m", "Fix size baseline", cwd=top)
+
+
 def hook_command(hook: str, *, antigravity: bool = False) -> str:
     """A host hook command that fails closed (decision 0038, ported), with forge from the launcher."""
     if antigravity:
