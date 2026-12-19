@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T20:23:44.857976+00:00",
   "branch": "task/FORGE-LAYERS-1-CYCLE-LANES-AGENTS",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -23,7 +24,19 @@
     {
       "at": "2026-12-19T20:23:44.844109+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T20:25:14.771119+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "c89ecb29ce4dd7bbc211d6d537721f8fa40499d6",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
