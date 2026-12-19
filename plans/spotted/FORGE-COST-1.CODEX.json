@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_ci_waits_for_busy_runners.py\ttest_4_runner_yields_merge_priority_and_isolates_ci_pools[new] fails looking for \"[SHOP-1/DEP] Closing SHOP-1/DEP.\" in runner.log even after all five PRs merged in dependency order.",
+      "kind": "bug",
+      "path": "tests/test_ci_waits_for_busy_runners.py",
+      "line": 321,
+      "text": "test_4_runner_yields_merge_priority_and_isolates_ci_pools[new] fails looking for \"[SHOP-1/DEP] Closing SHOP-1/DEP.\" in runner.log even after all five PRs merged in dependency order.",
+      "from": "worker",
+      "item": "FORGE-COST-1/CODEX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_close_stops_stale_guides.py\t_make_pre_move_source deletes src/forge/workflows/githooks.py while origin/main's src/forge/workflows/plan_scope.py imports githooks from forge.workflows, breaking both pre-move-source guide tests.",
       "kind": "bug",
       "path": "tests/test_close_stops_stale_guides.py",

@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 4,
       "line": 235,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 3,
       "harm": 3,
       "line": 239,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -97,51 +97,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "25c46ce8d24b73367a46610f82c249e06686ede752b6ffa1bbb6d479420abab2",
-    "changed": "90e222bf47008c63cc9e897fc67302f02a25481796426167bcf67c19076bcfb0",
-    "commit": "36d15c01e957749ea096e147c5f3cf60714b78b4",
+    "branch_diff": "e05fd16a29216d9d861565d331688b4b49892e512eaf9f44412cfb683cf311f4",
+    "changed": "fd274fc78a276950aa654f4d5a68b7d59b20844e02562d9a3f26a8c18566981b",
+    "commit": "6e45c31582cf8585e3d7daaedb5c73578a9051d0",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 6,
-      "2": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a build spawns a helper with inherited conversation history.\nLine 235 treats a newly created helper thread as having a verified zero baseline. Codex's [fork implementation](https://github.com/openai/codex/blob/rust-v0.145.0/codex-rs/core/src/agent/control/spawn.rs#L640-L664) retains token-count events for legacy history, and its [session initialization](https://github.com/openai/codex/blob/rust-v0.145.0/codex-rs/core/src/session/mod.rs#L1262-L1274) seeds the child's cumulative usage from them. A helper inheriting 100,000 tokens and consuming 2,000 therefore contributes 102,000. This differs from the settled reused-helper finding because the child ID is genuinely new. Use the provider's fork relationship to establish the inherited baseline or retain unknown counts when it cannot be established.",
-        "file": "src/forge/adapters/codex_turn.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 235,
-        "priority": "P1",
-        "title": "Forked helpers can count the parent's tokens again",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a nudge reuses a helper whose model was reported when it was spawned.\nThe fixture supplies a model on sendInput even though the [Codex handler](https://github.com/openai/codex/blob/main/codex-rs/core/src/tools/handlers/multi_agents/send_input.rs#L68-L112) omits it. The test checks the model only on the original spawn, so the current loss of model attribution passes. Remove the synthetic model from the follow-up and assert the reused helper's model. Also exercise a forked helper whose cumulative snapshot includes inherited usage, since the current fresh-helper fixtures all begin at zero and cannot detect duplicate parent tokens.",
-        "file": "tests/test_round_usage_totals.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 239,
-        "priority": "P1",
-        "title": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and starter.",
-        "work": 2
-      }
-    ],
-    "id": "da6a9551-756f-4fc6-9ac3-77f12cdc6c30",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2c3ab5cf-557f-492b-b370-c07b50feb1a5",
     "last_finding_number": 7,
     "review_inputs": {
-      "cited": "589d3d0672840fac610b8eaf43f8a0ce671696ed43bd229fc5ec6701335438d7",
-      "product": "773bb6c851eff85150660b3c2b605c36ffecb3997dfb9427e894de8e0650458b",
-      "proof": "e8605536ff1e82b12c54d5dd7e16c7f000b46ef9f52ee2a57d27a221c2367b09",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3e8c1938d156f3d5875b608566dbc6f9dc2fb3c289f4966fe3a282c6ff0df70",
+      "proof": "7720e828cee3fe6fead877029e08beacfae2650f342b42b5d42ff955b5adbe12",
       "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
       "review_level": "P1",
-      "tests_workflows": "ed02411df3026bcbb2db706ac8d026ea1e870decb00096b7fef0698e1d334e25"
+      "tests_workflows": "4bb803410b55cb5e4a0674e07a2c4afd5ef200afd1b3ebfdd8cd72ce93f7e49b"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T16:06:30.794077+00:00",
@@ -199,6 +175,10 @@
       "at": "2026-12-19T09:41:19.225674+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T09:54:40.172698+00:00",
+      "step": "review"
     }
   ],
   "stop": {
