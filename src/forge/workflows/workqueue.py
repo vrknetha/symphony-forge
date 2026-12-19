@@ -15,8 +15,8 @@ from typing import Any
 
 from forge import repo
 from forge.adapters import codex
-from forge.git import github as gh, transport
-from forge.workflows import approval, board, board_facts, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, review, stops, story, task, work_queue
+from forge.git import transport
+from forge.workflows import approval, board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, review, stops, story, task, work_queue
 from forge.workflows.work_queue import (
     _GIT_CACHE,
     _GIT_CACHE_LOCK,
@@ -208,7 +208,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
     owner_stops = {item: owner_stop(item, reason, step) for item, reason, step in stops.open_list(top)}
     root = main_checkout.as_posix()
     repo_disk_wait, item_disk_waits = _disk_waits(root)
-    ci_state = gh.ci_pool_state(top)
+    ci_state = ci_pools.ci_pool_state(top)
     slot_waits = {
         **item_disk_waits,
         **{
@@ -264,7 +264,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             if state:
                 tree = trees.get(f"task/{key}-{part}")
                 status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-                status, action, wait = gh.apply_queue_waits(
+                status, action, wait = ci_pools.apply_queue_waits(
                     top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait,
                     state=state, pr=pr)
             elif pr:
@@ -307,7 +307,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
             continue
         fixes.add(item)
         status, action = _started(top, item, state, tree, pr, full_run_failed, owner_stops, slot_waits, title, landed)
-        status, action, wait = gh.apply_queue_waits(
+        status, action, wait = ci_pools.apply_queue_waits(
             top, item, status, action, tree, history["landed"], repo_disk_wait, slot_waits, ci_state, format_wait,
             state=state, pr=pr)
         add(item, "Fix", state.get("title") or state.get("why") or title(item), status, action, wait)

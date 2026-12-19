@@ -23,7 +23,7 @@ from typing import Any
 from forge import github_watch, repo
 from forge.git import github
 from forge.process_control import identity
-from forge.workflows import citime, merge_checks
+from forge.workflows import ci_pools, citime, merge_checks
 from forge.workflows.merge_checks import _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, timeout_limit
 
 REFUSALS = {
@@ -214,7 +214,7 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
                          round=worker_round) as result:
         result.update(outcome="unknown", state="unknown")
         try:
-            with github.check_wait(top, slot, poll=POLL, item=item) as (admit, waiting, report_pools):
+            with github.check_wait(top, slot, poll=POLL, item=item, write_ci_pool=ci_pools._write_ci_pool) as (admit, waiting, report_pools):
                 with github_watch.subscribe(top, branch, sha, POLL) as watch:
                     tests_run = _wait(top, item, sha, names, branch, progress, result, waiting, admit,
                                       watch, report_pools=report_pools, retry_review=command == "close",
@@ -248,7 +248,7 @@ def let_finish(top: Path, item: str, sha: str, names: list[str], branch: str,
     (a running wait lends the land queue place back) and needs no change to the workflow.
     A workflow can be queued before its job checks exist. Inspect the branch's recent
     workflows too, including retries on earlier heads with the same code."""
-    with github.check_wait(top, slot, poll=POLL, item=item) as (admit, waiting, report_pools):
+    with github.check_wait(top, slot, poll=POLL, item=item, write_ci_pool=ci_pools._write_ci_pool) as (admit, waiting, report_pools):
         with github_watch.subscribe(top, branch, sha, POLL, pull=False) as watch:
             _let_finish(top, item, sha, names, branch, waiting, admit, watch=watch, report_pools=report_pools)
 
@@ -604,7 +604,7 @@ def _pool_states(top: Path, item: str, runs: list[dict[str, Any]], statuses: lis
         except repo.Refused:
             return None
 
-    return github.pool_states(top, runs, statuses, fetch, review_state=review_state, workflows=workflows)
+    return ci_pools.pool_states(top, runs, statuses, fetch, review_state=review_state, workflows=workflows)
 
 
 def _review_workflow(top: Path, item: str, run_id: str) -> dict[str, Any]:

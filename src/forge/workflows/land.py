@@ -21,7 +21,7 @@ from graphlib import TopologicalSorter
 from pathlib import Path
 
 from forge import __version__, ask_tool, board, codex, machine, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
-from forge.workflows import checks, close, land_outcome, land_repair, merge, nextstep
+from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, nextstep
 
 NEEDS_CHOICE = 3
 REFUSALS = {
@@ -630,7 +630,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     cfg = repo.config(top)
     if cfg["test_place"] != "ci":
         return False
-    listed = checks.github.pr_checks_listed(top, branch)
+    listed = ci_pools.pr_checks_listed(top, branch)
     if listed is None:
         return False
     failing = [check for check in listed if check.get("bucket") not in ("pass", "skipping")]
@@ -648,7 +648,7 @@ def _rerun(top: Path, item: str, branch: str) -> bool:
     if _names({run: [text for text in texts if not _workerd(text)]
                for run, texts in logs.items()}, changed):
         return False
-    attempts = {run: checks.github.run_attempt(top, run) for run in logs}
+    attempts = {run: ci_pools.run_attempt(top, run) for run in logs}
     if None in attempts.values():
         checks.evidence_pending(item, "the current GitHub check attempt is missing")
     runs: dict[str, list[str]] = {}
@@ -683,7 +683,7 @@ def _failed_logs(top: Path, branch: str, skip: set[int] = frozenset()) -> dict[s
     """Run id to the full failed-job logs of the checks that failed, leaving out Forge's own review (its
     status, and the "Review pull request" job of a run in skip). None when any other failing check is not
     a "fail" with a job link."""
-    listed = checks.github.pr_checks_listed(top, branch)
+    listed = ci_pools.pr_checks_listed(top, branch)
     if listed is None:
         return None
     failed: dict[str, list[tuple[str, str]]] = {}
@@ -827,7 +827,7 @@ def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: 
     # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
     deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
     for run in runs:
-        while (checks.github.run_attempt(top, run) or 0) <= attempt:
+        while (ci_pools.run_attempt(top, run) or 0) <= attempt:
             left = deadline - time.monotonic()
             if left <= 0:
                 return run
@@ -967,9 +967,9 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                 if hold and is_ready and close.merger(tree, state) == "agent":
                     ready_to_merge.add(item)
                 changes.append((age, item, files, is_ready))
-                stacked[item] = checks.github.item_dependencies(top, item, state)
+                stacked[item] = ci_pools.item_dependencies(top, item, state)
                 branches[item] = branch
-                item_meta[item], item_pools[item] = checks.github.land_pool_entry(
+                item_meta[item], item_pools[item] = ci_pools.land_pool_entry(
                     top, item, tree, state, base=f"origin/{default}", is_ready=is_ready, pr=active_pr, merged=merged)
     changes.sort()
     queued = {item: age for age, item, *_ in changes}
@@ -997,7 +997,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         while len(finished) < len(changes):
             waiter.begin_pass()
             before, limit, slot_blocked = len(finished), machine.half_cores(), False
-            busy_pools = checks.github.busy_ci_pools(top)
+            busy_pools = ci_pools.busy_ci_pools(top)
             # A returning child takes a free place before any new close starts.
             for item, (child, _, _) in running.items():
                 if slots[item] == SLOT_RESUME and child.poll() is None:
@@ -1046,7 +1046,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                         and slots.get(other) != SLOT_WAIT and not (item_pools[other] & busy_pools)
                         for other in ready_to_merge - finished):
                     continue
-                if checks.github.land_pool_blocked(
+                if ci_pools.land_pool_blocked(
                         item, item_pools, item_meta, busy_pools, ready_to_merge, running, slots, SLOT_WAIT):
                     continue
                 # Keep queue order: the next change starts once every started one has entered close.
@@ -1101,7 +1101,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     say(f"{item} is ready for a human merge.")
                 elif child.returncode == 0 and _merged(top, branches[item]):
                     merged.append(item)
-                    checks.github.refresh_land_pools(top, default, item_pools, item_meta, finished)
+                    ci_pools.refresh_land_pools(top, default, item_pools, item_meta, finished)
                     say(f"{item} merged.")
                 elif child.returncode == 0:  # exit 0 is not a merge: GitHub must say so
                     after = next((line[len("Next: "):] for line in reversed(lines) if line.startswith("Next: ")),
@@ -1117,7 +1117,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                     say(f"{item} stopped: {needs[item][1]}")
             if len(finished) < len(changes) and len(finished) == before:
                 need_poll = (slot_blocked and sum(value == "active" for value in slots.values()) < machine.half_cores(0)
-                             or bool(busy_pools) and not (checks.github.ci_pool_state(top)["waiting_items"] & running.keys()))
+                             or bool(busy_pools) and not (ci_pools.ci_pool_state(top)["waiting_items"] & running.keys()))
                 waiter.wait(time.monotonic() + 1.0 if need_poll else None)
     stopped = sorted(needs, key=lambda item: needs[item][0])
     ready_prs = [line for _, line in sorted(ready_prs)]  # queue order: bases before stacked fixes
