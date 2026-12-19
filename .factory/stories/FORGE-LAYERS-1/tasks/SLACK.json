@@ -2,8 +2,81 @@
   "accounting_since": "2026-12-19T18:08:58.343126+00:00",
   "branch": "task/FORGE-LAYERS-1-SLACK",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 4,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits the startup and client lifecycle checks for item 4",
+      "work": 1
+    },
+    {
+      "area": "_is_listener_cmdline() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 335,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: recognize listeners launched through the canonical workflow module",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "51e1f5841b70c36e48c9e3cc0dee8fa571bb7ed77c8e988b83edc4ea6aee29f8",
+    "changed": "a0eb666fb205e2aa24e8131fd005bc7acc7302650e4cdaffdc80782d3e68554b",
+    "commit": "a256b502270bbb82ffe6821f6b6533ddeaf06179",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - running Forge help and Git hooks, initializing or adopting a client, and upgrading an existing client.\nThe proof list maps item 4 only to test_slack_windows.py and test_slack_ux2.py. The additional launcher smoke check exercises Slack help and manifest. None of the entries identifies the existing Forge startup, hook, init, adoption or upgrade checks required by item 4. This matters because the new forwarding path loads the workflow package and the posting module gains eager dependencies. Map the existing checks to item 4 so their results can gate the change, including any that are still running in CI.",
+        "file": "src/forge/slack.py",
+        "gain": 4,
+        "harm": 2,
+        "line": 4,
+        "priority": "P1",
+        "title": "Gate: proof list omits the startup and client lifecycle checks for item 4",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - a developer starts the listener with python -m forge.workflows.slack listen and later runs forge-slack stop.\nThe moved module retains its executable main block, but the PID ownership check accepts only forge.slack after -m. Consequently, stop refuses to shut down a listener launched through the new module path even when its PID, inbox and user identity match. Accept both exact module names while retaining the existing argument and ownership checks.\nAdds work: recognize the canonical module name in listener identification; F 1 x H 2 = 2; 2 x C 1 = 2",
+        "file": "src/forge/workflows/slack.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 335,
+        "priority": "P2",
+        "title": "Follow-up: recognize listeners launched through the canonical workflow module",
+        "work": 1
+      }
+    ],
+    "id": "44d53eff-2a80-46f1-95f9-eeebf1cecac3",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "ed3a642b15754c0fc8f79949d6f010a292e305c8c4ef62e1b448fd94a9847b72",
+      "product": "cd5bc51ae09dc8d1a6c67d13ad648c3b6fc440f1110931aa22f2927594c9d459",
+      "proof": "9e9122db5b7ed2a5705fa7e702f02ec2b35ca89e6fbc69807763bd720a897e4e",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -29,6 +102,10 @@
       "at": "2026-12-19T18:09:21.350588+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:19:24.613988+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
