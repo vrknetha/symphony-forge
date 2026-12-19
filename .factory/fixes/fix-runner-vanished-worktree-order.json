@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-19T05:12:55.416574+00:00",
+  "base": "5dfe28ef9896b2faedcba0e926fe2824d6495940",
+  "branch": "fix/fix-runner-vanished-worktree-order",
+  "done_when": "runner_batch.order_ready and git/github.runner_conflicts_with_waiting do not crash the background runner when a concurrently merging item removes its worktree mid-pass, and tests/test_ci_waits_for_busy_runners.py::test_4_runner_yields_merge_priority_and_isolates_ci_pools passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "99e29f0b8082b4831240c09a20200f5119ba09a6",
+    "item": "FORGE-THROUGHPUT-1/MERGES",
+    "kind": "fix-forward",
+    "origin": "FORGE-THROUGHPUT-1/MERGES",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-19T05:12:55.401749+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Prevent background runner crash when order_ready or runner_conflicts_with_waiting reads a concurrently removed worktree"
+}
