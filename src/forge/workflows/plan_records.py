@@ -590,7 +590,7 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
 
 def publish_start(top: Path, branch: str) -> None:
     """Create the remote claim only if nobody else has made it."""
-    from forge import slack_post
+    from forge.workflows import slack_post
 
     # Keep the original commit reachable after squash merges and branch cleanup.
     tag = f"refs/tags/forge-start/{branch}"
