@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T04:59:00.668585+00:00",
   "branch": "task/FORGE-LAYERS-1-SETUP",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -23,7 +24,19 @@
     {
       "at": "2026-12-19T04:59:00.653608+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T04:59:24.455800+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5c204f3e648c31641b6ddbd2469529302ad318ed",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
