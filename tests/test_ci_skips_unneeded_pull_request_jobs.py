@@ -89,6 +89,7 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
         ".github/workflows/slack-windows.yml",
         "src/forge/slack*.py",
         "tests/test_slack_windows.py",
+        "tests/test_upgrade_to_installed_release.py",
     ]
 
     next_trigger = next_workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
@@ -99,6 +100,7 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
         ("src/forge/slack_inbox.py", True, False),
         ("src/forge/slack_platform.py", True, False),
         ("tests/test_slack_windows.py", True, False),
+        ("tests/test_upgrade_to_installed_release.py", True, False),
         (".github/workflows/slack-windows.yml", True, False),
         ("src/forge/mod/index.ts", False, True),
         (".claude-plugin/marketplace.json", False, True),
@@ -112,7 +114,7 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
         assert any(fnmatchcase(path, pattern) for pattern in next_paths) == expect_next, path
 
     assert "runs-on: windows-latest" in slack_workflow
-    assert "timeout-minutes: 7" in slack_workflow
+    assert "timeout-minutes: 10" in slack_workflow
     assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in slack_workflow
     assert "  push:\n    tags: ['v*']" in slack_workflow
     assert "  schedule:\n    - cron: '17 3 * * *'" in slack_workflow
@@ -120,4 +122,8 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
     assert "-o faulthandler_timeout=120 --timeout=150 --timeout-method=thread" in slack_workflow
     assert "--junitxml=slack-windows.xml" in slack_workflow
     assert "tests/test_slack_windows.py" in slack_workflow
+    assert (
+        "tests/test_upgrade_to_installed_release.py::"
+        "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel"
+    ) in slack_workflow
     assert "'skipped'" in slack_workflow
