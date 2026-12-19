@@ -2,8 +2,129 @@
   "accounting_since": "2026-12-19T13:46:26.304345+00:00",
   "branch": "task/FORGE-COST-1-REMOTE",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_finish_prepared() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 444,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Import only receipts belonging to the requested SSH round",
+      "work": 2
+    },
+    {
+      "area": "_read() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 738,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Avoid recording a provider attempt when cold-read preparation fails",
+      "work": 2
+    },
+    {
+      "area": "test_1_build_tests_logs_and_commits_follow_the_selected_tool() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 302,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Retries, commit nudges and helper threads each count once.",
+      "work": 3
+    },
+    {
+      "area": "_receipts() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 99,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "95c32dbce0393affd33806f246f0243ab8842507b6f8d255c862143636e07476",
+    "changed": "21bf70d108e9bfacbb45b00076b170a85d362e56bef74aa6b0fb4b8405fab57d",
+    "commit": "5ca32405eaa3e3df42d83207cbd0771ab6a83bdf",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - SSH collection returns a stale result for an earlier read of the same item.\nThe read imports usage before checking the request receipt and source at lines 445\u2013446. A mismatched result can therefore permanently add unrelated attempts to the laptop log even though Forge rejects its output. The build recovery path likewise imports at line 544 before checking the returned head against the fetched ref. Validate the result's association with the requested work before accepting its receipts, independently of whether the provider succeeded or the laptop can apply the returned work.",
+        "file": "src/forge/workflows/box_rounds.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 444,
+        "priority": "P1",
+        "title": "Import only receipts belonging to the requested SSH round",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Antigravity refuses filtered input files or the guest cannot prepare the plan overlay.\nThe new exception handler covers preparation at lines 725\u2013732 as well as the reader invocation. A preparation failure returns a failed result with an empty usage list, which triggers the synthetic receipt at line 348 even though no reader started. This inflates the attempt count and missing-usage share. Preserve the distinction between a preparation failure and an observed reader attempt whose usage is unavailable.",
+        "file": "src/forge/workflows/box_rounds.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 738,
+        "priority": "P1",
+        "title": "Avoid recording a provider attempt when cold-read preparation fails",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - A remote build launches multiple provider attempts.\nThe Codex assertion at lines 302\u2013303 accepts only the first guest attempt reaching the laptop, and the Claude assertion accepts any matching receipt. Line 292 compares a count that the helper defines as the length of the same list. These checks would pass if additional retry, nudge or helper receipts disappeared. None of the listed SSH proofs checks the reported model or billing basis either. Exercise distinct attempts through the CLI and compare their individual counts, identities, model and billing basis against the provider fixture, including a failed build and a successful measured cold read.",
+        "file": "tests/test_ssh_build_round.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 302,
+        "priority": "P1",
+        "title": "Test: Retries, commit nudges and helper threads each count once.",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Gate\nCase: normal use - Forge collects a disconnected round a second time.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The new `_receipts` helper reads the private event file and implements its own merging, deduplication and token aggregation. All three SSH test files use this helper. In particular, the recovery comparison at tests/test_ssh_round_recovery.py:100 can pass when duplicate events are written because the test has already collapsed them by attempt ID. It also accepts an entirely unmeasured recovery. Use the production receipt aggregation boundary with known nonzero provider counts and verify that collecting again leaves the actual totals unchanged.",
+        "file": "tests/test_ssh_build_round.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 99,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "work": 3
+      }
+    ],
+    "id": "cde3886c-7390-41e3-88dd-38fe2b1f771c",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "0f1afb9c4b9df9636fe78d3db4414ebb26902815de86380f531f9978e41c7ed7",
+      "product": "0b81d80ae8517fd72075aac775e91683901c3152d4885b82a856edfe5c014dbb",
+      "proof": "1d2629bdb4493e5c6e7c2d122dd7432c08a381fec4aea475f27949309f11e60d",
+      "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
+      "review_level": "P1",
+      "tests_workflows": "2be4b7517710b157225178ec6c17f1f289b2ca76226b8b4b8bd4d297676914f9"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -37,6 +158,10 @@
       "at": "2026-12-19T13:46:50.684707+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:06:22.084351+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
