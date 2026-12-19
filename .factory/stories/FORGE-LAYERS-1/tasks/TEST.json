@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-19T14:53:50.555741+00:00",
+  "branch": "task/FORGE-LAYERS-1-TEST",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:36:48.975456+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e18a2875-369f-42fd-a5a4-83a6dd2e6211"
+    },
+    {
+      "at": "2026-12-19T02:03:35.630151+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "ended_at": "2026-12-19T11:07:18Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "faf041d6-7013-4818-9a7f-c52fd5eab6d7"
+    },
+    {
+      "at": "2026-12-19T14:53:50.540437+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
