@@ -116,7 +116,7 @@ def _line(line: str) -> tuple[list[str], str, tuple[str, int, int] | None] | Non
 
 def _proof(top: Path, item: str, commit: str, base: str | None = None) -> tuple[str, str]:
     """The newest proof paragraph and the base that bounds its branch history."""
-    from forge import review
+    from forge.workflows import review
     from forge.workflows import githooks, story
 
     state = _state(top, item, commit)
@@ -174,7 +174,7 @@ def entries(top: Path, item: str, commit: str, base: str | None = None) -> dict[
 def _covered(top: Path, item: str, commit: str, note_head: str | None = None) -> list[str]:
     if "/" not in item:
         return ["Done when"]
-    from forge import review
+    from forge.workflows import review
     from forge.workflows import read_notes, story
 
     text, _, row = review.task(top, item, commit)
@@ -317,7 +317,7 @@ def _result_for(name: str, outcomes: dict[str, str], files: set[str]) -> list[tu
 
 
 def _generated_only(top: Path, base: str, head: str) -> bool:
-    from forge import review
+    from forge.workflows import review
     from forge.workflows import sync
 
     changed = {path for path in repo.git("diff", "--name-only", "--no-renames",
@@ -335,7 +335,8 @@ def _generated_only(top: Path, base: str, head: str) -> bool:
 
 
 def _missing_docs_fix_proof(top: Path, base: str, head: str, proof: str) -> bool:
-    from forge import docskip, review
+    from forge import docskip
+    from forge.workflows import review
 
     has_proof = any(
         parsed and "Done when" in parsed[0] and parsed[2]
@@ -463,7 +464,7 @@ OLD_CODE_SECONDS = float(os.environ.get("FORGE_OLD_CODE_SECONDS", 300))
 def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], gone: list[str]) -> str:
     """Run close's test command on the code before the fix, in a temporary copy. Returns the run's
     per-test results, then a `# error` line with the first error line of its output."""
-    from forge import review
+    from forge.workflows import review
     from forge.workflows import codex, machine, selection
 
     temp = Path(tempfile.mkdtemp(prefix="forge-before-")).resolve()
@@ -526,7 +527,7 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
     Refuse a test that passes there; warn when it cannot run there. Never touches `top`."""
     if "/" in item:
         return True, []
-    from forge import review
+    from forge.workflows import review
 
     head = repo.git("rev-parse", "HEAD", cwd=top)
     proof, _ = _proof(top, item, head, base)
@@ -592,7 +593,7 @@ def replay(top: Path, item: str, base: str) -> tuple[bool, list[str]]:
 def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
     """Check docs-only proof before CI close, then render the proof for review."""
     if not local_tests and "/" not in item:
-        from forge import review
+        from forge.workflows import review
 
         proof = review.commit_paragraph(top, base, "Proof list:")
         if (_missing_docs_fix_proof(top, base, "HEAD", proof)
@@ -603,11 +604,11 @@ def for_close(top: Path, item: str, base: str, *, local_tests: bool) -> str:
 
 def proof_list(top: Path, base: str, report: str | None = None) -> str:
     """Write each proof entry with the results of the latest close-test attempt."""
-    from forge import review
-    from forge.workflows import selection
+    from forge.workflows import review, selection
+    from forge.workflows.task import branch_item
 
     branch = repo.current_branch(top)
-    current = review.branch_item(branch, top) if branch else None
+    current = branch_item(branch, top) if branch else None
     item = current[0] if current else ""
     proof = review.commit_paragraph(top, base, "Proof list:")
     has_tests = any(name != "check:" for names in _parsed(proof).values() for name in names)
