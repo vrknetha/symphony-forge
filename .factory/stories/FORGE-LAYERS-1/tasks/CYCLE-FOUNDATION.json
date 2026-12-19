@@ -1,0 +1,23 @@
+{
+  "accounting_since": "2026-12-19T19:40:14.360969+00:00",
+  "base": "71f260b3250ccaa368da8f9b572fcd4a6a94c2b9",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-FOUNDATION",
+  "human_touches": 0,
+  "stacked_on": "FORGE-LAYERS-1/LAYER-UPWARD",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:23:24.070117+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c503e77f-bb21-4f5a-88a5-415c716611b0"
+    },
+    {
+      "at": "2026-12-19T19:40:14.347423+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
