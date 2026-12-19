@@ -7,8 +7,83 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "review_family._usable() in src/forge/roles.py",
+      "file": "src/forge/roles.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 179,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Respect the supplied availability check when selecting a reviewer",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 145,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Distinguish automatic fallback from the quota override in skill.md",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fe63644a642ec3134c3d94aa47c5fb97924bea24392b71ce711998f1bb6c926c",
+    "changed": "fd3a1d689db755f5dced36f95eff724cdec4b5fd564f8c608e24c92a3f61aeed",
+    "commit": "189af8b873d43601d60dbfc83918c920791d172e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A third family is installed and signed in but the supplied availability check rejects it.\nAt roles.py:179, a false result from available(candidate) falls through to the local health and sign-in checks. Those can return true, making has_unbuilt true and preserving the refusal that causes the deadlock. Return available(candidate) directly whenever the callback is supplied, and use the disk checks only when it is absent.",
+        "file": "src/forge/roles.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 179,
+        "priority": "P1",
+        "title": "Respect the supplied availability check when selecting a reviewer",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Not done\nCase: normal use - The only unbuilt family is signed in but out of quota.\nThe new guidance says close automatically uses a non-latest builder when no unbuilt family is usable, then instructs users to supply an override when one is unusable. Both conditions describe the quota case, where ordinary close can still refuse. State the installed-and-signed-in distinction already documented in settings-reference.md and update the corresponding assertion in test_3_clients_receive_reviewer_fallback_guidance.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 3,
+        "harm": 2,
+        "line": 145,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Distinguish automatic fallback from the quota override in skill.md",
+        "work": 2
+      }
+    ],
+    "id": "3cd431fa-f0cb-4952-8256-9003a5ac3be0",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "ee2cadc8247cd4a052d7477a6878faab99550defd3c189d6058ee59217139f7b",
+      "product": "96ca446f9c335f12d07062d3e0f18a55e8b5d7f2a744827d30f534175bba183a",
+      "proof": "668fcda00510a9f364d948889d1342784945c01b682f42bbcc78f8e5488dfea5",
+      "requirements": "6921ddaef30ff3f6c740d32b321631f66e237559138c0876bb28e1c766439ecd",
+      "review_level": "P1",
+      "tests_workflows": "447efbf8e987c65a36d548b12653e9a9839af9ff3fc213c01e24c1b15d107f5c"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-19T02:58:04.894086+00:00",
@@ -18,6 +93,10 @@
       "at": "2026-12-19T02:59:52.821893+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T03:10:20.616674+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
