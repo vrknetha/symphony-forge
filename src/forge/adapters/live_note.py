@@ -27,8 +27,7 @@ COMMANDS = [{"words": "note", "run": "note", "changes_state": False,
 
 
 def note(args: Any) -> None:
-    from forge import time_records
-    from forge.state import event_log
+    from forge import event_log, time_records
 
     item = args.item
     if not args.text.strip():

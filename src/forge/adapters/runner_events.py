@@ -1026,8 +1026,10 @@ def tidy_finished(
 ) -> None:
     """Run tidy_finished, briefly retrying on Windows while an exited child's handles settle."""
     tidy_fn(top)
-    if os.name != "nt" or pending_fn is None:
+    if os.name != "nt":
         return
+    if pending_fn is None:
+        raise ValueError("Pass pending_fn on Windows to retry tidy_finished.")
     if not pending_fn(top):
         return
     for delay in (0.1, 0.25, 0.5):
