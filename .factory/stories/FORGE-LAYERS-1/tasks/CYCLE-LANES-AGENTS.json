@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 18,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 141,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -58,74 +58,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "568b7f4eb4b4f87c2a6e84994a588f5d9120602fc84fee95e236f3840b9a30fc",
-    "changed": "e7782f0bc1375bff99244af0c667e16507114ba401e99e049c9364692feac61d",
-    "commit": "1aed446221e150e0523fa7591422a5f917cdcafe",
+    "branch_diff": "95f3c860df9bfc46889d75165e654a0aedef6469fd1fe5e23fe1cdf9f5541b3c",
+    "changed": "8e190ba683b829b580dd67aa380a4a57a1505354e5596b32775445c761354f38",
+    "commit": "9d4df86180ea67bca542bb58657aa2673414d0b7",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller joins a lane using the previous keyword arguments.\nThe compatibility wrapper renames `machine.join`'s `repo` parameter to `repo_path`, so a previously valid call with `repo=...` raises `TypeError`. The move also removes `machine._agent_entry` without forwarding access to the live value in `lane_state.py:37`. Preserve the original wrapper signature and forward access to the active entry without copying its initial value.",
-        "file": "src/forge/workflows/machine.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 141,
-        "priority": "P1",
-        "title": "Not done: Keep existing import paths working through thin re-exports.",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a reorganized import breaks command startup or an installed client's upgrade.\nThe only proofs mapped to item 4 are `test_4_one_test_per_rule` and `test_5_forge_stays_small`. The supplied standards describe these as rule-label and size checks. Both can pass with broken command imports, excessive startup imports, or failed init, adoption and upgrade flows. Map the existing behavior, startup and client lifecycle checks to this item so their results establish the promised outcome.",
-        "file": "src/forge/workflows/machine.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 18,
-        "priority": "P1",
-        "title": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - existing integrations call the lane API after upgrading Forge.\nAll four test files explicitly listed for this part are marked reuse, and the branch changes none of them. The proof list identifies no compatibility check for the moved entry points. The changed `machine.join` signature provides a concrete regression to cover. Extend the existing lane coverage with a caller using the previous API and verify that the admitted run remains visible through the compatibility path.",
-        "file": "src/forge/workflows/machine.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 141,
-        "priority": "P1",
-        "title": "Test: Keep existing import paths working through thin re-exports.",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\n`stop_records._branch_item` introduces another branch resolver even though `task.py:16` identifies `forge.git.item_records.branch_item` as the existing lower-level owner and `stop_records` already imports that module. Likewise, `lane_state` adds `pending`, `admit_remote` and `update_wait_state` while the diff leaves the corresponding `box_rounds` implementations in place. Use the existing Git resolver and forward the remote helpers from their canonical owner. This keeps stop targeting and SSH reservation rules in one place.",
-        "file": "src/forge/workflows/stop_records.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 49,
-        "priority": "P2",
-        "title": "Simpler: Reuse the canonical branch and remote admission helpers",
-        "work": 2
-      }
-    ],
-    "id": "17bff128-6808-4012-9c3d-9eec33cd4851",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3fe4bf48-16c0-410e-885e-3e0333ee09a3",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "5de14917d389fda793ca5c55a058a780ee9a532ea646804e798de686d1a20b1e",
-      "product": "22cc756851d7daad8484e57183fe3741c1d83032b9f2f7b27e244919284c4a61",
-      "proof": "063ba0ec09e09518193c1aaf2160b5f9d1fca3f524910f78e2f5ccafbdde2de0",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "2ed4dad9bd6d790030f5829f417d6d27a7cc6b8b91eb9f96059539e9e892a691",
+      "proof": "26d4757a60b4cf616111725f75897cd66bf98abf92ce67463235660246891710",
       "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
       "review_level": "P1",
-      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "tests_workflows": "173ade6595557409163dbfec07aaba3ea31d146bfaf33d83250e32b2dd6048a7"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -160,6 +113,10 @@
       "at": "2026-12-19T20:48:25.757650+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T21:01:50.252277+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
