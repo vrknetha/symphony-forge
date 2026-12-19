@@ -52,8 +52,8 @@
       "text": "Not done: 2. Resolving a stop verifies the recorded host question-tool exchange deterministically and refuses unverified resolve choices",
       "from": "blocking",
       "item": "FORGE-ASKTOOL-1/ENFORCE",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/ask_tool.py\tNot done: Plan check 17: The interactive prompt never offers the non-default builder required by the success test\tFORGE-ASKTOOL-1/ENFORCE",
