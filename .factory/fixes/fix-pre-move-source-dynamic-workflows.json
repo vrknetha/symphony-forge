@@ -14,13 +14,26 @@
     "origin": "FORGE-LAYERS-1/PLAN-RECORDS",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T08:56:02.516092+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T08:56:25.357035+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "634c5c6e12ea0103e16d964c67b961cb2a5f7a68",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Make _make_pre_move_source dynamically handle all moved src/forge/workflows modules broken by FORGE-LAYERS-1/PLAN-RECORDS"
+  "why": "Make _make_pre_move_source dynamically handle all moved src/forge/workflows modules broken by FORGE-LAYERS-1/PLAN-RECORDS",
+  "worker": "antigravity"
 }
