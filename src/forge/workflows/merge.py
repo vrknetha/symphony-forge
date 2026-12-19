@@ -19,12 +19,12 @@ COMMANDS = [{
     "listing": "| `forge merge <item>` | Merges a ready item when the default branch allows agent merges; the story's last task records it done (`--outcome <sentence>` overrides its title) |\n"
                "| `forge merge enable` | Run by the repo owner in their own terminal: opens the change that lets the agent merge ready pull requests, for the owner to merge |",
 }]
-ENABLE = "let-the-agent-merge"
+from forge.workflows import merge_checks
+
+ENABLE = merge_checks.ENABLE
 
 REFUSALS = {
-    "red_default": ("The full run {run} failed. Hold this task.",
-                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
-                    "after that fix merges, and this task continues when the suite passes."),
+    "red_default": merge_checks.REFUSALS["red_default"],
     "disabled": ("forge merge is disabled by merge = \"human\" in the default branch's forge.toml.",
                  "the repo owner runs forge merge enable in their own terminal"),
     "owner_only": ("Only the repo owner switches on agent merges, on {default}, from a terminal outside Claude Code or Codex.", "the repo owner runs forge merge enable on {default} in a terminal outside Claude Code or Codex"),
@@ -34,9 +34,8 @@ REFUSALS = {
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
     "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
-    "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
-    "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
-                     "commit or set aside these changes, then forge merge {item}"),
+    "retest_failed": merge_checks.REFUSALS["retest_failed"],
+    "dirty_retest": merge_checks.REFUSALS["dirty_retest"],
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
@@ -44,7 +43,7 @@ REFUSALS = {
     "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
                       "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
-    "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
+    "pending": merge_checks.REFUSALS["pending"],
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
     "retarget": ("Forge could not point {other}'s pull request at {default}, so it kept {item}'s branch.",
                  "check that pull request, then forge merge {item}"),
@@ -531,9 +530,9 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
     print(time_records.merge_line(top, item, local,
                                   body if pr["state"] == "OPEN" else pr.get("body") or "", ended_at))
     from forge import event_log
-    from forge.workflows import land
+    from forge.workflows import close_remote
 
-    with land.worktree_cleanup(top, item, own_merge=True) as allowed:
+    with close_remote.worktree_cleanup(top, item, own_merge=True) as allowed:
         if allowed:
             _tidy_worktree(top, item, branch, worktree, head, path, receipt)
         else:

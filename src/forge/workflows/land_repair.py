@@ -12,7 +12,7 @@ from typing import Any
 from forge import (
     codex, mainred, owner_choices, proof, repo, review, review_skip, story, task,
 )
-from forge.workflows import checks, close, land_outcome
+from forge.workflows import checks, close_remote, land_outcome, merge_checks
 
 BLOCKED_MERGE = "Your local changes to the following files would be overwritten by merge:"
 
@@ -37,19 +37,24 @@ def authorized(top: Path, item: str, state: dict[str, Any]) -> bool:
     return "/" not in item or verified_plan(top, item, state) is not None
 
 
+def conflict_base(top: Path, item: str, default: str) -> str | None:
+    """Give land one repair round against each published default commit."""
+    base = repo.git("rev-parse", f"origin/{default}", cwd=top)
+    attempted = ((repo.read_state(item, top) or {}).get("land") or {}).get("conflict")
+    return base if base != attempted else None
+
+
 def can_repair_conflict(top: Path, item: str, default: str, error: repo.Refused,
                         args: argparse.Namespace) -> bool:
     """True when land will send this default-branch conflict to the builder instead of waiting."""
-    from forge.workflows import land
-
-    if getattr(args, "words", None) != "land" or land.conflict_base(top, item, default) is None:
+    if getattr(args, "words", None) != "land" or conflict_base(top, item, default) is None:
         return False
     runner_child = enabled(item, queued=hasattr(args, "check_slot"))
     if runner_child and not authorized(top, item, repo.read_state(item, top) or {}):
         return False
-    if error.entry is close.REFUSALS["conflict"]:
+    if error.entry is close_remote.REFUSALS["conflict"]:
         return True
-    return error.entry is close.REFUSALS["replay_conflict"] and runner_child
+    return error.entry is close_remote.REFUSALS["replay_conflict"] and runner_child
 
 
 def blocked_merge_refusal(top: Path, item: str, command: str, stderr: str) -> repo.Refused | None:
@@ -484,26 +489,25 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
                  failing: list[tuple[str, str]] = (), default: str = "") -> Repair | None:
     """Classify a refusal inside a background runner land child."""
     from forge import worker
-    from forge.workflows import land, merge
 
-    if error.entry in (close.REFUSALS["conflict"], close.REFUSALS["replay_conflict"]):
+    if error.entry in (close_remote.REFUSALS["conflict"], close_remote.REFUSALS["replay_conflict"]):
         if not authorized(top, item, state):
             return None
-        base = land.conflict_base(top, item, default or repo.default_branch(top))
+        base = conflict_base(top, item, default or repo.default_branch(top))
         return Repair("conflict", "the merge conflict", "", conflict_base=base) if base else None
     if error.entry is checks.REFUSALS["red"]:
         return check_failing_checks(top, item, state, list(failing))
-    if error.entry is merge.REFUSALS["retest_failed"]:
+    if error.entry is merge_checks.REFUSALS["retest_failed"]:
         return check_failing_checks(top, item, state, [], retest=str(error).split("\nNext: ")[0])
-    if error.entry is merge.REFUSALS["dirty_retest"]:
+    if error.entry is merge_checks.REFUSALS["dirty_retest"]:
         return check_uncommitted(top, item, state)
-    if error.entry in (close.REFUSALS["empty_branch"], task.REFUSALS["records_only_fix"],
+    if error.entry in (close_remote.REFUSALS["empty_branch"], task.REFUSALS["records_only_fix"],
                        task.REFUSALS["empty_fix_unverified"]):
         return check_empty_branch(top, item, state)
     if error.entry in (review.REFUSALS["bad_doc"], story.REFUSALS["bad_doc"],
                        task.REFUSALS["no_task"], worker.REFUSALS["brief"]):
         return check_missing_row(top, item, state)
-    if error.entry is close.REFUSALS["tests_failed"] and proof.uncommitted(top):
+    if error.entry is close_remote.REFUSALS["tests_failed"] and proof.uncommitted(top):
         return check_uncommitted(top, item, state)
     return None
 
@@ -511,7 +515,6 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
 def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repair | None:
     """Shared eligibility check for resuming a parked owner stop after upgrade."""
     from forge import worker
-    from forge.workflows import land
 
     state = state if state is not None else (repo.read_state(item, top) or {})
     if not state or repo.merge_open(top):
@@ -534,7 +537,7 @@ def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repai
     if (authorized(top, item, state)
             and repo.run("git", "merge-base", "--is-ancestor", target, "HEAD", cwd=top).returncode):
         trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "HEAD", target, cwd=top)
-        if trial.returncode == 1 and (base := land.conflict_base(top, item, default)):
+        if trial.returncode == 1 and (base := conflict_base(top, item, default)):
             return Repair("conflict", "the merge conflict", "", conflict_base=base)
     if can_round:
         baseline = repo.git("merge-base", target, "HEAD", cwd=top)

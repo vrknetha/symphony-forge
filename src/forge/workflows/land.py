@@ -22,7 +22,7 @@ from pathlib import Path
 
 from forge import __version__, ask_tool, board, codex, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
 from forge.workflows import lane_state as machine
-from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, nextstep, pins
+from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, nextstep, pins
 from forge.workflows.pins import _release_lock, checkout_command, release_for_handoff
 
 NEEDS_CHOICE = 3
@@ -31,7 +31,7 @@ REFUSALS = {
     "one_or_all": ("Give one change or --all, not both and not neither.",
                    "forge land <item>, or forge land --all"),
     "one_run": ("A land run already works in this repo.", "wait for it to end, then forge land --all"),
-    "item_locked": ("Another land run is working on {item}.", "wait for it to end, then forge land {item}"),
+    "item_locked": merge_checks.REFUSALS["item_locked"],
     "note_all": ("Give one change with --note.", 'forge land <item> --note "<text>"'),
     "tool_all": ("Give one change with --tool.", "forge land <item> --tool <family>"),
 }
@@ -46,47 +46,16 @@ def say(text: str = "") -> None:
         print(f"{text}\n", end="", flush=True)
 
 
-@contextmanager
-def using_worktree(top: Path, item: str):
-    """Keep cleanup out from checkout lookup through the last use."""
-    repo.state_path(item)  # Validate before using the name in a lock path.
-    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
-    with codex._one_at_a_time(key):
-        lease = tempfile.NamedTemporaryFile(mode="ab", dir=key.parent,
-                                            prefix=f"{key.name}.{os.getpid()}.", suffix=".use", delete=False)
-        if not codex._try_lock(lease):
-            lease.close()
-            Path(lease.name).unlink()
-            raise OSError(f"Could not protect worktree for {item}")
-
-    def release() -> None:
-        if lease.closed:
-            return
-        with codex._one_at_a_time(key):
-            codex._unlock(lease)
-            lease.close()
-            Path(lease.name).unlink()
-
-    pins._worktree_releases.add(release)
-    try:
-        yield
-    finally:
-        pins._worktree_releases.remove(release)
-        release()
-
-
-@contextmanager
-def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
-    """Hold the guard from the check for active users through removal."""
-    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
-    with codex._one_at_a_time(key):
-        for path in key.parent.glob(f"{key.name}.*.use"):
-            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
-                continue  # This land command is done with its checkout when merge finishes.
-            if not codex._dropped_if_dead(path):
-                yield False
-                return
-        yield True
+from forge.workflows.close_remote import using_worktree as using_worktree, worktree_cleanup as worktree_cleanup
+from forge.workflows.ci_pools import (
+    PYTEST_TIMEOUT as PYTEST_TIMEOUT,
+    _infrastructure as _infrastructure,
+    _interruption as _interruption,
+    _job_log as _job_log,
+    _product_failure as _product_failure,
+    _restart as _restart,
+    _workerd as _workerd,
+)
 
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
@@ -533,11 +502,7 @@ def _save_tool(top: Path, item: str, state: dict, tool: str | None) -> None:
         repo.commit_state(f"{item} is built with {tool}", repo.write_state(item, state, top), top=top)
 
 
-def conflict_base(top: Path, item: str, default: str) -> str | None:
-    """Give land one repair round against each published default commit."""
-    base = repo.git("rev-parse", f"origin/{default}", cwd=top)
-    attempted = ((repo.read_state(item, top) or {}).get("land") or {}).get("conflict")
-    return base if base != attempted else None
+from forge.workflows.land_repair import conflict_base as conflict_base
 
 
 def _repair_conflict(step: argparse.Namespace, top: Path, error: repo.Refused, *,
@@ -684,128 +649,6 @@ def _names(logs: dict[str, list[str]], paths) -> bool:
                for texts in logs.values() for text in texts for path in paths)
 
 
-PYTEST_TIMEOUT = r"Failed: Timeout (?:>[^\s]+s|\(>[^\s]+s\) from pytest-timeout\.)"
-
-
-def _product_failure(text: str) -> bool:
-    text = mainred.clean_log(text)
-    progress = "".join(re.findall(
-        r"(?m)^[ \t]*(?:[^\n]*\.py[ \t]+)?([.FEsxXR]+)(?:[ \t]+\[[ \t]*\d+%\])?[ \t]*$", text))
-    reports = re.findall(r"\b(?:FAILED|ERROR)\b[^\n]*", text)
-    timeouts = sum(bool(re.fullmatch(r"FAILED [^\n]+ - " + PYTEST_TIMEOUT, report.strip()))
-                   for report in reports)
-    # A completed test-body timeout accounts for its own F. Any other progress
-    # failure still blocks when a later hang prevents pytest's final traceback.
-    # Inspect failure reports, not rendered source such as threading.py's RuntimeError.
-    return ("E" in progress or progress.count("F") > timeouts or len(reports) > timeouts
-            or bool(re.search(r"AssertionError|Error: expect|"
-                              r"\bE\s+(?:\w*(?:Error|Exception):|assert\b|Failed: (?!Timeout (?:>|\(>)))", text)))
-
-
-def _infrastructure(text: str) -> bool:
-    return not _product_failure(text) and (_workerd(text) or bool(re.search(
-        r"The (?:self-hosted |hosted )?runner[^\n]*lost communication|"
-        r"the runner lost its network|The job(?: running on runner [^\n]*)? (?:has )?exceeded the maximum execution time|"
-        r"The runner[^\n]*(?:shutdown|shut down)|" + PYTEST_TIMEOUT, text, re.I)))
-
-
-def _workerd(text: str) -> bool:
-    return bool(re.search(
-        r"\b(?:workerd|workers pool|workers runtime)\b.{0,800}"
-        r"(?:\b(?:crash(?:ed)?|startup failed|failed to start)\b|WebSocket.{0,100}\b1009\b)",
-        mainred.clean_log(text), re.I | re.S))
-
-
-def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | None:
-    """Read test output, or GitHub's runner-loss annotation when no log survived."""
-    # gh's failed-step filter omits cancelled jobs and cancelled steps of a timed-out job.
-    option = "--log" if conclusion in ("cancelled", "timed_out") else "--log-failed"
-    log = repo.run("gh", "run", "view", *([run] if run else []), "--job", job, option, cwd=top)
-    text = log.stdout
-    if _product_failure(text):
-        return text
-    if not log.returncode and (conclusion in ("cancelled", "timed_out") or _infrastructure(text)):
-        return text
-    if log.returncode and "log not found" not in (log.stderr + log.stdout).lower():
-        return None
-    try:
-        jobs = checks._ask(top, "", "[.]", f"repos/{{owner}}/{{repo}}/actions/jobs/{job}")
-        url = jobs[0].get("check_run_url") if jobs else None
-        annotations = checks._ask(top, "", ".", f"{url}/annotations") if url else []
-    except repo.Refused:
-        annotations = []
-    evidence = "\n".join(str(entry.get("message", "")) for entry in annotations)
-    if _infrastructure(evidence):
-        return text + "\n" + evidence
-    return text if not log.returncode or conclusion == "cancelled" else None
-
-
-def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
-                  tests_only: bool = False) -> bool:
-    attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
-    shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
-    try:
-        jobs = json.loads(shown.stdout)["jobs"] if not shown.returncode else []
-    except (ValueError, KeyError, TypeError):
-        jobs = []
-    if tests_only:
-        jobs = [job for job in jobs if job.get("name") == "tests"
-                or re.fullmatch(r"test group \d+ of \d+", job.get("name", ""))]
-    failed = [job for job in jobs if job.get("conclusion") in
-              ("failure", "cancelled", "timed_out", "startup_failure")]
-    if not failed:
-        return False
-    groups = any(re.fullmatch(r"test group \d+ of \d+", job.get("name", "")) for job in failed)
-    for job in failed:
-        if groups and job.get("name") == "tests":
-            continue  # The generated aggregate can fail its shell check after a failed group.
-        conclusion = job.get("conclusion", "")
-        text = _job_log(top, str(job.get("databaseId", "")), run, conclusion)
-        interrupted = conclusion == "cancelled" or (conclusion == "timed_out" and exhausted_attempt is None)
-        if text is None or _product_failure(text) or not (interrupted or _infrastructure(text)):
-            return False
-    return True
-
-
-def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
-             tests_only: bool = False) -> str:
-    """Return the run that is still waiting, or gh for a refusal."""
-    from forge.workflows.close_remote import write
-
-    folder = repo.forge_dir(top) / "reruns"
-    receipts = {run: folder / f"{run}-{attempt}" for run in runs}
-    if not confirmed and not all(receipts[run].is_file() or _interruption(top, run, tests_only=tests_only)
-                                 for run in runs):
-        return "gh"
-    for run in runs:
-        def observed():
-            shown = repo.run("gh", "run", "view", run, "--json", "attempt,status", cwd=top)
-            state = json.loads(shown.stdout) if not shown.returncode else {}
-            if type(state.get("attempt")) is not int or not state.get("status"):
-                return None
-            return state["attempt"] > attempt or state["status"] != "completed"
-
-        done = write(top, ("run", "rerun", run, "--failed"), observed, item,
-                     "GitHub's restart of the failed jobs", receipt=receipts[run])
-        if done is not None and done.returncode:
-            problem = (done.stderr or done.stdout).strip()
-            if re.search(r"HTTP\s+(401|403)|permission|not accessible by integration",
-                         problem, re.I):
-                raise repo.Refused("GitHub refused permission to restart the failed jobs.",
-                                   f"sign in with a GitHub account that can restart workflow runs, then forge close {item}")
-            raise repo.Refused(f"GitHub refused to restart the failed jobs. {problem}",
-                               f"forge close {item}")
-    # ponytail: FORGE_CHECKS_WAIT is the wait seam, as in checks.wait (tests set 0 to look once).
-    deadline = time.monotonic() + float(os.environ.get("FORGE_CHECKS_WAIT", "600"))
-    for run in runs:
-        while (ci_pools.run_attempt(top, run) or 0) <= attempt:
-            left = deadline - time.monotonic()
-            if left <= 0:
-                return run
-            time.sleep(min(checks.POLL, left))
-    return ""
-
-
 def _merged(top: Path, branch: str) -> bool:
     return (close._pull_request(top, branch) or {}).get("state") == "MERGED"
 
@@ -838,39 +681,11 @@ def _land_all(only: set[str], left_out: set[str]) -> int:
 
 
 def _item_worktrees(top: Path):
-    for branch, tree in story.worktrees(top).items():
-        kind, _, name = branch.partition("/")
-        if kind not in ("task", "fix", "forge") or not repo.ITEM.fullmatch(name):
-            continue
-        with using_worktree(top, name):
-            if tree.is_dir():  # Cleanup may have finished while we acquired the lease.
-                yield branch, tree
+    return close._item_worktrees(top)
 
 
 def ready_items(top: Path, current: str) -> set[str]:
-    """Other active agent-merge items with close evidence at their current head.
-
-    Read close receipts directly: a report can hide tasks during a plan read,
-    and its cached optional checks do not revoke a completed local close.
-    """
-    found = set()
-    main = story.landed_ref(top)
-    for branch, tree in _item_worktrees(top):
-        entry = task.branch_item(branch, tree)
-        if not entry:
-            continue
-        item, state = entry
-        if item == current:  # close already established this item's readiness
-            continue
-        state = nextstep.at_ref(top, item, state)
-        if (state.get("status") not in IN_CLOSE or close.merger(tree, state) != "agent"
-                or state.get("stop") and not state["stop"].get("choice")
-                or task._merged(main, item, top)
-                or state.get("stacked_on") and not task._merged(main, state["stacked_on"], top)):
-            continue
-        if nextstep._item_readiness(item, state, tree)[0] == "ready":
-            found.add(item)
-    return found
+    return close.ready_items(top, current)
 
 
 def land_order(tree: Path, item: str) -> tuple[int, str]:
