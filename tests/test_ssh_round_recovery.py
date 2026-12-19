@@ -66,6 +66,24 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
         assert blocked.returncode == 1 and "still needs to be checked" in blocked.stderr
         assert f"forge work {item}" in blocked.stderr
 
+    # A mismatched returned commit must not import unrelated receipts.
+    if resume == "work":
+        result_file = remote.parent / "result.json"
+        saved_result = result_file.read_text(encoding="utf-8")
+        stale = json.loads(saved_result)
+        stale["head"] = "0" * 40
+        stale["usage"] = [{
+            "attempt_id": "stale-build",
+            "activity": "build",
+            "item": item,
+            "uncached_input_tokens": 999,
+        }]
+        result_file.write_text(json.dumps(stale), encoding="utf-8")
+        mismatched = repo.forge("work", item)
+        assert mismatched.returncode == 1 and "returned an unexpected commit" in mismatched.stderr
+        assert _receipts(repo.path, item)[0] == []
+        result_file.write_text(saved_result, encoding="utf-8")
+
     # A failed fast-forward must leave the host commit and the local file available.
     proof = task / "remote-proof.json"
     if resume == "work":

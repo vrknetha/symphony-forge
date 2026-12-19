@@ -1,5 +1,7 @@
 """A Linux cold read can report findings from the current plan without changing it."""
+import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -184,3 +186,46 @@ def test_9_failed_and_missing_usage_remote_reads_record_their_receipts(repo, mon
     assert missing_receipts[0]["attempt_id"].startswith("remote:")
     assert missing_receipts[0]["activity"] == "read"
     assert missing_receipts[0]["starter"] == "Laptop Reader"
+
+    # A stale result for another read request must not import its unrelated receipts.
+    stale_read = _draft_story(repo, "STALEREAD")
+    stale_head = repo.git("rev-parse", "HEAD", cwd=stale_read)
+    stale_payload = json.dumps({
+        "outcome": "completed",
+        "output": "1. Advisory: Stale result",
+        "head": stale_head,
+        "uncommitted": "",
+        "receipt": "stale-receipt",
+        "files": {},
+        "usage": [{
+            "attempt_id": "stale-read",
+            "activity": "read",
+            "item": "STALEREAD",
+            "uncached_input_tokens": 999,
+        }],
+    })
+    host.program(
+        "cat",
+        f'for arg; do case "$arg" in *result.json) printf %s {shlex.quote(stale_payload)}; exit 0;; esac; done; exec /bin/cat "$@"',
+    )
+    stale = repo.forge("read", "STALEREAD", cwd=stale_read)
+    assert stale.returncode != 0 and "unexpected result" in stale.stderr
+    assert _receipts(repo.path, "STALEREAD")[0] == []
+
+    # A guest preparation failure before starting the reader must not record a synthetic attempt.
+    (host.home / ".local/bin/cat").unlink()
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-plan-author")
+    host.install_antigravity()
+    monkeypatch.setenv("AGY_BIN", str(repo.bin / "unavailable-agy"))
+    prep_read = _draft_story(repo, "PREPFAIL")
+    (repo.path / "forge.local.toml").write_text('reviews = "antigravity"\n', encoding="utf-8")
+    attrs = clone / ".git/info/attributes"
+    attrs.parent.mkdir(parents=True, exist_ok=True)
+    attrs.write_text("plans/PREPFAIL.md filter=guest-deny\n", encoding="utf-8")
+    prep_failed = repo.forge("read", "PREPFAIL", cwd=prep_read)
+    assert prep_failed.returncode != 0 and "unexpected result" in prep_failed.stderr, (
+        prep_failed.stdout, prep_failed.stderr)
+    agy_calls = _stub(host.home / ".local/bin/agy-calls.jsonl")
+    assert not any(call.get("method") == "session/prompt" for call in agy_calls), agy_calls
+    assert _receipts(repo.path, "PREPFAIL")[0] == []

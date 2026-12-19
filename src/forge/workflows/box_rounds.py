@@ -440,9 +440,24 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
     operation, files = request.operation, request.inputs["files"]
     label = TURN_NAMES[operation]
     codex._record(path, box_round=None)
-    if operation == "read":
-        _import_usage(top, request.item, saved, result, round_number=request.inputs.get("read_round"))
-    if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
+    expected_receipt = _receipt(request)
+    associated = (
+        result is not None
+        and result.receipt == expected_receipt
+        and result.head == request.source
+    )
+    missing_result = (
+        result is not None
+        and not result.receipt
+        and not result.head
+        and result.usage is None
+    )
+    if operation == "read" and result is not None:
+        if associated and result.outcome != "not_started":
+            _import_usage(top, request.item, saved, result, round_number=request.inputs.get("read_round"))
+        elif missing_result:
+            _import_usage(top, request.item, saved, None, round_number=request.inputs.get("read_round"))
+    if (result is None or result.outcome != "completed" or result.receipt != expected_receipt
             or result.head != request.source or not isinstance(result.output, str)
             or not isinstance(result.files, dict) or not result.files.keys() <= files.keys()
             or (operation == "read" and (result.files or result.uncommitted))):
@@ -541,13 +556,13 @@ def recover(top: Path, item: str) -> Result | None:
     except (box.ProviderError, OSError) as error:
         reason = error.message if isinstance(error, box.ProviderError) else str(error)
         raise repo.Refused(f"Forge cannot collect the build on {host}: {reason}.", retry) from error
-    _import_usage(top, item, saved, result)
     git = repo.git
     head = git("rev-parse", "HEAD", cwd=top)
     if (git("rev-parse", ref, cwd=top) != result.head
             or repo.run("git", "merge-base", "--is-ancestor", saved["source"], ref, cwd=top).returncode):
         raise repo.Refused(f"The build on {host} returned an unexpected commit. Forge kept it in {ref}.",
                            f"check {top} before running {retry}")
+    _import_usage(top, item, saved, result)
     if (repo.current_branch(top) != saved["branch"]
             or repo.run("git", "merge-base", "--is-ancestor", ref, head, cwd=top).returncode
             and (git("status", "--porcelain", "-uall", cwd=top)
@@ -719,8 +734,10 @@ def _read(request: Request, top: Path) -> Result:
             files[doc.as_posix()] is None):
         raise ValueError("Forge received unexpected cold-read paths.")
     agy = request.tool == "antigravity"
-    before_ids = _guest_event_ids(top)
     outcome, output = "completed", ""
+    started = False
+    before_ids: set[str] = set()
+    usage: list[dict[str, Any]] = []
     try:
         with tempfile.TemporaryDirectory() as tmp, (
                 antigravity.clean_git(Path(tmp), checkout=top) if agy else contextlib.nullcontext()):
@@ -728,8 +745,10 @@ def _read(request: Request, top: Path) -> Result:
                 antigravity.require_unfiltered(top, list(files))
             _overlay(top, files)
             before = review_process.snapshot(top, isolated=True)
+            before_ids = _guest_event_ids(top)
             with machine.agent_slot(top, "read", item, request.model, request.effort,
                                     read_round=request.inputs["read_round"]):
+                started = True
                 output = _reader_output(request, top)
             if (review_process.snapshot(top, isolated=True) != before
                     or repo.git("rev-parse", story.landed_ref(top), cwd=top) != request.base
@@ -737,8 +756,9 @@ def _read(request: Request, top: Path) -> Result:
                 raise ValueError("The Linux reader changed its input files.")
     except (repo.Refused, OSError, ValueError, subprocess.CalledProcessError) as error:
         print(str(error), flush=True)
-        outcome, output = "failed", ""
-    usage = _collect_usage(top, item, "read", before_ids)
+        outcome, output = ("failed" if started else "not_started"), ""
+    if started:
+        usage = _collect_usage(top, item, "read", before_ids)
     return Result(outcome, output, repo.git("rev-parse", "HEAD", cwd=top), "",
                   receipt=_receipt(request), files={}, usage=usage)
 
