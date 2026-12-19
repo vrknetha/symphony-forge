@@ -299,7 +299,9 @@ def item(top: Path, key: str, state: dict[str, Any], *,
                 if finish:
                     closed_owner_spans.append((a, b))
     # A worker turn can contain several closes. Each review result keeps its own line.
-    numbers = sorted({r["round"] for r in [*events, *timings] if isinstance(r.get("round"), int)})
+    # Usage attempts carry the review round, not the worker round (as item_time.history_events skips them).
+    round_events = [e for e in events if e.get("event") != "usage attempt"]
+    numbers = sorted({r["round"] for r in [*round_events, *timings] if isinstance(r.get("round"), int)})
     if (any(e.get("event") == "review result" and e.get("round") is None for e in events)
             or any(t.get("round") is None and when(t.get("start")) for t in timings)):
         numbers.append(None)
@@ -308,7 +310,7 @@ def item(top: Path, key: str, state: dict[str, Any], *,
         reviews = [(index, e) for index, e in enumerate(events)
                    if e.get("round") == worker_round and e.get("event") == "review result"]
         reviewed = [t for t in timings if t.get("round") == worker_round and t.get("step") == "review"]
-        records = [r for r in [*events, *timings] if r.get("round") == worker_round]
+        records = [r for r in [*round_events, *timings] if r.get("round") == worker_round]
         began = min((at for r in records if (at := when(r.get("at") or r.get("start")))), default=start)
         observed = [{"index": None, "result": {}, "timing": timing} for timing in reviewed]
         # Results were added after timing-only releases; match recorded starts, never positions.
