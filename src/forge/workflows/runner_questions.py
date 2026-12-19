@@ -60,7 +60,7 @@ def attach(record: dict, previous: dict, identity: str, text: str, now: float) -
 
 def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> dict | None:
     """Return the updated stop, or clear it if the owner already answered."""
-    from forge.workflows import board, board_facts, close, stops
+    from forge.workflows import board_facts, board_reads as board, close, stops
 
     question = record["question"].copy()
     attempt = question["next_attempt_at"]

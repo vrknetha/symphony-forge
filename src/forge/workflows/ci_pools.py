@@ -216,7 +216,8 @@ def needs_ci_submission(top: Path, item: str, tree: Path | None, state: dict[str
                         base: str, is_ready: bool, pr: dict[str, Any] | None = None,
                         merged: bool = False) -> bool:
     """Whether landing/merging this item will submit new CI work instead of using existing green checks."""
-    from forge import board, repo
+    from forge import repo
+    from forge.workflows import board_reads as board
 
     if merged:
         return False

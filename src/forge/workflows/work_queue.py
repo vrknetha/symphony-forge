@@ -16,8 +16,8 @@ from typing import Any
 
 from forge import repo
 from forge.workflows import status_facts, story, task
-from forge.workflows import board as _board
-from forge.workflows.board import (
+from forge.workflows import board_reads as _board
+from forge.workflows.board_reads import (
     _GIT_CACHE,
     _GIT_CACHE_LOCK,
     invalidate_git_cache,
@@ -34,7 +34,7 @@ _DEFAULT_OWNER_STEP = "Run forge next for the next step."
 def eligibility_history(top: Path) -> Item:
     """Load bulk Git facts for queue eligibility, reusing unchanged ref/tree/blob snapshots."""
     from forge.git import transport
-    from forge.workflows import board
+    from forge.workflows import board_reads as board
 
     common = repo._common_path(top)
     try:
@@ -226,7 +226,7 @@ def _landed_inventory(top: Path, landed: str, history: Item | None = None) -> tu
 
 
 def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
-    from forge.workflows import board_facts
+    from forge.workflows import board_reads as board_facts
 
     rows = board_facts.cached_open_prs(top) if prs is None else prs
     return {

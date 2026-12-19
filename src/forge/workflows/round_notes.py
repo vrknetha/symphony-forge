@@ -44,7 +44,7 @@ def live(lock: Path) -> dict[str, Any] | None:
 
 
 def queue(top: Path, item: str, note: str) -> bool:
-    from forge import board
+    from forge.workflows import board_reads as board
     from forge.adapters import live_note
 
     lock = _item_file(top, item, ".lock", "Build")

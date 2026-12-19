@@ -427,7 +427,7 @@ def routine_candidates(top: Path, eligible_by_branch: dict[str, str],
 
 def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
     """Refresh one candidate pull request and verify its routine recovery condition from Git."""
-    from forge.workflows import board, close, time_records, work_queue
+    from forge.workflows import board_reads as board, close, time_records, work_queue
 
     pr = close._pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN" or pr.get("isCrossRepository") is True:

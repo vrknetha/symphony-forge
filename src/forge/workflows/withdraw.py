@@ -10,7 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from forge import antigravity, board, codex, machine, repo, stops, story, task
+from forge import antigravity, codex, machine, repo, stops, story, task
+from forge.workflows import board_reads as board
 from forge.workflows import land
 from forge.workflows.close_remote import gh
 

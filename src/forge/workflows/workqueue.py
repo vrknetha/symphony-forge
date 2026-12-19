@@ -16,7 +16,7 @@ from typing import Any
 from forge import repo
 from forge.adapters import codex
 from forge.git import transport
-from forge.workflows import approval, board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, review, status_facts, stops, story, task, work_queue
+from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, review, status_facts, stops, story, task, work_queue
 from forge.workflows.work_queue import (
     _GIT_CACHE,
     _GIT_CACHE_LOCK,
@@ -991,17 +991,7 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     return "Can start now", "Start building."
 
 
-def stopped_worker(top: Path, item: str, state: Item, runs: list[Item]) -> str | None:
-    """The next command when a saved build round has no running worker."""
-    lock = codex._item_file(top, item, ".lock", "Build")
-    if native.lock_alive(lock) is not False or any(run.get("kind") in ("work", "worker") for run in runs):
-        return None
-    activity = board._event_history(top)[1].get(item, [])
-    ended = {event.get("run_id") for event in activity if event.get("event") == "run end"}
-    interrupted = any(event.get("event") == "run start" and event.get("kind") in ("work", "worker")
-                      and event.get("id") not in ended and event.get("round") == state.get("round")
-                      for event in activity)
-    return "forge work {item}" if codex._json(lock.with_suffix(".json")).get("native_round") or interrupted else "forge close {item}"
+stopped_worker = board.stopped_worker
 
 
 def stacked_built(top: Path, item: str, state: Item, status: str | None, pr: Item | None) -> bool:
