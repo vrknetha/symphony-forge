@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T02:33:03.079814+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:33:43.729509+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "aaa9e5072b57f6b129b4ec6710d054953750ce03",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_split_folds_into_downstream_task.py::test_8_split_folds_into_downstream_task_with_clubbed_overlap[new], tests/test_stuck_worker_asks.py::test_3_switch_runs_the_next_round_on_the_other_tool"
+  "why": "The default branch fails these tests: tests/test_split_folds_into_downstream_task.py::test_8_split_folds_into_downstream_task_with_clubbed_overlap[new], tests/test_stuck_worker_asks.py::test_3_switch_runs_the_next_round_on_the_other_tool",
+  "worker": "antigravity"
 }
