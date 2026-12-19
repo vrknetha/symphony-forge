@@ -1,8 +1,105 @@
 {
   "branch": "task/FORGE-LAYERS-1-COMMANDS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "check_guides() in src/forge/workflows/sync.py",
+      "file": "src/forge/workflows/sync.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 845,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep guide subprocesses compatible with pre-move source checkouts",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/commands.py",
+      "file": "src/forge/workflows/commands.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 11,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the new circular import through command discovery",
+      "work": 2
+    },
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 246,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Use declaration ownership consistently during partial moves",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ef88923c977861d02d513864f6f0a8efe67273364edc0adfa3cac003fbeea195",
+    "changed": "de818f1a4faaf912847f4b68cac687f0d76a60cbb2176ba41c4d2ceb64905221",
+    "commit": "3d0b6b36f9b237ed0f8ae264ea91469934c6c12f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - checking guide edits in an outstanding Forge source worktree created before the module move.\nThe subprocess explicitly puts the target checkout's src directory first, then imports forge.workflows.sync. The supplied base has only forge.sync, so checking that checkout now fails with ModuleNotFoundError before comparing guides. The same problem occurs in refresh_merged_guides at line 879. Keep the existing forge.sync import in both subprocesses so they work with the original module and the new forwarding shim.",
+        "file": "src/forge/workflows/sync.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 845,
+        "priority": "P1",
+        "title": "Keep guide subprocesses compatible with pre-move source checkouts",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe import of forge.cli closes a cycle through cli.py:226, which imports forge.workflows.sync inside _run, and workflows/sync.py:24, which imports commands. The planned import check explicitly includes function-local imports, so this cycle survives even though lazy startup can succeed. Remove the back edge while retaining one source of command declarations.",
+        "file": "src/forge/workflows/commands.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 11,
+        "priority": "P2",
+        "title": "Follow-up: Remove the new circular import through command discovery",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nDuring a partial move, declaration_path falls back to the root module when the workflow file contains no command declarations. Execution instead selects the workflow file solely because it exists. Consequently, a command still declared and implemented in the root can appear in help but fail dispatch when only its helpers have moved. workflows/commands.py:26 similarly marks a module name seen before checking whether it declares ships(), suppressing a root ship owner. Resolve ownership from the relevant declaration before discarding the root candidate.",
+        "file": "src/forge/cli.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 246,
+        "priority": "P2",
+        "title": "Follow-up: Use declaration ownership consistently during partial moves",
+        "work": 2
+      }
+    ],
+    "id": "3d5cec7f-34ba-45b2-adf3-1e31c46889ab",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e6de5070ac3b6d1512121781bcced47219d836df9b9b370ca039f9303bb41151",
+      "product": "dfe27a57c655dc3e611c8aef6a33706308740f6962b3e8e4b42e34cb2015a27c",
+      "proof": "4de76ba25af1def8c91725d2ba38a24ab936ca1ed98fb88e98edf7489ef29fe9",
+      "requirements": "e78f7e2ee628e863c1a43d8abe3767286f253d8a30b9abefbe4e9c09c9bb8c3d",
+      "review_level": "P1",
+      "tests_workflows": "d8fe068acee0d65ee8a88eeee9fdbc6d5780cac665d8feee0f71430f19d7219d"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-13T06:45:23.887813+00:00",
@@ -12,6 +109,10 @@
       "at": "2026-12-19T01:53:05.491774+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T02:01:40.281133+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
