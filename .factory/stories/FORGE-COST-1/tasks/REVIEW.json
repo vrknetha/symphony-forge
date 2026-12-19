@@ -2,7 +2,8 @@
   "accounting_since": "2026-12-19T13:46:39.572813+00:00",
   "branch": "task/FORGE-COST-1-REVIEW",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -23,7 +24,19 @@
     {
       "at": "2026-12-19T13:46:39.557600+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T13:47:03.516530+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "d41dc28f9f6087cc674e0201b9aa24cb8a90aa38",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
