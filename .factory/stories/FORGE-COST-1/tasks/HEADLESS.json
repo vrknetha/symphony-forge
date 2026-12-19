@@ -2,8 +2,105 @@
   "accounting_since": "2026-12-19T12:52:19.775235+00:00",
   "branch": "task/FORGE-COST-1-HEADLESS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "AttemptTracker.record_claude_event() in src/forge/run_usage.py",
+      "file": "src/forge/run_usage.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 688,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Retries, commit nudges and helper threads each count once.",
+      "work": 3
+    },
+    {
+      "area": "test_2_a_repair_round_continues_the_session_with_a_higher_effort() in tests/test_antigravity_build.py",
+      "file": "tests/test_antigravity_build.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 216,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Retries, commit nudges and helper threads each count once.",
+      "work": 2
+    },
+    {
+      "area": "test_2_headless_claude_receipts_record_cache_split_nudges_and_failures() in tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 226,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1ed6423f831a5fc7545928ea032b8aacd7629095da3174fb269ffbc40133fde1",
+    "changed": "e3c1f29c0011d23e14b5c6dd2ce4389cd86f41a6338ef58413d83c167d68f890",
+    "commit": "99e1f36cf674a4b3ff8d1bd9b756f07f0603ca5b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a headless Claude build delegates work to a helper agent.\nThe tracker records only the parent result's `usage`. It neither identifies helper invocations nor records their usage separately. The [Claude SDK usage contract](https://code.claude.com/docs/en/agent-sdk/cost-tracking) explicitly excludes subagent tokens from that field. The [SDK exposes helper identity](https://code.claude.com/docs/en/agent-sdk/subagents) through `parent_tool_use_id`. Consequently, delegated work disappears from both attempt counts and token totals. Record each helper once using its structured events, keeping parent and helper usage separate.",
+        "file": "src/forge/run_usage.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 688,
+        "priority": "P1",
+        "title": "Not done: Retries, commit nudges and helper threads each count once.",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a resumed Antigravity session is unavailable and Forge retries, or Claude launches a helper.\nThe Antigravity repair test checks only the last two roles before enabling `STUB_AGY_FORGET`. That assertion permits duplicate earlier receipts and does not check the failed resume and replacement attempt. The new Claude test supplies only parent results, so it also passes with the missing helper accounting above. Extend the command-level proof to compare the complete set of newly launched attempts and their individual counts against the receipts, including the retry and helper cases.",
+        "file": "tests/test_antigravity_build.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 216,
+        "priority": "P1",
+        "title": "Test: Retries, commit nudges and helper threads each count once.",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a provider confirms billing, a Claude attempt fails, or Antigravity performs a plan read.\nThe new Claude proof exercises successful calls with unknown billing only, despite naming failures. It would pass if confirmed billing were always discarded or failed Claude attempts produced no receipt. The supplied Antigravity receipt assertions exercise builds only, leaving the new `kind == \"grill\"` read routing and reported cache writes unverified. Extend the CLI tests with confirmed billing, a failed Claude invocation, and an Antigravity plan read carrying structured usage. Check each attempt's ownership and measured versus missing counts.",
+        "file": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 226,
+        "priority": "P1",
+        "title": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
+        "work": 2
+      }
+    ],
+    "id": "61ea09e2-cd87-42b5-a6f2-800a317e1c6d",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "b257bdbc8c10509affd8f082bcac21ca292b4e9643c762f8d7b44e10f8bf52ae",
+      "product": "a1e444a1ac52270d5d630072b8fc84b924f868c192023d214a8507766c67a1ef",
+      "proof": "30bd26b7175dceec47e40054cc69a843a90c1eea1ea450f95481dd0daf45a8a7",
+      "requirements": "692c9cde8ec8d3dfce3b005da25fd2c317f5b013473cd9aabafd9f888b2e2b31",
+      "review_level": "P1",
+      "tests_workflows": "c1440403eb4159a281d6394e04d6683480dd5b080b1a182e35325eb4a29bcbe8"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -69,6 +166,10 @@
       "at": "2026-12-19T12:52:42.320194+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-19T13:07:25.918615+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

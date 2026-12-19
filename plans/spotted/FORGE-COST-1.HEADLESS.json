@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/run_usage.py\tNot done: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/HEADLESS",
+      "kind": "bug",
+      "path": "src/forge/run_usage.py",
+      "line": 688,
+      "text": "Not done: Retries, commit nudges and helper threads each count once.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_antigravity_build.py\tTest: Retries, commit nudges and helper threads each count once.\tFORGE-COST-1/HEADLESS",
+      "kind": "bug",
+      "path": "tests/test_antigravity_build.py",
+      "line": 216,
+      "text": "Test: Retries, commit nudges and helper threads each count once.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_reviews_and_reads_record_their_cost.py\tTest: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026\tFORGE-COST-1/HEADLESS",
+      "kind": "bug",
+      "path": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "line": 226,
+      "text": "Test: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis\u2026",
+      "from": "blocking",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
