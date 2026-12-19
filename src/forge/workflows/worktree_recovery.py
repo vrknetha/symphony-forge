@@ -943,7 +943,7 @@ def cleanup_merged_worktree(
     merged_head: str | None = None, own_merge: bool = False, locked: bool = False,
 ) -> CleanupResult:
     """Save and verify local work if present, then safely move and remove a confirmed-merged worktree."""
-    from forge import doctor
+    from forge.workflows import run_records
 
     common = repo._common_path(top)
     main = common.parent
@@ -965,7 +965,7 @@ def cleanup_merged_worktree(
     head = repo.run("git", "show-ref", "--hash", "--verify", "HEAD", cwd=resolved_worktree).stdout.strip()
     if not recovery.OID.fullmatch(head):
         return CleanupResult(removed=False, message=f"Forge could not read HEAD for {resolved_worktree}.")
-    if doctor._checkout_in_use(resolved_worktree, ignore_ancestors=own_merge):
+    if run_records._checkout_in_use(resolved_worktree, ignore_ancestors=own_merge):
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} while a program uses it.")
 
     hooks, caches, local = inspect_worktree(resolved_worktree)
@@ -1016,7 +1016,7 @@ def cleanup_merged_worktree(
                 fix="unlock it or close programs using it, then forge doctor --fix",
             )
 
-        in_use = doctor._checkout_in_use(moved, ignore_ancestors=own_merge)
+        in_use = run_records._checkout_in_use(moved, ignore_ancestors=own_merge)
         head_ok = (
             not (moved / ".gitmodules").exists()
             and not _unsafe_tree_reason(moved, check_git=False)
@@ -1092,7 +1092,7 @@ def cleanup_merged_worktree(
 
 def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
     """Retry a pending cleanup record under the existing checkout protection and cleanup lock."""
-    from forge import doctor
+    from forge.workflows import run_records
 
     item = record.get("item")
     if not isinstance(item, str) or not repo.ITEM.fullmatch(item):
@@ -1150,7 +1150,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
             entry = entries[target.resolve()]
             if entry.get("branch") != ref or entry.get("HEAD") != head:
                 return False
-            if (target / ".gitmodules").exists() or _unsafe_tree_reason(target, check_git=False) or doctor._checkout_in_use(target):
+            if (target / ".gitmodules").exists() or _unsafe_tree_reason(target, check_git=False) or run_records._checkout_in_use(target):
                 return False
             ok, hooks, verified_extra = _matches_verified_or_head(main, target, head, copy_dir)
             if not ok:
@@ -1165,7 +1165,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
                                "unlock it or close programs using it, then forge doctor --fix")
                     return False
                 ok = False
-                if not _unsafe_tree_reason(moved, check_git=False) and not doctor._checkout_in_use(moved):
+                if not _unsafe_tree_reason(moved, check_git=False) and not run_records._checkout_in_use(moved):
                     ok, hooks, verified_extra = _matches_verified_or_head(main, moved, head, copy_dir)
                 if not ok:
                     _move_worktree(main, moved, original)

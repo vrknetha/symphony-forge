@@ -60,7 +60,7 @@ def attach(record: dict, previous: dict, identity: str, text: str, now: float) -
 
 def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> dict | None:
     """Return the updated stop, or clear it if the owner already answered."""
-    from forge.workflows import board_facts, close, nextstep, stops
+    from forge.workflows import board, board_facts, close, stops
 
     question = record["question"].copy()
     attempt = question["next_attempt_at"]
@@ -77,7 +77,7 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> di
             cached = board_facts.cached_prs(top) or {}
             pr = next((row for row in cached.get("open", []) if row.get("headRefName") == record["branch"]
                        and row.get("isCrossRepository") is False), None)
-        waits = nextstep.wait_records(top, item, (pr or {}).get("body") or "")
+        waits = board.wait_records(top, item, (pr or {}).get("body") or "")
         if any(w.get("id") == question["id"] and not w["open"] for w in waits):
             return None
     if not send and attempt and now < attempt:

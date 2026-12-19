@@ -11,7 +11,7 @@ from forge.workflows import board_facts, item_time, releases, time_records
 Item = dict[str, Any]
 
 
-def report(top: Path, query: dict[str, list[str]]) -> Item:
+def report(top: Path, query: dict[str, list[str]], *, machine_board_fn=None) -> Item:
     preset = query.get("preset", [""])[0]
     end = board._when(repo.now()).date()
     start = None
@@ -30,7 +30,7 @@ def report(top: Path, query: dict[str, list[str]]) -> Item:
 
     history = board._machine_history(top)
     sources = {}
-    view = board.machine_board(top, history, trim=False, summary=True, time_sources=sources)
+    view = machine_board_fn(top, history, trim=False, summary=True, time_sources=sources)
     incomplete = False
     if not start and view["releases"]:
         tagged = board._when(releases.latest_date(top, view["releases"]))

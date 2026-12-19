@@ -17,14 +17,14 @@ from forge.workflows.runner_questions import _MARKER
 
 
 def classify(message: str, tree: Path) -> str:
-    from forge.workflows import runner
+    from forge.workflows import runner_log
 
     if (repo.git("ls-files", "-u", cwd=tree) or "conflicts in " in message
             or "Resolve the merge conflicts" in message):
         return "conflict"
     if repo.git("status", "--porcelain", cwd=tree):
         return "dirty"
-    if runner._transient(message) or "Uncommitted files block the merge" in message:
+    if runner_log._transient(message) or "Uncommitted files block the merge" in message:
         return "routine"
     if ("pins Forge " in message and "the default branch pins Forge " in message
             or "checks need a new run after merging" in message):

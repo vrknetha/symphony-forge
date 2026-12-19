@@ -130,9 +130,8 @@ def queue_rows(rows: list[dict[str, Any]], entries: dict[str, Entry]) -> list[di
     return [{**row, "place": place} for place, row in enumerate(queue.values(), 1)]
 
 
-def lines(top: Path, entry: Entry, prs: dict[str, Any], refusals: dict[Path, str]) -> list[str]:
-    from forge.workflows.nextstep import _item
-
+def lines(top: Path, entry: Entry, prs: dict[str, Any], refusals: dict[Path, str], *,
+          item_lines=None) -> list[str]:
     label = entry.state.get("title") if entry.branch.startswith("story/") else None
     label = label or (f"The fix {entry.item}" if repo.ITEM.fullmatch(entry.item)["fix"] else entry.item)
     if entry.action == "wait":
@@ -142,7 +141,9 @@ def lines(top: Path, entry: Entry, prs: dict[str, Any], refusals: dict[Path, str
     if entry.action == "pickup" and (entry.branch.startswith("story/") or entry.reason):
         return [f"{label} waits for a checkout. {entry.reason}".rstrip()]
     state = {**entry.state, "status": "merged"} if entry.action == "cleanup" else entry.state
-    return _item(entry.item, label, state, top, entry.path, prs, refusals, resolved=True)
+    if item_lines is None:
+        return [f"{label} ({state.get('status', 'started')})"]
+    return item_lines(entry.item, label, state, top, entry.path, prs, refusals, resolved=True)
 
 
 def _published(top: Path) -> dict[str, str]:
@@ -174,7 +175,7 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
               *, history: dict[str, Any] | None = None, remote: bool = True,
               checked_worktrees: bool = False) -> dict[str, Entry]:
     """Resolve candidates by item. A start tag is evidence only when every live source is absent."""
-    from forge.workflows.nextstep import _commit, branch_tips
+    from forge.workflows.status_facts import _commit, branch_tips
 
     trees = story.worktrees(top)
     tips: dict[str, set[str]] = defaultdict(set)

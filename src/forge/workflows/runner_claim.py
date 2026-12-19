@@ -427,7 +427,7 @@ def routine_candidates(top: Path, eligible_by_branch: dict[str, str],
 
 def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
     """Refresh one candidate pull request and verify its routine recovery condition from Git."""
-    from forge.workflows import close, nextstep, time_records, work_queue
+    from forge.workflows import board, close, time_records, work_queue
 
     pr = close._pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN" or pr.get("isCrossRepository") is True:
@@ -455,7 +455,7 @@ def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
     stop = state.get("stop")
     if isinstance(stop, dict) and stop and not stop.get("choice"):
         return None
-    if nextstep.person_waits(top, item, state, "started", pr):
+    if board.person_waits(top, item, state, "started", pr):
         return None
     stacked_on = state.get("stacked_on")
     if stacked_on and not task._merged(f"origin/{default}", stacked_on, top):

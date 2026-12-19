@@ -22,6 +22,7 @@ from typing import Any
 
 from forge import repo
 from forge.workflows import board_trends, fullrun, releases, status_facts, story, task, time_records
+from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
 
 Item = dict[str, Any]
 
@@ -200,39 +201,6 @@ def machine_prs(top: Path) -> list[Item]:
     finally:
         temp.unlink(missing_ok=True)
     return [{**pr, "checks_fetched_at": fetched_at} for pr in prs]
-
-
-def item_key(branch: str, paths: list[str]) -> str | None:
-    """An item's own state identifies a Forge branch; its prefix alone does not."""
-    for path in paths:
-        fix = re.fullmatch(r"\.factory/fixes/([^/]+)\.json", path)
-        plan = re.fullmatch(r"\.factory/stories/([^/]+)/story\.json", path)
-        part = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", path)
-        if fix and branch == f"fix/{fix[1]}":
-            return fix[1]
-        if plan and branch == f"story/{plan[1]}":
-            return plan[1]
-        if part and branch == f"task/{part[1]}-{part[2]}":
-            return f"{part[1]}/{part[2]}"
-    return None
-
-
-def through_forge(pr: Item) -> bool:
-    branch = str(pr.get("headRefName") or "")
-    if not branch.startswith(("story/", "task/", "fix/")):
-        return False
-    files = pr.get("files")
-    if time_records.view_body(pr.get("body") or "") or not isinstance(files, list) or len(files) >= 100:
-        return True  # Missing or capped file evidence cannot establish that the state is absent.
-    return item_key(branch, [file["path"] for file in files if isinstance(file, dict)
-                             and isinstance(file.get("path"), str)]) is not None
-
-
-def full_weeks(now: datetime, count: int) -> list[datetime]:
-    """The Mondays (00:00 UTC) that start the last `count` full weeks, oldest first."""
-    now = now.astimezone(timezone.utc)
-    monday = datetime(now.year, now.month, now.day, tzinfo=timezone.utc) - timedelta(days=now.weekday())
-    return [monday - timedelta(weeks=n) for n in range(count, 0, -1)]
 
 
 def _cached(top: Path, name: str, fetch: Any, *, stale: bool = False, seconds: float = 60) -> Any:
@@ -512,27 +480,6 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
     current = repo.command_fact("github prs", top, lambda: _cached(top, "prs-cache", fetch))  # one try a command
     return (_cached(top, "prs-cache", lambda _: None, stale=True)
             if current is None and people else current)
-
-
-def person(record: Item | str | None = None, name: str | None = None, *, field: str | None = None,
-           names: dict | None = None) -> Item:
-    """Use a loaded login and keep its name; a login alone is also a visible name."""
-    if field:
-        actors = record if isinstance(record, dict) else {}
-        summary = actors.get("summary") or {}
-        event = next((entry for entry in actors.get("events", [])
-                      if entry.get("event") == {"started_by": "item started", "approved_by": "plan approved"}[field]), {})
-        record = ({"name": summary.get(field), "login": summary.get(field + "_login")}
-                  if summary.get(field) or summary.get(field + "_login")
-                  else {"name": event.get("by"), "login": event.get("by_login"), "email": event.get("email")})
-    record = {"login": record} if isinstance(record, str) else record or {}
-    login = record.get("login")
-    display = record.get("name") or name or login
-    identity = ("login", login.casefold()) if login else (
-        ("email", record["email"].casefold()) if record.get("email") else None)
-    if names is not None and identity and display:
-        display = names.setdefault(identity, display)
-    return {"name": display, "login": login}
 
 
 def merged_before_weeks(top: Path, branches: set[str] | None = None) -> dict[str, Item]:
