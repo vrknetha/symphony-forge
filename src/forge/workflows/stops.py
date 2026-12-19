@@ -279,7 +279,7 @@ def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int)
 
 def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     """Classify old parks in place and publish changed records through the repo retry."""
-    from forge.workflows import runner_questions, runner_recovery
+    from forge import runner_questions, runner_recovery
 
     path = _path(top)
     if not path.is_file():
@@ -516,7 +516,7 @@ def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
 def full_report(top: Path, lines: list[str], prs: list[dict] | None = None,
                 history: dict[str, Any] | None = None) -> list[str]:
     """Include runner stops that the regular item report does not already show."""
-    from forge.workflows import runner_questions
+    from forge import runner_questions
 
     report = "\n".join(lines)
     data = _read(_path(top))
@@ -1106,7 +1106,7 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
         _write(path, data)
     with contextlib.suppress(OSError):
         runner_log.retain(path.parent)
-    from forge.workflows import runner_questions
+    from forge import runner_questions
 
     if not runner_questions.source(top, item, tree, chat, sig):
         if not recipient_login or (task.github_login(top, warn=False) or "").casefold() == recipient_login.lstrip("@").casefold():
