@@ -78,6 +78,10 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
                     "attachment_tip",
                     "7 days, 200 files, and 50 MiB",
                     'Captionless `subtype: "file_share"` posts in tracked threads',
+                    "dropped_unlisted_mentions",
+                    "Dropped unlisted bot mentions: unavailable (older listener; restart with: forge-slack stop && forge-slack listen --background)",
+                    "forge-slack stop && forge-slack listen --background",
+                    "deliver = \"all\"",
                 ):
                     assert expected in text, expected
 
@@ -96,6 +100,7 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "`forge assign <KEY/TASK> <login>`",
             "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)",
             "`files:read`",
+            "unlisted bot mentions warn & count in `status`",
             "item cards & anti-noise",
         ):
             assert rule in guide
