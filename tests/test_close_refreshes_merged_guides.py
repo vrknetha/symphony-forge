@@ -5,6 +5,7 @@ import pytest
 
 from conftest import ROOT
 from test_close import env  # noqa: F401
+from test_close_stops_stale_guides import _make_pre_move_source
 
 STORY = "merge-refreshes-guide-copies"
 
@@ -19,10 +20,7 @@ def test_1_close_refreshes_guides_after_merging_templates(env, previous, pre_mov
     shutil.copytree(ROOT / "src/forge", repo.path / "src/forge",
                     ignore=shutil.ignore_patterns("__pycache__"))
     if pre_move:
-        # Simulate a source checkout created before sync moved to workflows/.
-        moved = repo.path / "src/forge/workflows/sync.py"
-        (repo.path / "src/forge/sync.py").write_bytes(moved.read_bytes())
-        moved.unlink()
+        _make_pre_move_source(repo)
     settings = (repo.path / "forge.toml").read_text("utf-8") + 'repo = "forge-source"\n'
     repo.write("forge.toml", settings)
     if previous:
