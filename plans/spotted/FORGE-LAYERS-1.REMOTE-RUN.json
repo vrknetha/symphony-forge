@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/box_rounds.py\tFollow-up: Break the remaining circular imports between machine and remote rounds",
+      "kind": "edge",
+      "path": "src/forge/workflows/box_rounds.py",
+      "line": 21,
+      "text": "Follow-up: Break the remaining circular imports between machine and remote rounds",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/REMOTE-RUN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
