@@ -54,6 +54,17 @@
       "item": "FORGE-COST-1/HEADLESS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_antigravity_build.py\tsetup() does not clear ambient SSH_CONNECTION, so task start runs an extra Antigravity sign-in probe when invoked inside an SSH session.",
+      "kind": "edge",
+      "path": "tests/test_antigravity_build.py",
+      "line": 36,
+      "text": "setup() does not clear ambient SSH_CONNECTION, so task start runs an extra Antigravity sign-in probe when invoked inside an SSH session.",
+      "from": "worker",
+      "item": "FORGE-COST-1/HEADLESS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
