@@ -1020,18 +1020,43 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
     assert_regression_brief(upgraded_brief)
 
     # Post-upgrade Slack delivery rollout: accept deliver = "all", refuse invalid deliver,
-    # keep existing slack.toml without deliver working, and report dropped_unlisted_mentions
-    # (0 when stopped, null/unavailable against an older running listener omitting it).
+    # keep existing slack.toml without deliver working, exercise the installed listener
+    # with the offline Slack fixture to prove live deliver = "all" routing and unlisted
+    # mention counting, and report null/unavailable against an older running listener.
     import tempfile as _tempfile
+    from test_slack_ux2 import FAKE_THREAD_FOLLOW_CLIENT
 
-    with _tempfile.TemporaryDirectory(prefix="upg-sl-", dir="/tmp") as _sl_tmp:
+    _sl_dir = "/tmp" if os.name == "posix" and Path("/tmp").is_dir() else None
+    with _tempfile.TemporaryDirectory(prefix="upg-sl-", dir=_sl_dir) as _sl_tmp:
         slack_tmp = Path(_sl_tmp)
         slack_home = slack_tmp / "h"
         slack_xdg = slack_tmp / "c"
+        slack_stub = slack_tmp / "s"
         slack_cfg_dir = slack_xdg / "forge"
         slack_cfg_dir.mkdir(parents=True, exist_ok=True)
         slack_home.mkdir(exist_ok=True)
-        slack_env = {**os.environ, "HOME": str(slack_home), "XDG_CONFIG_HOME": str(slack_xdg)}
+        slack_stub.mkdir(exist_ok=True)
+        (slack_stub / "sitecustomize.py").write_text(FAKE_THREAD_FOLLOW_CLIENT, encoding="utf-8")
+        slack_events = slack_tmp / "events.jsonl"
+        slack_done = slack_tmp / "done.log"
+        installed_src = installed.parent / "src"
+        clean_env = {
+            k: v for k, v in os.environ.items()
+            if k not in ("FORGE_SLACK_APP_TOKEN", "FORGE_SLACK_BOT_TOKEN")
+        }
+        slack_env = {
+            **clean_env,
+            "HOME": str(slack_home),
+            "XDG_CONFIG_HOME": str(slack_xdg),
+            "PYTHONPATH": os.pathsep.join([str(slack_stub), str(installed_src)]),
+            "FORGE_TEST_POSTS": str(slack_tmp / "posts.jsonl"),
+            "FORGE_TEST_EVENTS": str(slack_events),
+            "FORGE_TEST_ACKS": str(slack_tmp / "acks.log"),
+            "FORGE_TEST_DONE": str(slack_done),
+            "FORGE_TEST_REACTIONS": str(slack_tmp / "reactions.jsonl"),
+            "FORGE_TEST_BOT_USER_ID": "UBOT1",
+            "FORGE_TEST_BOT_ID": "B1",
+        }
         upgrade_repo_path = upgrade.repo.path
         slack_cfg = (
             'app_token = "xapp-UPG"\n'
@@ -1052,6 +1077,18 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                 return subprocess.run(
                     [sys.executable, "-P", "-m", "forge.slack", *args],
                     cwd=upgrade_repo_path, env=slack_env, capture_output=True, text=True, timeout=15,
+                )
+
+            def _push_upgrade_event(ev_id: str, user_id: str, text: str, ts: str) -> None:
+                payload = {
+                    "team_id": "T1", "event_id": ev_id,
+                    "event": {"type": "message", "channel": "C1", "user": user_id, "text": text, "ts": ts},
+                }
+                with slack_events.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps({"type": "event", "envelope_id": ev_id, "payload": payload}) + "\n")
+                _wait_for(
+                    lambda: slack_done.exists() and ev_id in slack_done.read_text(encoding="utf-8").splitlines(),
+                    timeout=10,
                 )
 
             # Existing slack.toml without deliver keeps working and stopped status reports 0.
@@ -1078,6 +1115,58 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             good_payload = json.loads(good_deliver.stdout)
             assert good_payload["projects"][0]["deliver"] == "all"
             assert good_payload["dropped_unlisted_mentions"] == 0
+
+            # Start the installed listener against the upgraded checkout and legacy private
+            # slack.toml (no deliver or bot_user_id) and verify live channel_all delivery and
+            # dropped_unlisted_mentions counting through the CLI.
+            if os.name == "posix":
+                wait_proc: subprocess.Popen[str] | None = None
+                try:
+                    started_sl = _run_upgrade_slack("listen", "--background")
+                    assert started_sl.returncode == 0, started_sl.stderr
+                    live_st = _run_upgrade_slack("status", "--json")
+                    assert live_st.returncode == 0, live_st.stderr
+                    live_payload = json.loads(live_st.stdout)
+                    assert live_payload["running"] is True
+                    assert live_payload["projects"][0]["deliver"] == "all"
+                    assert live_payload["dropped_unlisted_mentions"] == 0
+
+                    wait_proc = subprocess.Popen(
+                        [sys.executable, "-P", "-m", "forge.slack", "wait", "main"],
+                        cwd=upgrade_repo_path, env=slack_env,
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                    )
+
+                    def _main_armed() -> bool:
+                        st = _run_upgrade_slack("status", "--json")
+                        if st.returncode != 0:
+                            return False
+                        return any(
+                            s["session"] == "main" and s.get("mode") == "wait"
+                            for s in json.loads(st.stdout)["sessions"]
+                        )
+
+                    _wait_for(_main_armed, timeout=10)
+                    _push_upgrade_event("ev-upg-all", "U1", "post-upgrade ordinary message", "1700009001.000100")
+                    wait_out, wait_err = wait_proc.communicate(timeout=5)
+                    assert wait_proc.returncode == 0, wait_err
+                    delivered = json.loads(wait_out)
+                    assert delivered["event_id"] == "ev-upg-all"
+                    assert delivered["via"] == "channel_all"
+                    assert delivered["sender"] == "U1"
+
+                    _push_upgrade_event("ev-upg-drop", "U_UNLISTED", "<@UBOT1> hello", "1700009002.000100")
+                    drop_json = _run_upgrade_slack("status", "--json")
+                    assert drop_json.returncode == 0, drop_json.stderr
+                    assert json.loads(drop_json.stdout)["dropped_unlisted_mentions"] == 1
+                    drop_txt = _run_upgrade_slack("status")
+                    assert drop_txt.returncode == 0, drop_txt.stderr
+                    assert "Dropped unlisted bot mentions: 1" in drop_txt.stdout
+                finally:
+                    if wait_proc is not None and wait_proc.poll() is None:
+                        wait_proc.terminate()
+                        wait_proc.wait(timeout=5)
+                    _run_upgrade_slack("stop")
 
             # Older running listener omitting dropped_unlisted_mentions reports null / unavailable.
             old_ready = slack_tmp / "ready"

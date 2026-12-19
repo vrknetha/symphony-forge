@@ -1004,7 +1004,8 @@ def test_4_unlisted_bot_mention_warns_and_increments_status_count():
             )
             assert _status_json()["dropped_unlisted_mentions"] == 1
 
-            # 4. Channel-wide unlisted bot mentioning <@UBOT1> increments (count = 2).
+            # 4. Channel-wide unlisted bot mentioning <@UBOT1> (in recipient list and in body
+            #    of a valid envelope addressed to another user) increments (count = 3).
             harness.push_event(
                 "ev-ub-1",
                 _bot_payload(
@@ -1013,27 +1014,40 @@ def test_4_unlisted_bot_mention_warns_and_increments_status_count():
                 ),
             )
             assert _status_json()["dropped_unlisted_mentions"] == 2
+            harness.push_event(
+                "ev-ub-body",
+                _bot_payload(
+                    "ev-ub-body", "B_UNLISTED", f"<@U9>\nFrom U9 other\nhey <@UBOT1> {secret_phrase}",
+                    "1700004002.000200",
+                ),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 3
 
             # 5. Non-incrementing cases: owner-only <@U1>, plain chat, unknown session token,
-            #    and bare mention on C2 where all projects have main = false (count stays 2).
+            #    and bare mention (human or unlisted bot body) on C2 where all projects have
+            #    main = false (count stays 3).
             for idx, payload in enumerate([
                 _human_payload("ev-no-1", "U_UNLISTED", "<@U1> hello owner only", "1700004003.000101"),
                 _human_payload("ev-no-2", "U_UNLISTED", "just plain chat", "1700004003.000102"),
                 _human_payload("ev-no-3", "U_UNLISTED", "<@UBOT1> unknown-sess: hi", "1700004003.000103"),
                 _human_payload("ev-no-4", "U_UNLISTED", "<@UBOT1> bare on no-main channel", "1700004003.000104", channel="C2"),
+                _bot_payload(
+                    "ev-no-5", "B_UNLISTED", "<@U9>\nFrom U9 other\nhey <@UBOT1> on C2",
+                    "1700004003.000105", channel="C2",
+                ),
             ], start=1):
                 harness.push_event(f"ev-no-{idx}", payload)
-            assert _status_json()["dropped_unlisted_mentions"] == 2
+            assert _status_json()["dropped_unlisted_mentions"] == 3
 
-            # 6. Shared-channel project-scoped unlisted human (UB1 is only in beta) targeting alpha-main (count = 3).
+            # 6. Shared-channel project-scoped unlisted human (UB1 is only in beta) targeting alpha-main (count = 4).
             harness.push_event(
                 "ev-sc-h",
                 _human_payload("ev-sc-h", "UB1", "<@UBOT1> alpha-main: hi from beta human", "1700004004.000100"),
             )
-            assert _status_json()["dropped_unlisted_mentions"] == 3
+            assert _status_json()["dropped_unlisted_mentions"] == 4
 
             # 7. Shared-channel project-scoped unlisted bot (BBETA is only in beta) targeting alpha-main
-            #    inside beta's tracked thread: untracks beta AND increments inside one event gate (count = 4).
+            #    inside beta's tracked thread: untracks beta AND increments inside one event gate (count = 5).
             w_bm = harness.start_wait("beta-main", cwd=repo_b)
             t_beta = "1700004005.000100"
             harness.push_event(
@@ -1049,14 +1063,51 @@ def test_4_unlisted_bot_mention_warns_and_increments_status_count():
                     "1700004005.000200", thread_ts=t_beta,
                 ),
             )
-            assert _status_json()["dropped_unlisted_mentions"] == 4
+            assert _status_json()["dropped_unlisted_mentions"] == 5
             harness.push_event(
                 "ev-after-beta-untrack",
                 _human_payload("ev-after-beta-untrack", "UB1", "still following?", "1700004005.000300", thread_ts=t_beta),
             )
             assert w_bm.poll() is None
 
-            # 8. Listed mention delivers normally and does not increment (count stays 4).
+            # 7b. Mixed authorized + unauthorized recipients for BBETA: delivers to beta-main AND
+            #     counts/warns for dropped alpha-main within one dedup gate (count = 6); retry keeps 6.
+            harness.push_event(
+                "ev-sc-b-mixed",
+                _bot_payload(
+                    "ev-sc-b-mixed", "BBETA",
+                    "<@UBOT1> beta-main: <@UBOT1> alpha-main:\nFrom U1 beta-ui\n[ask] mixed recipients",
+                    "1700004005.000400",
+                ),
+            )
+            rec_mixed = harness.finish_wait(w_bm)
+            assert rec_mixed["event_id"] == "ev-sc-b-mixed"
+            assert _status_json()["dropped_unlisted_mentions"] == 6
+            harness.push_event(
+                "ev-sc-b-mixed",
+                _bot_payload(
+                    "ev-sc-b-mixed", "BBETA",
+                    "<@UBOT1> beta-main: <@UBOT1> alpha-main:\nFrom U1 beta-ui\n[ask] mixed recipients",
+                    "1700004005.000400",
+                ),
+            )
+            assert _status_json()["dropped_unlisted_mentions"] == 6
+
+            # 7c. Mixed recipients where the authorized recipient is a self-echo still counts
+            #     the dropped unauthorized recipient (count = 7).
+            w_bm = harness.start_wait("beta-main", cwd=repo_b)
+            harness.push_event(
+                "ev-sc-b-mixed-self",
+                _bot_payload(
+                    "ev-sc-b-mixed-self", "BBETA",
+                    "<@UBOT1> beta-main: <@UBOT1> alpha-main:\nFrom U1 beta-main\n[ask] mixed self-echo",
+                    "1700004005.000500",
+                ),
+            )
+            assert w_bm.poll() is None
+            assert _status_json()["dropped_unlisted_mentions"] == 7
+
+            # 8. Listed mention delivers normally and does not increment (count stays 7).
             w_am = harness.start_wait("alpha-main", cwd=repo_a)
             harness.push_event(
                 "ev-listed",
@@ -1064,7 +1115,7 @@ def test_4_unlisted_bot_mention_warns_and_increments_status_count():
             )
             rec = harness.finish_wait(w_am)
             assert rec["event_id"] == "ev-listed"
-            assert _status_json()["dropped_unlisted_mentions"] == 4
+            assert _status_json()["dropped_unlisted_mentions"] == 7
 
             # 9. Warning log names channel, unlisted IDs, and config sections, never message text or tokens.
             log_text = log_path.read_text(encoding="utf-8")
