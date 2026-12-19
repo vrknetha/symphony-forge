@@ -20,13 +20,28 @@ Test-audit:
 from __future__ import annotations
 
 import json
+import os
 import re
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
 
 from conftest import Repo
+from test_agy_chat_approval import _answer as _agy_answer
+from test_agy_chat_approval import _event as _agy_event
 from test_close import ROOT, STORY_DOC, env  # noqa: F401 -- pytest fixture
 from test_land import land  # noqa: F401 -- pytest fixture
 from test_setup import _fresh_client
-from test_story import new_story, setup as setup_story
+from test_slack_wake import (
+    _open_channel,
+    _setup_workspace,
+    _start_listener,
+    _stop_listener,
+    _wait_until,
+)
+from test_story import hook, new_story, setup as setup_story
 from test_stuck_worker_asks import _rounds
 from test_tools_session_hold import Session
 
@@ -328,3 +343,492 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh,
             assert token in text, (rel, token)
     for rel in (".claude/skills/forge/run-reference.md", ".codex/skills/forge/run-reference.md"):
         _assert_worker_paragraph(client / rel)
+
+
+def _store_files(repo_path: Path) -> dict[str, dict]:
+    store = repo_path / ".git/forge/resolve-exchanges"
+    if not store.is_dir():
+        return {}
+    return {p.name: json.loads(p.read_text(encoding="utf-8")) for p in sorted(store.glob("*.json"))}
+
+
+def _read_single_new(before: set[str], repo_path: Path) -> tuple[str, dict]:
+    current = _store_files(repo_path)
+    added = sorted(set(current) - before)
+    assert len(added) == 1, f"expected 1 new exchange, got {added}"
+    return added[0], current[added[0]]
+
+
+def _task_touches(tree: Path) -> int:
+    return json.loads((tree / ".factory/stories/SHOP/tasks/T1.json").read_text(encoding="utf-8")).get("touches", 0)
+
+
+def _send_slack(process, event_id: str, *, text: str, ts: str, thread_ts: str,
+                team: str = "T1", channel: str = "C1", user: str | None = "U1", bot: str | None = None) -> None:
+    event = {"type": "message", "channel": channel, "text": text, "ts": ts, "thread_ts": thread_ts}
+    if bot is not None:
+        event["bot_id"] = bot
+        event["subtype"] = "bot_message"
+    elif user is not None:
+        event["user"] = user
+    payload = {"team_id": team, "event_id": event_id, "event": event}
+    process.stdin.write(json.dumps({"envelope_id": f"env-{event_id}", "payload": payload}) + "\n")
+    process.stdin.flush()
+
+
+@pytest.mark.platform
+def test_2_hooks_and_slack_record_only_verified_owner_answers(land, tmp_path, monkeypatch):
+    # Use a real approved task checkout so we verify recording never dirties tracked .factory files.
+    _set_host(monkeypatch, "codex")
+    item, tree = land.start_approved_task(STORY_DOC)
+    _set_host(monkeypatch, "claude")
+    repo = land.repo
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+    refusal_file = repo.path / ".git/forge/approval-refused.txt"
+    refusal_file.parent.mkdir(parents=True, exist_ok=True)
+    refusal_file.write_text("keep-me\n", encoding="utf-8")
+
+    # 1. Claude Code AskUserQuestion: valid record + rejections.
+    claude_ok = {
+        "hook_event_name": "PostToolUse",
+        "cwd": tree.as_posix(),
+        "session_id": "claude-sess-1",
+        "tool_use_id": "toolu-claude-1",
+        "tool_name": "AskUserQuestion",
+        "tool_input": {
+            "questions": [{
+                "question": "How should Forge handle Save a basket?",
+                "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}],
+                "multiSelect": False,
+            }],
+        },
+        "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "Split"}},
+    }
+    res = hook(repo, claude_ok)
+    assert res.returncode == 0, res.stderr
+    name, rec = _read_single_new(set(), repo.path)
+    assert rec["runtime"] == "claude" and rec["source"] == "tool"
+    assert rec["session"] == "claude-sess-1" and rec["item"] == item
+    assert rec["consumed"] is False and rec["answer"] == "Split"
+    assert rec["options"] == ["One more round", "Split", "Accept"]
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Replay must not overwrite existing marker.
+    replay = dict(claude_ok, tool_response={"status": "success", "answers": {"How should Forge handle Save a basket?": "Accept"}})
+    assert hook(repo, replay).returncode == 0
+    assert _store_files(repo.path)[name]["answer"] == "Split"
+
+    before = set(_store_files(repo.path))
+    bad_claude = [
+        {**claude_ok, "tool_use_id": "bad-turn", "turn_id": "t1"},  # wrong runtime
+        {**claude_ok, "tool_use_id": "bad-agy", "conversationId": "c1"},  # Antigravity-shaped
+        {**claude_ok, "tool_use_id": "bad-hook", "hookEventName": "PreInvocation"},  # Antigravity-shaped
+        {**claude_ok, "tool_use_id": "bad-agent", "agent_id": "sub1"},  # subagent
+        {**claude_ok, "tool_use_id": "bad-nosess", "session_id": ""},  # missing session
+        {**claude_ok, "tool_use_id": ""},  # missing event id
+        {**claude_ok, "tool_use_id": "bad-cancel", "tool_response": {"status": "cancelled", "answers": {"How should Forge handle Save a basket?": "Split"}}},
+        {**claude_ok, "tool_use_id": "bad-skip", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "User Skipped"}}},
+        {**claude_ok, "tool_use_id": "bad-blank", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "   "}}},
+        {**claude_ok, "tool_use_id": "bad-multi", "tool_input": {"questions": [{**claude_ok["tool_input"]["questions"][0], "multiSelect": True}]}},
+        {**claude_ok, "tool_use_id": "bad-key", "tool_response": {"status": "success", "answers": {"Different question?": "Split"}}},
+        {**claude_ok, "tool_use_id": "bad-extra-key", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "Split", "Extra?": "Accept"}}},
+        {**claude_ok, "tool_use_id": "bad-freetext", "tool_response": {"status": "success", "answers": {"How should Forge handle Save a basket?": "Wait until tomorrow"}}},
+    ]
+    for bad in bad_claude:
+        assert hook(repo, bad).returncode == 0
+    for env_key in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as mp:
+            mp.setenv(env_key, "1")
+            assert hook(repo, {**claude_ok, "tool_use_id": f"bad-{env_key}"}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+
+    # 2. Codex Plan Mode request_user_input: valid record + wrong runtime/async rejected.
+    codex_ok = {
+        "hook_event_name": "PostToolUse",
+        "cwd": tree.as_posix(),
+        "session_id": "codex-sess-1",
+        "turn_id": "codex-turn-tool-1",
+        "tool_use_id": "toolu-codex-1",
+        "tool_name": "request_user_input",
+        "tool_input": {
+            "questions": [{
+                "id": "resolve_shop_t1",
+                "question": "How should Forge handle Save a basket?",
+                "options": [{"label": "One more round"}, {"label": "Accept"}],
+            }],
+        },
+        "tool_response": {"status": "completed", "answers": {"resolve_shop_t1": {"answers": ["Accept"]}}},
+    }
+    before = set(_store_files(repo.path))
+    no_turn = dict(codex_ok)
+    no_turn.pop("turn_id")
+    assert hook(repo, {**no_turn, "tool_use_id": "codex-noturn"}).returncode == 0
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-async", "async": True}).returncode == 0
+    # Answer keyed to another question id or only to question text when an id is present -> rejected.
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-wrong-id",
+                       "tool_response": {"status": "completed", "answers": {"resolve_shop_t2": {"answers": ["Accept"]}}}}).returncode == 0
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-text-key",
+                       "tool_response": {"status": "completed", "answers": {"How should Forge handle Save a basket?": {"answers": ["Accept"]}}}}).returncode == 0
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-extra-key",
+                       "tool_response": {"status": "completed", "answers": {"resolve_shop_t1": {"answers": ["Accept"]}, "resolve_shop_t2": {"answers": ["Split"]}}}}).returncode == 0
+    assert hook(repo, {**codex_ok, "tool_use_id": "codex-freetext",
+                       "tool_response": {"status": "completed", "answers": {"resolve_shop_t1": {"answers": ["Let us wait"]}}}}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert hook(repo, {**codex_ok, "tool_use_id": "toolu-codex-real"}).returncode == 0
+    _, codex_rec = _read_single_new(before, repo.path)
+    assert codex_rec["runtime"] == "codex" and codex_rec["source"] == "tool"
+    assert codex_rec["id"] == "resolve_shop_t1" and codex_rec["answer"] == "Accept"
+    assert _task_touches(tree) == 0
+
+    # 3. Codex Default-mode UserPromptSubmit typed replies.
+    typed_base = {
+        "hook_event_name": "UserPromptSubmit",
+        "cwd": tree.as_posix(),
+        "session_id": "codex-chat-1",
+        "turn_id": "chat-turn-1",
+    }
+    before = set(_store_files(repo.path))
+    for bad_prompt in (
+        "please resolve SHOP/T1 accept",
+        "ordinary chat message",
+        "resolve SHOP/T1 accept codex",
+        "resolve SHOP/T1 split antigravity",
+    ):
+        r = hook(repo, {**typed_base, "prompt": bad_prompt, "turn_id": f"bad-{hash(bad_prompt)}"})
+        assert r.returncode == 0 and r.stdout == ""
+    for bad in (
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": "t-agent", "agent_id": "sub"},
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": ""},
+        {**typed_base, "prompt": f"resolve {item} accept", "session_id": ""},
+        {**typed_base, "prompt": f"resolve {item} accept", "turn_id": "t-agy", "conversationId": "c1"},
+    ):
+        assert hook(repo, bad).returncode == 0
+    for env_key in ("FORGE_WORKER", "FORGE_RUNNER"):
+        with monkeypatch.context() as mp:
+            mp.setenv(env_key, "1")
+            assert hook(repo, {**typed_base, "prompt": f"resolve {item} accept", "turn_id": f"t-{env_key}"}).returncode == 0
+    assert set(_store_files(repo.path)) == before
+
+    first = hook(repo, {**typed_base, "prompt": f"  RESOLVE {item.lower()} Accept  "})
+    assert first.returncode == 0 and "Recorded resolve confirmation" in first.stdout
+    typed_name, typed_rec = _read_single_new(before, repo.path)
+    assert typed_rec["runtime"] == "codex" and typed_rec["source"] == "typed"
+    assert typed_rec["target"] == item.lower() and typed_rec["choice"] == "accept" and typed_rec["tool"] == ""
+    assert refusal_file.read_text(encoding="utf-8") == "keep-me\n"
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Replay is silent and does not overwrite.
+    again = hook(repo, {**typed_base, "prompt": f"resolve {item} split"})
+    assert again.returncode == 0 and again.stdout == ""
+    assert _store_files(repo.path)[typed_name]["choice"] == "accept"
+
+    before = set(_store_files(repo.path))
+    sw = hook(repo, {**typed_base, "turn_id": "chat-turn-2", "prompt": f"resolve {item} switch antigravity"})
+    assert sw.returncode == 0 and "antigravity" in sw.stdout
+    _, sw_rec = _read_single_new(before, repo.path)
+    assert sw_rec["choice"] == "switch" and sw_rec["tool"] == "antigravity"
+
+    # 4. Antigravity ask_question via PreInvocation transcript.
+    home = tmp_path / "agy-home"
+    log = home / ".gemini/antigravity-cli/brain/agy-chat/.system_generated/logs/transcript_full.jsonl"
+    log.parent.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "agy-chat")
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+
+    def _agy_step(idx: int, prompt: str, question: str, options: list[str], choice: str, **q_extra):
+        planner = {
+            "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": "",
+            "tool_calls": [{"name": "ask_question", "args": {"questions": [{"question": question, "options": options, **q_extra}]}}],
+        }
+        ev = _agy_event(repo, log, idx, prompt, planner, _agy_answer(choice))
+        ev["conversationId"] = "agy-chat"
+        ev["rootConversationId"] = "agy-chat"
+        ev["cwd"] = tree.as_posix()
+        return ev
+
+    # Multi-select and free-text resolve questions are rejected and skip _touch.
+    before = set(_store_files(repo.path))
+    multi_ev = _agy_step(0, "review", "How should Forge handle Save a basket?",
+                         ["One more round", "Split", "Accept"], "Split", is_multi_select=True)
+    assert hook(repo, multi_ev).returncode == 0
+    free_ev = _agy_step(3, "review", "How should Forge handle Save a basket?",
+                        ["One more round", "Split", "Accept"], "Maybe later", is_multi_select=False)
+    assert hook(repo, free_ev).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Valid single-choice resolve question records cleanly and skips _touch.
+    ok_ev = _agy_step(6, "review", "How should Forge handle Save a basket?",
+                      ["One more round", "Split", "Accept"], "Split", is_multi_select=False)
+    assert hook(repo, ok_ev).returncode == 0
+    _, agy_rec = _read_single_new(before, repo.path)
+    assert agy_rec["runtime"] == "antigravity" and agy_rec["source"] == "tool"
+    assert agy_rec["session"] == "agy-chat" and agy_rec["item"] == item and agy_rec["answer"] == "Split"
+    assert repo.git("status", "--porcelain", cwd=tree) == ""
+
+    # Mixed Antigravity call (resolve + ordinary) records resolve AND preserves ordinary touch.
+    before = set(_store_files(repo.path))
+    mixed_planner = {
+        "type": "PLANNER_RESPONSE", "source": "MODEL", "status": "DONE", "content": "",
+        "tool_calls": [{"name": "ask_question", "args": {"questions": [
+            {"question": "How should Forge handle Save a basket?", "options": ["One more round", "Split", "Accept"], "is_multi_select": False},
+            {"question": "Which export colour?", "options": ["Blue", "Red"], "is_multi_select": False},
+        ]}}],
+    }
+    mixed_ev = _agy_event(repo, log, 9, "mixed", mixed_planner, _agy_answer("Accept\nA2: Blue"))
+    mixed_ev["conversationId"] = "agy-chat"
+    mixed_ev["rootConversationId"] = "agy-chat"
+    mixed_ev["cwd"] = tree.as_posix()
+    assert hook(repo, mixed_ev).returncode == 0
+    _, mixed_rec = _read_single_new(before, repo.path)
+    assert mixed_rec["answer"] == "Accept"
+    assert _task_touches(tree) == 1
+
+    # Ordinary Antigravity question containing "Accept" (not a full resolve option set) calls _touch.
+    before = set(_store_files(repo.path))
+    accept_ev = _agy_step(12, "terms", "Accept the draft?", ["Accept", "Decline"], "Accept")
+    assert hook(repo, accept_ev).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert _task_touches(tree) == 2
+
+    # Ordinary non-resolve Antigravity question records nothing in resolve-exchanges and calls _touch.
+    before = set(_store_files(repo.path))
+    ord_ev = _agy_step(15, "colour", "Which colour?", ["Blue", "Red"], "Blue")
+    assert hook(repo, ord_ev).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert _task_touches(tree) == 3
+
+    # Claude/Codex incomplete option sets, resolve_ ids, and mixed multi-question calls.
+    _set_host(monkeypatch, "claude")
+    before = set(_store_files(repo.path))
+    touches = _task_touches(tree)
+    for idx, ord_q, ord_ans in (
+        (1, {"question": "Accept terms?", "options": [{"label": "Accept"}, {"label": "Decline"}]}, {"Accept terms?": "Accept"}),
+        (2, {"id": "resolve_colour", "question": "Pick colour?", "options": [{"label": "Blue"}, {"label": "Red"}]}, {"resolve_colour": "Blue"}),
+        (3, {"question": "Incomplete?", "options": [{"label": "One more round"}, {"label": "Accept"}, {"label": "Cancel"}]}, {"Incomplete?": "Accept"}),
+    ):
+        r = hook(repo, {
+            **claude_ok, "tool_use_id": f"claude-ord-{idx}",
+            "tool_input": {"questions": [ord_q]},
+            "tool_response": {"status": "success", "answers": ord_ans},
+        })
+        assert r.returncode == 0
+        touches += 1
+        assert _task_touches(tree) == touches
+    assert set(_store_files(repo.path)) == before
+
+    # Mixed Claude call with both answered records resolve AND keeps the ordinary touch.
+    mixed_claude = {
+        **claude_ok, "tool_use_id": "claude-mixed-1",
+        "tool_input": {"questions": [
+            claude_ok["tool_input"]["questions"][0],
+            {"question": "Which theme?", "options": [{"label": "Light"}, {"label": "Dark"}]},
+        ]},
+        "tool_response": {"status": "success", "answers": {
+            "How should Forge handle Save a basket?": "One more round",
+            "Which theme?": "Dark",
+        }},
+    }
+    assert hook(repo, mixed_claude).returncode == 0
+    _, mc_rec = _read_single_new(before, repo.path)
+    assert mc_rec["runtime"] == "claude" and mc_rec["answer"] == "One more round"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Mixed Claude call with ordinary question skipped records resolve and skips _touch.
+    before = set(_store_files(repo.path))
+    mixed_skip = {
+        **mixed_claude, "tool_use_id": "claude-mixed-skip",
+        "tool_response": {"status": "success", "answers": {
+            "How should Forge handle Save a basket?": "Accept",
+            "Which theme?": "User Skipped",
+        }},
+    }
+    assert hook(repo, mixed_skip).returncode == 0
+    _, mcs_rec = _read_single_new(before, repo.path)
+    assert mcs_rec["answer"] == "Accept"
+    assert _task_touches(tree) == touches
+
+    # Mixed Codex call with both answered records resolve AND keeps the ordinary touch.
+    before = set(_store_files(repo.path))
+    mixed_codex = {
+        **codex_ok, "tool_use_id": "codex-mixed-1",
+        "tool_input": {"questions": [
+            codex_ok["tool_input"]["questions"][0],
+            {"id": "theme", "question": "Which theme?", "options": [{"label": "Light"}, {"label": "Dark"}]},
+        ]},
+        "tool_response": {"status": "completed", "answers": {
+            "resolve_shop_t1": {"answers": ["One more round"]},
+            "theme": {"answers": ["Light"]},
+        }},
+    }
+    assert hook(repo, mixed_codex).returncode == 0
+    _, mcx_rec = _read_single_new(before, repo.path)
+    assert mcx_rec["runtime"] == "codex" and mcx_rec["answer"] == "One more round"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Mixed Codex call with duplicate question IDs rejects both ambiguous resolve questions
+    # while recording a non-ambiguous resolve question and preserving an ordinary touch.
+    before = set(_store_files(repo.path))
+    dup_codex = {
+        **codex_ok, "tool_use_id": "codex-dup-ids",
+        "tool_input": {"questions": [
+            {"id": "resolve_dup", "question": "How should Forge handle Stop A?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "resolve_dup", "question": "How should Forge handle Stop B?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "resolve_unique", "question": "How should Forge handle Stop C?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"id": "theme_dup_check", "question": "Which theme?", "options": [{"label": "Light"}, {"label": "Dark"}]},
+        ]},
+        "tool_response": {"status": "completed", "answers": {
+            "resolve_dup": {"answers": ["Accept"]},
+            "resolve_unique": {"answers": ["Split"]},
+            "theme_dup_check": {"answers": ["Dark"]},
+        }},
+    }
+    assert hook(repo, dup_codex).returncode == 0
+    _, dup_cx_rec = _read_single_new(before, repo.path)
+    assert dup_cx_rec["runtime"] == "codex" and dup_cx_rec["id"] == "resolve_unique" and dup_cx_rec["answer"] == "Split"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Mixed Claude call with duplicate question texts rejects both ambiguous resolve questions
+    # while recording a non-ambiguous resolve question and preserving an ordinary touch.
+    before = set(_store_files(repo.path))
+    dup_claude = {
+        **claude_ok, "tool_use_id": "claude-dup-texts",
+        "tool_input": {"questions": [
+            {"question": "How should Forge handle Save a basket?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"question": "How should Forge handle Save a basket?", "options": [{"label": "One more round"}, {"label": "Split"}, {"label": "Accept"}]},
+            {"question": "How should Forge handle Checkout?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"question": "Which colour?", "options": [{"label": "Blue"}, {"label": "Red"}]},
+        ]},
+        "tool_response": {"status": "success", "answers": {
+            "How should Forge handle Save a basket?": "Split",
+            "How should Forge handle Checkout?": "Accept",
+            "Which colour?": "Blue",
+        }},
+    }
+    assert hook(repo, dup_claude).returncode == 0
+    _, dup_cl_rec = _read_single_new(before, repo.path)
+    assert dup_cl_rec["runtime"] == "claude" and dup_cl_rec["question"] == "How should Forge handle Checkout?" and dup_cl_rec["answer"] == "Accept"
+    touches += 1
+    assert _task_touches(tree) == touches
+
+    # Resolve and ordinary question sharing one key record neither a receipt nor a touch.
+    before = set(_store_files(repo.path))
+    shared_key_codex = {
+        **codex_ok, "tool_use_id": "codex-shared-key",
+        "tool_input": {"questions": [
+            {"id": "shared_key", "question": "How should Forge handle Stop D?", "options": [{"label": "One more round"}, {"label": "Accept"}]},
+            {"id": "shared_key", "question": "Accept terms?", "options": [{"label": "Accept"}, {"label": "Decline"}]},
+        ]},
+        "tool_response": {"status": "completed", "answers": {
+            "shared_key": {"answers": ["Accept"]},
+        }},
+    }
+    assert hook(repo, shared_key_codex).returncode == 0
+    assert set(_store_files(repo.path)) == before
+    assert _task_touches(tree) == touches
+
+    # 5. Bounded store pruning: >7 days old removed and capped at 200 entries on write.
+    store = repo.path / ".git/forge/resolve-exchanges"
+    stale_path = store / "stale-entry.json"
+    stale_path.write_text(json.dumps({"at": "2020-01-01T00:00:00+00:00", "consumed": True}), encoding="utf-8")
+    now = datetime.now(timezone.utc)
+    for idx in range(205):
+        ts = (now - timedelta(minutes=300 - idx)).isoformat()
+        (store / f"seed-{idx:03d}.json").write_text(json.dumps({"at": ts, "consumed": True}), encoding="utf-8")
+    _set_host(monkeypatch, "claude")
+    assert hook(repo, {**claude_ok, "tool_use_id": "prune-trigger"}).returncode == 0
+    remaining = list(store.glob("*.json"))
+    assert not stale_path.exists()
+    assert len(remaining) <= 200
+
+    # 6. forge-slack owner replies: accept only valid resolve syntax from local owner with a valid timestamp.
+    tmp_dir = "/tmp" if os.name == "posix" and Path("/tmp").is_dir() else None
+    now_epoch = int(datetime.now(timezone.utc).timestamp())
+    thread_ts = f"{now_epoch - 10}.0"
+    ok_ts = f"{now_epoch - 5}.000109"
+    delayed_ts = f"{now_epoch - 3600}.500000"
+    expected_ok_at = datetime.fromtimestamp(now_epoch - 5, tz=timezone.utc).replace(microsecond=109).isoformat()
+    expected_delayed_at = datetime.fromtimestamp(now_epoch - 3600, tz=timezone.utc).replace(microsecond=500000).isoformat()
+    with tempfile.TemporaryDirectory(prefix="at-", dir=tmp_dir) as temporary:
+        slack_root = Path(temporary)
+        s_home, s_checkout, s_cfg, s_fake = _setup_workspace(slack_root)
+        # Add teammate U3 under [people] in slack.toml so U3 is an authorized human but not the local owner U1.
+        toml_path = s_cfg / "forge" / "slack.toml"
+        toml_path.write_text(
+            toml_path.read_text(encoding="utf-8") + '\n[people]\nteammate = "U3"\n',
+            encoding="utf-8",
+        )
+        os.chmod(toml_path, 0o600)
+        ch_procs: list = []
+        ch_readers: list = []
+        ch_env = {
+            **os.environ,
+            "HOME": str(s_home),
+            "XDG_CONFIG_HOME": str(s_cfg),
+            "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), os.environ.get("PYTHONPATH", ""))),
+        }
+        proc, _out_q, _err, _lock, threads = _start_listener(slack_root, s_home, s_checkout, s_cfg, s_fake)
+        try:
+            _open_channel(s_checkout, ch_env, "main", ch_procs, ch_readers)
+            # Bot message without sender_session -> rejected.
+            _send_slack(proc, "101", text="<@U1> resolve fix-1 accept", ts=f"{now_epoch - 8}.000101", thread_ts=thread_ts, bot="B2")
+            # Teammate human message -> rejected.
+            _send_slack(proc, "102", text="<@U1> resolve fix-1 accept", ts=f"{now_epoch - 8}.000102", thread_ts=thread_ts, user="U3")
+            # Broadcast from local owner -> rejected.
+            _send_slack(proc, "103", text="forge-all resolve fix-1 accept", ts=f"{now_epoch - 8}.000103", thread_ts=thread_ts, user="U1")
+            # Ordinary owner prose -> rejected (must not store conversation text).
+            _send_slack(proc, "104", text="<@U1> please check the prod secret token", ts=f"{now_epoch - 7}.000104", thread_ts=thread_ts, user="U1")
+            # Bare choice -> rejected.
+            _send_slack(proc, "105", text="<@U1> accept", ts=f"{now_epoch - 7}.000105", thread_ts=thread_ts, user="U1")
+            # Invalid tool on non-switch -> rejected.
+            _send_slack(proc, "106", text="<@U1> resolve fix-1 accept claude", ts=f"{now_epoch - 6}.000106", thread_ts=thread_ts, user="U1")
+            # Invalid Slack timestamp -> rejected.
+            _send_slack(proc, "107", text="<@U1> resolve fix-1 accept", ts="not-a-ts", thread_ts=thread_ts, user="U1")
+            # Expired Slack timestamp (>7 days old) -> rejected.
+            _send_slack(proc, "108", text="<@U1> resolve fix-1 accept", ts="1700000000.000108", thread_ts=thread_ts, user="U1")
+            # Valid local owner resolve reply -> recorded without raw text.
+            _send_slack(proc, "109", text="<@U1> resolve fix-1 accept", ts=ok_ts, thread_ts=thread_ts, user="U1")
+            # Delayed local owner switch reply -> recorded with original message timestamp.
+            _send_slack(proc, "110", text="<@U1> main: resolve fix-1 switch antigravity", ts=delayed_ts, thread_ts=thread_ts, user="U1")
+            _wait_until(
+                lambda: len(_store_files(s_checkout)) >= 2,
+                timeout=5.0,
+                message="expected local owner Slack resolve receipts to be recorded",
+            )
+            acks = slack_root / "acks.log"
+            expected_ids = tuple(str(n) for n in range(101, 111))
+            _wait_until(
+                lambda: acks.is_file() and all(f"env-{eid}" in acks.read_text(encoding="utf-8")
+                                               for eid in expected_ids),
+                timeout=5.0,
+                message="expected all Slack test events to be acked",
+            )
+        finally:
+            for ch_proc in ch_procs:
+                if ch_proc.stdin:
+                    ch_proc.stdin.close()
+                if ch_proc.poll() is None:
+                    ch_proc.terminate()
+                ch_proc.wait(timeout=5)
+                for stream in (ch_proc.stdout, ch_proc.stderr):
+                    if stream:
+                        stream.close()
+            for reader in ch_readers:
+                reader.join(timeout=5)
+                assert not reader.is_alive()
+            _stop_listener(proc, threads)
+        slack_recs = {rec["event_id"]: rec for rec in _store_files(s_checkout).values()}
+        assert set(slack_recs) == {"109", "110"}, slack_recs
+        rec_ok = slack_recs["109"]
+        assert rec_ok["runtime"] == "slack" and rec_ok["source"] == "slack" and rec_ok["sender"] == "U1"
+        assert rec_ok["target"] == "fix-1" and rec_ok["choice"] == "accept" and rec_ok["tool"] == ""
+        assert rec_ok["at"] == expected_ok_at and "text" not in rec_ok
+        rec_delayed = slack_recs["110"]
+        assert rec_delayed["target"] == "fix-1" and rec_delayed["choice"] == "switch" and rec_delayed["tool"] == "antigravity"
+        assert rec_delayed["at"] == expected_delayed_at and "text" not in rec_delayed
