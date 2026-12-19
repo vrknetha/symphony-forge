@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: Distinguish automatic fallback from the quota override in skill.md\tfix-reviewer-switch-deadlock",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 145,
+      "text": "Not done: Distinguish automatic fallback from the quota override in skill.md",
+      "from": "blocking",
+      "item": "fix-reviewer-switch-deadlock",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/roles.py\tRespect the supplied availability check when selecting a reviewer",
+      "kind": "edge",
+      "path": "src/forge/roles.py",
+      "line": 179,
+      "text": "Respect the supplied availability check when selecting a reviewer",
+      "from": "review",
+      "item": "fix-reviewer-switch-deadlock",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

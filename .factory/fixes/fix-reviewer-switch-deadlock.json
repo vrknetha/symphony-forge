@@ -1,0 +1,127 @@
+{
+  "accounting_since": "2026-12-19T02:58:04.919953+00:00",
+  "base": "572d821bd522107fe3ceaabbb7fd2dac21ac9e85",
+  "branch": "fix/fix-reviewer-switch-deadlock",
+  "done_when": "When a task switches builder families mid-task and no third unbuilt family is installed and signed in, forge close automatically falls back to an available non-latest builder family; when a third family is installed/signed in on disk but unavailable (e.g. out of quota), forge close <item> --reviewer <non-latest-family> --reason '<why>' allows that non-latest builder to review the new round while still refusing the latest round's builder; and settings-reference.md and skill.md (< 61,500 bytes) document the rule for new and upgraded clients.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "review_family._usable() in src/forge/roles.py",
+      "file": "src/forge/roles.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 179,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Respect the supplied availability check when selecting a reviewer",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 2,
+      "line": 145,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Distinguish automatic fallback from the quota override in skill.md",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "78ed2da51df20f42f755a3d411f929e56eb49910c2ec852c41621e3536b500af",
+    "changed": "799d0a1093998c2e7ea56bcc229d9a1971f96c7960203f014a17458eec94411d",
+    "commit": "89962065cee6159949f80e0cb470d5f6e9b0981c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8f8079d5-9a06-4d24-83ed-62a4a1c8518a",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e63478015a68e851d91ea09ceb5127d97debad31d565b5dc7d297b937b476d19",
+      "proof": "97652bd15530ada3c606f5a95ca00469fd9760ce8fb87461a5a3fda7eefab155",
+      "requirements": "6921ddaef30ff3f6c740d32b321631f66e237559138c0876bb28e1c766439ecd",
+      "review_level": "P1",
+      "tests_workflows": "25afd5b8e564f677819d5222cc4ce77637978b28a5acb4f05751fb4dcab8a925"
+    },
+    "status": "clean"
+  },
+  "round": 7,
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-12-19T02:58:04.894086+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:59:52.821893+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T03:10:20.616674+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T03:10:26.654798+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T03:15:25.888957+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T03:32:19.143232+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T03:39:22.106003+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T03:56:18.230089+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T04:00:21.293319+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T04:16:29.475266+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:26:41.665098+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:58:53.254447+00:00",
+      "round": 7,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "5bde52fc-74c7-46c0-8f2c-92dac5484846",
+    "head": "b91ad33e0af1d9358f1fac0241b6636c48e9fea1",
+    "keys": {},
+    "round": 6
+  },
+  "touch_tracking": true,
+  "why": "Switching builder families mid-task between two active families deadlocks forge close: roles.review_family only falls back to a non-latest builder when all three families built rounds, refusing both active families while --no-review also refuses after an earlier blocked review.",
+  "worker": "antigravity"
+}
