@@ -402,12 +402,11 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     upgraded_toml = client_upgrade.folder / "forge.toml"
     original_upgraded_toml = upgraded_toml.read_bytes()
     try:
-        upgraded_toml.write_text(
-            original_upgraded_toml.decode("utf-8")
-            + '\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
-            + '[slack.bots]\nBUP = "U2"\n'
-            + '[slack.people]\nsakshi = "U2"\n',
-            encoding="utf-8",
+        upgraded_toml.write_bytes(
+            original_upgraded_toml
+            + b'\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + b'[slack.bots]\nBUP = "U2"\n'
+            + b'[slack.people]\nsakshi = "U2"\n',
         )
         synced_slack = subprocess.run(
             [str(installed_forge), "sync"],
@@ -445,10 +444,9 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert upgraded_payload["projects"][0]["channel"] == "CUPGRADED1"
         assert upgraded_payload["projects"][0]["alias"] == "upgraded"
 
-        upgraded_toml.write_text(
-            original_upgraded_toml.decode("utf-8")
-            + '\n[extra]\napp_token = "xapp-bad"\n',
-            encoding="utf-8",
+        upgraded_toml.write_bytes(
+            original_upgraded_toml
+            + b'\n[extra]\napp_token = "xapp-bad"\n',
         )
         refused_sync = subprocess.run(
             [str(installed_forge), "sync"],
