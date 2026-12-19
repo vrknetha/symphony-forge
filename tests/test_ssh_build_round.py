@@ -84,6 +84,47 @@ def _stub(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text("utf-8").splitlines()] if path.exists() else []
 
 
+_TOKEN_FIELDS = (
+    "uncached_input_tokens",
+    "cache_read_tokens",
+    "cache_write_5m_tokens",
+    "cache_write_1h_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+    "reasoning_tokens",
+)
+
+
+def _receipts(repo_path: Path, item: str) -> tuple[list[dict], dict]:
+    events_file = repo_path / ".git/forge/events.jsonl"
+    by_id: dict[str, dict] = {}
+    if events_file.exists():
+        for line in events_file.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("event") != "usage attempt" or row.get("item") != item:
+                continue
+            attempt_id = row.get("attempt_id")
+            if not attempt_id:
+                continue
+            merged = by_id.setdefault(attempt_id, dict(row))
+            for key, value in row.items():
+                if value is not None:
+                    if key == "billing" and value == "unknown" and merged.get("billing") not in (None, "unknown"):
+                        continue
+                    merged[key] = value
+    found = list(by_id.values())
+    with_usage = sum(any(type(r.get(f)) is int for f in _TOKEN_FIELDS) for r in found)
+    tokens = {
+        f: sum(r[f] for r in found if type(r.get(f)) is int)
+        if any(type(r.get(f)) is int for r in found) else None
+        for f in _TOKEN_FIELDS
+    }
+    return found, {"attempts": len(found), "with_usage": with_usage,
+                   "unknown": len(found) - with_usage, "tokens": tokens}
+
+
 @pytest.mark.parametrize(("case", "tools"), [
     ("hooks", "both"),
     ("terminal_codex", "codex"),
@@ -94,6 +135,8 @@ def _stub(path: Path) -> list[dict]:
 def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
         repo, monkeypatch, sdk_data, case, tools):
     host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, tools)
+    repo.git("config", "user.name", "Laptop Builder")
+    host.git("-C", str(clone), "config", "user.name", "Guest Box")
     if case == "terminal_codex":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
@@ -241,6 +284,23 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
         assert {Path(call["argv"][2]) for call in calls} == {clone.parent / "antigravity"}
     assert not any("pid" in call for call in _stub(local_log))
     assert clone.exists()
+    receipts, totals = _receipts(repo.path, "BOARD/PAGE")
+    guest_result = json.loads((run_directory / "result.json").read_text(encoding="utf-8"))
+    assert isinstance(guest_result.get("usage"), list) and guest_result["usage"]
+    assert all("starter" not in entry for entry in guest_result["usage"])
+    assert all(r["activity"] == "build" and r["starter"] == "Laptop Builder" for r in receipts)
+    assert totals["attempts"] == len(receipts)
+    if case == "claude":
+        assert any(r["family"] == "claude" and r["uncached_input_tokens"] == 10
+                   and r["output_tokens"] == 5 for r in receipts), receipts
+    elif case == "antigravity":
+        assert len(receipts) == 2 and totals["with_usage"] == 2
+        assert all(r["family"] == "antigravity" and r["uncached_input_tokens"] == 200
+                   and r["cache_read_tokens"] == 1000 and r["output_tokens"] == 300
+                   and r["reasoning_tokens"] == 120 for r in receipts), receipts
+    else:
+        assert any(r["family"] == "codex" and r["attempt_id"] == guest_result["usage"][0]["attempt_id"]
+                   for r in receipts), (receipts, guest_result["usage"])
 
 
 def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data, tmp_path):
