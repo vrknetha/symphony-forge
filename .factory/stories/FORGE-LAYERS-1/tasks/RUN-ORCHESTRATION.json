@@ -1,0 +1,37 @@
+{
+  "accounting_since": "2026-12-19T14:17:45.557151+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUN-ORCHESTRATION",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-AGENTS",
+      "ended_at": "2026-12-19T13:56:47.869175+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2b573608-d407-4d91-847d-5c3bb1436bde"
+    },
+    {
+      "at": "2026-12-19T02:03:35.629923+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/MERGES",
+      "ended_at": "2026-12-19T03:17:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "53f64615-14c0-486b-8fba-c617d837b227"
+    },
+    {
+      "at": "2026-12-19T12:53:17.329768+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:44:51Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "be5f44f4-a0b9-4301-b120-3a1ae811cd29"
+    },
+    {
+      "at": "2026-12-19T14:17:45.519562+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
