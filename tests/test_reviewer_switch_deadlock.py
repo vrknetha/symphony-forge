@@ -129,5 +129,5 @@ def test_3_clients_receive_reviewer_fallback_guidance(repo, gh, tmp_path, client
         assert "If no third unbuilt family is installed and signed in" in settings_ref
         assert '--reviewer <non-latest-family> --reason "<why>"' in settings_ref
         skill = (client / host / "skills/forge/SKILL.md").read_text("utf-8")
-        assert "If no unbuilt family is usable, close uses a non-latest builder" in skill
-        assert '--reviewer <non-latest> --reason "<why>"' in skill
+        assert "If no unbuilt family is installed and signed in, close uses a non-latest builder" in skill
+        assert 'if one is but unavailable (e.g. out of quota), pass `--reviewer <non-latest> --reason "<why>"`' in skill

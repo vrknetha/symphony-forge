@@ -142,7 +142,7 @@ coordinator does not write these plans, start their cold reads, or answer their 
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
 If the reviewer helped build, the runner picks an independent choice or stops.
-If no unbuilt family is usable, close uses a non-latest builder; if one is unusable, pass `--reviewer <non-latest> --reason "<why>"`.
+If no unbuilt family is installed and signed in, close uses a non-latest builder; if one is but unavailable (e.g. out of quota), pass `--reviewer <non-latest> --reason "<why>"`.
 Forge retries cancelled checks twice. Quota limits switch reviewers free. Close tries `review_backup` (`codex`, `claude`, `antigravity`) after one verdictless review, or switches after two unreadable replies. The backup must be signed in, allowed by `tools`, and unbuilt. Close shows where unreadable replies are saved.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
