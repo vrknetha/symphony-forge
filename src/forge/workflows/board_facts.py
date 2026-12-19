@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import board_trends, fullrun, releases, story, task, time_records
+from forge.workflows import board_trends, fullrun, releases, status_facts, story, task, time_records
 
 Item = dict[str, Any]
 
@@ -157,7 +157,7 @@ CHECKS_QUERY = """query($owner: String!, $name: String!) {
 
 def machine_prs(top: Path) -> list[Item]:
     """One request for the newest 25 open PRs, cached across command invocations for 60s."""
-    from forge.board import _rollup, _when
+    _rollup, _when = status_facts.rollup, status_facts.parsed_when
 
     cache = repo.forge_dir(top) / "checks-cache.json"
     fetched_at = repo.now()
@@ -910,18 +910,16 @@ def busy(check: Item) -> bool:
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
               best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
               maps: list[Item] | None = None, history: Item | None = None) -> list[Item]:
-    """Every item waiting on a person, oldest first, as `nextstep.person_waits` decides it: the
+    """Every item waiting on a person, oldest first, as `status_facts.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
-    from forge import nextstep  # nextstep imports this module
-
     found = []
     for row in rows:
         waits = []
         if row["kind"] == "story":
             blocker = readiness.get(row["id"], {}).get("blocker")
             if blocker or row.get("state") == "waiting for approval":
-                waits = nextstep.person_waits(top, row["id"], {}, row["state"], blocker=blocker)
+                waits = status_facts.person_waits(top, row["id"], {}, row["state"], blocker=blocker)
         elif row.get("state") in ("in progress", "ready to merge"):
             waits = list(person_waits.get(row["id"], []))
             ci = row["gates"]["ci"]  # red whatever the stage; idle and settled, as `blocked` counts idle
