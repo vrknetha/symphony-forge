@@ -1,0 +1,93 @@
+{
+  "accounting_since": "2026-12-18T13:20:50.247801+00:00",
+  "branch": "task/FORGE-SLACK-WIN-1-INBOX-FOLLOWUP",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "connect_loopback_inbox() in src/forge/slack_platform.py",
+      "file": "src/forge/slack_platform.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 925,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "A restarting listener can make a stale endpoint appear authenticated",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "05ba784c91d05f36e63839e1af4ccff48438673592476ebcf26659049db091ca",
+    "changed": "9b23cfe8d56d64f5a76173dc37867a53e47ddf7a8f8b42cdf755dee904f2efe0",
+    "commit": "fd449025f4704152373a5ff7782a0fca21bcc536",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "100edf7a-720d-401c-a4c9-9013989a580f",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "839ab365d2f802391d8edd5819e3368e287f9502d5348a5e428baf05f2a4c823",
+      "proof": "2af287ba58f5f346789161fbbfee803bd4cfca03fe6fe5c382b638627cb3d4c1",
+      "requirements": "baed639d8f52db7691ca4460ae70863a43ce1f1291668c6b0aa375b4a1b1e491",
+      "review_level": "P1",
+      "tests_workflows": "a8c69eeec255174a3d4b7516f516b0c1cfbc8aea60b508ecc713f894e4ba19ca"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T12:40:05.350328+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:43:18.934565+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f05f28d4-4680-48ae-aa8d-0d67c915be80"
+    },
+    {
+      "at": "2026-12-18T12:51:48.645983+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a99641f5-dcf9-490c-884c-72f9cced21a9"
+    },
+    {
+      "at": "2026-12-18T13:20:50.232214+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T13:21:19.681570+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:28:30.073405+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:28:36.859792+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:33:34.199001+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "ed044a95-d7a3-46eb-9c79-89840353be25",
+    "head": "3c69f6b9521b19bc9ae8f670eae873ff5917a342",
+    "keys": {
+      "the open P0 a restarting listener can make a stale endpoint appear authenticated in src/forge/slack_platform.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

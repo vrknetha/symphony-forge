@@ -41,8 +41,7 @@ If today's tests pass when the code fails, the finding keeps its score.
 Only the owner can accept a `Must: <kind>: <gap>` finding listed in `always_block`.
 It blocks at any score, even in rare cases and light reviews.
 
-If Forge starts your build on a Linux machine, follow this round's test instructions and commit your proof in the
-supplied checkout there. Forge returns those commits and proof to the laptop.
+On a remote Linux build, follow this round's test instructions and commit your proof there; Forge returns it to the laptop.
 
 $story_files
 
@@ -57,9 +56,8 @@ $delegation
 - $settings
 - Close refuses settings changes in `forge.toml` unless the fix's Done-when or a criterion
   covered by the task (including its Done-when details) names `forge.toml`.
-  It leaves the settings change intact. A fix gets the forge fix amend step. A version-pin-only difference
-  passes. The worker's settings restore uses the incoming side while a merge is open. Workers can commit those incoming settings
-  unchanged. Initial adoption keeps its new settings until its first pull request merges.
+  Fixes use `forge fix amend`; version-pin-only edits pass. During an open merge, restore uses and
+  may commit the incoming side unchanged. Initial adoption keeps its settings until its first PR merges.
 - A subagent never runs `forge handback`, `forge work` or `forge stop` itself.
 - Never run `forge stop`: only a person can stop a run, after confirmation in the host.
 - Antigravity reviews, cold reads and asks run in a throwaway clone with a full shell.
@@ -95,7 +93,8 @@ $delegation
   existing test it breaks, subject to the file ownership rule above; name each such file and why
   in your handoff.
 - End your final message with any choice you need. Start each paragraph with `Question:` on
-  its own line. Ask one plain question under 300 characters with no other commands. On Codex,
+  its own line. Ask one plain question under 300 characters with no other commands. List choices
+  on `- <option>` lines for the host question tool. On Codex,
   Claude and Antigravity, Forge records it and stops work and close until the coordinator answers with
   `forge work <item> --note "<answer>"`. A recorded allowance or amendment clears the question
   that names its command. Other blocks stay open.
@@ -207,9 +206,8 @@ or tests. Do not wait for a commit refusal. An existing allowance covers this ch
 A fix's tests go in their own file with the fix's own STORY key, never into a story's test file:
 a test there takes a number the story's own criterion needs.
 
-A fix's new or changed pytest test that the Proof list names must fail on the code before the fix.
-Close runs it there, in a temporary copy of the repo, and refuses when it passes; when it cannot
-start there, close warns and the review judges it.
+A fix's named pytest test must fail before the fix; close runs it in a temp copy and refuses if it
+passes, or warns for review if it cannot start.
 
 You may also update an existing test your intended change breaks, even outside Scope; name each
 such test and why it changed in your handoff, and never weaken a test to hide a defect.
@@ -221,9 +219,11 @@ Use the test-audit skill whenever you write or change a test.
 This round's test mode decides which tests to write and run. Before handback, $test_step
 
 <!-- if automated -->
-Git refuses new always-true test checks and warns if a changed pytest test has no assertion.
-New `skip`, `skipIf`, `xfail`, `test.skip` and environment-gated skips need a reason in the call
-or a nearby `# reason: ...` or `// reason: ...` comment to pass pre-commit.
+Git refuses new always-true checks and warns on assertion-free pytest tests.
+New `skip`, `skipIf`, `xfail`, `test.skip` and env-gated skips need a reason in the call
+or nearby `# reason: ...` / `// reason: ...` comment.
+Before committing, run each new or changed test against pre-change code (or a reverted copy)
+and confirm it fails for the intended reason, then passes with it.
 
 One command-level test per rule is enough.
 
@@ -245,7 +245,6 @@ Report both results without guessing the cause.
 
 Name runtime tests for their Done-when item.
 Name a new test file after the behaviour it proves, never after the fix's slug.
-Regression tests must fail without the fix and pass with it.
 Never edit or delete a test to make it pass. Report wrong tests. A fake must never decide the result.
 For Vitest filters, the `--test-name-pattern` spelling is not seen, so use `--testNamePattern`.
 

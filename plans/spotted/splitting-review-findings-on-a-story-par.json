@@ -1,0 +1,136 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Check overlapping test and documentation files when clubbing small fixes\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 231,
+      "text": "Not done: Check overlapping test and documentation files when clubbing small fixes",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Club fixes only into tasks that overlap their files or scope\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 233,
+      "text": "Not done: Club fixes only into tasks that overlap their files or scope",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Count distinct production files covered by directory and wildcard scopes\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 323,
+      "text": "Not done: Count distinct production files covered by directory and wildcard scopes",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Establish story identity before excluding stories without task rows\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 290,
+      "text": "Not done: Establish story identity before excluding stories without task rows",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Fold split findings when downstream scope overlaps through a previously clubbed fix\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 219,
+      "text": "Not done: Fold split findings when downstream scope overlaps through a previously clubbed fix",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Include previously clubbed files when checking the combined part size\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 260,
+      "text": "Not done: Include previously clubbed files when checking the combined part size",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/plan_scope.py\tNot done: Restrict small-fix clubbing to unstarted tasks in the intended story\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/plan_scope.py",
+      "line": 242,
+      "text": "Not done: Restrict small-fix clubbing to unstarted tasks in the intended story",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/plan-run.md\tNot done: Club new tasks and small fixes with overlapping unstarted story tasks\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "src/forge/templates/plan-run.md",
+      "line": 36,
+      "text": "Not done: Club new tasks and small fixes with overlapping unstarted story tasks",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_split_folds_into_downstream_task.py\tTest: Verify the split findings reach the receiving task's own builder details\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "tests/test_split_folds_into_downstream_task.py",
+      "line": 52,
+      "text": "Test: Verify the split findings reach the receiving task's own builder details",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/plan_scope.py\tAvoid directing coordinators to start a task with outstanding dependencies",
+      "kind": "edge",
+      "path": "src/forge/plan_scope.py",
+      "line": 354,
+      "text": "Avoid directing coordinators to start a task with outstanding dependencies",
+      "from": "review",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/plan_scope.py\tFollow-up: Prefer a downstream task whose scope contains the finding's file",
+      "kind": "edge",
+      "path": "src/forge/plan_scope.py",
+      "line": 219,
+      "text": "Follow-up: Prefer a downstream task whose scope contains the finding's file",
+      "from": "review",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/run-reference.md\tGate: Update the primary coordinator or builder template for the new planning step",
+      "kind": "edge",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 509,
+      "text": "Gate: Update the primary coordinator or builder template for the new planning step",
+      "from": "review",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

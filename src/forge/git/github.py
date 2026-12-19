@@ -710,20 +710,34 @@ def runner_conflicts_with_waiting(top: Path, default: str, item: str, tree: Path
     if not waiting_trees or tree is None:
         return False
 
-    def changed_files(name: str, where: Path) -> set[str]:
+    def changed_files(name: str, where: Path) -> set[str] | None:
         if name not in files_cache:
-            files_cache[name] = {
-                path for path in repo.git("diff", "--name-only", "-z", "--no-renames",
-                                          f"origin/{default}...HEAD", cwd=where).split("\0")
-                if path and path != spotted.PATH and not path.startswith(".factory/")
-            }
+            try:
+                files_cache[name] = {
+                    path for path in repo.git("diff", "--name-only", "-z", "--no-renames",
+                                              f"origin/{default}...HEAD", cwd=where).split("\0")
+                    if path and path != spotted.PATH and not path.startswith(".factory/")
+                }
+            except (FileNotFoundError, NotADirectoryError):
+                return None
+            except subprocess.CalledProcessError:
+                if (where / ".git").exists():
+                    raise
+                return None
         return files_cache[name]
 
     mine = changed_files(item, tree)
+    if mine is None:
+        return True
     if not mine:
         return False
-    return any(other != item and bool(mine & changed_files(other, other_tree))
-               for other, other_tree in waiting_trees.items())
+    for other, other_tree in waiting_trees.items():
+        if other == item:
+            continue
+        theirs = changed_files(other, other_tree)
+        if theirs is not None and (mine & theirs):
+            return True
+    return False
 
 
 def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, Any]],

@@ -115,6 +115,8 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
             if evidence := named or proof:
                 _, separator, step = message.partition("\nNext: ")
                 message = evidence[0] + separator + step
+            elif error.entry in (close.REFUSALS["stuck"], close.REFUSALS["hotspot"]):
+                message = ""
         raise
     except subprocess.CalledProcessError as error:
         from forge import cli
@@ -171,6 +173,40 @@ def lift(top: Path, item: str, *, keep_stop: bool = False, notice: str | None = 
             changed = True
         if changed:
             _write(path, data)
+
+
+def resume_story(item: str, *, tool: str | None = None, note: str | None = None) -> int:
+    """Clear a manual stop on a story and wake the background runner to continue it."""
+    from forge import machine, runner
+
+    if tool:
+        repo.refuse(("Story planning does not take --tool.", f"forge land {item}"))
+    if note is not None:
+        repo.refuse(("Story planning does not take --note.", f"forge land {item}"))
+    top = repo.root()
+    main_root = machine.main_checkout(top)
+    landed = story.landed_ref(main_root)
+    tree = story.stories_here(main_root).get(item)
+    ref = story.plan_ref(main_root, item)
+    state = (repo.read_state(item, tree) if tree is not None else None) or story.state_of(main_root, item, ref)
+    if not state and tree is None:
+        state = repo.read_state(item, top) or {}
+    landed_state = story.state_of(main_root, item, landed)
+    roadmap_status = next((entry.get("status") for entry in repo.roadmap(main_root) if entry.get("key") == item), "")
+    if (state.get("status") == "dropped" or landed_state.get("status") == "dropped"
+            or roadmap_status in ("dropped", "superseded")):
+        repo.refuse((f"Story {item} is dropped. Bring it back before resuming it.",
+                     f"forge story drop {item} --undo"))
+    if not state and not landed_state and tree is None:
+        repo.refuse(story.REFUSALS["no_story"], key=item)
+    if (state.get("status") in ("done", "merged")
+            or landed_state.get("status") in ("done", "merged")
+            or story.completed(main_root, item, landed).get("status") == "done"):
+        repo.refuse((f"Story {item} is already finished.", "forge next"))
+    lift(main_root, item)
+    runner.wake(main_root)
+    print(f"Resumed story {item}; the background runner will continue it.")
+    return 0
 
 
 def held_batches(top: Path) -> list[dict]:
@@ -657,7 +693,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge import close, nextstep, owner_choices, review
+    from forge import ask_tool, close, nextstep, owner_choices, review
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
     readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
@@ -669,10 +705,14 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
     for wait in nextstep.person_waits(top, item, readiness_state, stage or "started", pr):
         reason = wait["detail"]
         if wait["reason"] == "review loop":
-            reason = reason or review.stop_question(top, item, readiness_state)
+            stop = readiness_state.get("stop") or {}
+            reason = (ask_tool.format_stuck_question(reason, item=item, tool=stop.get("tool") or readiness_state.get("tool") or "",
+                                                     can_split=not owner_choices.split_fix(readiness_state))
+                      if reason and not stop.get("predicted_files") else reason or review.stop_question(top, item, readiness_state))
             step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(
                 item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
         elif wait["reason"] == "worker question":
+            reason = ask_tool.format_worker_question(reason, target=item)
             step = on_owner(close.REFUSALS["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
@@ -884,15 +924,20 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
         for index in range(len(lines) - 1, -1, -1):
             if lines[index] == marker:
                 return "\n".join(lines[index + 1:]).strip() or marker
+    from forge import ask_tool, owner_choices
+
     question = codex.record(top, item).get("question")
     if isinstance(question, str) and question.strip():
-        return question.strip()
+        return ask_tool.format_worker_question(question.strip(), target=item)
     tree = _worktree(top, item)
     state = repo.read_state(item, tree) or {}
     stop = state.get("stop") or {}
     if stop and not stop.get("choice"):
         if isinstance(stop.get("question"), str) and stop["question"].strip():
-            return stop["question"].strip()
+            return (stop["question"].strip() if stop.get("predicted_files")
+                    else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
+                                                        tool=stop.get("tool") or state.get("tool") or "",
+                                                        can_split=not owner_choices.split_fix(state)))
         from forge import review
 
         if reason := review.stop_question(tree, item, state).strip():

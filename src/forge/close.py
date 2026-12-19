@@ -23,7 +23,7 @@ from typing import Any, Callable, Literal
 from forge.close_remote import gh as _gh
 from forge.close_remote import blocked_in_ci, push_ready as _push_ready, reconcile, replay_backup_ref, replay_baseline, replay_lease, save_replay, squash_replay
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, stops, story, sync, task, time_records
+from forge import __version__, app_baseline, ask_tool, autoreview, checks, codex, db_boundaries, dependency_time, design, githooks, init, merge_review, merge_timings, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, stops, story, sync, task, time_records
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
 REFUSALS = {
@@ -106,7 +106,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     continued = (os.environ.pop("FORGE_CLOSE_ACCEPTED", "") == "1" and choice == "accept"
                  and reason and (state.get("stop") or {}).get("choice") == choice
                  and state["stop"].get("reason") == reason.strip())
-    if choice or reason is not None and not skip:
+    if choice or reason is not None and not (skip or reviewer):
         if choice and not state.get("stop") and (branch := state.get("branch")):
             if (not repo.git("status", "--porcelain", cwd=top)
                     and repo.run("git", "fetch", "-q", "origin",
@@ -122,6 +122,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
             repo.refuse(nextstep.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
         if not continued:
+            resolve_token = ask_tool.verify_resolve(top, item, choice, kind="stuck" if stuck else "review", stop_at=state["stop"].get("at"), can_split=not owner_choices.split_fix(state), stop_tool=state["stop"].get("tool", ""), tool=getattr(args, "tool", "") or "", title=_title(top, item, state)[0])
             plan_updated, follow_up_task = False, ""
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}
@@ -180,9 +181,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             state["stop"].update(choice=choice, reason=reason.strip())
             state["status"] = "waiting for checks" if choice == "accept" else "fixing"
             from forge import owner_touches
-            owner_touches.capture(top, item, state,
-                                  f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
+            owner_touches.capture(top, item, state, f"review-choice:{item}:{state['stop'].get('wait_id') or state['stop'].get('at')}")
             _save(top, item, state, f"Record the human's review loop choice: {choice}")
+            ask_tool.consume_resolve(top, resolve_token)
             if not defaulted:
                 repo.record_event(top, item, "owner wait end", wait_id=state["stop"].get("wait_id"))
             if choice != "accept" and checks.push_after_checks(top, repo.current_branch(top), wait=False):
@@ -216,7 +217,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
             != repo.git("rev-parse", "HEAD", cwd=top)):
         share_wait(top, item, state, push=True)
     if question:
-        repo.refuse(REFUSALS["question"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
+        repo.refuse(REFUSALS["question"], item=item, question=ask_tool.format_worker_question(question, target=item), choices=owner_choices.review_choices(state, stuck=True))
     if cfg["test_place"] == "ci" and not cfg["checks"]:
         repo.refuse(REFUSALS["no_checks"])
     branch, default = state["branch"], repo.default_branch(top)
@@ -237,7 +238,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     checks.required(top, default)
     if os.environ.get("FORGE_RUNNER") != "1":
         review_retry.close_config(top, routing.routed_reviews(top, cfg),
-                                  state, item, reviewer, skip, merge_reviewer, check_installed=False)
+                                  state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
     try:
@@ -295,7 +296,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
     cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item), backup=True),
-                                    state, item, reviewer, skip, merge_reviewer, check_installed=False)
+                                    state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
     if reviewer and reviewer != state.get("reviewer"):
         state["reviewer"] = reviewer
         _save(top, item, state, "Save the reviewer for this item")
@@ -329,10 +330,10 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
     base = repo.resolve_commit(top, review_ref)
     baseline = repo.git("merge-base", base, head, cwd=top)
     changed_files = repo.git("diff", "--name-only", "-z", "--no-renames", baseline, head, cwd=top).split("\0")
-    app_baseline.check(top, cfg, baseline, changed_files)
+    app_baseline.check(top, cfg, baseline, changed_files, head=head)
     if cfg.get("repo") == "client":
         db_boundaries.check(top, head, changed_files)
-    app_baseline.services(top, cfg)
+    app_baseline.services(top, cfg, head=head)
     app_baseline.migrations(top, cfg, baseline)
     if not adopting:
         _synced(top, item, changed_files)
@@ -426,7 +427,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         cause_fields = {"cause": cause, "after_clean": after_clean, "mechanical": mechanical}
         if not mechanical:
             cfg = review_retry.close_config(top, cfg, state, item, reviewer, skip, merge_reviewer,
-                                            check_installed=True)
+                                            check_installed=True, reviewer_reason=reason)
         if not mechanical and review_screens.enabled(top, cfg, head, files):
             _push_ready(top, branch, reviewed=True, for_screens=True)
             if not pr:
@@ -526,7 +527,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         local = f"Local tests: {outcome}.\n\n"
     ci = "not run" if local_tests else "waiting"
     if local_tests or not serious:
-        if screen_run:  # The code's tests finished before review. Its review check needs this push.
+        if screen_run or (not (serious or failed or stacked_waiting) and dependency_time.waiting_to_stack(top, item, f"origin/{default}")):
             _push_ready(top, branch, reviewed=True)
         else:
             checks.push_after_checks(top, branch, reviewed=True, slot=getattr(args, "check_slot", None))
@@ -686,9 +687,9 @@ def _start_follow_up(top: Path, state: dict[str, Any], why: str, done: str) -> s
 
 def check_stop(item: str, state: dict[str, Any], top: Path | None = None) -> None:
     """A recorded choice releases a stop; a clean review does not."""
-    if state.get("stop") and "question" in state["stop"]:
-        if not state["stop"].get("choice"):
-            repo.refuse(REFUSALS["stuck"], item=item, question=state["stop"]["question"], choices=owner_choices.review_choices(state, stuck=True))
+    if (stop := state.get("stop")) and "question" in stop:
+        if not stop.get("choice"):
+            repo.refuse(REFUSALS["stuck"], item=item, question=stop["question"] if stop.get("predicted_files") else ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
         return
     if state.get("stop") and not state["stop"].get("choice"):
         repo.refuse(REFUSALS["hotspot"], item=item,
@@ -740,12 +741,11 @@ def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any],
     question = (f"{title} is stuck. It should deliver: {delivers}\n{what}\n"
                 f"The worker tried: {'; '.join(dict.fromkeys(tried)) or 'no new commits'}.\n"
                 f"Choose one: {'; '.join(choices)}.")
-    state.update(stop={"question": question, "tool": tool},
-                 status="hotspot")
+    state.update(stop={"question": question, "tool": tool, "at": repo.now()}, status="hotspot")
     state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
     _save(top, item, state, f"{item} is stuck; Forge asks the owner")
     share_wait(top, item, state, push=True)
-    repo.refuse(REFUSALS["stuck"], item=item, question=question, choices=owner_choices.review_choices(state, stuck=True))
+    repo.refuse(REFUSALS["stuck"], item=item, question=ask_tool.format_stuck_question(question, item=item, tool=tool, can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
 
 
 def branch_pr(top: Path, state: dict[str, Any]) -> dict[str, Any] | None:
@@ -881,8 +881,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
         if publish:
             checks.push_after_checks(top, branch)
         return
-    if (not clean_update and trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING"
-            and (pr or {}).get("mergeStateStatus") != "BEHIND"):
+    parent_behind = clean_update and (pm := task._merge_commit(target, parent, top)) and repo.run("git", "merge-base", "--is-ancestor", pm, "HEAD", cwd=top).returncode
+    if not parent_behind and trial.returncode == 0 and (pr or {}).get("mergeable") != "CONFLICTING" and (pr or {}).get("mergeStateStatus") != "BEHIND":
         return
     done = repo.run("git", "merge", "-q", "--no-edit", f"origin/{default}", cwd=top,
                     env={**os.environ, "LC_ALL": "C"})

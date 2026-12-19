@@ -301,7 +301,7 @@ def _item_dropped(top: Path, item: str) -> bool:
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
-    from forge import github_watch, mainred, runner_events
+    from forge import github_watch, mainred, recovery as _recovery, runner_events
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
     running_ready: set[tuple[Path, str]] = set()
@@ -451,6 +451,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
             stops.failure(top, f"Forge stopped retrying. {problem} Next: forge next",
                           source="repo_retry", identity=problem)
             events.note_self_write(stops._path(top))
+
+    def fail_startable(top: Path, now: float, exc: Exception) -> None:
+        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+            raise exc
+        _log_append(top, f"[runner] startable failed: {exc}\n")
+        if not isinstance(exc, repo.Refused):
+            schedule_repo_retry(top, now, "Forge could not check which parts can start.")
 
     def record_merge(top: Path, item: str) -> None:
         key = (top, item)
@@ -779,10 +786,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     try:
                         current, unstarted = work_queue.runner_current_parts(top)
                     except Exception as exc:
-                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                            raise
-                        _log_append(top, f"[runner] startable failed: {exc}\n")
-                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        fail_startable(top, now, exc)
                         continue
                     forge_dir = repo.forge_dir(top)
                     remote_scan = use_recovery and (wake or top not in recovered_repos or top in remote_scan_repos)
@@ -818,10 +822,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                             in_flight=in_flight, candidates=unstarted, record_waits=True)
                     except Exception as exc:
-                        if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                            raise
-                        _log_append(top, f"[runner] startable failed: {exc}\n")
-                        schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                        fail_startable(top, now, exc)
                         continue
                     to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
                     elsewhere = eligibility.waiting_elsewhere
@@ -878,16 +879,13 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 top, local=local_names, unavailable=unavailable, exclude=recovered_keys,
                                 in_flight=in_flight, candidates=unstarted, record_waits=True)
                         except Exception as exc:
-                            if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                                raise
-                            _log_append(top, f"[runner] startable failed: {exc}\n")
-                            schedule_repo_retry(top, now, "Forge could not check which parts can start.")
+                            fail_startable(top, now, exc)
                             continue
                         to_start = [entry.item for entry in eligibility.parts if entry.can_start_automatically]
                         elsewhere = eligibility.waiting_elsewhere
                     if top in tidy_needed:
                         try:
-                            runner_events.tidy_finished(doctor.tidy_finished, top)
+                            runner_events.tidy_finished(doctor.tidy_finished, top, pending_fn=_recovery.pending_cleanups)
                         except Exception as exc:
                             if isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                                 raise
@@ -898,7 +896,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                             attempts=attempts, retries=retries, now=now, retry_wait=_retry_wait, log=_log_append)
                         local_items, incomplete_starts = workqueue.split_incomplete_starts(top, local_items)
                         local_names = {item for item, *_ in local_items}
-                        pending_active |= pending_after
+                        pending_active = pending_after
                         if refreshed_plans is not None:
                             plans = refreshed_plans
                     start_retry = False
@@ -941,16 +939,17 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     # A catch-up merge can advance the branch before it updates the ready receipt.
                     merge_ready.update(item for root, item in running_ready if root == top)
                     ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
-                    ordered = workqueue.ordered_ids(top, [*local, *to_start])
+                    ordered = runner_batch.order_ready(top, [*local, *to_start], local, eligibility)
                     candidates = [item for item in ordered if item in merge_ready and item in local
-                                  and local[item][1] is not None
-                                  and (top, item) not in running and item not in live
+                                  and local[item][1] is not None and (top, item) not in running and item not in live
                                   and not land._pending(top, item) and lock_free_or_watch(top, item)
                                   and (stops.recovery(top, item).get("retry_at") or 0) <= utc_now
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
-                                              for run in board.active_runs(local[item][1], item))]
+                                              for run in board.active_runs(local[item][1], item))
+                                  and (item in published_routine or local[item][0] not in active_claims)
+                                  and not land.checks.github.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
                     try:
-                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches)
+                        batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready, running_ready={item for root, item in running_ready if root == top})
                     except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
                         # Keep any passing result and retry the entire selection before individual land.
                         _log_append(top, f"[runner] Could not check pull requests: {exc}\n")

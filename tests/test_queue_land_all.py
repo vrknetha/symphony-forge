@@ -571,6 +571,11 @@ def test_4_a_change_that_needs_you_stops_alone(client, monkeypatch):
     assert "Saving loses the name" in tail and "One more round, split or accept?" in tail
     assert '  Next: forge close loop --resolve <more|split|accept> --reason "<human\'s choice>"\n- worn: ' in tail
     assert ("Ask the human:\nWorn keeps failing the same test. Switch, same, narrow or split?\n"
+            "In Codex Default chat, ask the owner to reply with `resolve worn <switch|same|narrow|split>` "
+            "(or `resolve worn switch <claude|codex|antigravity>` for another builder); "
+            'in Codex Plan Mode, use request_user_input (id "resolve_worn", '
+            'prompt "How should Forge handle this stuck item?", '
+            'options: "Switch to Codex", "Keep Claude for one more round", "Narrow", "Split").\n'
             '  Next: forge close worn --resolve <switch|same|narrow|split> --reason "<human\'s choice>"\n'
             "- late: ") in tail, done.stdout
     assert 'forge close late --resolve <more|split|accept>' in tail

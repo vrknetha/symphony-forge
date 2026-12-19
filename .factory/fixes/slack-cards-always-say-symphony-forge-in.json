@@ -1,0 +1,72 @@
+{
+  "accounting_since": "2026-12-17T18:17:13.243829+00:00",
+  "base": "5de6dbcbd0cf93f81e2ec1597dd497e43efb8a6c",
+  "branch": "fix/slack-cards-always-say-symphony-forge-in",
+  "done_when": "Repo forge.toml [slack] accepts optional non-empty name (and private slack.toml project name overrides it); forge-slack send shows project name, else project alias, else Symphony Forge in the card footer; invalid [slack] name is refused loudly; run-reference.md documents [slack] name and people; new and upgraded repos get it",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8ab8cfc1640ab9e923d4327c8c0d11d69fefbfa235c0a3c328c4ee9187a5b2e6",
+    "changed": "2d6fb71acaeaf1e1d2e83c34e200cda5d82cff26dd99fbfed72a96b962ea97bd",
+    "commit": "51b3bab7ca8601871370b75e1bfb89f10d9793ea",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "53237a69-1c9d-4659-8426-6dede1ee7fb4",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e402ea5a83037cb35ab8cecf42dcd2498b9db4effb53062f17f822e6b9616c34",
+      "proof": "cc2e528cca248338daf2d0e156cc1421a85190ef98a52ac6c11f82175f38a122",
+      "requirements": "09d125faf2e1dd866be775154d657f3470c27e91f55e1dbf25363276e8c57067",
+      "review_level": "P1",
+      "tests_workflows": "0309ea029cc990439446224a31373374fb06f76b431d91f559eebe5a8ef3d56c"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T18:17:13.221962+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T18:23:20.755196+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T18:34:20.207917+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T18:47:43.837565+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T18:52:29.160524+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T19:03:23.683223+00:00",
+      "round": 3,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "59b533c0-1c6d-49f2-974c-cda70a21f63b",
+    "head": "713ba032752650104a280d1a5b3ce2320765f66d",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "Slack cards always say Symphony Forge instead of the repo's app name from forge.toml",
+  "worker": "antigravity"
+}

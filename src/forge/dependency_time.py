@@ -14,6 +14,26 @@ def allows_stack(top: Path, item: str, dep: str) -> bool:
     return item.partition("/")[0] == dep.partition("/")[0] and repo.config(top)["stack"] != "off"
 
 
+def waiting_to_stack(top: Path, item: str, main: str) -> bool:
+    """True when an unstarted task in this story can stack on item once its review is pushed."""
+    if "/" not in item or repo.config(top)["stack"] == "off":
+        return False
+    from forge import plan_scope, story
+    key = item.split("/", 1)[0]
+    rows = task.rows(task.sections(story._plan(top, key)))
+    if not rows:
+        return False
+    busy = task._started(main, top)
+    for name, row in rows.items():
+        child = f"{key}/{name}"
+        if child == item or child in busy or task._merged(main, child, top):
+            continue
+        after = [dep for dep in plan_scope.after_parts(top, key, row, rows) if not task._merged(main, dep, top)]
+        if task.waits_for(child, after, task.cell_list(row.get("Scope", "")), busy) == [item]:
+            return True
+    return False
+
+
 def admissions(top, key, rows, states, main, history):
     busy = task._started(main, top, history)
     waits = {row["id"]: task.waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]

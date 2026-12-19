@@ -147,6 +147,8 @@ def test_8_next_lists_signoff_question_with_its_reason_wait(repo, tmp_path, monk
         "- Accept: the findings stay in the item's Known issues with your reason, and sign-off continues.")
     assert block in result.stdout, result.stdout
     assert result.stdout.index("Waited 14 minutes.\nClient sign-off needs your choice.") < result.stdout.index("Step ")
+    from test_close import answer_stop
+    answer_stop(client, "client-signoff", "accept", kind="signoff")
     resolved = client.forge("decision", "accept", "client-signoff", "--by", "Ravi",
                             "--resolve", "accept", "--reason", "The owner accepts this limitation")
     assert resolved.returncode == 0, resolved.stdout + resolved.stderr

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/task.py\tfix_drop pushes without retrying or reconciling when another clone pushes to the same fix branch between fetch and push.",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 1095,
+      "text": "fix_drop pushes without retrying or reconciling when another clone pushes to the same fix branch between fetch and push.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/SETUP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
