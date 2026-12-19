@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-19T02:02:42.900197+00:00",
   "branch": "task/FORGE-THROUGHPUT-1-MERGES",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-19T02:02:42.880013+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-19T02:03:41.149429+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "e5ab9ba5f520e47ba9d99274e267cd34e5a6f5b9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
