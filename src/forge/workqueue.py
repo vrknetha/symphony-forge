@@ -15,7 +15,8 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, nextstep, owner_choices, plan_scope, repo, review, stops, story, task, work_queue
+from forge import approval, board, board_facts, codex, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, repo, review, stops, story, task, work_queue
+from forge.workflows import nextstep
 from forge.git import github as gh, transport
 
 Item = dict[str, Any]
@@ -1185,8 +1186,7 @@ def runner_advice(report: list[str], queue: list[Item] | None) -> list[str]:
     if not queue:
         return _next_action(report)
     places = {row["key"]: row["place"] for row in queue if row["state"] == "Can start now"}
-    merges = {row["key"]: row["place"] for row in queue
-              if row["action"] in ("Merge the changes.", "Merge the pull request.")}
+    merges = {row["key"]: row["place"] for row in queue if row["action"] in ("Merge the changes.", "Merge the pull request.")}
     candidates = []
     for line in report:
         if match := NEXT_ITEM.match(line):

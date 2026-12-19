@@ -20,8 +20,8 @@ from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import __version__, ask_tool, board, codex, machine, mainred, nextstep, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
-from forge.workflows import checks, close, land_outcome, land_repair, merge
+from forge import __version__, ask_tool, board, codex, machine, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, story, task, worker
+from forge.workflows import checks, close, land_outcome, land_repair, merge, nextstep
 
 NEEDS_CHOICE = 3
 REFUSALS = {
