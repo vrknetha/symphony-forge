@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_split_folds_into_downstream_task.py\tTest: Verify the split findings reach the receiving task's own builder details\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "tests/test_split_folds_into_downstream_task.py",
+      "line": 52,
+      "text": "Test: Verify the split findings reach the receiving task's own builder details",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-32"
+    },
+    {
+      "key": "bug\ttests/test_stuck_worker_asks.py\tNot done: test repeated findings and the worker round after a choice\tstuck-worker-asks",
+      "kind": "bug",
+      "path": "tests/test_stuck_worker_asks.py",
+      "line": 57,
+      "text": "Not done: test repeated findings and the worker round after a choice",
+      "from": "blocking",
+      "item": "stuck-worker-asks",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-32"
+    }
+  ]
+}

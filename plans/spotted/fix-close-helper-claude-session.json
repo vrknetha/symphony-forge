@@ -1,0 +1,169 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_ask_tool.py\tGate: Make the new platform test use an available temporary directory\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 562,
+      "text": "Gate: Make the new platform test use an available temporary directory",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tNot done: Plan check 2: A Slack answer can resolve the wrong stop\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1116,
+      "text": "Not done: Plan check 2: A Slack answer can resolve the wrong stop",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tNot done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host\tFORGE-ASKTOOL-1/PROMPTS",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 113,
+      "text": "Not done: Plan check 8: Saved stuck questions can instruct the next coordinator to use the wrong host",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: Client delivery checks do not establish that the installed hooks invoke approval\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1183,
+      "text": "Test: Client delivery checks do not establish that the installed hooks invoke approval",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: Codex Default typed verification can pass without consuming any typed reply\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1035,
+      "text": "Test: Codex Default typed verification can pass without consuming any typed reply",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: The unverified client-signoff assertion accepts unrelated command failures\tFORGE-ASKTOOL-1/ENFORCE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 1130,
+      "text": "Test: The unverified client-signoff assertion accepts unrelated command failures",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tTest: The worker prompt proof explicitly accepts the missing Codex confirmation\tFORGE-ASKTOOL-1/PROMPTS",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 207,
+      "text": "Test: The worker prompt proof explicitly accepts the missing Codex confirmation",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/PROMPTS",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_close.py\tThe shared GitHub fixture returns no test workflow for screen reviews, so close waits even when checks pass.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 214,
+      "text": "The shared GitHub fixture returns no test workflow for screen reviews, so close waits even when checks pass.",
+      "from": "worker",
+      "item": "FORGE-NOTES-1/CMD",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_close.py\tThe shared close fixture returns no workflow runs, so screen reviews stop before the design checks can be verified.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 215,
+      "text": "The shared close fixture returns no workflow runs, so screen reviews stop before the design checks can be verified.",
+      "from": "worker",
+      "item": "FORGE-SETUPAPPROVAL-1/ADOPT",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_close.py\tThe shared green check fixture supplies no matching pull request workflow so screen tests stop before review.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 214,
+      "text": "The shared green check fixture supplies no matching pull request workflow so screen tests stop before review.",
+      "from": "worker",
+      "item": "FORGE-ITEMTIME-1/READS",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_split_folds_into_downstream_task.py\tTest: Verify the split findings reach the receiving task's own builder details\tsplitting-review-findings-on-a-story-par",
+      "kind": "bug",
+      "path": "tests/test_split_folds_into_downstream_task.py",
+      "line": 52,
+      "text": "Test: Verify the split findings reach the receiving task's own builder details",
+      "from": "blocking",
+      "item": "splitting-review-findings-on-a-story-par",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "bug\ttests/test_stuck_worker_asks.py\tNot done: test repeated findings and the worker round after a choice\tstuck-worker-asks",
+      "kind": "bug",
+      "path": "tests/test_stuck_worker_asks.py",
+      "line": 57,
+      "text": "Not done: test repeated findings and the worker round after a choice",
+      "from": "blocking",
+      "item": "stuck-worker-asks",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tFollow-up: Prove age-based pruning independently of the entry cap",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 558,
+      "text": "Follow-up: Prove age-based pruning independently of the entry cap",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tGate: Verify document ambiguity through observable resolve behavior",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 1299,
+      "text": "Gate: Verify document ambiguity through observable resolve behavior",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tGate: Verify typed switch consumption through a replay attempt",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 1110,
+      "text": "Gate: Verify typed switch consumption through a replay attempt",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/ENFORCE",
+      "status": "done",
+      "closed_by": "fix-close-helper-claude-session"
+    }
+  ]
+}
