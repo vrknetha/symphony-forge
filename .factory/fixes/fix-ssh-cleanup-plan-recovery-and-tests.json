@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T20:13:12.109607+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T20:14:00.650746+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a48de2ef202385da15317bc67fe172854986fcf4",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Clear obsolete remote plan rounds when local plan files change during a Linux turn and update SSH/Antigravity cleanup-affected tests on main"
+  "why": "Clear obsolete remote plan rounds when local plan files change during a Linux turn and update SSH/Antigravity cleanup-affected tests on main",
+  "worker": "antigravity"
 }
