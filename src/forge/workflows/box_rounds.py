@@ -107,7 +107,7 @@ def update_wait_state(mine: dict[str, Any], entry: dict[str, Any], *, kind: str,
             mine.pop(key, None)
             entry.pop(key, None)
         return
-    from forge import workqueue
+    from forge.workflows import lane_state as workqueue
 
     remote_host = mine.get("remote_host")
     remote_reason = getattr(remote_wait, "wait_reason", None) if remote_host and remote_wait is not None else None
@@ -701,12 +701,13 @@ def _plan(request: Request, top: Path) -> Result:
 
 
 def _review(request: Request, top: Path) -> Result:
-    from forge import antigravity, autoreview, review
+    from forge import antigravity, autoreview
+    from forge.workflows import review_records as review
 
     item, inputs = request.item, request.inputs
     base, head, files = inputs["snapshot_base"], inputs["snapshot"], inputs["files"]
-    if (not repo.ITEM.fullmatch(item) or review.STANDARDS not in files
-            or any(name != review.STANDARDS and not (
+    if (not repo.ITEM.fullmatch(item) or autoreview.STANDARDS not in files
+            or any(name != autoreview.STANDARDS and not (
                 Path(name).parent.as_posix() == "forge-screens" and Path(name).suffix == ".png"
             ) for name in files)):
         raise ValueError("Forge received unexpected review paths.")
@@ -718,7 +719,7 @@ def _review(request: Request, top: Path) -> Result:
                     or git("rev-list", "--count", head, cwd=top) != "2"):
                 raise ValueError("The review snapshot does not match its requested commits.")
             git("checkout", "-q", "--detach", head, cwd=top)
-            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", review.STANDARDS, cwd=top)
+            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", autoreview.STANDARDS, cwd=top)
             _overlay(top, files)
         out = tmp / "review.json"
         argv, env = autoreview.command(review.helper(), tmp, top, out, base, top, item,
@@ -748,7 +749,7 @@ def _overlay(top: Path, files: dict[str, str | None]) -> None:
 
 def _read(request: Request, top: Path) -> Result:
     from forge import antigravity, review_process
-    from forge.workflows import plan_records as story, records
+    from forge.workflows import codex_records as records, plan_records as story
 
     item, files = request.item, request.inputs["files"]
     doc = next((Path(name) for name in files if not name.endswith(".read.md")), Path())

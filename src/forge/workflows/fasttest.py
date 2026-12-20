@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path
 
 from forge import docskip, repo
-from forge.workflows import fullrun, init, proof, quicktest
+from forge.workflows import fullrun, proof, quicktest
 from forge.workflows import lane_state as machine
 from forge.workflows.fullrun import (
     CASE_REPORT,
@@ -43,7 +43,7 @@ COMMANDS = [{"words": "test", "run": "test", "changes_state": False,
 def skip_browser(top: Path, command: str) -> str:
     """On Windows a builder's own run leaves out separate browser-test steps and says so once."""
     # FORGE_OS lets a test pick the platform; ponytail: no user-facing setting.
-    if (os.environ.get("FORGE_OS", os.name) != "nt" or command == init.NODE_TEST
+    if (os.environ.get("FORGE_OS", os.name) != "nt" or command == quicktest.NODE_TEST
             or any(match["operator"] != "&&" for match in quicktest._operators(command))):
         return command
     parts = quicktest.test_parts(top, command)
@@ -64,7 +64,7 @@ def close_tests(base: str) -> int:
         command = skip_browser(Path.cwd(), command)
     parts = quicktest.test_parts(Path.cwd(), command)
     package = Path("package.json")
-    if command == init.NODE_TEST:
+    if command == quicktest.NODE_TEST:
         if not package.is_file():
             return 0
         command = " && ".join(part for _, part, _ in parts)

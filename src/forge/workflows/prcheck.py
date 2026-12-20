@@ -99,7 +99,7 @@ def pr_check(args: argparse.Namespace) -> int:
             own, cfg["interfaces"], top, fix_base, head)
         if problem:
             repo.refuse(REFUSALS["promote"], branch=branch, problem=problem, fix=item)
-    from forge.workflows import plan_records, story
+    from forge.workflows import plan_records as story
 
     doc_problem = story.check_pr_docs(top, head, changed)
     if doc_problem:
@@ -185,14 +185,14 @@ def _review_base(top: Path, head: str, event_base: str) -> str:
 def _check_specs(top: Path, head: str, changed: list[str]) -> None:
     """Refuse an unconfirmed spec at head whose latest round of cold read had findings or which
     changed after it. A draft with no cold read yet, and a confirmed spec, keep today's rules."""
-    from forge.workflows import plan_records, read_notes, story
+    from forge.workflows import plan_records, read_notes
 
     for path in dict.fromkeys(re.sub(r"\.read\.md$", ".md", path) for path in changed):
         slug = re.fullmatch(r"docs/specs/([a-z0-9]+(?:-[a-z0-9]+)*)\.md", path)
         text = plan_records.show(top, head, path) if slug else None
         notes = plan_records.show(top, head, f"docs/specs/{slug[1]}.read.md") if text is not None else None
         if notes is not None and read_notes._record(text)[0].get("status") != "confirmed":
-            story.gate(slug[1], path, notes, repo.git("rev-parse", f"{head}:{path}", cwd=top))
+            read_notes.gate(slug[1], path, notes, repo.git("rev-parse", f"{head}:{path}", cwd=top))
 
 
 def promote_problem(changed: list[str], interfaces: list[str], top: Path, base: str,
@@ -206,10 +206,10 @@ def promote_problem(changed: list[str], interfaces: list[str], top: Path, base: 
         # "/" + path lets "**/routes/**" match a top-level routes/ folder too.
         if any(fnmatch(path, pattern) or fnmatch("/" + path, pattern) for pattern in interfaces):
             return f"changes the interface path {path}"
-    from forge.workflows import plan_records, worker
+    from forge.workflows import plan_records
     from forge.workflows import sync_output as sync
 
-    tests = repo.git("diff", "--name-only", "--no-renames", base, head, "--", *worker.TEST_PATHS, cwd=top)
+    tests = repo.git("diff", "--name-only", "--no-renames", base, head, "--", *repo.TEST_PATHS, cwd=top)
     generated = repo.generated_files(top, code, head)
     code = [path for path in code if path not in tests.splitlines() and path not in generated]
     if len(code) > CODE_LIMIT:

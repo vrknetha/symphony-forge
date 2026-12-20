@@ -5,7 +5,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from forge import doctor, repo
+from forge.workflows import run_records as doctor, repo
 from forge.adapters import claude_sdk
 from forge.git.item_records import _item_file
 from forge.state.locks import _one_at_a_time, _try_lock, _unlock
