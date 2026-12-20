@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import branch_item as _branch_item
 from forge.state.item_records import rows as _rows, sections as _sections
 from forge.workflows import status_facts
@@ -228,10 +228,24 @@ def _landed_inventory(top: Path, landed: str, history: Item | None = None) -> tu
     return paths, stories, tasks, fixes
 
 
-def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
-    from forge.workflows import board_facts
+def cached_open_prs(top: Path) -> list[Item]:
+    """Read the last successful open pull request snapshot without calling GitHub."""
+    cache = repo._common_path(top) / "forge" / "prs-cache.json"
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(saved, dict):
+        return []
+    rows = saved.get("open_snapshot")
+    if not isinstance(rows, list):
+        data = saved.get("data")
+        rows = data.get("open") if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
-    rows = board_facts.cached_open_prs(top) if prs is None else prs
+
+def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
+    rows = cached_open_prs(top) if prs is None else prs
     return {
         pr["headRefName"]: pr
         for pr in rows
@@ -471,10 +485,8 @@ def runner_current_parts(top: Path) -> tuple[set[str], dict[str, dict[str, str]]
     return approved, pending
 
 
-def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
+def wait_state(top: Path, *, remote_wait_stop: Any = None) -> tuple[bool, list[tuple[str, str, str]]]:
     """Offline wait-mode view from local refs, runner records and the cached open PR snapshot."""
-    from forge.workflows import stops
-
     items, _ = unfinished(top)
     remote_stops: list[tuple[str, str, str]] = []
     for entry in items.values():
@@ -487,9 +499,9 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
             continue
         # Use remote-tracking state for teammate stops so a stale local branch never hides a newer stop.
         published = entry.remote_state if entry.remote_state else (entry.state if entry.pr is not None else {})
-        if published or entry.pr is not None:
-            if row := stops._remote_wait_stop(top, entry.item, {**published, "branch": entry.branch},
-                                              entry.pr, remote_checkout=True):
+        if (published or entry.pr is not None) and remote_wait_stop is not None:
+            if row := remote_wait_stop(top, entry.item, {**published, "branch": entry.branch},
+                                       entry.pr, remote_checkout=True):
                 remote_stops.append(row)
                 continue
         if (entry.stop and entry.stop.get("kind") == "remote"
@@ -499,14 +511,14 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
 
 
 def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
-                  history: Item | None = None) -> dict[str, Item]:
+                  history: Item | None = None, open_stops: Any = None) -> dict[str, Item]:
     """All visible local, published and remote-checkout stops keyed by item, for the board."""
-    from forge.workflows import stop_records as runner_questions, stops
+    from forge.workflows import stop_records as runner_questions
 
     data = _runner_data(top)
     local = data.get("runner_stops", {})
     found: dict[str, Item] = {}
-    for item, reason, step in stops.open_list(top, data):
+    for item, reason, step in (open_stops(top, data) if open_stops is not None else ()):
         if reason.startswith(f"{item} is ready; a human merges"):
             continue
         record = local.get(item)

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters.codex import (
     REFUSALS as REFUSALS,
     TOKENS as TOKENS,

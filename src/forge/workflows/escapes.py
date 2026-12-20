@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 _ESCAPES_CACHE_LOCK = threading.Lock()
 _ESCAPES_CACHE: dict[Path, tuple[str, dict[str, Any]]] = {}

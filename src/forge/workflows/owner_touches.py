@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 
 def begin(state: dict[str, Any]) -> dict[str, Any]:

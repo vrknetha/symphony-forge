@@ -12,7 +12,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import (
     approval, board_facts, board_graph, board_reads, codex, item_time,
     lane_state as machine, native, plan_scope, releases, review_cause,
@@ -746,7 +747,13 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     for entry in maps:
         if entry["stage"] == "needs a spec" and not items[entry["id"]].get("worker"):
             items[entry["id"]].update(stage="needs a spec", status="Not started yet")
-    team = board_facts.team(top, history, items, maps, best, completed, github, readiness, person_waits, names)
+    from forge.workflows import runner_questions, work_queue
+
+    team = board_facts.team(
+        top, history, items, maps, best, completed, github, readiness, person_waits, names,
+        visible_stops_fn=lambda t, b, prs, *, history=None: work_queue.visible_stops(
+            t, b, prs, history=history, open_stops=runner_questions.open_list),
+    )
     fixes = [{"id": row["id"], "title": row["title"], "waits_for": [], "running": row["activity"]["status"] == "running"
               or bool(row.get("worker")) or row["gates"]["ci"]["status"] == "running",
               "started_on": next((on for on in [best.get(repo.state_path(row["id"]), ({}, None))[0].get("stacked_on")]

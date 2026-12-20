@@ -11,7 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import docskip, release_notes, repo
+from forge import docskip, release_notes
+from forge.workflows import repo_runtime as repo
 from forge.workflows import read_notes, resources, review_history, review_records as review, spotted
 from forge.workflows import sync_output as sync
 

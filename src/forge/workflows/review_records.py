@@ -8,7 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
-from forge import docskip, repo
+from forge import docskip
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import branch_item as branch_item
 from forge.state import score
 from forge.state.item_records import sections

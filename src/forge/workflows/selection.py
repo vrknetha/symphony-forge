@@ -8,7 +8,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from forge import docskip, repo
+from forge import docskip
+from forge.workflows import repo_runtime as repo
 from forge.workflows import quicktest, resources
 
 WORKFLOW_PATH = ".github/workflows/forge.yml"

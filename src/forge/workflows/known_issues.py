@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state import score
 from forge.workflows import backfill, board_facts, time_records
 from forge.workflows import review_records as review

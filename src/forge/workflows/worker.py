@@ -15,7 +15,9 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import claude_sdk, fasttest, fullrun, merge_timings, repo, review_process, run_usage
+from forge import claude_sdk, fasttest, fullrun, merge_timings, run_usage
+from forge.workflows import repo_runtime as repo
+from forge.adapters import review_process
 from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
 from forge.workflows import native_offer as native
 from forge.workflows import lane_state as machine
@@ -31,7 +33,7 @@ from forge.workflows.box_rounds import (
     _dirty_after_restore as _dirty_after_restore,
 )
 from forge.workflows.stop_records import _failing as _failing
-from forge.repo import git, refuse
+from forge.workflows.repo_runtime import git, refuse
 
 HERE = Path(__file__).resolve().parent.parent
 TEST_PATHS = repo.TEST_PATHS

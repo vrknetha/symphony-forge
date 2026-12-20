@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import codex_records as codex, lane_state as machine, native_offer
 from forge.workflows.native_offer import (
     Iterator as Iterator,

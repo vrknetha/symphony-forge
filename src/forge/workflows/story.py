@@ -28,7 +28,8 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, claude_sdk, codex, repo
+from forge import agent_tools, claude_sdk, codex
+from forge.workflows import repo_runtime as repo
 from forge.git.transport import landed_ref as landed_ref
 from forge.state import score
 from forge.workflows import design, lane_state as machine, plan_records, plan_scope, read_notes
@@ -241,7 +242,8 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, read_notes as review, review_process, roles
+    from forge import antigravity, box_rounds, read_notes as review, roles
+    from forge.adapters import review_process
     from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
@@ -509,7 +511,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     recorded = record.get("reader", "").split(" ")[0]
     ran = ran or {}
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
-    from forge import review_process
+    from forge.adapters import review_process
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
     access_failure = re.compile(

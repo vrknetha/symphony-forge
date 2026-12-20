@@ -15,7 +15,8 @@ from pathlib import Path
 from subprocess import CalledProcessError, Popen
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.adapters.process_control import _alive as _alive
 from forge.adapters.process_control import _stop as _stop
 from forge.adapters.process_control import identity as identity
@@ -507,7 +508,7 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
                     print("\n".join(lines), flush=True)
                 said = waiting
             if waiter is None:
-                from forge.runner_events import EventWaiter
+                from forge.adapters.runner_events import EventWaiter
 
                 waiter = EventWaiter(prefer_kqueue=True)
                 waiter._ensure_watch(("queue",), queue_path, tag="queue")

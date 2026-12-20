@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote
 
-from forge import __version__, owner_touches, pr_database, repo
+from forge import __version__, owner_touches, pr_database
+from forge.workflows import repo_runtime as repo
 from forge.adapters import antigravity
 from forge.workflows import githooks, pins, plan_records, quicktest
 from forge.workflows import sync_output as sync

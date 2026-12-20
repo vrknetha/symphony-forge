@@ -16,7 +16,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-from forge import docskip, repo
+from forge import docskip
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import branch_item
 from forge.state.item_records import sections
 from forge.workflows import lane_state as machine, plan_records, review_records

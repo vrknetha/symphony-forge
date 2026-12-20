@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters.codex import REFUSALS as CODEX_REFUSALS
 from forge.adapters.codex import _stop_leftover
 from forge.adapters.process_control import _alive, identity as process_identity

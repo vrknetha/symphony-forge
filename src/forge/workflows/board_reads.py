@@ -27,7 +27,8 @@ from pathlib import Path
 from typing import Any
 
 from threading import RLock
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import board_facts, board_graph, event_log, item_time, lane_state as machine, plan_records, read_notes, routing, status_facts, time_records
 from forge.workflows import codex_records as codex
 from forge.workflows import review_records as review

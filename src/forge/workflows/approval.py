@@ -20,7 +20,8 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, agychat, owner_touches, repo
+from forge import __version__, agychat, owner_touches
+from forge.workflows import repo_runtime as repo
 
 from forge.workflows import lane_state as machine
 from forge.workflows import ask_tool, design, story

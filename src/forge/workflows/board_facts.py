@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state.item_records import rows as _task_rows, sections as _task_sections
 from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records
 from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
@@ -118,9 +118,9 @@ def machine_next(lines: list[str]) -> dict[str, str | None]:
                 and not any(token in ("then", "or") for token in syntax)
                 and not re.search(r"<[^>]*>|\$\(|`|[\r\n]", command))
     if runnable:
-        from forge.cli import _parser
+        from forge.workflows import commands
         try:
-            _parser().parse_args(words[1:])
+            commands.parser().parse_args(words[1:])
         except repo.Refused:
             runnable = False
     # A trailing shell comment explains the worker; it is not part of the command.
@@ -859,7 +859,8 @@ def busy(check: Item) -> bool:
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
               best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
-              maps: list[Item] | None = None, history: Item | None = None) -> list[Item]:
+              maps: list[Item] | None = None, history: Item | None = None,
+              visible_stops_fn: Any = None) -> list[Item]:
     """Every item waiting on a person, oldest first, as `status_facts.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
@@ -878,8 +879,6 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                 waits.append({"reason": "checks failed", "since": row["idle_since"],
                               "detail": f"Checks failed, no activity for {time_records.plain(row['idle_seconds'])}"})
         found += [_entry(row, wait["reason"], wait["detail"], wait["since"], now) for wait in waits]
-    from forge import work_queue
-
     rows_by_id = {row["id"]: row for row in rows}
     branches = {}
     for row in rows:
@@ -888,7 +887,8 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                                          else f"{row['kind']}/{row['id']}")
         branches[branch] = row["id"]
     open_prs = github.get("open", []) if github is not None else cached_open_prs(top)
-    visible = work_queue.visible_stops(top, branches, open_prs, history=history)
+    visible = (visible_stops_fn(top, branches, open_prs, history=history)
+               if visible_stops_fn is not None else {})
     entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
     part_titles = {part["id"]: part.get("title") or part["id"]
                    for entry in (maps or []) for part in entry.get("parts", [])}
@@ -1016,7 +1016,8 @@ def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, h
 
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
-         person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
+         person_waits: dict[str, list[Item]], names: dict | None = None,
+         visible_stops_fn: Any = None) -> Item:
     """Give every row its `state` and return the board's `team` facts."""
     stories = "\0".join(rel for rel in best if rel.startswith(".factory/stories/"))
     approvals: dict[str, list[Any]] = {}
@@ -1113,7 +1114,8 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
     waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
-                        failed_runs(top, items, best, now), maps, history)
+                        failed_runs(top, items, best, now), maps, history,
+                        visible_stops_fn=visible_stops_fn)
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]

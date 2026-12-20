@@ -8,7 +8,8 @@ import tomllib
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from forge import repo, ui_checks
+from forge import ui_checks
+from forge.workflows import repo_runtime as repo
 
 REFUSALS = {
     "design": ("This change fails the design checks: {problems}.",

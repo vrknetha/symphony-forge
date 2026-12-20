@@ -8,7 +8,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from forge import repo, run_usage
+from forge import run_usage
+from forge.workflows import repo_runtime as repo
 from forge.adapters import autoreview as transport
 from forge.adapters.autoreview import (
     CODEX_DOTTED_TRUST_FAILURE as CODEX_DOTTED_TRUST_FAILURE,

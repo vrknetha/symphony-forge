@@ -13,7 +13,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import _item_file
 from forge.state.locks import _one_at_a_time
 from forge.state.run_files import read_record
@@ -125,9 +125,7 @@ def track_refusal(top: Path, item: str, tree: Path):
                 message = ""
         raise
     except subprocess.CalledProcessError as error:
-        from forge import cli
-
-        problem, step = cli.REFUSALS["failed"]
+        problem, step = refusals_mod.CLI["failed"]
         command = " ".join(map(str, error.cmd[:2]))
         detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
         message = str(repo.Refused(problem.format(command=command, problem=detail), step))

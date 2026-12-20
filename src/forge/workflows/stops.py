@@ -14,7 +14,8 @@ from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from forge import repo, runner_log
+from forge import runner_log
+from forge.workflows import repo_runtime as repo
 from forge.workflows import agent_tools, stop_records, story
 from forge.workflows import task_records as task
 from forge.workflows import codex_records as codex
@@ -45,7 +46,7 @@ from forge.workflows.stop_records import (
 )
 
 if TYPE_CHECKING:
-    from forge.runner_events import EventWaiter
+    from forge.adapters.runner_events import EventWaiter
 
 
 track_refusal = stop_records.track_refusal
@@ -312,7 +313,7 @@ def full_report(top: Path, lines: list[str], prs: list[dict] | None = None,
             lines.append(f"{item}: {runner_questions.PENDING}")
     shown = {item for item, _, _ in rows}
     local = {record["branch"] for item, record in data.get("runner_stops", {}).items() if item in shown}
-    from forge import work_queue
+    from forge.workflows import work_queue
 
     for pr in prs or []:
         if pr.get("headRefName") in local or not (shared := work_queue.published_stop(pr)):
@@ -515,7 +516,8 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
 
 def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
     """Surface open PR stops cached by the shared GitHub watcher without calling gh."""
-    from forge import github_watch, work_queue
+    from forge import github_watch
+    from forge.workflows import work_queue
 
     watched = github_watch.cached_open_pulls(top)
     if not watched:
@@ -577,11 +579,11 @@ def _confirmed_merged_remote_items(top: Path, items: dict[str, Any]) -> set[str]
 
 
 def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[str, str, str]]]:
-    from forge import work_queue
+    from forge.workflows import work_queue
 
     items, _ = work_queue.unfinished(top)
     confirmed = _confirmed_merged_remote_items(top, items)
-    has_work, remote = work_queue.wait_state(top)
+    has_work, remote = work_queue.wait_state(top, remote_wait_stop=_remote_wait_stop)
     if confirmed:
         remote = [row for row in remote if row[0] not in confirmed]
         remaining = {item: entry for item, entry in items.items() if item not in confirmed}
@@ -601,7 +603,7 @@ def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[s
 def wait_for_stop(top: Path) -> int:
     """Wait for a change in local runner records, refs and the shared open PR watcher."""
     from forge import github_watch
-    from forge.runner_events import EventWaiter
+    from forge.adapters.runner_events import EventWaiter
 
     common = repo._common_path(top)
     path = common / "forge" / "runner.json"

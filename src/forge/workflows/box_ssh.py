@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 from typing import Any, NoReturn
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import githooks, lane_state as machine, resources
 from forge.git import item_records as task
 from forge.adapters import box, codex

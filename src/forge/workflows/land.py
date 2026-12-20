@@ -20,7 +20,9 @@ from contextlib import contextmanager, suppress
 from graphlib import TopologicalSorter
 from pathlib import Path
 
-from forge import __version__, ask_tool, codex, mainred, owner_choices, repo, review, round_notes, runner_events, score, spotted, stops, task, worker
+from forge import __version__, ask_tool, codex, mainred, owner_choices, review, round_notes, score, spotted, stops, task, worker
+from forge.workflows import repo_runtime as repo
+from forge.adapters import runner_events
 from forge.workflows import plan_records as story
 from forge.workflows import board_reads as board
 from forge.workflows import lane_state as machine
@@ -81,7 +83,7 @@ def _update_branch(tree: Path, item: str, branch: str, head: str) -> None:
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
-    from forge import runner_claim
+    from forge.workflows import runner_claim
     from forge.workflows import runner_log as runner_batch
 
     if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
@@ -202,7 +204,7 @@ def _land(args: argparse.Namespace) -> int:
                     repo.refuse(close.REFUSALS["not_started"], item=item)
             if not queued and not os.environ.get("FORGE_RUNNER"):
                 stops.lift(main_root, item)
-            from forge import runner_claim
+            from forge.workflows import runner_claim
             claim = runner_claim.from_env()
             if claim is not None:
                 try:
@@ -259,7 +261,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
-        from forge import runner_claim
+        from forge.workflows import runner_claim
         if active_claim := runner_claim.active_for(branch):
             _update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
@@ -323,7 +325,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                                    f"forge work {item}")
             return land_outcome.publish(item, "wait", "progress", "built")
         while True:
-            repo.resume_pin(top, pin, rounds)
+            from forge.workflows import pins
+
+            pins.resume_pin(top, pin, rounds)
             step.land_rounds = rounds
             if report and not merged and rounds < 1:
                 current_state = repo.read_state(item, top) or state

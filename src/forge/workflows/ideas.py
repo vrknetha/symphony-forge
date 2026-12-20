@@ -7,7 +7,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, releases, repo, runner_log, time_records
+from forge import board_facts, releases, runner_log, time_records
+from forge.workflows import repo_runtime as repo
 from forge.workflows import lane_state as machine, stop_records as stops
 from forge.state.item_records import rows as item_rows, sections
 from forge.workflows import plan_records, plan_scope

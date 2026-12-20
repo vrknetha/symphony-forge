@@ -26,7 +26,8 @@ from forge.workflows.close_remote import (
     using_worktree,
 )
 from forge.pr_block import bounded_body as _bounded_body
-from forge import __version__, app_baseline, ask_tool, autoreview, codex, db_boundaries, dependency_time, design, githooks, init, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, repo, review, review_cause, review_skip, score, spotted, task, time_records
+from forge import __version__, app_baseline, ask_tool, autoreview, codex, db_boundaries, dependency_time, design, githooks, init, migration_warnings, owner_choices, pr_block, proof as done_when_proof, read_notes, review, review_cause, review_skip, score, spotted, task, time_records
+from forge.workflows import repo_runtime as repo
 from forge.workflows import sync_output as sync
 from forge.workflows import plan_records as story
 from forge.workflows import stop_records as stops
@@ -300,7 +301,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         if size_lines > 400:
             print(f"Warning: This part changes {size_lines} lines outside tests and docs; aim for about 400.")
     task.check_settings_change(item, top, state, default)
-    repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
+    from forge.workflows import pins
+
+    pins.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None), accepted=choice == "accept",
                     before=getattr(args, "pin_before", None))
     cfg = review_retry.close_config(top, routing.routed_reviews(top, records.sample_data_off(top, item), backup=True),
                                     state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
@@ -614,7 +617,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
         finish()
         _publish(top, item, state, branch, default, pr,
                  {"status": "reviewing", "findings": [], "dismissals": []}, ("", ""))
-        repo.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None),
+        from forge.workflows import pins
+
+        pins.resume_pin(top, cfg["version"], getattr(args, "land_rounds", None),
                         accepted=choice == "accept", before=getattr(args, "pin_before", None))
         again = argparse.Namespace(**vars(args))
         again.dismiss = again.because = again.resolve = again.reason = again.by = None
@@ -765,7 +770,7 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
         target = repo.git("rev-parse", target, cwd=top)
         baseline = replay_baseline(top, item, base, target, original)
         lease = replay_lease(top, item, branch, original, REFUSALS["replay_remote"])
-        from forge import runner_claim
+        from forge.workflows import runner_claim
         if (claim := runner_claim.active_for(branch)) and lease != claim.head:
             claim.aborted = True
             raise runner_claim.ClaimLost("The remote branch moved before replay.")

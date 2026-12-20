@@ -10,7 +10,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.adapters.process_control import _alive as _alive
 from forge.adapters.process_control import _stop as _stop
 from forge.adapters.process_control import identity as identity
@@ -88,7 +89,7 @@ COMMANDS = [{"words": "lanes", "run": "lanes", "changes_state": False,
 
 def _unblocks(top: Path, item: str) -> bool:
     """Read current plans and merge state locally; admission needs no board or GitHub history."""
-    from forge import plan_scope, task, work_queue
+    from forge.workflows import plan_scope, task, work_queue
     from forge.workflows import plan_records, read_notes
     from forge.workflows import board_reads as board
 
@@ -206,6 +207,51 @@ def needs_you(building: set[tuple[str, str]]) -> list[dict[str, str]]:
     return list(found.values())
 
 
+_RUNNERS_OFF = ('This repo\'s forge.toml has runners = "off", so Forge manages no CI runners.',
+                'ask the owner, then choose a provider in a settings fix: runners = "aws" and '
+                'aws_account = "<12-digit account>/<region>"')
+
+
+def _box_provider(name: str) -> Any:
+    import importlib
+    from forge.adapters import box as box_adapter
+    from forge.workflows import companion
+
+    return box_adapter.provider(name, companion.load, lambda module: importlib.import_module(f"forge.workflows.{module}"))
+
+
+def _runners_command(top: Path, args: Any) -> int:
+    from forge.workflows import upgrade
+
+    upgrade.check_pin(top, words="lanes")
+    cfg = repo.config(top)
+    if cfg["runners"] == "off":
+        repo.refuse(_RUNNERS_OFF)
+    return _box_provider(cfg["runners"]).runners(top, args, cfg)
+
+
+def _box_command(top: Path, args: Any) -> int:
+    from forge.adapters import box as box_adapter
+    from forge.workflows import upgrade
+
+    if args.box == "setup":
+        upgrade.check_pin(top, words="lanes")
+        cfg = repo.config(top)
+        if cfg["boxes"] == "off":
+            if "boxes" in cfg.get("local", {}):
+                raise repo.Refused("This clone's forge.local.toml has boxes = \"off\", so Forge runs no work on another machine.",
+                                   "set boxes = \"ssh\" in forge.local.toml, or remove boxes there to use forge.toml")
+            raise repo.Refused("This repo's forge.toml has boxes = \"off\", so Forge runs no work on another machine.",
+                               "set boxes = \"ssh\" in forge.local.toml for this clone, or ask the owner to turn it on "
+                               "in a settings fix: boxes = \"ssh\" for a machine you own")
+        return _box_provider(cfg["boxes"]).setup(top, args)
+    saved = box_adapter.record(top)
+    if saved is None:
+        print("This clone has nothing set up on another machine, so there is nothing to delete.")
+        return 0
+    return _box_provider(saved["provider"]).off(top, saved, args.yes)
+
+
 def lanes(args: Any) -> int:
     """Show every release's runs, while all of them count towards queue admission."""
     if args.aws is not None:
@@ -222,8 +268,7 @@ def lanes(args: Any) -> int:
     if args.yes and args.box != "off":
         raise repo.Refused("Use --yes only with --box off.", "forge lanes --box off")
     if args.box or args.runners:
-        from forge import box
-        return box.command(repo.root(), args) if args.box else box.runners(repo.root(), args)
+        return _box_command(repo.root(), args) if args.box else _runners_command(repo.root(), args)
     result = lane_snapshot()
     runs = [run for name in ("agents", "tests") for run in result[name]["entries"]]
     info = {**load(), "cores": getattr(os, "process_cpu_count", os.cpu_count)()}

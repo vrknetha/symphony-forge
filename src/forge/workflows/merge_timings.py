@@ -4,7 +4,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 
 def resolve(top: Path, *, tree: str = "", files: list[str] | None = None,

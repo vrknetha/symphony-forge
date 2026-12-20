@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from forge import repo, runner_log
+from forge import runner_log
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records, read_notes, stop_records
 from forge.workflows import codex_records as codex
 from forge.workflows import plan_records as task

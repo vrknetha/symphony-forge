@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import resources
 from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 

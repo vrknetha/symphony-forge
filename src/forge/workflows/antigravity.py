@@ -15,7 +15,8 @@ import sys
 from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import lane_state as machine, read_notes
 from forge.workflows import codex_records as codex
 from forge.adapters import antigravity as transport

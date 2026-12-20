@@ -13,7 +13,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from forge import repo, run_usage
+from forge import run_usage
+from forge.workflows import repo_runtime as repo
 from forge.adapters import autoreview as transport, review_process
 from forge.adapters.autoreview import SPENT, STANDARDS as STANDARDS, _launcher as _launcher
 from forge.state.run_files import write_record

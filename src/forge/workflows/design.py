@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records, read_notes, resources, ui_checks
 
 IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}

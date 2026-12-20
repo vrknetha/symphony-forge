@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_scope, refusals, task_records as task, time_records
 from forge.workflows.status_facts import when
 

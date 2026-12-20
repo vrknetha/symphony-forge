@@ -9,11 +9,12 @@ import subprocess
 from typing import Any, Literal
 import uuid
 
-from forge import repo, run_usage
+from forge import run_usage
+from forge.workflows import repo_runtime as repo
 from forge.adapters import claude_sdk
 from forge.adapters.process_control import GROUP
 from forge.git.item_records import _item_file
-from forge.repo import git, refuse
+from forge.workflows.repo_runtime import git, refuse
 from forge.state.run_files import read_record as _json, write_record as _record
 from forge.workflows import antigravity, codex, lane_state as machine, roles, round_notes
 from forge.workflows import native_offer as native
@@ -220,7 +221,7 @@ def setup_routes(
     background: bool | None = None,
 ) -> tuple[AgentTool, ...]:
     """Return the unique agent routes whose health setup and doctor must check."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     tools = cfg["tools"]
     if workers is None:

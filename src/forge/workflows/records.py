@@ -37,7 +37,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records, read_notes
 from forge.workflows.plan_records import (
     SIGNOFF_CHOICE as SIGNOFF_CHOICE,
