@@ -152,6 +152,7 @@ def test_7_real_tree_has_no_import_violations():
     assert "Upward layer violations: 0" in result.stdout
     assert "Cycle groups: 0" in result.stdout
     assert "Unexpected root implementations: 0" in result.stdout
+    assert "Missing symbol references: 0" in result.stdout
     assert "OK: zero import cycles" in result.stdout
 
 
@@ -265,3 +266,126 @@ def test_12_missing_or_empty_package_root_fails(tmp_path):
     assert empty.returncode != 0
     assert "OK: zero import cycles" not in empty.stdout
     assert "no runtime Python files" in empty.stdout
+
+
+def test_13_missing_from_import_fails(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "state/__init__.py": "",
+        "state/a.py": "def present():\n    return 1\n",
+        "git/__init__.py": "",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/caller.py": "from forge.state.a import missing_fn\n",
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Missing symbol references: 1" in result.stdout
+    assert "workflows/caller.py:1" in result.stdout
+    assert "forge.workflows.caller" in result.stdout
+    assert "missing_fn" in result.stdout
+
+
+def test_14_missing_module_attribute_fails(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "state/__init__.py": "",
+        "git/__init__.py": "",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/resources.py": "LIMITED = True\n",
+        "workflows/autoreview.py": "RULES = ()\n",
+        "old_resources.py": "import sys\nfrom forge.workflows import resources\nsys.modules[__name__] = resources\n",
+        "workflows/caller.py": (
+            "from forge.workflows import resources as sync\n"
+            "from forge import old_resources\n"
+            "\n"
+            "FLAG = sync.FULL_ACCESS\n"
+            "OTHER = old_resources.NO_SUCH_FLAG\n"
+            "\n"
+            "def run():\n"
+            "    from forge.workflows import autoreview\n"
+            "    return autoreview.STANDARDS\n"
+        ),
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Missing symbol references: 3" in result.stdout
+    assert "workflows/caller.py:4" in result.stdout
+    assert "FULL_ACCESS" in result.stdout
+    assert "workflows/caller.py:5" in result.stdout
+    assert "NO_SUCH_FLAG" in result.stdout
+    assert "workflows/caller.py:9" in result.stdout
+    assert "STANDARDS" in result.stdout
+
+
+@pytest.mark.platform
+def test_15_dynamic_hooks_and_shadowing_precision(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "state/__init__.py": "",
+        "git/__init__.py": "",
+        "git/github.py": "API = 'ok'\n",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/resources.py": "VALUE = 1\n",
+        "workflows/reexports.py": "from forge.workflows.resources import VALUE\n",
+        "workflows/repo_runtime.py": (
+            "_DYNAMIC = frozenset({'_command_cache'})\n"
+            "def __getattr__(name):\n"
+            "    if name == 'resume_pin':\n"
+            "        return 1\n"
+            "    if name in _DYNAMIC:\n"
+            "        return {}\n"
+            "    raise AttributeError(name)\n"
+        ),
+        "workflows/machine.py": (
+            "import sys, types\n"
+            "PRESENT = 1\n"
+            "class _MachineModule(types.ModuleType):\n"
+            "    def __setattr__(self, name, value):\n"
+            "        super().__setattr__(name, value)\n"
+            "sys.modules[__name__].__class__ = _MachineModule\n"
+        ),
+        "github.py": (
+            "import sys\n"
+            "from types import ModuleType\n"
+            "from forge.git import github as _canonical\n"
+            "class _GithubCompat(ModuleType):\n"
+            "    def __getattr__(self, name):\n"
+            "        return getattr(_canonical, name)\n"
+            "sys.modules[__name__].__class__ = _GithubCompat\n"
+        ),
+        "workflows/caller.py": (
+            "from forge import github\n"
+            "from forge.workflows import machine, reexports, repo_runtime as repo, resources as sync\n"
+            "from forge import workflows\n"
+            "\n"
+            "OK_DYN = repo.resume_pin\n"
+            "OK_SET = repo._command_cache\n"
+            "OK_CANON = github.API\n"
+            "OK_REEXPORT = reexports.VALUE\n"
+            "OK_SUBMOD = workflows.resources\n"
+            "BAD_REPO = repo.confg\n"
+            "BAD_MACHINE = machine.MISSING\n"
+            "BAD_GITHUB = github.MISSING_API\n"
+            "\n"
+            "def shadowed():\n"
+            "    sync = object()\n"
+            "    return sync.FULL_ACCESS\n"
+        ),
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Missing symbol references: 3" in result.stdout
+    assert "workflows/caller.py:10" in result.stdout
+    assert "confg" in result.stdout
+    assert "workflows/caller.py:11" in result.stdout
+    assert "MISSING" in result.stdout
+    assert "workflows/caller.py:12" in result.stdout
+    assert "MISSING_API" in result.stdout
+    assert "FULL_ACCESS" not in result.stdout
+    assert "resume_pin" not in result.stdout
+    assert "_command_cache" not in result.stdout
+    assert "reexports.VALUE" not in result.stdout
+    assert "workflows.resources" not in result.stdout

@@ -430,6 +430,457 @@ def _shortest_cycle_paths(edges: dict[str, set[str]], group: list[str], limit: i
     return paths
 
 
+MODULE_DUNDERS = frozenset({
+    "__name__", "__doc__", "__package__", "__loader__", "__spec__",
+    "__path__", "__file__", "__cached__", "__builtins__", "__dict__",
+    "__class__", "__annotations__", "__all__",
+})
+
+
+def _extract_target_names(target: ast.AST) -> set[str]:
+    if isinstance(target, ast.Name):
+        return {target.id}
+    if isinstance(target, (ast.Tuple, ast.List)):
+        return {n for elt in target.elts for n in _extract_target_names(elt)}
+    if isinstance(target, ast.Starred):
+        return _extract_target_names(target.value)
+    return set()
+
+
+def _arg_names(args: ast.arguments) -> list[str]:
+    names = [a.arg for a in args.posonlyargs + args.args + args.kwonlyargs]
+    if args.vararg:
+        names.append(args.vararg.arg)
+    if args.kwarg:
+        names.append(args.kwarg.arg)
+    return names
+
+
+def _pattern_names(pattern: ast.AST) -> set[str]:
+    if hasattr(ast, "MatchAs") and isinstance(pattern, ast.MatchAs):
+        names = {pattern.name} if pattern.name else set()
+        return names | (_pattern_names(pattern.pattern) if pattern.pattern else set())
+    if hasattr(ast, "MatchStar") and isinstance(pattern, ast.MatchStar) and pattern.name:
+        return {pattern.name}
+    if hasattr(ast, "MatchMapping") and isinstance(pattern, ast.MatchMapping):
+        names = {pattern.rest} if pattern.rest else set()
+        return names | {n for p in pattern.patterns for n in _pattern_names(p)}
+    return {n for child in ast.iter_child_nodes(pattern) for n in _pattern_names(child)}
+
+
+def _stmt_blocks(stmt: ast.stmt) -> list[tuple[list[ast.stmt], set[str]]]:
+    """Return nested statement blocks and names bound by each block header."""
+    if isinstance(stmt, (ast.If, ast.While, ast.For, ast.AsyncFor)):
+        return [(stmt.body, set()), (stmt.orelse, set())]
+    if isinstance(stmt, (ast.With, ast.AsyncWith)):
+        return [(stmt.body, set())]
+    if isinstance(stmt, ast.Try) or (hasattr(ast, "TryStar") and isinstance(stmt, ast.TryStar)):
+        blocks: list[tuple[list[ast.stmt], set[str]]] = [(stmt.body, set())]
+        for h in stmt.handlers:
+            blocks.append((h.body, {h.name} if h.name else set()))
+        blocks.extend([(stmt.orelse, set()), (stmt.finalbody, set())])
+        return blocks
+    if hasattr(ast, "Match") and isinstance(stmt, ast.Match):
+        return [(c.body, _pattern_names(c.pattern)) for c in stmt.cases]
+    return []
+
+
+def _literal_strings(node: ast.AST) -> set[str] | None:
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"frozenset", "set", "tuple", "list"}:
+        return _literal_strings(node.args[0]) if len(node.args) == 1 and not node.keywords else None
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts):
+        return {e.value for e in node.elts}
+    return None
+
+
+def _is_raise_attr_error(stmt: ast.stmt) -> bool:
+    if not isinstance(stmt, ast.Raise) or stmt.exc is None:
+        return False
+    exc = stmt.exc.func if isinstance(stmt.exc, ast.Call) else stmt.exc
+    return isinstance(exc, ast.Name) and exc.id == "AttributeError"
+
+
+def _getattr_delegate(stmt: ast.stmt, name_var: str, mod_aliases: dict[str, str]) -> str | None:
+    if not isinstance(stmt, ast.Return) or not isinstance(stmt.value, ast.Call):
+        return None
+    call = stmt.value
+    if (isinstance(call.func, ast.Name) and call.func.id == "getattr"
+            and len(call.args) == 2 and not call.keywords
+            and isinstance(call.args[1], ast.Name) and call.args[1].id == name_var):
+        target = _dotted_name(call.args[0])
+        return mod_aliases.get(target) if target else None
+    return None
+
+
+def _name_literals(test: ast.AST, name_var: str, const_sets: dict[str, set[str]]) -> set[str] | None:
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        names: set[str] = set()
+        for value in test.values:
+            part = _name_literals(value, name_var, const_sets)
+            if part is None:
+                return None
+            names.update(part)
+        return names
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.left, ast.Name) and test.left.id == name_var:
+        op, comp = test.ops[0], test.comparators[0]
+        if isinstance(op, ast.Eq) and isinstance(comp, ast.Constant) and isinstance(comp.value, str):
+            return {comp.value}
+        if isinstance(op, ast.In):
+            vals = _literal_strings(comp)
+            if vals is not None:
+                return vals
+            if isinstance(comp, ast.Name) and comp.id in const_sets:
+                return set(const_sets[comp.id])
+    return None
+
+
+def _analyze_getattr(
+    func: ast.FunctionDef | ast.AsyncFunctionDef,
+    const_sets: dict[str, set[str]],
+    mod_aliases: dict[str, str],
+) -> tuple[bool, set[str], list[str]]:
+    """Return (is_open_dynamic, literal_names, delegate_modules) for a __getattr__ function."""
+    all_args = func.args.posonlyargs + func.args.args
+    if not all_args:
+        return True, set(), []
+    name_arg = all_args[-1].arg
+    literals: set[str] = set()
+    delegates: list[str] = []
+    body = list(func.body)
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        body = body[1:]
+    for stmt in body:
+        if isinstance(stmt, ast.If):
+            matched = _name_literals(stmt.test, name_arg, const_sets)
+            if matched is None:
+                return True, set(), []
+            literals.update(matched)
+            if stmt.orelse:
+                if len(stmt.orelse) == 1 and _is_raise_attr_error(stmt.orelse[0]):
+                    continue
+                delegate = _getattr_delegate(stmt.orelse[0], name_arg, mod_aliases) if len(stmt.orelse) == 1 else None
+                if delegate:
+                    delegates.append(delegate)
+                    continue
+                return True, set(), []
+        elif not _is_raise_attr_error(stmt):
+            delegate = _getattr_delegate(stmt, name_arg, mod_aliases)
+            if not delegate:
+                return True, set(), []
+            delegates.append(delegate)
+    return False, literals, delegates
+
+
+def _is_sys_modules_class_assign(target: ast.AST) -> bool:
+    return (
+        isinstance(target, ast.Attribute) and target.attr == "__class__"
+        and isinstance(target.value, ast.Subscript)
+        and isinstance(target.value.value, ast.Attribute)
+        and isinstance(target.value.value.value, ast.Name)
+        and target.value.value.value.id == "sys"
+        and target.value.value.attr == "modules"
+        and isinstance(target.value.slice, ast.Name)
+        and target.value.slice.id == "__name__"
+    )
+
+
+def _build_module_exports(
+    files: dict[str, Path],
+    trees: dict[str, ast.AST],
+    module_forwards: dict[str, str],
+) -> dict[str, set[str] | None]:
+    """Build exported symbol sets per module. None means genuinely open dynamic __getattr__."""
+    submodules: dict[str, set[str]] = defaultdict(set)
+    for mod in files:
+        if "." in mod:
+            parent, child = mod.rsplit(".", 1)
+            submodules[parent].add(child)
+
+    direct_exports: dict[str, set[str]] = {}
+    delegates: dict[str, list[str]] = {}
+    open_dynamic: set[str] = set()
+    star_imports: dict[str, list[str]] = defaultdict(list)
+
+    for mod, tree in trees.items():
+        path = files[mod]
+        body = tree.body if isinstance(tree, ast.Module) else []
+        names: set[str] = set(MODULE_DUNDERS) | submodules.get(mod, set())
+        mod_aliases: dict[str, str] = {}
+        funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
+        classes: dict[str, ast.ClassDef] = {}
+        const_sets: dict[str, set[str]] = {}
+        class_overrides: list[str] = []
+        is_open = False
+
+        def walk_body(nodes: list[ast.stmt]):
+            nonlocal is_open
+            for stmt in nodes:
+                if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    names.add(stmt.name)
+                    funcs[stmt.name] = stmt
+                elif isinstance(stmt, ast.ClassDef):
+                    names.add(stmt.name)
+                    classes[stmt.name] = stmt
+                elif isinstance(stmt, ast.Assign):
+                    vals = _literal_strings(stmt.value)
+                    for target in stmt.targets:
+                        names.update(_extract_target_names(target))
+                        if vals is not None and isinstance(target, ast.Name):
+                            const_sets[target.id] = vals
+                        if _is_sys_modules_class_assign(target) and isinstance(stmt.value, ast.Name):
+                            class_overrides.append(stmt.value.id)
+                elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+                    names.add(stmt.target.id)
+                    if stmt.value is not None and (vals := _literal_strings(stmt.value)) is not None:
+                        const_sets[stmt.target.id] = vals
+                elif isinstance(stmt, ast.Import):
+                    for alias in stmt.names:
+                        names.add(alias.asname or alias.name.split(".")[0])
+                        if alias.name in files:
+                            mod_aliases[alias.asname or alias.name] = alias.name
+                elif isinstance(stmt, ast.ImportFrom):
+                    base = _resolve_import_from(mod, path, stmt)
+                    for alias in stmt.names:
+                        if alias.name == "*":
+                            if base in files:
+                                star_imports[mod].append(base)
+                            else:
+                                is_open = True
+                            continue
+                        bound = alias.asname or alias.name
+                        names.add(bound)
+                        candidate = f"{base}.{alias.name}" if base else alias.name
+                        if candidate in files:
+                            mod_aliases[bound] = candidate
+                else:
+                    for block, extra in _stmt_blocks(stmt):
+                        names.update(extra)
+                        walk_body(block)
+
+        walk_body(body)
+        mod_delegates: list[str] = []
+        hook_funcs = ([funcs["__getattr__"]] if "__getattr__" in funcs else [])
+        for cls_name in class_overrides:
+            cls_def = classes.get(cls_name)
+            if cls_def is not None:
+                cls_getattr = next(
+                    (n for n in cls_def.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "__getattr__"),
+                    None,
+                )
+                if cls_getattr is not None:
+                    hook_funcs.append(cls_getattr)
+        for fn in hook_funcs:
+            fn_open, fn_lits, fn_delegates = _analyze_getattr(fn, const_sets, mod_aliases)
+            if fn_open:
+                is_open = True
+            else:
+                names.update(fn_lits)
+                mod_delegates.extend(fn_delegates)
+
+        if is_open:
+            open_dynamic.add(mod)
+        direct_exports[mod] = names
+        delegates[mod] = mod_delegates
+
+    cache: dict[str, set[str] | None] = {}
+
+    def resolve(mod: str, visiting: set[str]) -> set[str] | None:
+        canon = _canonical(mod, module_forwards)
+        if canon in cache:
+            return cache[canon]
+        if canon in visiting:
+            return direct_exports.get(canon, set())
+        if canon in open_dynamic:
+            cache[canon] = None
+            return None
+        visiting.add(canon)
+        result = set(direct_exports.get(canon, ()))
+        for target in [*delegates.get(canon, ()), *star_imports.get(canon, ())]:
+            extra = resolve(target, visiting)
+            if extra is None:
+                visiting.discard(canon)
+                cache[canon] = None
+                return None
+            result.update(extra)
+        visiting.discard(canon)
+        cache[canon] = result
+        return result
+
+    return {mod: resolve(mod, set()) for mod in files}
+
+
+def _collect_scope_bindings(
+    stmts: list[ast.stmt],
+    source: str,
+    path: Path,
+    files: dict[str, Path],
+) -> tuple[dict[str, set[str]], set[str]]:
+    """Collect module alias bindings and non-module shadowed names in one scope."""
+    aliases: dict[str, set[str]] = defaultdict(set)
+    non_module: set[str] = set()
+
+    def walk(nodes: list[ast.stmt]):
+        for stmt in nodes:
+            if isinstance(stmt, ast.Import):
+                for alias in stmt.names:
+                    if alias.asname:
+                        (aliases[alias.asname].add(alias.name) if alias.name in files else non_module.add(alias.asname))
+                    elif alias.name in files:
+                        aliases[alias.name].add(alias.name)
+                    else:
+                        non_module.add(alias.name.split(".")[0])
+            elif isinstance(stmt, ast.ImportFrom):
+                base = _resolve_import_from(source, path, stmt)
+                for alias in stmt.names:
+                    if alias.name == "*":
+                        continue
+                    bound = alias.asname or alias.name
+                    candidate = f"{base}.{alias.name}" if base else alias.name
+                    (aliases[bound].add(candidate) if candidate in files else non_module.add(bound))
+            elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                non_module.add(stmt.name)
+            elif isinstance(stmt, ast.Assign):
+                for target in stmt.targets:
+                    non_module.update(_extract_target_names(target))
+            elif isinstance(stmt, (ast.AnnAssign, ast.AugAssign)) and isinstance(stmt.target, ast.Name):
+                non_module.add(stmt.target.id)
+            else:
+                if isinstance(stmt, (ast.For, ast.AsyncFor)):
+                    non_module.update(_extract_target_names(stmt.target))
+                elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+                    for item in stmt.items:
+                        if item.optional_vars is not None:
+                            non_module.update(_extract_target_names(item.optional_vars))
+                for block, extra in _stmt_blocks(stmt):
+                    non_module.update(extra)
+                    walk(block)
+
+    def walk_walrus(node: ast.AST):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            return
+        if isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            non_module.add(node.target.id)
+        for child in ast.iter_child_nodes(node):
+            walk_walrus(child)
+
+    walk(stmts)
+    for stmt in stmts:
+        if not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            walk_walrus(stmt)
+    return aliases, non_module
+
+
+def _check_symbol_refs(
+    files: dict[str, Path],
+    trees: dict[str, ast.AST],
+    module_forwards: dict[str, str],
+) -> list[tuple[Path, int, str, str]]:
+    """Check from-imports and scoped module attribute reads against module exports."""
+    exports = _build_module_exports(files, trees, module_forwards)
+    missing: list[tuple[Path, int, str, str]] = []
+    seen: set[tuple[Path, int, str, str]] = set()
+
+    def record(path: Path, line: int, source: str, ref: str):
+        key = (path, line, source, ref)
+        if key not in seen:
+            seen.add(key)
+            missing.append(key)
+
+    def check_expr(node: ast.AST, source: str, path: Path, scope: dict[str, str | None]):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return
+        if isinstance(node, ast.Lambda):
+            inner = dict(scope)
+            for name in _arg_names(node.args):
+                inner[name] = None
+            check_expr(node.body, source, path, inner)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            inner = dict(scope)
+            for gen in node.generators:
+                check_expr(gen.iter, source, path, inner)
+                for name in _extract_target_names(gen.target):
+                    inner[name] = None
+                for if_clause in gen.ifs:
+                    check_expr(if_clause, source, path, inner)
+            for sub in ((node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,)):
+                check_expr(sub, source, path, inner)
+            return
+        if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+            receiver = _dotted_name(node.value)
+            if receiver is not None and (target_mod := scope.get(receiver)) is not None:
+                mod_exports = exports.get(target_mod)
+                if mod_exports is not None and node.attr not in mod_exports:
+                    record(path, node.lineno, source, f"{receiver}.{node.attr} (missing on {target_mod})")
+                return
+        for child in ast.iter_child_nodes(node):
+            check_expr(child, source, path, scope)
+
+    def check_stmts(
+        stmts: list[ast.stmt],
+        source: str,
+        path: Path,
+        parent_scope: dict[str, str | None],
+        is_class_body: bool = False,
+        new_scope: bool = True,
+    ):
+        if new_scope:
+            aliases, non_module = _collect_scope_bindings(stmts, source, path, files)
+            scope = dict(parent_scope)
+            for name in non_module:
+                scope[name] = None
+            for name, mods in aliases.items():
+                scope[name] = next(iter(mods)) if name not in non_module and len(mods) == 1 else None
+        else:
+            scope = parent_scope
+
+        header_scope = parent_scope if is_class_body else scope
+        for stmt in stmts:
+            if isinstance(stmt, ast.ImportFrom):
+                base = _resolve_import_from(source, path, stmt)
+                base_exports = exports.get(base) if base in files else None
+                if base_exports is not None:
+                    for alias in stmt.names:
+                        if alias.name != "*" and f"{base}.{alias.name}" not in files and alias.name not in base_exports:
+                            record(path, stmt.lineno, source, f"from {base} import {alias.name}")
+            elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for expr in [*stmt.decorator_list, *stmt.args.defaults, *(d for d in stmt.args.kw_defaults if d is not None)]:
+                    check_expr(expr, source, path, header_scope)
+                fn_scope = dict(header_scope)
+                for name in _arg_names(stmt.args):
+                    fn_scope[name] = None
+                check_stmts(stmt.body, source, path, fn_scope)
+            elif isinstance(stmt, ast.ClassDef):
+                for expr in [*stmt.decorator_list, *stmt.bases, *(kw.value for kw in stmt.keywords)]:
+                    check_expr(expr, source, path, header_scope)
+                check_stmts(stmt.body, source, path, header_scope, is_class_body=True)
+            else:
+                blocks = _stmt_blocks(stmt)
+                if blocks:
+                    if isinstance(stmt, (ast.If, ast.While)):
+                        check_expr(stmt.test, source, path, scope)
+                    elif isinstance(stmt, (ast.For, ast.AsyncFor)):
+                        check_expr(stmt.iter, source, path, scope)
+                    elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+                        for item in stmt.items:
+                            check_expr(item.context_expr, source, path, scope)
+                    elif hasattr(ast, "Match") and isinstance(stmt, ast.Match):
+                        check_expr(stmt.subject, source, path, scope)
+                        for case in stmt.cases:
+                            if case.guard is not None:
+                                check_expr(case.guard, source, path, scope)
+                    for block, _ in blocks:
+                        check_stmts(block, source, path, scope, is_class_body=is_class_body, new_scope=False)
+                else:
+                    for child in ast.iter_child_nodes(stmt):
+                        check_expr(child, source, path, scope)
+
+    for source, tree in trees.items():
+        if isinstance(tree, ast.Module):
+            check_stmts(tree.body, source, files[source], {})
+    return missing
+
+
 def _check_tree(root: Path):
     files: dict[str, Path] = {}
     trees: dict[str, ast.AST] = {}
@@ -533,6 +984,8 @@ def _check_tree(root: Path):
     )
     groups = list(cycle_groups({m: canonical_edges[m] for m in all_modules}))
 
+    missing_symbols = _check_symbol_refs(files, trees, module_forwards)
+
     return {
         "files": len(files),
         "layer_files": len(layer_modules),
@@ -541,6 +994,7 @@ def _check_tree(root: Path):
         "violations": violations,
         "cycles": [(group, _shortest_cycle_paths(canonical_edges, group)) for group in groups],
         "unexpected_root": unexpected_root,
+        "missing_symbols": missing_symbols,
     }
 
 
@@ -560,6 +1014,7 @@ def check(root: Path) -> int:
     print(f"Upward layer violations: {len(result['violations'])}")
     print(f"Cycle groups: {len(result['cycles'])}")
     print(f"Unexpected root implementations: {len(result['unexpected_root'])}")
+    print(f"Missing symbol references: {len(result['missing_symbols'])}")
 
     if result["violations"]:
         print("\nUpward layer violations:")
@@ -580,9 +1035,15 @@ def check(root: Path) -> int:
             rel = path.relative_to(root.parent.parent) if path.is_relative_to(root.parent.parent) else path
             print(f"- {rel.as_posix()}")
 
-    if result["violations"] or result["cycles"] or result["unexpected_root"]:
+    if result["missing_symbols"]:
+        print("\nMissing symbol references:")
+        for path, line, source, ref in result["missing_symbols"]:
+            rel = path.relative_to(root.parent.parent) if path.is_relative_to(root.parent.parent) else path
+            print(f"- {rel.as_posix()}:{line}: {source} ({ref})")
+
+    if result["violations"] or result["cycles"] or result["unexpected_root"] or result["missing_symbols"]:
         return 1
-    print("\nOK: zero import cycles, zero upward layer violations, and no unexpected root implementations.")
+    print("\nOK: zero import cycles, zero upward layer violations, zero missing symbol references, and no unexpected root implementations.")
     return 0
 
 
