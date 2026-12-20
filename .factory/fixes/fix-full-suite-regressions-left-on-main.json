@@ -15,7 +15,7 @@
       "gain": 5,
       "harm": 3,
       "line": 6,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -34,56 +34,58 @@
       "security": false,
       "title": "Gate: proof list",
       "work": 2
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Fast test selection skips indirect consumers of changed input files",
+      "work": 3
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7045111826b74c477113ac7c3d66b8be74184af622143a4f177c4646bf7c9c6e",
-    "changed": "be097aada4577bf72d664ecd2a3dc34641d4b964f8aed9c44878cbc8d51cdb25",
-    "commit": "2b9e93330cc06401a0ee2bbb5ea8dbf81d86a981",
+    "branch_diff": "1e4270d8844a6a018e72f3428ca3a0e2602e6e253e8564050947fd52f5ea7515",
+    "changed": "2d62c7555c4aae9a77223f08010537feca2ae9de9044d83b09ec9e617d72d1b1",
+    "commit": "d70fbd59756fc0a620b260cd3784c7fe2e667c57",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 3
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - CI replays the release 1.2.6 changes.\nThe coordinator explicitly includes test_pytest_picker_replays_release_changes.py in the required regression set. The proof list instead classifies its test_5 as outside scope and reports 152 selected files against a limit of fewer than 71. The patch leaves the reported expansion through docskip.test_readers unresolved. Fix that selection regression and confirm the complete 98-case run passes without relaxing the ceiling.",
-        "file": ".factory/fixes/fix-full-suite-regressions-left-on-main.json",
-        "gain": 5,
-        "harm": 3,
-        "line": 6,
-        "priority": "P1",
-        "title": "Not done: All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - verifying recovery of background work after the layer refactor.\nThe proof list omits the explicitly identified runner timeout suites, including test_runner_teammate_recovery.py, test_runner_moves_approved_work_to_merge.py, test_runner_uses_land_outcomes.py, test_next_reuses_command_work.py, test_vm_runner.py and test_runner_unfinished_work.py. It also omits test_mechanical_docs_review.py, test_review_cause.py and test_reclaimable_memory.py. The two listed disk-recovery cases cannot establish that these separate failures are resolved. Include the omitted cases in the proof mapping and reconcile it against the original 98 node IDs.",
-        "file": "src/forge/workflows/runner_recovery.py",
-        "follow_up": "Named follow-up at the round limit",
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - a shared test server reads a changed JSON fixture, a client helper imports the server, and endpoint tests import only the client helper.\nThe new one-hop expansion builds `names` exclusively from direct input readers. It selects the client helper but never follows its imports to the endpoint tests. The previous transitive expansion covered those tests. This can leave affected tests out of CI even though the release replay meets its file-count ceiling. Preserve transitive selection for genuine imported dependencies while limiting unrelated textual matches, and cover this dependency chain in the picker regression tests.",
+        "file": "src/forge/workflows/selection.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
         "gain": 4,
         "harm": 3,
-        "line": 63,
+        "line": 408,
         "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 2
+        "title": "Fast test selection skips indirect consumers of changed input files",
+        "work": 3
       }
     ],
-    "id": "bfea7922-7fd4-4573-80f5-f8c7df02afce",
-    "last_finding_number": 2,
+    "id": "ec86a1c9-1e2f-4df1-af91-7cb57cb6a7fc",
+    "last_finding_number": 3,
     "review_inputs": {
-      "cited": "71cccd65c41d82878fea7d1189de1245d3b978c84630321b2966520a55679989",
-      "product": "fd3bfd924ce3213a120fb768c3df7f4aec93d09126282610013f5989b4697c20",
-      "proof": "f916f7ee409ea3cf8b54d6bfa2863f62002fadc9ae0720c2dc2fad04993757c9",
+      "cited": "679e1e03c724c4895eaf1eb38bb313c426ac1f14ae01f0129120521fa5ac33a2",
+      "product": "465f424a3d37303ae290bed744f2de80ffd5ed1ddfd956b318e90c452b06768c",
+      "proof": "3a9b8df9f2b0c9504efe5dd274e7003a2b79e279383b0c3a2cdae441a4360a4e",
       "requirements": "d5b595f0b08ddcaebb3b7ac954c6195ac870d59a5479e73a81a7b9b32ee7b431",
       "review_level": "P1",
       "tests_workflows": "368fbcae87ab4500a646a358887d45c52924969d7a624cdf574a759a9aca3363"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T03:57:19.190685+00:00",
@@ -107,6 +109,10 @@
       "at": "2026-12-20T04:42:58.637092+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:06:48.624968+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

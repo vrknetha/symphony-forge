@@ -21,6 +21,17 @@
       "item": "fix-full-suite-regressions-left-on-main",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/selection.py\tFast test selection skips indirect consumers of changed input files",
+      "kind": "edge",
+      "path": "src/forge/workflows/selection.py",
+      "line": 408,
+      "text": "Fast test selection skips indirect consumers of changed input files",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
