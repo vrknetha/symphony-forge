@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T17:27:44.445412+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d016e037937a7c7e6b02bd785847cba789d59181",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB"
+  "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB",
+  "worker": "antigravity"
 }
