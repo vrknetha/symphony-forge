@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T18:48:13.856524+00:00",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/improve-slack-card-ux-and-formatting",
+  "done_when": "forge-slack send converts standard Markdown (**bold**, headings, [label](url) links, and - / * bullet lists) to valid Slack mrkdwn while preserving code spans, fenced blocks, and Slack <@U...>/<!...>/<url|label> tokens; format_blocks renders clear visual hierarchy with header, body (split cleanly within Slack's 3000-char section limit), separate metadata context for PR links and Unblocks, and preserved forge:<user>:<session> block_id; format_signature deduplicates overlapping app/coordinator/person/session names, omits auto-detected noisy hostnames unless machine is configured in slack.toml, and omits item when already present in the card; automatic task claim notices are concise plain English without raw branch jargon or 'dibs locked in Git'; and skill.md + run-reference.md guide coordinators to write clean scannable cards without manual coordinator headers for new and upgraded repos.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T18:48:13.842101+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides"
+}
