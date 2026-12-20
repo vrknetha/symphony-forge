@@ -7,12 +7,62 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_next_reports_ready_fix_without_local_worktree() in tests/test_next_reports_ready_fix_without_worktree.py",
+      "file": "tests/test_next_reports_ready_fix_without_worktree.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 64,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Preserve human-merge coverage on a fetch-only second clone",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "49ff983a08310f195eecc9a342326072f42479e96fb737accee4384200af119f",
+    "changed": "9fc5103f6354b1d8ca7bb96b942c67a730e41dc5fd36f1000203733fe626dc8c",
+    "commit": "446ff01eee95f6d9b13755e16d1905a11cc20bed",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A teammate changes the merge policy while another clone remains behind origin/main.\nThe new fast-forward at line 64 removes the existing test's coverage of human merge mode on a stale checkout. It also masks the discrepancy identified in the supplied proof list, where the queue offers an agent merge while the main report directs a person to merge the PR. Keep the second clone fetched but unmerged through the human-mode assertions and ensure the queue uses the same effective merge policy as the main report.",
+        "file": "tests/test_next_reports_ready_fix_without_worktree.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 64,
+        "priority": "P1",
+        "title": "Gate: Preserve human-merge coverage on a fetch-only second clone",
+        "work": 2
+      }
+    ],
+    "id": "58f8545c-0163-4028-b433-c29ebbecf6c8",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "6ba3a9b24daa2580d38ce4b8d332a61f9416680fcf69a876486a1c21fce57999",
+      "product": "222e86c14209e7f88378e773d665fef77c72a39e22f54cb3f72a8196407ad588",
+      "proof": "3741999873df02b7a8b70bf861d1a570b47db5b36dbca699bdc8a91e1bedd550",
+      "requirements": "6af87ce3d7cfbb2cf80e187b165a646e46d89d35636e47238c71368c4a1b7571",
+      "review_level": "P1",
+      "tests_workflows": "d5a27125943613fbad139b1b7ea7cc489931fa649496779e1096ddb724104c84"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T21:27:34.991690+00:00",
@@ -22,6 +72,10 @@
       "at": "2026-12-20T21:28:14.695569+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T21:34:38.528338+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
