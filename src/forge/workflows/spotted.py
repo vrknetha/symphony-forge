@@ -12,7 +12,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state import score
 
 PATH = "plans/spotted.json"

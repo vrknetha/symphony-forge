@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters import process_control
 from forge.workflows import proof, quicktest, selection
 from forge.workflows import lane_state as machine

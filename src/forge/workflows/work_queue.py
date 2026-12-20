@@ -8,42 +8,436 @@ import re
 import shutil
 import subprocess
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from threading import RLock
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import branch_item as _branch_item
 from forge.state.item_records import rows as _rows, sections as _sections
 from forge.workflows import status_facts
 from forge.workflows import plan_records as story
-from forge.workflows import board_reads as _board
-from forge.workflows.board_reads import (
-    _GIT_CACHE,
-    _GIT_CACHE_LOCK,
-    invalidate_git_cache,
-    landed_history_facts,
-    read_ref_snapshot,
-)
 
 Item = dict[str, Any]
 _PREFIXES = ("story/", "task/", "fix/", "forge/")
+STATE_PATHS = (".factory/stories", ".factory/fixes")
+STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|tasks/(?P<task>[A-Z0-9][A-Z0-9-]*))"
+                   r"|fixes/(?P<fix>[a-z0-9][a-z0-9-]*))\.json")
+_when = status_facts.parsed_when
+active_runs = status_facts.active_runs
 _ACTIVE_REMOTE = ("working", "reviewing", "waiting for checks")
 _DEFAULT_OWNER_REASON = "Forge needs a decision or a check from you."
 _DEFAULT_OWNER_STEP = "Run forge next for the next step."
 
+_GIT_CACHE_LOCK = RLock()
+_GIT_CACHE: dict[Path, Item] = {}
+
+
+def merge_dates(top: Path, landed: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """Keep the newest addition for the queue's age and the first for release membership."""
+    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
+                   "--format=%x00%H %cI%x00", "--name-only", landed, "--", *STATE_PATHS,
+                   cwd=top).split("\0")[1:]
+    newest, first = {}, {}
+    for header, paths in zip(log[::2], log[1::2]):
+        commit, date = header.split()
+        for path in paths.splitlines():
+            if path.endswith(".json"):
+                newest.setdefault(path, (commit, date))
+                first[path] = (commit, date)
+    return newest, first
+
+
+def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Retain only outcome lines; older commits put them before the final Git trailer block."""
+    tasks = {path: commit for path, (commit, _) in newest.items() if "/tasks/" in path}
+    if not tasks:
+        return {}
+    outcomes: dict[str, list[str]] = {commit: [] for commit in tasks.values()}
+    command = [shutil.which("git") or "git", "log", "--first-parent", "--diff-filter=A",
+               "--no-renames", "--grep=^Forge-story-done: ", "--format=%x00%H%n%B",
+               landed, "--", STATE_PATHS[0]]
+    with subprocess.Popen(command, cwd=top, stdout=subprocess.PIPE, text=True,
+                          encoding="utf-8", errors="replace") as result:
+        assert result.stdout is not None
+        lines = None
+        for line in result.stdout:
+            if line.startswith("\0"):
+                lines = outcomes.get(line[1:].strip())
+            elif lines is not None and line.startswith("Forge-story-done: "):
+                lines.append(line)
+        if result.wait():
+            raise subprocess.CalledProcessError(result.returncode, command)
+    return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
+
+
+def worktree_changed_files(path: Path) -> set[str] | None:
+    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
+    try:
+        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
+                            "--", ".factory", cwd=path).split("\0"))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except (subprocess.CalledProcessError, repo.Refused):
+        if not (path / ".git").exists():
+            return None
+        raise
+
+
+def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> dict[str, str]:
+    """Read objects and their older notes through the command's shared Git reader."""
+    from forge.workflows import read_notes
+
+    pending, seen, texts = list(dict.fromkeys(specs)), set(specs), {}
+    while pending:
+        found = repo.blob_texts(top, pending)
+        texts.update(found)
+        pending = []
+        if follow_notes:
+            for text in found.values():
+                previous = read_notes._record(text)[0].get("notes_seen")
+                if not previous or previous in seen:
+                    continue
+                seen.add(previous)
+                pending.append(previous)
+    return texts
+
+
+def invalidate_git_cache(top: Path) -> None:
+    """Drop cached Git state snapshots for `top`'s shared repository."""
+    common = repo._common_path(top)
+    with _GIT_CACHE_LOCK:
+        _GIT_CACHE.pop(common, None)
+
+
+def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[str, str],
+                      omitted: set[str]) -> Item:
+    """Reuse bulk ref/tree/blob reads while relevant refs are unchanged; keep only the latest per repo."""
+    from forge.workflows import read_notes
+
+    common = repo._common_path(top)
+    landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+    landed_oid = tips.get(landed_ref, "")
+    cache_key = (landed, tuple(sorted(refs.items())), tuple(sorted(tips.items())), frozenset(omitted))
+    with _GIT_CACHE_LOCK:
+        cached = _GIT_CACHE.get(common)
+        if cached is not None and cached.get("ref_key") == cache_key:
+            return cached["ref_data"]
+        previous = _GIT_CACHE.pop(common, None)
+    empty = repo.run("git", "hash-object", "-t", "tree", "--stdin", cwd=top)
+    empty.check_returncode()
+    # Apply each branch's differences to the default snapshot; retained branches share most blobs.
+    snapshots: dict[str, dict[str, str]] = {tree: {} for tree in refs.values()}
+    base_tree = refs[landed]
+    # Git requires LF pairs; text-mode stdin adds CR on Windows and Git silently lists nothing.
+    done = subprocess.run([shutil.which("git") or "git", "diff-tree", "--stdin", "-r", "--raw",
+                           "-z", "--no-abbrev", "--no-renames", "--", ".factory/stories",
+                           ".factory/fixes", "plans", "forge.toml"], cwd=top,
+                          input=(f"{empty.stdout.strip()} {base_tree}\n" + "".join(
+                              f"{base_tree} {tree}\n" for tree in snapshots if tree != base_tree)).encode("utf-8"),
+                          capture_output=True, check=True, env={**os.environ, "FORGE_WORKER": "1"})
+    fields = iter(done.stdout.decode("utf-8", errors="replace").split("\0"))
+    tree = base_tree
+    for field in fields:
+        for line in field.splitlines():
+            if line.startswith(":"):
+                rel = next(fields)
+                if rel not in omitted and (STATE.fullmatch(rel) or rel == "forge.toml"
+                        or re.fullmatch(r"plans/[A-Z0-9][A-Z0-9-]*(\.read)?\.md", rel)):
+                    blob = line.split()[3]
+                    if blob == "0" * len(blob):
+                        snapshots[tree].pop(rel, None)
+                    else:
+                        snapshots[tree][rel] = blob
+            elif line:
+                tree = line.split()[1]
+                if tree != base_tree:
+                    snapshots[tree] = dict(snapshots[base_tree])
+    texts = _blob_texts(top, list(dict.fromkeys(blob for files in snapshots.values() for blob in files.values())))
+    blobs = {blob: repo.without_size_stop(story.json_of(text)) for blob, text in texts.items()}
+    state_files = {tree_oid: {rel: blob for rel, blob in sorted(files.items()) if STATE.fullmatch(rel)}
+                   for tree_oid, files in snapshots.items()}
+    ref_copies: list[tuple[str, Item, str]] = []
+    seen_states = set()
+    for ref, tree_oid in refs.items():
+        if ref == landed or ref.startswith("refs/remotes/"):
+            for rel, blob in state_files[tree_oid].items():
+                if ref == landed or (rel, blob) not in seen_states:
+                    seen_states.add((rel, blob))
+                    ref_copies.append((rel, blobs[blob], ref))
+    ref_states = {ref: {rel: blobs[blob] for rel, blob in state_files[tree_oid].items()}
+                  for ref, tree_oid in refs.items()}
+    doc_refs = {alias for ref in refs
+                for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    ref_trees = {alias: tree_oid for ref, tree_oid in refs.items()
+                 for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))}
+    tip_trees = {oid: refs[landed] if ref == landed_ref else refs[ref]
+                 for ref, oid in tips.items() if ref == landed_ref or ref in refs}
+    docs = {f"{alias}:{rel}": texts[blob] for ref, tree_oid in refs.items()
+            for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
+            for rel, blob in snapshots[tree_oid].items() if rel not in state_files[tree_oid]}
+    seen = list(dict.fromkeys(h for text in dict.fromkeys(docs.values())
+                              for h in map(read_notes._record(text)[0].get,  # pyright: ignore[reportPrivateUsage] -- shared plan-read frontmatter parser
+                                           ("read_hash", "notes_seen")) if h))
+    past_notes = _blob_texts(top, seen, follow_notes=True)
+    ref_data: Item = {
+        "blobs": blobs,
+        "texts": texts,
+        "state_files": state_files,
+        "ref_trees": ref_trees,
+        "tip_trees": tip_trees,
+        "ref_copies": ref_copies,
+        "ref_states": ref_states,
+        "docs": docs,
+        "doc_refs": doc_refs,
+        "past_notes": past_notes,
+        "tips": dict(tips),
+    }
+    entry: Item = {"ref_key": cache_key, "ref_data": ref_data}
+    if previous is not None and landed_oid and previous.get("landed_oid") == landed_oid and "landed_data" in previous:
+        entry["landed_oid"] = landed_oid
+        entry["landed_data"] = previous["landed_data"]
+    with _GIT_CACHE_LOCK:
+        _GIT_CACHE[common] = entry
+    return ref_data
+
+
+def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[str, Item, Path | str]]:
+    """Every copy of every state file as (path, state, where): local worktrees first (the freshest,
+    so they win a tie), then Forge's branches on the remote, then the default branch."""
+    found: list[tuple[str, Item, Path | str]] = []
+    omitted = history.get("omitted_fixes", set()) if history is not None else set()
+    try:
+        trees = story.worktrees(top)
+        parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
+        landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
+        head_patterns = (tuple(f"refs/heads/{prefix}" for prefix in _PREFIXES) if history is not None
+                         else tuple(f"refs/heads/{branch}" for branch in trees if branch.startswith(_PREFIXES)))
+        listing = repo.git("for-each-ref", "--format=%(refname) %(tree) %(objectname)",
+                           *(f"refs/remotes/origin/{prefix}" for prefix in _PREFIXES),
+                           *head_patterns, landed_ref, cwd=top)
+        refs = {line.split()[0]: line.split()[1] for line in listing.splitlines()}
+        tips = {line.split()[0]: line.split()[2] for line in listing.splitlines()}
+        refs[landed] = refs.pop(landed_ref)
+        snap = read_ref_snapshot(top, landed, refs, tips, omitted)
+    except Exception:
+        invalidate_git_cache(top)
+        raise
+    blobs, state_files = snap["blobs"], snap["state_files"]
+    # Bulk Git supplies clean state; changed and untracked state still needs fresh disk reads.
+    work = [(branch, path) for branch, path in trees.items() if branch.startswith(_PREFIXES)]
+    if work:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            changes = dict(zip((path for _, path in work), pool.map(worktree_changed_files, (path for _, path in work))))
+    else:
+        changes = {}
+    for branch, path in work:
+        saved = state_files.get(refs.get(f"refs/heads/{branch}"), {})
+        changed = changes[path]
+        if changed is None:
+            continue
+        paths = (f"{prefix}/{name}"
+                 for kind in ("stories", "fixes")
+                 for folder, _, names in os.walk(path / ".factory" / kind)
+                 for prefix in (os.path.relpath(folder, path).replace(os.sep, "/"),)
+                 for name in names if name.endswith(".json"))
+        for rel in sorted(paths):
+            if rel not in omitted and STATE.fullmatch(rel):
+                if rel in saved and rel not in changed:
+                    state = blobs[saved[rel]]
+                else:
+                    try: text = (path / rel).read_text(encoding="utf-8")
+                    except FileNotFoundError: continue
+                    if text not in parsed:
+                        parsed[text] = repo.without_size_stop(story.json_of(text))
+                    state = parsed[text]
+                found.append((rel, state, path))
+    found.extend(snap["ref_copies"])
+    if history is not None:
+        history["tips"] = snap["tips"]
+        history["worktrees"] = {b: p for b, p in trees.items() if changes.get(p, set()) is not None}
+        history["ref_states"] = snap["ref_states"]
+        history["docs"] = snap["docs"]
+        history["doc_refs"] = snap["doc_refs"]
+        history["texts"] = snap["texts"]
+        history["state_files"] = snap["state_files"]
+        history["ref_trees"] = snap["ref_trees"]
+        history["tip_trees"] = snap["tip_trees"]
+        history["past notes"] = snap["past_notes"]
+        repo.transport.seed_history(top, history)
+    return found
+
+
+def landed_history_facts(
+    top: Path, landed: str, landed_oid: str = "",
+) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]], dict[str, str], dict[str, str]]:
+    """Reuse merge dates and task outcomes while the landed commit OID is unchanged."""
+    common = repo._common_path(top)
+    oid = landed_oid or repo.resolve_commit(top, landed)
+    with _GIT_CACHE_LOCK:
+        cached = _GIT_CACHE.get(common)
+        if cached is not None and cached.get("landed_oid") == oid and "landed_data" in cached:
+            return cached["landed_data"]
+    try:
+        newest, first = merge_dates(top, landed)
+        dates = {rel: at.isoformat() for rel, (_, date) in newest.items()
+                 if STATE.fullmatch(rel) and (at := _when(date)) is not None}
+        messages = task_outcomes(top, landed, newest)
+    except Exception:
+        with _GIT_CACHE_LOCK:
+            _GIT_CACHE.pop(common, None)
+        raise
+    data = (newest, first, dates, messages)
+    with _GIT_CACHE_LOCK:
+        entry = dict(_GIT_CACHE.get(common, {}))
+        entry["landed_oid"] = oid
+        entry["landed_data"] = data
+        _GIT_CACHE[common] = entry
+    return data
+
+
+def review_ref(top: Path, branch: str, pr: dict[str, Any] | None = None, *, fetch: bool = True) -> str:
+    """The commit an item's review history and readiness are read at: the pull request's head
+    (GitHub's head, else origin's branch), unless the local branch contains it. Read once per
+    command, like the commit log: a fetch, merge, switch or checkout forgets it."""
+    return repo.command_fact(("commits", "review ref", branch, (pr or {}).get("headRefOid"), fetch), top,
+                             lambda: _review_ref(top, branch, pr, fetch=fetch))
+
+
+def _review_ref(top: Path, branch: str, pr: dict[str, Any] | None, *, fetch: bool = True) -> str:
+    local = status_facts._commit(top, f"refs/heads/{branch}")
+    head = (pr or {}).get("headRefOid") or status_facts._commit(top, f"refs/remotes/origin/{branch}")
+    if fetch and re.fullmatch(r"[0-9a-f]{40}", head) and not status_facts._commit(top, head):  # pushed since the last fetch: fetch just it
+        repo.run("git", "fetch", "-q", "origin", head, cwd=top)
+    remote = status_facts._commit(top, f"refs/remotes/origin/{branch}") if branch.startswith(("fix/", "task/")) else ""
+    # A cached pull request can precede a choice or other state already fetched from its branch.
+    if remote and remote != head and (not head or repo.run(
+            "git", "merge-base", "--is-ancestor", head, remote, cwd=top).returncode == 0):
+        head = remote
+    if local and (not head or local == head or repo.run(
+            "git", "merge-base", "--is-ancestor", head, local, cwd=top).returncode == 0):
+        return local
+    return head
+
+
+def wait_records(top: Path, item: str, body: str = "") -> list[dict[str, Any]]:
+    """The item's waits on a person, oldest first, from this machine's log and its pull request's
+    record together, each marked `open` while nothing has ended it."""
+    from forge.workflows import time_records
+
+    return status_facts.wait_records(top, item, time_records.from_body(body).get("events", ()) if body else ())
+
+
+def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, pr: dict[str, Any] | None = None,
+                 blocker: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """What the item waits on a person for, each {reason, since, detail}."""
+    from forge.workflows import time_records
+
+    body = (pr or {}).get("body") or ""
+    pr_events = time_records.from_body(body).get("events", ()) if body else ()
+    return status_facts.person_waits(top, item, state, stage,
+                                     pr_open=bool(pr and pr.get("state", "OPEN") == "OPEN"),
+                                     pr_events=pr_events, blocker=blocker)
+
+
+def _item_readiness(item: str, state: dict[str, Any], top: Path,
+                    checks: str = "unknown", runs: list[dict[str, Any]] | None = None,
+                    pr: dict[str, Any] | None = None, *, fetch: bool = True
+                    ) -> tuple[str | None, dict[str, Any]]:
+    """Report current blockers before honoring a matching close receipt."""
+    from forge.workflows import review_records as review, time_records
+
+    try:
+        receipt = story.json_of(repo.ready_path(item, top).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        receipt = {}
+    status, branch = state.get("status"), state.get("branch")
+    ref = review_ref(top, branch, pr, fetch=fetch) if branch and status not in ("merged", "done", "hotspot") else ""
+    record = time_records.from_body((pr or {}).get("body") or "") if ref else {}
+    evidence = {}
+    if ref and receipt.get("review") == "clean" and receipt.get("commit") == ref:
+        evidence = receipt
+    elif ref and (record.get("ready") or {}).get("commit") == ref:
+        evidence = {"commit": ref, "review": "clean", "base": record["ready"].get("base"), "shared": True}
+    elif ref and checks == "pass" and any(r.get("commit") == ref for r in record.get("clean_reviews", [])):
+        evidence = {"commit": ref, "review": "clean", "shared": True}
+    elif ref and not receipt and not record and checks == "pass":
+        # An older release's pull request: its state file at the head says it was closed clean.
+        older = story.json_of(story.show(top, ref, repo.state_path(item)))
+        if not older.get("drop") and older.get("review") and not review.blocking(older["review"]) and \
+                older.get("status") in ("waiting for checks", "ready"):
+            evidence = {"commit": ref, "review": "clean", "shared": True}
+    if status not in ("merged", "done", "hotspot"):
+        live = [run for run in (runs if runs is not None else active_runs(top, item, round_number=state.get("round")))
+                if run.get("kind") in ("work", "worker", "review")
+                and ("round" not in state or run.get("round") == state["round"])]
+        if live:
+            status = "reviewing" if live[-1]["kind"] == "review" else "working"
+        elif any(e["open"] and e.get("reason") == "merge conflict"
+                 for e in wait_records(top, item, (pr or {}).get("body") or "")):
+            status = "conflict"
+        elif checks == "fail":
+            status = "checks failed"
+        elif evidence:
+            status = "ready"
+        elif status == "ready":
+            status = "waiting for checks"
+    return status, evidence if status == "ready" else receipt
+
+
+def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
+                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
+    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
+    from forge.workflows import ask_tool, refusals, review_records as review, stop_records as owner_choices
+
+    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
+    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
+    stage, _ = _item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
+
+    def on_owner(cmd: str) -> str:
+        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
+
+    for wait in person_waits(top, item, readiness_state, stage or "started", pr):
+        reason = wait["detail"]
+        if wait["reason"] == "review loop":
+            stop = readiness_state.get("stop") or {}
+            reason = (ask_tool.format_stuck_question(reason, item=item, tool=stop.get("tool") or readiness_state.get("tool") or "",
+                                                     can_split=not owner_choices.split_fix(readiness_state))
+                      if reason and not stop.get("predicted_files") else reason or review.stop_question(top, item, readiness_state))
+            step = on_owner(refusals.CLOSE["stuck" if wait["detail"] else "hotspot"][1].format(
+                item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
+        elif wait["reason"] == "worker question":
+            reason = ask_tool.format_worker_question(reason, target=item)
+            step = on_owner(refusals.CLOSE["question"][1].format(item=item))
+        elif wait["reason"] == "merge":
+            url = (pr or {}).get("url") or ""
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == "Let the agent merge this repo's ready pull requests."
+                          else repo.config(top)["merge"])
+            if merge_mode == "agent":
+                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
+            elif url:
+                reason = f"{item} is ready; a human merges its pull request: {url}"
+                step = f"merge {url}, then forge next --wait"
+            else:
+                reason = f"{item} is ready; a human merges its pull request."
+                step = "merge its pull request on GitHub, then forge next --wait"
+        else:
+            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
+        return item, reason, f"Next: {step}"
+    return None
+
 def eligibility_history(top: Path) -> Item:
     """Load bulk Git facts for queue eligibility, reusing unchanged ref/tree/blob snapshots."""
     from forge.git import transport
-    from forge.workflows import board_reads as board
 
     common = repo._common_path(top)
     try:
         landed = story.landed_ref(top)
         history: Item = {"landed": landed}
-        copies = board._copies(top, landed, history)
+        copies = _copies(top, landed, history)
         landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
         landed_oid = history["tips"][landed_ref]
         _, _, dates, messages = landed_history_facts(top, landed, landed_oid)
@@ -53,15 +447,15 @@ def eligibility_history(top: Path) -> Item:
         raise
     landed_states = {rel: state for rel, state, where in copies if where == landed}
     states = {match["key"]: state for rel, state in landed_states.items()
-              if (match := board.STATE.fullmatch(rel)) and match["key"] and not match["task"]}
+              if (match := STATE.fullmatch(rel)) and match["key"] and not match["task"]}
     history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
     for key in states:
         states[key] = story.completed(top, key, landed, history)
-    cutoff = (board._when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
+    cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
     expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
-               and (when := board._when(at)) is not None and when < cutoff}
+               and (when := _when(at)) is not None and when < cutoff}
     for key, state in states.items():
-        if state.get("status") == "done" and (at := board._when(state.get("finished"))) and at < cutoff:
+        if state.get("status") == "done" and (at := _when(state.get("finished"))) and at < cutoff:
             expired.add(repo.state_path(key))
     history["expired"] = expired
     transport.seed_history(top, history)
@@ -228,10 +622,24 @@ def _landed_inventory(top: Path, landed: str, history: Item | None = None) -> tu
     return paths, stories, tasks, fixes
 
 
-def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
-    from forge.workflows import board_facts
+def cached_open_prs(top: Path) -> list[Item]:
+    """Read the last successful open pull request snapshot without calling GitHub."""
+    cache = repo._common_path(top) / "forge" / "prs-cache.json"
+    try:
+        saved = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    if not isinstance(saved, dict):
+        return []
+    rows = saved.get("open_snapshot")
+    if not isinstance(rows, list):
+        data = saved.get("data")
+        rows = data.get("open") if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
 
-    rows = board_facts.cached_open_prs(top) if prs is None else prs
+
+def _open_prs_by_branch(top: Path, prs: list[Item] | None) -> dict[str, Item]:
+    rows = cached_open_prs(top) if prs is None else prs
     return {
         pr["headRefName"]: pr
         for pr in rows
@@ -471,10 +879,8 @@ def runner_current_parts(top: Path) -> tuple[set[str], dict[str, dict[str, str]]
     return approved, pending
 
 
-def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
+def wait_state(top: Path, *, remote_wait_stop: Any = None) -> tuple[bool, list[tuple[str, str, str]]]:
     """Offline wait-mode view from local refs, runner records and the cached open PR snapshot."""
-    from forge.workflows import stops
-
     items, _ = unfinished(top)
     remote_stops: list[tuple[str, str, str]] = []
     for entry in items.values():
@@ -488,8 +894,9 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
         # Use remote-tracking state for teammate stops so a stale local branch never hides a newer stop.
         published = entry.remote_state if entry.remote_state else (entry.state if entry.pr is not None else {})
         if published or entry.pr is not None:
-            if row := stops._remote_wait_stop(top, entry.item, {**published, "branch": entry.branch},
-                                              entry.pr, remote_checkout=True):
+            if row := (remote_wait_stop or _remote_wait_stop)(
+                    top, entry.item, {**published, "branch": entry.branch},
+                    entry.pr, remote_checkout=True):
                 remote_stops.append(row)
                 continue
         if (entry.stop and entry.stop.get("kind") == "remote"
@@ -499,14 +906,14 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
 
 
 def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
-                  history: Item | None = None) -> dict[str, Item]:
+                  history: Item | None = None, open_stops: Any = None) -> dict[str, Item]:
     """All visible local, published and remote-checkout stops keyed by item, for the board."""
-    from forge.workflows import stop_records as runner_questions, stops
+    from forge.workflows import stop_records as runner_questions
 
     data = _runner_data(top)
     local = data.get("runner_stops", {})
     found: dict[str, Item] = {}
-    for item, reason, step in stops.open_list(top, data):
+    for item, reason, step in (open_stops or runner_questions.open_list)(top, data):
         if reason.startswith(f"{item} is ready; a human merges"):
             continue
         record = local.get(item)

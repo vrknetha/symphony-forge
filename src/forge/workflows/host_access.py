@@ -2,7 +2,8 @@
 from pathlib import Path
 from typing import Any
 
-from forge import repo, review_process
+from forge.workflows import repo_runtime as repo
+from forge.adapters.review_process import CLAUDE_FILE_TOOLS
 from forge.state import item_records as task
 from forge.workflows import agent_tools, plan_records as story, read_notes, resources as sync, roles, routing
 from forge.workflows import codex_records as codex
@@ -45,9 +46,19 @@ def _builds(top: Path, cfg: dict, key: str, state: dict, here: str | None) -> st
     return f"Split by task. For user-facing work, {turn(True)} For other work, {turn(False)}"
 
 
+def _review_access(family: str) -> str:
+    if family == "codex":
+        return ("Autoreview's read-only sandbox allows checkout reads and limited host file reads. "
+                "It blocks file writes, shell network access and connected tools. Built-in web search is enabled.")
+    if family == "claude":
+        return (f"Autoreview's restricted file tools ({CLAUDE_FILE_TOOLS}) read only the checkout. "
+                "Built-in web search is enabled. Shell commands, file writes and connected tools are disabled.")
+    return agent_tools.access(family, build=False)
+
+
 def _reviews(cfg: dict, key: str, state: dict) -> str:
     def profile(family: str) -> str:
-        return f"{NAMES[family]} runs in the background. {review_process.access(family)}"
+        return f"{NAMES[family]} runs in the background. {_review_access(family)}"
 
     if state.get("reviewer"):
         cfg = {**cfg, "reviews": state["reviewer"]}
@@ -70,7 +81,7 @@ def _reviews(cfg: dict, key: str, state: dict) -> str:
         if not builder:
             text += " With no recorded builder, Claude Code takes over if Codex is unavailable."
             if cfg.get("review_backup") != "claude":
-                text += " " + review_process.access("claude")
+                text += " " + _review_access("claude")
     if backup := cfg.get("review_backup"):
         if backup in (family, builder) or cfg["tools"] not in ("both", backup):
             text += f" {NAMES[backup]} is configured as backup but is ineligible for this review."

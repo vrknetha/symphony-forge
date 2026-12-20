@@ -5,7 +5,7 @@ import os
 import tomllib
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records as story
 
 PINNED_REFS = "FORGE_RELEASE_REFS"
@@ -155,7 +155,9 @@ def run(args: argparse.Namespace) -> None:
     top = repo.root()
     origin = _origin(top)
     target = fullrun.latest(top)
-    repo.check_pin(cwd=top, words="release")
+    from forge.workflows import pins
+
+    pins.check_pin(cwd=top, words="release")
     cfg = repo.default_config(top, at=target)
     default = repo.default_branch(top)
     branch = cfg.get("release_branch")

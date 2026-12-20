@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
     agent_tools, board_facts, board_reads, codex, status_facts, stops, task_records as task,

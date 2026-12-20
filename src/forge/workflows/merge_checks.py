@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git import github
 from forge.git.item_records import branch_item
 from forge.workflows import event_log, slack_post
@@ -180,7 +180,7 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
     # read them. It is made here, since a fetch that prunes tags would remove an unpushed one.
     kept = f"refs/tags/forge-replayed/{branch}/{original}"
     repo.git("update-ref", kept, original, cwd=top)
-    from forge import runner_claim
+    from forge.workflows import runner_claim
     if claim := runner_claim.active_for(branch):
         runner_claim.push_branch(top, claim, tags, replay_kept=kept, replay_lease=pending["lease"])
         repo.git("update-ref", "-d", replay_backup_ref(branch, original), cwd=top)
@@ -203,7 +203,7 @@ def push_replay(top: Path, branch: str, tags: list[str]) -> bool:
 
 
 def reconcile(top: Path, branch: str) -> None:
-    from forge import runner_claim
+    from forge.workflows import runner_claim
     if claim := runner_claim.active_for(branch):
         runner_claim.verify_remote_head(top, claim)
         return

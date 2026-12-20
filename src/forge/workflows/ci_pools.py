@@ -42,7 +42,7 @@ def classify_ci_pool(name: str, labels: Any, runner: str, test_runner: str, know
 
 def target_pools(top: Path, tree: Path | None = None, *, base: str = "") -> set[str]:
     """Return the configured CI pool labels that closing/merging this item will target."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
     from forge.workflows import proof
 
     where = tree or top
@@ -158,7 +158,7 @@ def ci_pool_state(cwd: Path) -> dict[str, Any]:
 
 def pr_checks_listed(top: Path, branch: str) -> list[dict[str, Any]] | None:
     """The pull request's checks. gh exits non-zero when a check fails, so read what it printed either way."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     try:
         listed = json.loads(repo.run("gh", "pr", "checks", branch, "--json", "name,bucket,link",
@@ -170,7 +170,7 @@ def pr_checks_listed(top: Path, branch: str) -> list[dict[str, Any]] | None:
 
 def run_attempt(top: Path, run_id: str) -> int | None:
     """The run's latest attempt number, or None when gh can't say."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     done = repo.run("gh", "run", "view", run_id, "--json", "attempt", cwd=top)
     try:
@@ -185,7 +185,7 @@ def busy_ci_pools(top: Path, state: dict[str, Any] | None = None) -> set[str]:
     state = ci_pool_state(top) if state is None else state
     if not state["unknown_queued"]:
         return set(state["queued_pools"])
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     runner, test_runner, _ = configured_ci_pools(repo.config(top))
     return {label for label in (runner, test_runner) if label} | set(state["queued_pools"])
@@ -218,7 +218,7 @@ def needs_ci_submission(top: Path, item: str, tree: Path | None, state: dict[str
                         base: str, is_ready: bool, pr: dict[str, Any] | None = None,
                         merged: bool = False) -> bool:
     """Whether landing/merging this item will submit new CI work instead of using existing green checks."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
     from forge.workflows import board_reads as board
 
     if merged:
@@ -263,7 +263,7 @@ def land_pool_entry(top: Path, item: str, tree: Path | None, state: dict[str, An
 def refresh_land_pools(top: Path, default: str, item_pools: dict[str, set[str]],
                        item_meta: dict[str, tuple[Any, ...]], finished: set[str]) -> None:
     """Re-evaluate ready-PR CI pool exemptions after another merge advances the default branch."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     repo.run("git", "fetch", "-q", "origin", default, cwd=top)
     base = f"origin/{default}"
@@ -375,7 +375,8 @@ def runner_conflicts_with_waiting(top: Path, default: str, item: str, tree: Path
                                   state: dict[str, Any], waiting_trees: dict[str, Path],
                                   files_cache: dict[str, set[str]]) -> bool:
     """Keep dependency, stacking and overlapping-file conflicts blocked while a ready PR yields merge priority."""
-    from forge import repo, spotted
+    from forge import spotted
+    from forge.workflows import repo_runtime as repo
     from forge.git.item_records import merged as _merged
 
     deps = item_dependencies(top, item, state)
@@ -420,7 +421,7 @@ def pool_states(top: Path, runs: list[dict[str, Any]], statuses: list[dict[str, 
                 fetch, *, review_state: str | None = None,
                 workflows: list[dict[str, Any]] = ()) -> tuple[set[str], set[str], bool]:
     """Track queued and running CI state per configured pool, failing closed on unattributed queued work."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     runner, test_runner, known = configured_ci_pools(repo.config(top))
     queued_pools: set[str] = set()
@@ -520,7 +521,7 @@ def _workerd(text: str) -> bool:
 
 def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | None:
     """Read test output, or GitHub's runner-loss annotation when no log survived."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     # gh's failed-step filter omits cancelled jobs and cancelled steps of a timed-out job.
     option = "--log" if conclusion in ("cancelled", "timed_out") else "--log-failed"
@@ -546,7 +547,7 @@ def _job_log(top: Path, job: str, run: str = "", conclusion: str = "") -> str | 
 
 def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
                   tests_only: bool = False) -> bool:
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     attempt = ("--attempt", str(exhausted_attempt)) if exhausted_attempt is not None else ()
     shown = repo.run("gh", "run", "view", run, "--json", "jobs", *attempt, cwd=top)
@@ -576,7 +577,7 @@ def _interruption(top: Path, run: str, *, exhausted_attempt: int | None = None,
 def _restart(top: Path, item: str, runs: list[str], attempt: int, *, confirmed: bool = False,
              tests_only: bool = False) -> str:
     """Return the run that is still waiting, or gh for a refusal."""
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     folder = repo.forge_dir(top) / "reruns"
     receipts = {run: folder / f"{run}-{attempt}" for run in runs}

@@ -19,7 +19,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import github_watch, repo
+from forge import github_watch
+from forge.workflows import repo_runtime as repo
 from forge.git import github
 from forge.process_control import identity
 from forge.workflows import ci_pools, citime, merge_checks, pr_lookup
@@ -67,7 +68,7 @@ def track_close(top: Path, item: str):
 
 def publish_on_exit(top: Path, item: str, run: Callable[[], int]) -> int:
     """Flush newly saved records when close stops before its normal push."""
-    from forge import runner_claim
+    from forge.workflows import runner_claim
     from forge.workflows import plan_records as story
     from forge.workflows import review_records as review
     # Picking up the item already read this command's worktree snapshot.
@@ -108,7 +109,7 @@ def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = T
                for_screens: bool = False) -> bool:
     """Merge rejected remote history; retry other push failures after 1, 2 and 4 seconds."""
     # Close also flushes committed records on early exits, including review refusals.
-    from forge import runner_claim
+    from forge.workflows import runner_claim
     from forge.git.item_records import branch_item
     from forge.workflows import slack_post
 

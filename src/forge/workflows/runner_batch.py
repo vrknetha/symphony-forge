@@ -9,7 +9,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from forge import repo, workqueue
+from forge import workqueue
+from forge.workflows import repo_runtime as repo
 from forge.workflows import close, land, merge, merge_batch, prcheck, stops
 from forge.workflows import task_records as task
 

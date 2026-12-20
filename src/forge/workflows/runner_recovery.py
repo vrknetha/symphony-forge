@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import close, stop_records as _stop_records
 from forge.workflows.runner_questions import _MARKER
 
@@ -330,10 +330,14 @@ def claim_routine(
     log: Callable[[Path, str], None],
 ) -> tuple[str, Any, str | None, bool, str]:
     """Inspect and acquire a remote recovery claim for a published routine candidate."""
-    from forge.workflows import runner_claim
+    from forge.workflows import owner_choices, pr_lookup, runner_claim
 
     try:
-        candidate = runner_claim.inspect_candidate(top, item, branch)
+        candidate = runner_claim.inspect_candidate(
+            top, item, branch,
+            pull_request=pr_lookup._pull_request,
+            merger_fn=owner_choices.merger,
+        )
         if candidate is None:
             if branch in active_claims or runner_claim.active_remote_claim(top, branch):
                 return "wait", None, None, False, ""

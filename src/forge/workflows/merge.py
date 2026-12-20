@@ -9,7 +9,9 @@ import tomllib
 from contextlib import chdir, nullcontext
 from pathlib import Path
 from urllib.parse import quote
-from forge import board_facts, codex, dependency_time, docskip, fasttest, github, init, pr_database, prcheck, quicktest, repo, review_cause, review_skip, task, time_records
+from forge import board_facts, codex, dependency_time, docskip, fasttest, init, pr_database, prcheck, quicktest, review_cause, review_skip, task, time_records
+from forge.workflows import repo_runtime as repo
+from forge.git import github
 from forge.workflows import plan_records as story
 from forge.workflows import review_records as review
 from forge.workflows import checks, close
@@ -379,7 +381,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
-                        from forge import runner_claim
+                        from forge.workflows import runner_claim
                         from forge.workflows import merge_batch as runner_batch
                         runner_batch.require_current(top, item, head, default)
                         runner_claim.require_valid(branch, top)
@@ -391,7 +393,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
-            from forge import runner_claim
+            from forge.workflows import runner_claim
             from forge.workflows import merge_batch as runner_batch
             runner_batch.require_current(top, item, head, default)
             runner_claim.require_valid(branch, top)

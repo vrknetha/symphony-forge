@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 import copy
 import functools
 import statistics

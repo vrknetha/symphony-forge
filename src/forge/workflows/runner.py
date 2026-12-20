@@ -13,7 +13,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import close, doctor, event_log, ideas, land, land_outcome, lane_state as machine, merge, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, work_queue, workqueue
 from forge.workflows import native_offer as native
 from forge.workflows import task_records as task
@@ -163,7 +164,8 @@ def _item_dropped(top: Path, item: str) -> bool:
 
 
 def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
-    from forge import github_watch, recovery as _recovery, runner_events
+    from forge import github_watch, recovery as _recovery
+    from forge.adapters import runner_events
     from forge.workflows import mainred
 
     running: dict[tuple[Path, str], tuple[subprocess.Popen[bytes], Path, str]] = {}
@@ -973,7 +975,12 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                 pending_repos.add(top)
                                 continue
                             try:
-                                candidate = runner_claim.inspect_candidate(top, item, branch)
+                                from forge.workflows import owner_choices, pr_lookup
+                                candidate = runner_claim.inspect_candidate(
+                                    top, item, branch,
+                                    pull_request=pr_lookup._pull_request,
+                                    merger_fn=owner_choices.merger,
+                                )
                                 claim = runner_claim.acquire(top, branch, candidate.head) if candidate else None
                             except (repo.Refused, subprocess.CalledProcessError, ValueError) as exc:
                                 _log_append(top, f"[runner] Teammate recovery claim failed for {item}: {exc}\n")

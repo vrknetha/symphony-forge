@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import board_facts, status_facts
 from forge.workflows import plan_records as story
 

@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import event_log, fullrun_ships, plan_records, proof, resources
 from forge.workflows.selection import (
     INVOCATION_HEADER,

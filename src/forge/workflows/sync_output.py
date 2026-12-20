@@ -20,7 +20,8 @@ from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import Any
 
-from forge import design_skills, repo, roles
+from forge import design_skills, roles
+from forge.workflows import repo_runtime as repo
 from forge.workflows import commands, companion, resources, sync_helpers
 from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 from forge.workflows.sync_helpers import (

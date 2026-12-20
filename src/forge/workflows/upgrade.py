@@ -19,7 +19,8 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from forge import __version__, event_log, land, repo, task
+from forge import __version__, event_log, land, task
+from forge.workflows import repo_runtime as repo
 
 from forge.workflows import native_offer as native
 from forge.workflows import runner_env as runner

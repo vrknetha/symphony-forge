@@ -4,13 +4,11 @@ from __future__ import annotations
 import contextlib
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
 
-from forge import repo, runner_log
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records, read_notes, stop_records
 from forge.workflows import codex_records as codex
 from forge.workflows import plan_records as task
@@ -18,121 +16,12 @@ from forge.workflows import plan_records as task
 DAY = 86400
 PENDING = "Desktop notice pending."
 _MARKER = stop_records._MARKER
-
-
-def _still_waiting(top: Path, item: str, landed: str) -> bool:
-    from forge.workflows import approval, story, task_records
-
-    tree = stop_records._worktree(top, item)
-    if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
-        return approval.waiting_digest(item, tree) is not None
-    if task_records._merged(landed, item, top):
-        return False
-    if "/" in item and (task_records._dropped(item.split("/", 1)[0], top, None) or task_records.part_removed(top, item)):
-        return False
-    state = repo.read_state(item, tree)
-    if state:
-        return state.get("status") != "dropped"
-    if "/" in item:
-        key, part = item.split("/", 1)
-        plan = story._plan(top, key)
-        return bool(plan and part in task_records.rows(task_records.sections(plan)))
-    return False
-
-
-def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
-    with contextlib.suppress(OSError):
-        return runner_log.messages(path.parent, data)
-    return {}
-
-
-def _notice_step(top: Path, item: str, lines: list[str]) -> str:
-    for line in reversed(lines):
-        if line.startswith("Next: "):
-            return line
-    if codex.record(top, item).get("question"):
-        return f'Next: forge work {item} --note "<answer>"'
-    return "Next: forge next"
-
-
-def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
-    from forge.workflows import ask_tool, review_records as review, story
-
-    if code and (message := stop_records.stop_reason(top, item)):
-        return message
-    if story.KEY.fullmatch(item):
-        marker = f"The plan for {item} needs you."
-        for index in range(len(lines) - 1, -1, -1):
-            if lines[index] == marker:
-                return "\n".join(lines[index + 1:]).strip() or marker
-    question = codex.record(top, item).get("question")
-    if isinstance(question, str) and question.strip():
-        return ask_tool.format_worker_question(question.strip(), target=item)
-    tree = stop_records._worktree(top, item)
-    state = repo.read_state(item, tree) or {}
-    stop = state.get("stop") or {}
-    if stop and not stop.get("choice"):
-        if isinstance(stop.get("question"), str) and stop["question"].strip():
-            return (stop["question"].strip() if stop.get("predicted_files")
-                    else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
-                                                        tool=stop.get("tool") or state.get("tool") or "",
-                                                        can_split=not stop_records.split_fix(state)))
-        if reason := review.stop_question(tree, item, state).strip():
-            return reason
-    tail = lines
-    for i in range(len(lines) - 1, -1, -1):
-        if lines[i].strip().startswith(("Stopped:", "Stopped after ")):
-            tail = lines[i + 1:]
-            break
-    next_line = ""
-    refusal = ""
-    for raw in tail:
-        line = raw.strip()
-        if not line:
-            continue
-        if line.startswith("Next: "):
-            next_line = line
-            continue
-        if not refusal:
-            refusal = line
-    if not refusal:
-        refusal = next((raw.strip() for raw in lines if raw.strip()), f"{item} needs you.")
-    if next_line and next_line not in refusal:
-        return f"{refusal}\n{next_line}"
-    return refusal
-
-
-def _stop_message(top: Path, item: str, signature: str | None, log: dict[str, str]) -> str:
-    if signature is None:
-        return f"You stopped this item.\nNext: forge land {item}"
-    if item in log:
-        return log[item]
-    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, [])}"
-
-
-def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
-    """Read the runner's open owner stops and their next steps."""
-    from forge.workflows import story
-
-    path = repo._common_path(top) / "forge" / "runner.json"
-    if data is None:
-        data = stop_records._read(path)
-    stopped, told = data["stopped"], data["told"]
-    if not (stopped or told):
-        return []
-    landed = story.landed_ref(top)
-    log = _stop_log(path, data)
-    rows = []
-    for item in dict.fromkeys([*told, *stopped]):
-        if (repo.ITEM.fullmatch(item)
-                and (item in stopped or stop_records.parked(top, item, signature=told[item]))
-                and _still_waiting(top, item, landed)):
-            message = _stop_message(top, item, None if item in stopped else told[item], log)
-            lines = message.splitlines()
-            reason = "\n".join(line for line in lines if not line.startswith("Next: ")).strip()
-            step = next((line for line in reversed(lines) if line.startswith("Next: ")), "Next: forge next")
-            rows.append((item, reason or f"{item} needs you.", step))
-    return rows
+_still_waiting = stop_records._still_waiting
+_stop_log = stop_records._stop_log
+_notice_step = stop_records._notice_step
+_notice_body = stop_records._notice_body
+_stop_message = stop_records._stop_message
+open_list = stop_records.open_list
 
 
 def notify_stop(top: Path, item: str, tree: Path, body: str, chat: str, *, first: bool = True) -> bool | None:

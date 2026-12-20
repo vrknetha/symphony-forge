@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import forge
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import resources
 
 NOTES = resources.PACKAGE / "release-notes"

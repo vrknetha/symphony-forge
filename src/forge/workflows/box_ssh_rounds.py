@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters import box, box_ssh
 from forge.adapters.box import TURN_NAMES, Request, Result
 from forge.adapters.box_ssh import PYTHON

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state import agychat, score
 from forge.state.item_records import rows as table_rows, sections as record_sections
 from forge.workflows import plan_records

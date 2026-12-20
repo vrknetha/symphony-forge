@@ -7,7 +7,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state.locks import _one_at_a_time
 from forge.state.retention import THREAD_LIMIT, trim_thread
 

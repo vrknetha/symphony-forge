@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import task_records as task
 from forge.workflows import plan_records as story
 
@@ -203,9 +203,9 @@ def active_claimed_branches(top: Path) -> set[str]:
 
 def is_originating_checkout(top: Path, item: str, branch: str, head: str) -> bool:
     """Whether this checkout recorded or published the stop for `(branch, head)`."""
-    from forge.workflows import stops
+    from forge.workflows import stop_records
 
-    data = stops._read(stops._path(top))
+    data = stop_records._read(stop_records._path(top))
     for table in ("shared_stops", "runner_stops"):
         record = data.get(table, {}).get(item)
         if isinstance(record, dict) and record.get("branch") == branch and record.get("head") == head:
@@ -426,11 +426,12 @@ def routine_candidates(top: Path, eligible_by_branch: dict[str, str],
     return found
 
 
-def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
+def inspect_candidate(top: Path, item: str, branch: str, *,
+                      pull_request: Any, merger_fn: Any) -> Candidate | None:
     """Refresh one candidate pull request and verify its routine recovery condition from Git."""
-    from forge.workflows import board_reads as board, owner_choices, pr_lookup, time_records, work_queue
+    from forge.workflows import board_reads as board, time_records, work_queue
 
-    pr = pr_lookup._pull_request(top, branch)
+    pr = pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN" or pr.get("isCrossRepository") is True:
         return None
     shared = work_queue.published_stop(pr)
@@ -469,7 +470,7 @@ def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
                           f"origin/{default}", remote_head, cwd=top).returncode == 0
     if up_to_date:
         ready = (time_records.from_body(pr.get("body") or {}).get("ready") or {})
-        if ready.get("commit") == remote_head and owner_choices.merger(top, state) != "agent":
+        if ready.get("commit") == remote_head and merger_fn(top, state) != "agent":
             return None
     return Candidate(item=item, branch=branch, head=remote_head, pr=pr, shared=shared)
 

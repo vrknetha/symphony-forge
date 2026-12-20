@@ -11,7 +11,8 @@ from contextlib import chdir, contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-from forge import agent_tools, codex, repo
+from forge import agent_tools, codex
+from forge.workflows import repo_runtime as repo
 from forge.workflows import native_session as native
 
 from forge.workflows import lane_state as machine

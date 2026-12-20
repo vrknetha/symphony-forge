@@ -12,7 +12,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import (
     approval, board_facts, board_graph, board_reads, codex, item_time,
     lane_state as machine, native, plan_scope, releases, review_cause,

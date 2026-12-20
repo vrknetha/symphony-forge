@@ -50,7 +50,7 @@ def hook(args: argparse.Namespace | None, *, antigravity: bool = False) -> None:
         reason = _antigravity_reason(payload.get("toolCall") if isinstance(payload, dict) else None)
         print(json.dumps({"decision": "deny", "reason": reason} if reason else {"decision": "allow"}))
         return
-    from forge.repo import refuse
+    from forge.workflows.repo_runtime import refuse
     if not isinstance(payload, dict):
         refuse(REFUSALS["payload"], code=2)
     tool_input = payload.get("tool_input")

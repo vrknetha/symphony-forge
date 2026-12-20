@@ -10,7 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, repo
+from forge import __version__
+from forge.workflows import repo_runtime as repo
 from forge.workflows import (
     codex_records as codex,
     lane_state as machine,

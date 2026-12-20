@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import _item_file
 from forge.state.run_files import read_record
 from forge.workflows import design, status_facts, time_records

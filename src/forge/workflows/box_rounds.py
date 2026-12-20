@@ -15,7 +15,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from forge import codex, repo
+from forge import codex
+from forge.workflows import repo_runtime as repo
 from forge.adapters import box
 from forge.adapters.box import TURN_NAMES as TURN_NAMES, Request as Request, Result as Result
 from forge.workflows import lane_state as machine
@@ -748,7 +749,8 @@ def _overlay(top: Path, files: dict[str, str | None]) -> None:
 
 
 def _read(request: Request, top: Path) -> Result:
-    from forge import antigravity, review_process
+    from forge import antigravity
+    from forge.adapters import review_process
     from forge.workflows import codex_records as records, plan_records as story
 
     item, files = request.item, request.inputs["files"]
