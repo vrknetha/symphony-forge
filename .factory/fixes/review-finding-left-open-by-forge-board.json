@@ -3,13 +3,35 @@
   "branch": "fix/review-finding-left-open-by-forge-board",
   "done_when": "A review no longer finds: Not done: older merged parts lose their shared runway",
   "kind": "fix",
+  "known": [],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "62ea7b807b28c430eae9b40f69e9a68fd50033da25edb22ccbd7aae01fcf4bfd",
+    "changed": "b39187f3615f22e0e96d597697a5af136053fca48bc8504346a3aaba62bc824c",
+    "commit": "4c1ffa7ab0ab79b0213396d3c9c953e01a891f2b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "04dbad92-c8c3-4f04-9e54-63b157b17320",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "3a5745f1b37d7d66de1f3f0fba8abcda1e03aeff6b61420e8e53bbda1f2d4ece",
+      "proof": "0d711b9f7c16a668c13a8d6459dcab3ee5bb6ccc32a1085f2239eaff4ee22f68",
+      "requirements": "ec33e432e97bed2052f569aaab56bcd00a66654d2c5359ba8ba1b4af77837b3b",
+      "review_level": "P1",
+      "tests_workflows": "d8a6552caf76739e0833db95e67ae52e59fd65a9fc22fdadf173750813a2268f"
+    },
+    "status": "clean"
+  },
   "round": 1,
   "stacked_on": "FORGE-BOARD-2/COUNTS",
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-10-12T18:08:15.695424+00:00",
@@ -19,6 +41,10 @@
       "at": "2026-12-20T19:12:52.025417+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:21:13.745073+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
