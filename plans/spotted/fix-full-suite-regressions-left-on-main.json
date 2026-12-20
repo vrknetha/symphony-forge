@@ -12,11 +12,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/backfill.py\tFollow-up: Disable signature output when batching commit metadata",
+      "kind": "edge",
+      "path": "src/forge/workflows/backfill.py",
+      "line": 114,
+      "text": "Follow-up: Disable signature output when batching commit metadata",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/runner_recovery.py\tGate: proof list",
       "kind": "edge",
       "path": "src/forge/workflows/runner_recovery.py",
       "line": 63,
       "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/selection.py\tFast test selection misses direct imports of package-level input readers",
+      "kind": "edge",
+      "path": "src/forge/workflows/selection.py",
+      "line": 408,
+      "text": "Fast test selection misses direct imports of package-level input readers",
       "from": "review",
       "item": "fix-full-suite-regressions-left-on-main",
       "status": "open",
