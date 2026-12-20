@@ -2,7 +2,7 @@
   "accounting_since": "2026-12-19T18:47:25.329499+00:00",
   "base": "dedb8310fd9be2c4de2acc638e93d6de037a0870",
   "branch": "task/FORGE-LAYERS-1-CHECK",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "_check_tree.record_edge() in scripts/check_forge_imports.py",
@@ -225,9 +225,10 @@
     "round": 2
   },
   "touch_ids": [
-    "6086d8a38c6f7191f9ec7c82"
+    "6086d8a38c6f7191f9ec7c82",
+    "cdf931abe30b4316c35bfe62"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
