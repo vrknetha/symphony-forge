@@ -277,9 +277,11 @@ Windows checklist:
   task's `Done-when details` and `Tests` column (for Python packages, install/import and run the
   CLI from a built wheel outside the checkout; for client web apps where selective `fast_test`
   omits browser/build checks, run `pnpm run build` plus a Playwright smoke check against the built
-  app, or `node scripts/test.mjs`). The builder runs it locally and reports the result in the
-  commit body and handoff alongside the named runtime test in `Proof list:` (never replacing a
-  runtime test with a `check:` line in `Proof list:`). Keep existing `fast_test` commands unchanged.
+  app, or `node scripts/test.mjs`). The builder runs it locally and records the result in a
+  separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff,
+  keeping the named runtime test in `Proof list:`. Never add a `check:` line inside `Proof list:`
+  for a runtime item (neither replacing nor alongside its named runtime test). Keep existing
+  `fast_test` commands unchanged.
 - Each user-facing Done-when item gets one Playwright browser test when it changes runtime
   behaviour; such an item with no UI gets an HTTP test against the running app and a real database.
 - Unit tests are only for pure logic with many cases, never an item's only proof. Review reports

@@ -54,12 +54,14 @@ incidental text. Assert the content the contract requires.
 For runtime changes, cover the primary end-to-end journey plus 1–2 realistic
 mid-flow transition or failure cases, assert persisted or visible product
 state after reload or re-query (and both refusal reason and unchanged state on
-failure), and never monkeypatch internal module attributes (`module.sys`,
-`module.os`, private helpers). When a change edits packaging, build config,
-entry points, or the app shell/routing and selective CI omits that check, run a
-built-artifact smoke check and record its result in the commit body and handoff
-alongside the named runtime test in `Proof list:` (never replacing a runtime
-test with a `check:` line).
+failure), use real entry points with third-party edge-only fakes, and never
+monkeypatch internal module attributes (`module.sys`, `module.os`, private
+helpers). When a change edits packaging, build config, entry points, or the
+app shell/routing and selective CI omits that check, run a built-artifact smoke
+check and record its result in a separate `Smoke check:` paragraph before
+`Proof list:` in the commit body and in the handoff, keeping the named runtime
+test in `Proof list:`. Never add a `check:` line inside `Proof list:` for a
+runtime item (neither replacing nor alongside its named runtime test).
 
 ## Junk patterns
 

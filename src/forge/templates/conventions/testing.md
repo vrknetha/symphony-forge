@@ -53,9 +53,11 @@ the item names. Create its data through the running app's API:
 it('cancels an order that has not shipped and persists the change', async () => {
   const order = await request(baseUrl).post('/api/v1/orders')
     .set(signedInAs(userId)).send({ /* valid order fields */ }).expect(201);
+  expect(order.body.data.cancelledAtUtc).toBeNull();
   const res = await request(baseUrl)
     .post(`/api/v1/orders/${order.body.data.id}/cancel`).set(signedInAs(userId)).expect(200);
-  expect(res.body.data.cancelledAtUtc).not.toBeNull();
+  expect(typeof res.body.data.cancelledAtUtc).toBe('string');
+  expect(Number.isNaN(Date.parse(res.body.data.cancelledAtUtc))).toBe(false);
   const reloaded = await request(baseUrl)
     .get(`/api/v1/orders/${order.body.data.id}`).set(signedInAs(userId)).expect(200);
   expect(reloaded.body.data.cancelledAtUtc).toBe(res.body.data.cancelledAtUtc);
@@ -64,6 +66,7 @@ it('cancels an order that has not shipped and persists the change', async () => 
 it('refuses cancelling another user order and leaves it unchanged', async () => {
   const order = await request(baseUrl).post('/api/v1/orders')
     .set(signedInAs(userId)).send({ /* valid order fields */ }).expect(201);
+  expect(order.body.data.cancelledAtUtc).toBeNull();
   const denied = await request(baseUrl)
     .post(`/api/v1/orders/${order.body.data.id}/cancel`).set(signedInAs(otherUserId)).expect(404);
   expect(denied.body.error.code).toBe('ORDER_NOT_FOUND');
@@ -97,9 +100,11 @@ existence doesn't leak (see security.md), and bad input gets 400.
   task's `Done-when details` and `Tests` column (for Python packages, install/import and run the
   CLI from a built wheel outside the checkout; for client web apps where selective `fast_test`
   omits browser/build checks, run `pnpm run build` plus a Playwright smoke check against the built
-  app, or `node scripts/test.mjs`). The builder runs it locally and reports the result in the
-  commit body and handoff alongside the named runtime test in `Proof list:` (never replacing a
-  runtime test with a `check:` line in `Proof list:`). Keep existing `fast_test` commands unchanged.
+  app, or `node scripts/test.mjs`). The builder runs it locally and records the result in a
+  separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff,
+  keeping the named runtime test in `Proof list:`. Never add a `check:` line inside `Proof list:`
+  for a runtime item (neither replacing nor alongside its named runtime test). Keep existing
+  `fast_test` commands unchanged.
 
 ## Browser tests
 

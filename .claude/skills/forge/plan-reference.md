@@ -125,9 +125,11 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
   concrete observable assertions (persisted or visible state after reload or re-query; refusal
   reason and unchanged state on failure), (b) real entry points with third-party edge-only fakes
   and no internal-module monkeypatching, and (c) a named built-artifact or production-build smoke
-  command (run and recorded in the commit body and handoff alongside the named runtime test in
-  `Proof list:`, never replacing it with a `check:` line) whenever packaging, build, entry-point,
-  or app-shell files change and selective CI omits it. Workers and reviewers
+  command (run and recorded in a separate `Smoke check:` paragraph before `Proof list:` in the
+  commit body and in the handoff, keeping the named runtime test in `Proof list:`; never add a
+  `check:` line inside `Proof list:` for a runtime item, neither replacing nor alongside its named
+  runtime test) whenever packaging, build, entry-point, or app-shell files change and selective CI
+  omits it. Workers and reviewers
   get the entries of the items their task covers. An item with nothing to add has no entry.
 - Done-when or Notes names supported inputs and exclusions. A dismissal that narrows those
   inputs needs an amendment to the story doc before the review can close.
