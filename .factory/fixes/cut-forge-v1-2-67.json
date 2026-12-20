@@ -32,5 +32,10 @@
   },
   "touch_tracking": true,
   "why": "Cut Forge v1.2.67 with release notes covering all client-visible changes since v1.2.66",
-  "worker": "antigravity"
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-20T18:49:16.438175+00:00",
+    "question": "Question: Allow this fix to change these 7 release-pin code files with `forge fix allow-large`, and how should we refresh the README results without `gh` on this host?\n- Record `forge fix allow-large` and refresh README results on a host with `gh`\n- Record `forge fix allow-large` and keep the current README results table for v1.2.67\n- Convert this fix into a story instead",
+    "wait_id": "3fb9bb17-d51a-4bdf-ac62-c15bfb763793"
+  }
 }
