@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T21:54:58.201072+00:00",
+  "base": "9b6cbe2c535273575531fdb9cfee2b33893cd06a",
+  "branch": "fix/tighten-realworld-testing-guides",
+  "done_when": "In src/forge/templates/story.md, plan-reference.md, and cold-read.md (plus synced .claude/.codex copies), the built-artifact/production-build smoke check requirement applies whenever packaging, build, or app-shell files change (outside the runtime-items condition); story.md, plan-reference.md, cold-read.md, .codex/skills/test-audit/SKILL.md (with updated .claude copy and tests/test_trim_skills.py hash), and tests/test_realworld_testing_rules.py require proving both persisted and visible state rather than 'persisted or visible'; and src/forge/standards.md (<=320 lines, synced to .claude/.codex) tightens actual prose without line-joining.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T21:54:58.188100+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Tighten real-world testing guides: apply smoke checks to packaging/build-only changes, require both persisted and visible assertions, and tighten standards.md prose"
+}
