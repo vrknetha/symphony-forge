@@ -600,6 +600,9 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
 
 
 OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
+QUESTION = "### Question for the owner"
+APPROVAL = "The plan is ready for your approval."
+DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
 OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
 
 

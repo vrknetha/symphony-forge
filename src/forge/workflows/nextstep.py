@@ -22,7 +22,7 @@ from forge.state import agychat, score
 from forge.workflows import (approval, ask_tool, board_reads as board, board_facts, contextsize, dependency_time, gaps, ideas, machine, migration_warnings,
                              intake, journey, native, owner_choices, read_notes, records, refusals, release_notes, review, routing, spotted, status_facts, stop_records, stops, story, task_records as task, time_records, upgrade)
 from forge.workflows.board_facts import queue_listing as _prs
-from forge.workflows.story import read_loop as _read_loop
+from forge.workflows.read_notes import read_loop as _read_loop
 from forge.workflows.task_records import developer, github_login, owner, sections, start_base, unbuilt_fix
 from forge.workflows.task_records import rows as task_rows
 from forge.workflows.board_reads import (

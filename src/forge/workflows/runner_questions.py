@@ -14,11 +14,13 @@ from forge.workflows import plan_records as task
 
 DAY = 86400
 PENDING = "Desktop notice pending."
-_MARKER = re.compile(r"(?m)^<!-- forge:runner-stop (\{[^\n]*\}) -->\n")
+from forge.workflows import stop_records
+
+_MARKER = stop_records._MARKER
 
 
 def source(top: Path, item: str, tree: Path, message: str, signature: str) -> tuple[str, str] | None:
-    from forge.workflows import approval, planrun
+    from forge.workflows import approval, plan_records as planrun
     from forge.workflows import review_records as review
 
     if plan_records.KEY.fullmatch(item):
@@ -116,10 +118,7 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool,
     return {**record, "question": question, "retry_at": due}
 
 
-def display(record: dict) -> dict[str, Any]:
-    q = record["question"]
-    return {"text": q["text"], "accepted": q["first_accepted_at"] is not None,
-            "recipient_login": record.get("recipient_login")}
+display = stop_records.display_question
 
 
 def visible(top: Path, branches: dict[str, str], prs: list[dict], *, open_list_fn=None) -> dict[str, dict]:

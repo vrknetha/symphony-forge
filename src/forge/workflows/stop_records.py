@@ -21,6 +21,24 @@ from forge.workflows import plan_records
 
 KEY = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-\d+$")
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
+_MARKER = re.compile(r"(?m)^<!-- forge:runner-stop (\{[^\n]*\}) -->\n")
+
+
+def display_question(record: dict[str, Any]) -> dict[str, Any]:
+    q = record["question"]
+    return {"text": q["text"], "accepted": q["first_accepted_at"] is not None,
+            "recipient_login": record.get("recipient_login")}
+
+
+def stop_body(body: str, stop: dict[str, Any] | None) -> str:
+    def update(block: re.Match[str]) -> str:
+        current = _MARKER.sub("", block[0])
+        if stop is None:
+            return current
+        encoded = json.dumps(stop, ensure_ascii=True).replace("<", r"\u003c").replace(">", r"\u003e")
+        return current.removesuffix("<!-- forge:end -->") + f"<!-- forge:runner-stop {encoded} -->\n<!-- forge:end -->"
+
+    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
 
 
 def split_fix(state: dict[str, Any]) -> bool:

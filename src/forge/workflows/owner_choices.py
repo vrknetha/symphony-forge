@@ -135,7 +135,7 @@ def _refresh_record(top: Path, item: str, state: dict, pr: dict | None = None,
     if runner_stop is False:
         body = time_records.refresh_record(top, item, state, pr.get("body") or "", ended_at=ended_at)
     else:
-        from forge import runner_recovery
+        from forge.workflows import stop_records as runner_recovery
 
         body = runner_recovery.stop_body(pr.get("body") or "", runner_stop)
     if not ended_at and runner_stop is False:
@@ -156,7 +156,8 @@ def share_wait(top: Path, item: str, state: dict, push: bool = False, *,
                question: tuple[str, str] | None = None, clear_question: str | None = None) -> None:
     """Publish a person wait: on the pull request once open, or in branch state before one exists."""
     import subprocess
-    from forge import checks, stops
+    from forge import checks
+    from forge.workflows import stop_records as stops
     from forge.workflows import close_remote
 
     if close_remote.blocked_in_ci(top, state):
@@ -219,7 +220,7 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
 def documents(top: Path, trees: dict[str, Path]) -> list[str]:
     """Use the latest read of each document, rather than inherited copies in older worktrees."""
     from forge import review
-    from forge.workflows import plan_records, read_notes, story
+    from forge.workflows import plan_records, read_notes, read_notes as story
 
     latest, signoff, lines = {}, None, []
     for path in sorted(set(trees.values()) | {top}):

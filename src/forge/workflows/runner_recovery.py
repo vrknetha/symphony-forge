@@ -51,15 +51,9 @@ def update_branch(tree: Path, item: str, branch: str, head: str) -> None:
                          repo.config(tree), refreshed=True, publish=False)
 
 
-def stop_body(body: str, stop: dict[str, Any] | None) -> str:
-    def update(block: re.Match[str]) -> str:
-        current = _MARKER.sub("", block[0])
-        if stop is None:
-            return current
-        encoded = json.dumps(stop, ensure_ascii=True).replace("<", r"\u003c").replace(">", r"\u003e")
-        return current.removesuffix("<!-- forge:end -->") + f"<!-- forge:runner-stop {encoded} -->\n<!-- forge:end -->"
+from forge.workflows import stop_records as _stop_records
 
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
+stop_body = _stop_records.stop_body
 
 
 def payload(record: dict[str, Any]) -> dict[str, Any]:

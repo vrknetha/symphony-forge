@@ -16,9 +16,11 @@ from forge.workflows import task_records as task
 
 from forge.workflows import lane_state as machine
 
-QUESTION = "### Question for the owner"
-APPROVAL = "The plan is ready for your approval."
-DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
+from forge.workflows import plan_records as _plan_records
+
+QUESTION = _plan_records.QUESTION
+APPROVAL = _plan_records.APPROVAL
+DESIGN_QUESTION = _plan_records.DESIGN_QUESTION
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
 
 
