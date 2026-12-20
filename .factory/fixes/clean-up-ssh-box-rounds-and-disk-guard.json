@@ -168,13 +168,13 @@
   "land": {
     "rounds": 0,
     "stop": {
-      "at": "2026-12-20T18:06:16.890094+00:00",
+      "at": "2026-12-20T18:18:39.497875+00:00",
       "by": "owner",
       "choice": "more",
       "file": "src/forge/workflows/box_ssh_rounds.py",
-      "reason": "One more round: fix the readiness sweep grace period for just-finished reviews/reads (finding 10) and tighten the clean-build and 5 GiB threshold tests (findings 11-12).",
-      "wait_id": "dbad4055-094f-49e3-8d06-8d9c80cf21c1",
-      "worker_round": 3
+      "reason": "One more round: have readiness sweep remove only worktree/ and temp branch for stale completed reviews/reads so .done and result.json stay intact for later clear_prepared/collection even after >10 minutes.",
+      "wait_id": "38cb7686-9c8b-4013-b6de-30f7cbbeec96",
+      "worker_round": 4
     }
   },
   "review": {
@@ -212,7 +212,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -278,6 +278,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-20T18:26:05.964512+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -290,10 +295,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "fbb7337c-d5ed-4828-ad44-e247f36051b9",
-    "head": "12abd7957e37f59e425687cc965267137d50e312",
+    "close": "7c1ada5b-c900-46ec-8a43-537cc41951fc",
+    "head": "abbc5e0b80537ce653ca40bf495a99074fe66520",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "316f037c333252a49f91b36e",
