@@ -5,7 +5,6 @@ from collections.abc import Mapping, Sequence
 import os
 from pathlib import Path
 import re
-import socket
 import tomllib
 from typing import Any
 
@@ -253,8 +252,7 @@ def resolve_machine(data: Mapping[str, Any] | None = None) -> str | None:
         configured = data.get("machine")
         if isinstance(configured, str) and configured.strip():
             return configured.strip()
-    hostname = socket.gethostname().split(".", 1)[0].strip()
-    return hostname or None
+    return None
 
 
 def resolve_coordinator_name(
@@ -331,6 +329,7 @@ def format_signature(
     host: str | None = None,
     machine: str | None = None,
     item: str | None = None,
+    body: str | None = None,
 ) -> str:
     app_label = (
         app_name.strip()
@@ -340,19 +339,31 @@ def format_signature(
     person_label = person.strip() if isinstance(person, str) else ""
     sess = session.strip() if isinstance(session, str) else ""
     coord = coordinator_name.strip() if isinstance(coordinator_name, str) else ""
-    if coord:
-        inner = " · ".join(part for part in (person_label, sess) if part)
-        identity = f"{coord} ({inner})" if inner else coord
-    elif person_label and sess:
-        identity = f"{person_label} ({sess})"
+    seen_names: set[str] = {app_label.lower()}
+    coord_part = coord if coord and coord.lower() not in seen_names else ""
+    if coord_part:
+        seen_names.add(coord_part.lower())
+    person_part = person_label if person_label and person_label.lower() not in seen_names else ""
+    if person_part:
+        seen_names.add(person_part.lower())
+    sess_part = sess if sess and sess.lower() not in seen_names else ""
+    if coord_part:
+        inner = " · ".join(part for part in (person_part, sess_part) if part)
+        identity = f"{coord_part} ({inner})" if inner else coord_part
+    elif person_part and sess_part:
+        identity = f"{person_part} ({sess_part})"
     else:
-        identity = person_label or sess
+        identity = person_part or sess_part
+    item_part = item.strip() if isinstance(item, str) else ""
+    if item_part and isinstance(body, str) and body:
+        if re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(item_part)}(?![A-Za-z0-9_/-])", body):
+            item_part = ""
     segments = [
         f"⚒️ {app_label}",
         identity,
         host.strip() if isinstance(host, str) else "",
         machine.strip() if isinstance(machine, str) else "",
-        item.strip() if isinstance(item, str) else "",
+        item_part,
     ]
     return " · ".join(segment for segment in segments if segment)
 
@@ -412,6 +423,69 @@ def format_item_meta(
     return " · ".join(segments) if segments else None
 
 
+_MAX_SECTION_TEXT = 3000
+_PROTECTED_TOKEN = re.compile(
+    r"```[\s\S]*?```|`[^`\n]+`|<(?:[@#!][^>\n]+|(?:https?|mailto):[^>\n]+)>"
+)
+_MD_LINK = re.compile(r"\[([^\]\n]+)\]\(((?:https?|mailto):[^\s)]+)\)")
+_MD_BOLD = re.compile(r"\*\*(?=\S)([^\n]*?\S)\*\*")
+_MD_HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+_MD_BULLET = re.compile(r"^([ \t]*)[-*][ \t]+", re.MULTILINE)
+_PLACEHOLDER = re.compile(r"\x00FORGE_TK_(\d+)\x00")
+
+
+def markdown_to_mrkdwn(text: str) -> str:
+    """Convert standard Markdown to Slack mrkdwn while preserving code and Slack tokens."""
+    if not text:
+        return text
+    saved: list[str] = []
+
+    def stash(match: re.Match[str]) -> str:
+        idx = len(saved)
+        saved.append(match.group(0))
+        return f"\x00FORGE_TK_{idx}\x00"
+
+    def heading_to_bold(match: re.Match[str]) -> str:
+        inner = match.group(1)
+        if inner.startswith("*") and inner.endswith("*") and len(inner) > 2:
+            return inner
+        return f"*{inner}*"
+
+    converted = _PROTECTED_TOKEN.sub(stash, text)
+    converted = _MD_LINK.sub(r"<\2|\1>", converted)
+    converted = _MD_BOLD.sub(r"*\1*", converted)
+    converted = _MD_HEADING.sub(heading_to_bold, converted)
+    converted = _MD_BULLET.sub(r"\1• ", converted)
+    if saved:
+        converted = _PLACEHOLDER.sub(lambda m: saved[int(m.group(1))], converted)
+    return converted
+
+
+def _split_section_text(text: str, limit: int = _MAX_SECTION_TEXT) -> list[str]:
+    if len(text) <= limit:
+        return [text]
+    chunks: list[str] = []
+    remaining = text
+    while len(remaining) > limit:
+        window = remaining[:limit]
+        cut = -1
+        for sep in ("\n\n", "\n", " "):
+            pos = window.rfind(sep)
+            if pos > 0:
+                cut = pos
+                sep_len = len(sep)
+                break
+        if cut <= 0:
+            chunks.append(remaining[:limit])
+            remaining = remaining[limit:]
+        else:
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut + sep_len:]
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
 def format_blocks(
     body: str,
     *,
@@ -425,7 +499,17 @@ def format_blocks(
     label = INTENT_LABELS[kind]
     target = format_target(address)
     lead = f"{target} · *{label}*" if target else f"*{label}*"
-    section = f"{lead}\n{body}\n{meta}" if isinstance(meta, str) and meta.strip() else f"{lead}\n{body}"
+    converted_body = markdown_to_mrkdwn(body)
+    section_text = f"{lead}\n{converted_body}" if converted_body else lead
+    blocks: list[dict[str, Any]] = [
+        {"type": "section", "text": {"type": "mrkdwn", "text": chunk}}
+        for chunk in _split_section_text(section_text)
+    ]
+    if isinstance(meta, str) and meta.strip():
+        blocks.append({
+            "type": "context",
+            "elements": [{"type": "mrkdwn", "text": meta.strip()}],
+        })
     context_block: dict[str, Any] = {
         "type": "context",
         "elements": [{"type": "plain_text", "text": signature, "emoji": True}],
@@ -437,16 +521,14 @@ def format_blocks(
         and sender_session
     ):
         context_block["block_id"] = f"forge:{sender_user}:{sender_session}"
-    return [
-        {"type": "section", "text": {"type": "mrkdwn", "text": section}},
-        context_block,
-    ]
+    blocks.append(context_block)
+    return blocks
 
 
-def format_claim_text(item: str, branch: str, starter: str | None = None) -> str:
+def format_claim_text(item: str, branch: str = "", starter: str | None = None) -> str:
     if starter:
-        return f"Claimed {item} on {branch} by {starter} — dibs locked in Git."
-    return f"Claimed {item} on {branch} — dibs locked in Git."
+        return f"{starter} claimed {item}."
+    return f"Claimed {item}."
 
 USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
 _TOKEN_REDACT_PATTERN = re.compile(r"\b(?:xapp|xoxb)-[A-Za-z0-9._-]+")

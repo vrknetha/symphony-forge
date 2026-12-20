@@ -115,7 +115,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`): tag `<@USER_ID>`/`--to <name>`, not plain names; `deliver = "all"` sends ordinary posts to `sessions[0]` (`via: "channel_all"`); `files:read` downloads attachments; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
+| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`): tag `<@USER_ID>`/`--to <name>`; no manual coordinator headers (mrkdwn + footers auto-added); `deliver = "all"` routes to `sessions[0]`; `files:read` fetches files ([cards & rules](run-reference.md#slack-coordinator-setup)) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
