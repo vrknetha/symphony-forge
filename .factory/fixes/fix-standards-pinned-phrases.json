@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T23:34:04.490770+00:00",
+  "base": "64ec97fe04288ac2c90fe33382a3536c8f1641b8",
+  "branch": "fix/fix-standards-pinned-phrases",
+  "done_when": "src/forge/standards.md (<=320 lines, synced to .claude/skills/forge/standards.md and .codex/skills/forge/standards.md) preserves all pinned client testing phrases ('Tests own and clean up every process they start, even after a crash', 'Each user-facing Done-when item gets one Playwright browser test', 'Client tests use a fresh database per run', 'with no backfill'), removes Forge-specific 'Forge CLI' wording from client standards, preserves all real-world scenario/assertion and smoke-check rules, and passes tests/test_standards.py, tests/test_client_rules_apply_to_every_repo.py, tests/test_fix_forge_says_end_to_end_tests_come_first_b.py, tests/test_outside_scope_and_runtime_tests.py, and tests/test_realworld_testing_rules.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T23:34:04.476536+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Restore pinned standards.md testing phrases and remove Forge-specific CLI wording broken by PR #749"
+}
