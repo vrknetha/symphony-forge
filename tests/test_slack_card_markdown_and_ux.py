@@ -108,15 +108,23 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
 
     md_body = (
         "## Summary\n"
-        "Please check **login flow** and [the spec](https://example.com/spec).\n"
+        "Please check **login flow**, [the spec](https://example.com/spec), "
+        "and ([guide](https://example.com/Guide_(API))).\n"
         "- first item\n"
         "* second item\n"
-        "Keep `**raw code**` and <@U2> <!here> <https://example.com|existing>.\n"
+        "Keep `**raw code**`, ``a`b **bold** c``, and <@U2> <!here> <https://example.com|existing>.\n"
         "```\n"
         "## not a heading\n"
         "- not a bullet\n"
         "**not bold**\n"
-        "```"
+        "```\n"
+        "## **Build** failed\n"
+        "## Status: **OK**\n"
+        "~~~md\n"
+        "## Example\n"
+        "- option\n"
+        "**literal**\n"
+        "~~~"
     )
     res_md = _run_slack(
         proj, env, "send", "--kind", "handoff", "--item", "UI-1", md_body,
@@ -130,15 +138,45 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     )
     assert res_item_in_body.returncode == 0, res_item_in_body.stderr
 
-    # Long body > 3000 chars splits cleanly into multiple section blocks <= 3000 chars each,
-    # keeping block_id on the trailing signature context block.
-    long_body = "\n\n".join(f"Paragraph {i}: " + ("word " * 120).strip() for i in range(6))
+    # Long body > 3000 chars with a multiword link and inline code span crossing the boundary
+    # splits cleanly into section blocks <= 3000 chars, keeping every paragraph in order and
+    # every token intact.
+    lead_len = len("*💬 Heads up*\n")
+    paragraphs = [f"Paragraph {i}: " + ("word " * 116).strip() for i in range(4)]
+    prose_prefix = "\n\n".join(paragraphs)
+    boundary_link_md = "[API guide](https://example.com/Guide_(API))"
+    boundary_link_slack = "<https://example.com/Guide_(API)|API guide>"
+    boundary_code = "`inline code span with spaces`"
+    pad_len = 2990 - lead_len - len(prose_prefix) - 2
+    assert pad_len > 0
+    long_body = (
+        f"{prose_prefix}\n\n"
+        f"{'x' * pad_len} {boundary_link_md} and {boundary_code}\n\n"
+        "Paragraph 4: complete."
+    )
     assert len(long_body) > 3000
     res_long = _run_slack(proj, env, "send", "--kind", "fyi", long_body)
     assert res_long.returncode == 0, res_long.stderr
 
+    # Long fenced code block > 3000 chars closes and reopens its fence cleanly across sections
+    # without dropping, duplicating, or converting diagnostic lines.
+    diag_lines = [
+        f"diag {i:03d}: " + ("## not a heading - not a bullet **not bold**" if i in (0, 80) else "ok " * 12)
+        for i in range(110)
+    ]
+    long_fence_body = (
+        "## Diagnostics\n"
+        "```python\n"
+        + "\n".join(diag_lines)
+        + "\n```\n"
+        "After fence: complete."
+    )
+    assert len(long_fence_body) > 3000
+    res_fence = _run_slack(proj, env, "send", "--kind", "fyi", long_fence_body)
+    assert res_fence.returncode == 0, res_fence.stderr
+
     posts = [json.loads(line) for line in posts_log.read_text(encoding="utf-8").splitlines()]
-    assert len(posts) == 3
+    assert len(posts) == 4
 
     md_section = posts[0]["blocks"][0]["text"]["text"]
     assert md_section.startswith("*🤝 Handoff*\n")
@@ -146,11 +184,19 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert "*login flow*" in md_section
     assert "**login flow**" not in md_section
     assert "<https://example.com/spec|the spec>" in md_section
+    assert "(<https://example.com/Guide_(API)|guide>)" in md_section
+    assert "<https://example.com/Guide_(API|guide>)" not in md_section
     assert "• first item" in md_section
     assert "• second item" in md_section
     assert "`**raw code**`" in md_section
+    assert "``a`b **bold** c``" in md_section
     assert "<@U2> <!here> <https://example.com|existing>" in md_section
     assert "```\n## not a heading\n- not a bullet\n**not bold**\n```" in md_section
+    assert "*Build failed*" in md_section
+    assert "**Build* failed*" not in md_section
+    assert "*Status: OK*" in md_section
+    assert "*Status: *OK**" not in md_section
+    assert "~~~md\n## Example\n- option\n**literal**\n~~~" in md_section
 
     md_footer = posts[0]["blocks"][-1]
     assert md_footer["block_id"] == "forge:U1:main"
@@ -161,13 +207,38 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     item_footer = posts[1]["blocks"][-1]["elements"][0]["text"]
     assert item_footer == "⚒️ Ukti · Ravi (main)"
 
-    # Split sections stay within Slack's 3000-char limit and keep block_id on footer.
+    # Split sections stay within Slack's 3000-char limit, keep content in order,
+    # preserve tokens intact across boundaries, and keep block_id on footer.
     long_blocks = posts[2]["blocks"]
     section_blocks = [b for b in long_blocks if b["type"] == "section"]
     assert len(section_blocks) >= 2
     assert all(len(b["text"]["text"]) <= 3000 for b in section_blocks)
+    joined_long = "\n\n".join(b["text"]["text"] for b in section_blocks)
+    para_positions = [joined_long.index(f"Paragraph {i}:") for i in range(5)]
+    assert para_positions == sorted(para_positions)
+    assert all(joined_long.count(f"Paragraph {i}:") == 1 for i in range(5))
+    assert any(boundary_link_slack in b["text"]["text"] for b in section_blocks)
+    assert any(boundary_code in b["text"]["text"] for b in section_blocks)
     assert long_blocks[-1]["type"] == "context"
     assert long_blocks[-1]["block_id"] == "forge:U1:main"
+
+    # Split fenced code block closes and reopens cleanly with every line preserved in order.
+    fence_blocks = posts[3]["blocks"]
+    fence_sections = [b for b in fence_blocks if b["type"] == "section"]
+    assert len(fence_sections) >= 2
+    assert all(len(b["text"]["text"]) <= 3000 for b in fence_sections)
+    extracted_diag: list[str] = []
+    for sec in fence_sections:
+        sec_text = sec["text"]["text"]
+        assert sec_text.count("```") == 2
+        start_idx = sec_text.index("```python\n") + len("```python\n")
+        end_idx = sec_text.index("\n```", start_idx)
+        extracted_diag.extend(sec_text[start_idx:end_idx].splitlines())
+    assert extracted_diag == diag_lines
+    assert fence_sections[0]["text"]["text"].startswith("*💬 Heads up*\n*Diagnostics*\n```python\n")
+    assert fence_sections[-1]["text"]["text"].endswith("\n```\nAfter fence: complete.")
+    assert fence_blocks[-1]["type"] == "context"
+    assert fence_blocks[-1]["block_id"] == "forge:U1:main"
 
     # Overlapping app/coordinator/person/session names via real CLI send with configured machine.
     _write_private_toml(
