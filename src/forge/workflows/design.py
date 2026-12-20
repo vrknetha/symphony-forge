@@ -194,6 +194,24 @@ def check(top: Path, text: str, ref: str | None = None, *, required: bool = True
     return folder
 
 
+def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
+    """The story doc's section hash when the story waits for a first or renewed approval."""
+    state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
+    if state is None or not doc.is_file():
+        return None
+    text = doc.read_text(encoding="utf-8")
+    digest = plan_records.approval_hash(text)
+    if state.get("status") == "dropped":
+        return digest if include_dropped else None
+    if (state.get("approval") or {}).get("hash") == digest:
+        try:
+            check(top, text, required=False)
+        except (repo.Refused, ValueError):
+            return digest
+        return None
+    return digest
+
+
 def snapshot(top: Path, folder: str, ref: str | None = None) -> tuple[str, list[str]]:
     """Hash checkout files with Git's own filters, without changing the caller's index."""
     if ref is None:

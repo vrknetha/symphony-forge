@@ -12,7 +12,6 @@ import os
 import re
 import shutil
 import shlex
-import subprocess
 from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
@@ -22,8 +21,13 @@ from typing import Any
 
 from forge.workflows import repo_runtime as repo
 from forge.state.item_records import rows as _task_rows, sections as _task_sections
-from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records
+from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records, work_queue
 from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
+from forge.workflows.work_queue import (
+    merge_dates as merge_dates,
+    task_outcomes as task_outcomes,
+    worktree_changed_files as worktree_changed_files,
+)
 
 _VERSION_RE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z][0-9A-Za-z.+-]*)?")
 
@@ -38,21 +42,6 @@ def landed_fixes(top: Path, landed: str) -> set[str]:
         "ls-tree", "-r", "--name-only", landed, "--", FIX_PATH, cwd=top).splitlines()))
 
 
-def merge_dates(top: Path, landed: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
-    """Keep the newest addition for the queue's age and the first for release membership."""
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%H %cI%x00", "--name-only", landed, "--", *STATE_PATHS,
-                   cwd=top).split("\0")[1:]
-    newest, first = {}, {}
-    for header, paths in zip(log[::2], log[1::2]):
-        commit, date = header.split()
-        for path in paths.splitlines():
-            if path.endswith(".json"):
-                newest.setdefault(path, (commit, date))
-                first[path] = (commit, date)
-    return newest, first
-
-
 def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]],
                        tagged: str | None = None, previous_tag: str | None = None) -> set[str]:
     tags = [previous_tag] if previous_tag else []
@@ -62,29 +51,6 @@ def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]
     return (set(repo.git("rev-list", "--first-parent", landed,
                          *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
             if tags else {commit for commit, _ in merges.values()})
-
-
-def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) -> dict[str, str]:
-    """Retain only outcome lines; older commits put them before the final Git trailer block."""
-    tasks = {path: commit for path, (commit, _) in newest.items() if "/tasks/" in path}
-    if not tasks:
-        return {}
-    outcomes: dict[str, list[str]] = {commit: [] for commit in tasks.values()}
-    command = [shutil.which("git") or "git", "log", "--first-parent", "--diff-filter=A",
-               "--no-renames", "--grep=^Forge-story-done: ", "--format=%x00%H%n%B",
-               landed, "--", STATE_PATHS[0]]
-    with subprocess.Popen(command, cwd=top, stdout=subprocess.PIPE, text=True,
-                          encoding="utf-8", errors="replace") as result:
-        assert result.stdout is not None
-        lines = None
-        for line in result.stdout:
-            if line.startswith("\0"):
-                lines = outcomes.get(line[1:].strip())
-            elif lines is not None and line.startswith("Forge-story-done: "):
-                lines.append(line)
-        if result.wait():
-            raise subprocess.CalledProcessError(result.returncode, command)
-    return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
 
 
 def queue_history(top: Path, landed: str, newest: dict[str, tuple[str, str]],
@@ -887,8 +853,7 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                                          else f"{row['kind']}/{row['id']}")
         branches[branch] = row["id"]
     open_prs = github.get("open", []) if github is not None else cached_open_prs(top)
-    visible = (visible_stops_fn(top, branches, open_prs, history=history)
-               if visible_stops_fn is not None else {})
+    visible = (visible_stops_fn or work_queue.visible_stops)(top, branches, open_prs, history=history)
     entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
     part_titles = {part["id"]: part.get("title") or part["id"]
                    for entry in (maps or []) for part in entry.get("parts", [])}
@@ -1129,16 +1094,3 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
                             for row in items.values() if row.get("state") in IN_PROGRESS_STATES
                             and row["id"] not in {entry["id"] for entry in [*waiting, *slow]}], "blocked": slow,
             **later}
-
-
-def worktree_changed_files(path: Path) -> set[str] | None:
-    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
-    try:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
-    except (FileNotFoundError, NotADirectoryError):
-        return None
-    except (subprocess.CalledProcessError, repo.Refused):
-        if not (path / ".git").exists():
-            return None
-        raise

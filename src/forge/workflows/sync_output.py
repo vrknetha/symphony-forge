@@ -576,8 +576,7 @@ def check_guides(top: Path, changed_files: list[str]) -> None:
         package = top / "src"
         script = f"""import sys, json
 sys.path.insert(0, {json.dumps(package.as_posix())})
-from forge import sync
-from forge.workflows import repo_runtime as repo
+from forge import repo, sync
 top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top)).items() if rel in tracked}}
@@ -610,8 +609,7 @@ def refresh_merged_guides(top: Path, before: str) -> None:
     options = {} if is_source else {"ui_paths": ()}
     script = f"""import sys
 sys.path.insert(0, {json.dumps(package.as_posix())})
-from forge import sync
-from forge.workflows import repo_runtime as repo
+from forge import repo, sync
 top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}

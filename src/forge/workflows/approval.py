@@ -242,22 +242,7 @@ def runner_is_approver(top: Path, key: str, approval: dict[str, Any]) -> bool:
     return bool(email and email[1].casefold() == person["email"].casefold())
 
 
-def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
-    """The story doc's section hash when the story waits for a first or renewed approval."""
-    state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
-    if state is None or not doc.is_file():
-        return None
-    text = doc.read_text(encoding="utf-8")
-    digest = story.approval_hash(text)
-    if state.get("status") == "dropped":
-        return digest if include_dropped else None
-    if (state.get("approval") or {}).get("hash") == digest:
-        try:
-            design.check(top, text, required=False)
-        except (repo.Refused, ValueError):
-            return digest
-        return None
-    return digest
+waiting_digest = design.waiting_digest
 
 
 def last_refusal(top: Path) -> Path:

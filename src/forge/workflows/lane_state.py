@@ -23,7 +23,7 @@ from forge.adapters.process_control import identity as identity
 from forge.git.item_records import _item_file
 from forge.state.locks import _one_at_a_time
 from forge.state.run_files import read_record
-from forge.workflows import event_log, stop_records
+from forge.workflows import event_log
 from forge.workflows.event_log import (
     _identities as _identities,
     _normalize_runs,
@@ -471,7 +471,7 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
             if local_ready or remote_admit is not None:
                 _lane_event(entry, "lane admitted")
                 if notified:
-                    stop_records._notify("Forge", f"{entry.get('item') or 'This run'} starts.")
+                    event_log._notify("Forge", f"{entry.get('item') or 'This run'} starts.")
                 return entry
             if not low_memory and busy is None:
                 pressure_since = None
@@ -480,7 +480,7 @@ def _wait(entry: dict[str, Any], *, remote_wait: Any = None) -> dict[str, Any]:
                 if pressure_since is None:
                     pressure_since = now
                 if kind != "test" and not notified and now - pressure_since >= 300:
-                    stop_records._notify("Forge", f"{entry.get('item') or 'This run'} waits for the machine load to fall.")
+                    event_log._notify("Forge", f"{entry.get('item') or 'This run'} waits for the machine load to fall.")
                     notified = True
                 full_holders = holders if occupied >= size else []
                 pressure = ("memory" if low_memory else "busy",

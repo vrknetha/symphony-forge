@@ -747,13 +747,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     for entry in maps:
         if entry["stage"] == "needs a spec" and not items[entry["id"]].get("worker"):
             items[entry["id"]].update(stage="needs a spec", status="Not started yet")
-    from forge.workflows import runner_questions, work_queue
-
-    team = board_facts.team(
-        top, history, items, maps, best, completed, github, readiness, person_waits, names,
-        visible_stops_fn=lambda t, b, prs, *, history=None: work_queue.visible_stops(
-            t, b, prs, history=history, open_stops=runner_questions.open_list),
-    )
+    team = board_facts.team(top, history, items, maps, best, completed, github, readiness, person_waits, names)
     fixes = [{"id": row["id"], "title": row["title"], "waits_for": [], "running": row["activity"]["status"] == "running"
               or bool(row.get("worker")) or row["gates"]["ci"]["status"] == "running",
               "started_on": next((on for on in [best.get(repo.state_path(row["id"]), ({}, None))[0].get("stacked_on")]

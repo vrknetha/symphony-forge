@@ -471,47 +471,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
     return hook_line(top, session, at_start=True, outcomes=not os.environ.get("CLAUDECODE"))
 
 
-def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
-                      remote_checkout: bool = False) -> tuple[str, str, str] | None:
-    """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge.workflows import board_reads, refusals, review_records as review
-    from forge.workflows import ask_tool, stop_records as owner_choices
-
-    branch = state.get("branch") or (pr or {}).get("headRefName") or ""
-    readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
-    stage, _ = board_reads._item_readiness(item, readiness_state, top, runs=[], pr=pr, fetch=False)
-
-    def on_owner(cmd: str) -> str:
-        return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
-
-    for wait in board_reads.person_waits(top, item, readiness_state, stage or "started", pr):
-        reason = wait["detail"]
-        if wait["reason"] == "review loop":
-            stop = readiness_state.get("stop") or {}
-            reason = (ask_tool.format_stuck_question(reason, item=item, tool=stop.get("tool") or readiness_state.get("tool") or "",
-                                                     can_split=not owner_choices.split_fix(readiness_state))
-                      if reason and not stop.get("predicted_files") else reason or review.stop_question(top, item, readiness_state))
-            step = on_owner(refusals.CLOSE["stuck" if wait["detail"] else "hotspot"][1].format(
-                item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
-        elif wait["reason"] == "worker question":
-            reason = ask_tool.format_worker_question(reason, target=item)
-            step = on_owner(refusals.CLOSE["question"][1].format(item=item))
-        elif wait["reason"] == "merge":
-            url = (pr or {}).get("url") or ""
-            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == "Let the agent merge this repo's ready pull requests."
-                          else repo.config(top)["merge"])
-            if merge_mode == "agent":
-                reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
-            elif url:
-                reason = f"{item} is ready; a human merges its pull request: {url}"
-                step = f"merge {url}, then forge next --wait"
-            else:
-                reason = f"{item} is ready; a human merges its pull request."
-                step = "merge its pull request on GitHub, then forge next --wait"
-        else:
-            reason, step = "Resolve the merge conflict.", on_owner(f"forge close {item}")
-        return item, reason, f"Next: {step}"
-    return None
+from forge.workflows.work_queue import _remote_wait_stop as _remote_wait_stop
 
 
 def _watched_remote_stops(top: Path, existing: list[tuple[str, str, str]]) -> tuple[bool, list[tuple[str, str, str]]]:
@@ -583,7 +543,7 @@ def _wait_snapshot(top: Path) -> tuple[bool, bool, tuple[str, ...], list[tuple[s
 
     items, _ = work_queue.unfinished(top)
     confirmed = _confirmed_merged_remote_items(top, items)
-    has_work, remote = work_queue.wait_state(top, remote_wait_stop=_remote_wait_stop)
+    has_work, remote = work_queue.wait_state(top)
     if confirmed:
         remote = [row for row in remote if row[0] not in confirmed]
         remaining = {item: entry for item, entry in items.items() if item not in confirmed}

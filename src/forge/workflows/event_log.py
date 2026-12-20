@@ -8,6 +8,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import uuid
 from collections.abc import Callable
 from contextlib import contextmanager, suppress
@@ -459,3 +460,26 @@ def read(top: Path) -> list[dict[str, Any]]:
             return [row for row in rows if not (row.get("event") == "run end"
                     and row.get("end_known") is False and row.get("run_id") in running)]
     return rows
+
+
+def _notify(title: str, body: str) -> bool | None:
+    if os.name == "nt":
+        return None
+    if sys.platform == "darwin":
+        cmd = [
+            "osascript",
+            "-e", "on run argv",
+            "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
+            "-e", "end run",
+            title,
+            body,
+        ]
+    else:
+        cmd = ["notify-send", title, body]
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=15).returncode == 0
+    except FileNotFoundError:
+        return None
+    except (OSError, subprocess.TimeoutExpired):
+        return False
