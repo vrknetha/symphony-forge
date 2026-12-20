@@ -189,8 +189,8 @@
     },
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
@@ -213,15 +213,18 @@
     {
       "at": "2026-12-20T17:51:12.438062+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T17:58:08.158887+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "05d92af4-0ad9-45f1-b7e9-9eb6ced7c67a",
-    "head": "85a3beb22ae478b3a2c9c6b359820c5ad0ac0bc8",
-    "keys": {
-      "the open P0 not done: remove remote plan and review artifacts only after verified collection or discard in src/forge/workflows/box_rounds.py": 1
-    },
-    "round": 1
+    "close": "857ea07e-db95-4b11-afdf-e36257a7f9a6",
+    "head": "7c3ce4b4634463453df46756a4d63957dcad4b0e",
+    "keys": {},
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB",
