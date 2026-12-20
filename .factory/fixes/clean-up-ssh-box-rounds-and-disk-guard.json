@@ -124,6 +124,45 @@
       "security": false,
       "title": "Gate: Check that close removes the entire remote review run",
       "work": 1
+    },
+    {
+      "area": "src/forge/workflows/box_ssh_rounds.py",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 267,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
+      "work": 2
+    },
+    {
+      "area": "test_1_completed_clean_build_removes_remote_run_worktree_and_branch() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 78,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Clean build cleanup assertions can pass after local fallback",
+      "work": 1
+    },
+    {
+      "area": "test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 374,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
+      "work": 1
     }
   ],
   "land": {
@@ -132,65 +171,63 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "57cddca8a0dd44c800de7bfe6860b50c08b00802d2a2f6927c8fc5f0f26b3e02",
-    "changed": "eb89bda9f0c1ce122b395d2d046aa5549d4c7a977bd19b0bd23e3e668cc2f776",
-    "commit": "678938a5f085e5da4b1d9ee6a3dac37acf5a59d5",
+    "branch_diff": "546d86a6853ea59d024cf0b2e0ba65d4babc5f55ff4c1a710951b98853c023ca",
+    "changed": "a58d2fb853cfad30b5a01625d00ecc86498e48e16cf169973548505f68c21f93",
+    "commit": "84f3408437bdc086d53ed83155083dd5c395ae81",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7,
-      "2": 8,
-      "3": 9
+      "1": 10,
+      "2": 11,
+      "3": 12
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A local plan edit prevents collection and the coordinator retries later.\nTest 7 constructs the returned edit in memory and passes the same `good_res` directly to `_finish_prepared` on retry. It never stores the returned edit in the remote checkout or result file. The retry would succeed even if collection destroyed the only remote copy of the edit. Exercise collection from a persisted remote result and verify that retry recovers that edit after the conflict is resolved.",
-        "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
-        "follow_up": "Named follow-up at the round limit",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Review validation fails and another item checks SSH readiness before the failed review is discarded.\nThe sweep deletes every inactive review or read with a `.done` marker and matching request. A finished worker has already released its agent slot, so the active-round filter cannot protect a result awaiting collection. The new evidence is the interaction with test 7, which deliberately retains the remote review and pending record after validation fails. Another readiness check will delete that recovery copy while leaving the pending record intact. Protect pending collections during the sweep and exercise readiness between failed validation and explicit discard.",
+        "file": "src/forge/workflows/box_ssh_rounds.py",
         "gain": 4,
         "harm": 3,
-        "line": 510,
+        "line": 267,
         "priority": "P1",
-        "title": "Gate: Verify failed plan collection preserves a recoverable remote result",
+        "required_done_when": true,
+        "title": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A worker commits its implementation and leaves an uncommitted file behind.\nThe replacement dirty-worker test removes the previous assertion that the local HEAD advances to the remote commit. It now checks the retained checkout and cleared pending record without establishing that committed work was collected. A recovery path that skips importing commits whenever the checkout is dirty would pass. Have the worker produce both a commit and an uncommitted file, then compare the collected local HEAD with the preserved remote HEAD.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - The SSH box falls below the disk floor and Forge completes the build locally.\nTest 1 accepts an absent runs directory, no registered worktrees, no temporary branches and an existing remote-proof.json. Test 5 demonstrates that local execution also produces that file. Consequently the entire clean-build cleanup proof can pass without creating a remote checkout. The clean follow-up in test 2 has the same gap. Check the recorded worker identity and checkout path against the SSH host before asserting removal, as the existing SSH build test does.",
         "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
-        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 86,
+        "line": 78,
         "priority": "P1",
-        "title": "Gate: Retain the dirty build's committed-change recovery assertion",
-        "work": 2
+        "title": "Test: Clean build cleanup assertions can pass after local fallback",
+        "work": 1
       },
       {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A completed review removes its checkout but leaves its run directory and result files behind.\nBoth updated close tests check only that `runs/*/worktree` is absent. That assertion passes with every parent run directory still present, despite both proof entries explicitly claiming removal of the run directory. Check the run directories themselves in this test and `tests/test_ssh_part_review_base.py:70`, retaining the snapshot checks inside the stub.",
-        "file": "tests/test_ssh_review_round.py",
-        "follow_up": "Named follow-up at the round limit",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A box has just under 5 GiB available on its checkout volume.\nThe disk fake ignores its path argument and supplies only 2 GiB and 6 GiB after cleanup. Switching the guard to decimal gigabytes or measuring a different filesystem would still pass, including the assertion on the independently hard-coded minimum in the message. This is a separate gap from the previously repaired sweep-order proof. Make the fake distinguish the clone volume and exercise values immediately below and at the promised 5 GiB boundary.",
+        "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
         "gain": 3,
         "harm": 3,
-        "line": 69,
+        "line": 374,
         "priority": "P1",
-        "title": "Gate: Check that close removes the entire remote review run",
+        "title": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
         "work": 1
       }
     ],
-    "id": "c6f40c11-715d-4577-8940-6afb780d0069",
-    "last_finding_number": 9,
+    "id": "1f5a8c4a-4a82-4b7b-92a9-c004094960f6",
+    "last_finding_number": 12,
     "review_inputs": {
-      "cited": "9f5ee66090427209c994adc328f40f71db51ec4ae6fc0164440021bdd01e8c7a",
+      "cited": "8ecfb1e3e9764dd38a73670214c5f217a9c9d81f9e2996fcc85c5127407f75c0",
       "product": "ea5c813716acfec4043978cc3968161713bef32bfc9c25398aff92890856aa46",
-      "proof": "eaa6596e0f5c1754aea27d267092337b0f1951d71254d4c44a18e1df9d35a6bb",
+      "proof": "3ba4d519a41913778f8ec190fefaee3476434f47d5537ed9f7c98bd299162002",
       "requirements": "c7580446b083f0d6fa0e35600b41ef2fdb1ef3d85f690a2ebdc07d21fb6ffbec",
       "review_level": "P1",
-      "tests_workflows": "c532c78e7586234da91efd87b435147d3a1059c4fa6f77228067e98231a6c9f6"
+      "tests_workflows": "29615533e7d83a6f686c834d564c5edf61a13a52dd9280a02c439deec62386fb"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
@@ -218,8 +255,22 @@
       "at": "2026-12-20T17:58:08.158887+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:06:16.871995+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T18:06:16.890094+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-20T18:06:16.890094+00:00",
+    "file": "src/forge/workflows/box_ssh_rounds.py",
+    "wait_id": "dbad4055-094f-49e3-8d06-8d9c80cf21c1"
+  },
   "stuck": {
     "close": "857ea07e-db95-4b11-afdf-e36257a7f9a6",
     "head": "7c3ce4b4634463453df46756a4d63957dcad4b0e",

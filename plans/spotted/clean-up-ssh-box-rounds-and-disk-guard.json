@@ -12,6 +12,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/box_ssh_rounds.py\tNot done: SSH readiness can delete a review still awaiting verified collection or discard\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "src/forge/workflows/box_ssh_rounds.py",
+      "line": 267,
+      "text": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Clean build cleanup assertions can pass after local fallback\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 78,
+      "text": "Test: Clean build cleanup assertions can pass after local fallback",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Preserving builds that left uncommitted changes and cleaning failed preparation\tclean-up-ssh-box-rounds-and-disk-guard",
       "kind": "bug",
       "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
@@ -28,6 +50,17 @@
       "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
       "line": 375,
       "text": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Verify the 5 GiB threshold on the filesystem hosting the SSH clone\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 374,
+      "text": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
       "from": "blocking",
       "item": "clean-up-ssh-box-rounds-and-disk-guard",
       "status": "open",
