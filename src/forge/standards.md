@@ -254,35 +254,21 @@ Windows checklist:
 - File operations in tests use the repo's lock-safe helpers where it has them.
 
 - Documentation-only changes need no new behaviour test; check claims, commands and links.
-- Every Done-when item needs an end-to-end test through the real entry point when it changes
-  runtime behaviour: Forge's own command; for client apps, the running API with a real database
-  and user flows in a browser through Playwright. Settings, docs, deletions and test-only items
-  are proven by the check the item names. Each bug fix adds a test that fails without the fix. Fake only third-party services
-  at their edge.
-- Each user-facing Done-when item gets one Playwright browser test when it changes runtime
-  behaviour; such an item with no UI gets an HTTP test against the running app and a real database.
-- Unit tests are only for pure logic with many cases, never an item's only proof. Review reports
-  an item proven only by unit tests as a P1 `Not done` and never asks for unit tests of helpers.
-- Tests own and clean up every process they start, even after a crash; detect and fail on leftover
-  processes when a test worker crashes. Isolate host-side configuration: point every machine-wide
-  path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder, never real settings.
-- Only setup and cleanup file operations retry briefly on Windows file locks, with bounded retries;
-  persistent failures still fail; never retry assertions or whole tests.
-- Tests build their own data with factories, own that data, don't depend on order, and never sleep.
-  A skipped test names the reason next to it.
-- Client tests use a fresh database per run. Direct database inserts are allowed only for one
-  initial base seed per worker. All other test setup goes through the app's real APIs, including
-  admin APIs, user APIs and webhooks. Use a test-only route only for what no real API can do,
-  such as moving the clock, and say why in the helper.
-- Playwright retries are zero; fix intermittent failures by waiting for real app state, never by
-  adding a fixed sleep.
-- New and changed flows get browser tests now; an untouched old flow gets one when a story first
-  changes it, with no backfill.
-- Tests check behaviour at the boundary the user touches, never markup, internal record formats
-  or private calls. A behaviour-preserving refactor must not break a test. There is no coverage
-  target: a number invites tests that prove nothing, and the review's test audit judges each test.
-- forge.toml's `test` command runs everything CI needs (install, lint, typecheck, all tests), so a
-  green run locally means a green `tests` check.
+- Every Done-when item needs an end-to-end test through the real entry point when it changes runtime behaviour: Forge's own command; for client apps, the running API with a real database and user flows in a browser through Playwright. Settings, docs, deletions and test-only items are proven by the check the item names. Each bug fix adds a test that fails without the fix. Fake only third-party services at their edge.
+- **Scenarios & assertions:** for each runtime item, name the primary end-to-end scenario, 1–2 realistic mid-flow transition or failure cases (mid-flow setting/role/provider switch, reload, retry, unauthorized, live-data upgrade), and exact observable assertions.
+- **Real outcomes, not hollow signals:** assert visible and persisted state after reload or re-query (never only status codes, non-empty checks or mock calls). Refusal tests assert both the reason and that no partial state leaked or changed. Prefer multi-step journeys across screens, API and DB.
+- **No internal-module monkeypatching:** never monkeypatch internal module attributes (`module.sys`, `module.os`, private helpers) to simulate behaviour; they hide wiring bugs and go false-green across platforms. Fake only third-party services at their edge (test-only routes only for what no real API can do, like moving the clock).
+- **Built-artifact smoke check:** when changing packaging, build config, entry points or app shell/routing and selective `fast_test` omits it, name one smoke check in `Done-when details` and `Tests` (Python: install/run CLI from a built wheel outside the checkout; web: `pnpm run build` + Playwright smoke or `node scripts/test.mjs`). Record its result in a separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff; never add a `check:` line inside `Proof list:` for a runtime item (neither replacing nor alongside its named runtime test). Keep `fast_test` unchanged.
+- Each user-facing Done-when item gets one Playwright browser test when it changes runtime behaviour; such an item with no UI gets an HTTP test against the running app and a real database.
+- Unit tests are only for pure logic with many cases, never an item's only proof. Review reports an item proven only by unit tests as a P1 `Not done` and never asks for unit tests of helpers.
+- Tests own and clean up every process they start, even after a crash; detect and fail on leftover processes when a test worker crashes. Isolate host-side configuration: point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder, never real settings.
+- Only setup and cleanup file operations retry briefly on Windows file locks, with bounded retries; persistent failures still fail; never retry assertions or whole tests.
+- Tests build their own data with factories, own that data, don't depend on order, and never sleep. A skipped test names the reason next to it.
+- Client tests use a fresh database per run. Direct database inserts are allowed only for one initial base seed per worker. All other test setup goes through the app's real APIs, including admin APIs, user APIs and webhooks. Use a test-only route only for what no real API can do, such as moving the clock, and say why in the helper.
+- Playwright retries are zero; fix intermittent failures by waiting for real app state, never by adding a fixed sleep.
+- New and changed flows get browser tests now; an untouched old flow gets one when a story first changes it, with no backfill.
+- Tests check behaviour at the boundary the user touches, never markup, internal record formats or private calls. A behaviour-preserving refactor must not break a test. There is no coverage target: a number invites tests that prove nothing, and the review's test audit judges each test.
+- forge.toml's `test` command runs everything CI needs (install, lint, typecheck, all tests), so a green run locally means a green `tests` check.
 
 ## Code, config and secrets
 
