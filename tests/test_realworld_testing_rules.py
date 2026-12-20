@@ -49,6 +49,26 @@ def _assert_smoke_rule(text: str, label: str) -> None:
         assert phrase.lower() in text.lower(), f"{label} missing {phrase!r}"
 
 
+def _assert_independent_smoke_instruction(text: str, label: str) -> None:
+    details = text.split("### Done-when details", 1)[1].split("Workers and reviewers", 1)[0]
+    assert "for runtime items," in details.lower(), f"{label} missing runtime-items instruction"
+    assert "(c)" not in details.lower(), f"{label} still lists the smoke check as a (c) clause"
+    marker = "Whenever packaging, build, entry-point, or app-shell files change"
+    assert marker in details, f"{label} missing independent smoke-check trigger {marker!r}"
+    before, smoke_section = details.split(marker, 1)
+    if before.strip():
+        assert before.rstrip().endswith("."), (
+            f"{label} must start {marker!r} as a separate sentence outside the runtime-items list"
+        )
+    smoke_sentence = smoke_section.split(". ", 1)[0]
+    assert "packaging/build-only changes" in smoke_sentence, (
+        f"{label} missing packaging/build-only scope in smoke-check instruction"
+    )
+    assert "built-artifact" in smoke_sentence.lower(), (
+        f"{label} missing built-artifact smoke command in smoke-check instruction"
+    )
+
+
 def _assert_realworld_rules(text: str, label: str, *, edge_phrase: str, failure_phrase: str,
                             monkeypatch_phrase: str) -> None:
     for phrase in (
@@ -126,8 +146,7 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
             monkeypatch_phrase="no internal-module monkeypatching",
         )
         assert "both persisted and visible state" in plan_ref
-        assert "packaging/build-only changes" in plan_ref
-        assert "and (c)" not in plan_ref.split("### Done-when details", 1)[1].split("Workers and reviewers", 1)[0]
+        _assert_independent_smoke_instruction(plan_ref, f"{host}/skills/forge/plan-reference.md")
 
     scaffolded = _flat(story_tree / "plans/REALTEST.md")
     _assert_realworld_rules(
@@ -138,8 +157,7 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
         monkeypatch_phrase="no internal-module monkeypatching",
     )
     assert "both persisted and visible state" in scaffolded
-    assert "packaging/build-only changes" in scaffolded
-    assert "and (c)" not in scaffolded.split("### Done-when details", 1)[1].split("Workers and reviewers", 1)[0]
+    _assert_independent_smoke_instruction(scaffolded, "plans/REALTEST.md")
 
     testing_conv = _flat(ROOT / "src/forge/templates/conventions/testing.md")
     _assert_realworld_rules(
