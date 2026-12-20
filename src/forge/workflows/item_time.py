@@ -7,7 +7,8 @@ from typing import Any
 
 from forge import repo
 from forge.adapters import process_control
-from forge.workflows.status_facts import when
+from forge.workflows import event_log
+from forge.workflows.event_log import when
 
 Row = dict[str, Any]
 Span = tuple[datetime, datetime, str]
@@ -65,14 +66,9 @@ def intervals(data: Row) -> list[Span]:
 
 
 def live_lanes(top: Path) -> dict[str, Row]:
-    from forge.workflows import machine
-
     def read():
         try:
-            root = machine.main_checkout(top).as_posix()
-            entries = repo.command_fact("live worker processes", top, lambda: machine.entries(read_only=True))
-            return {entry["id"]: entry for entry in entries
-                    if entry.get("repo_root") == root}
+            return event_log.live_lanes(top)
         except (OSError, ValueError):
             return {}
 

@@ -3,32 +3,35 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge import docskip, repo
+from forge.workflows import event_log, plan_records, proof, review_history, review_records
+from forge.workflows.review_records import (
+    before_coding as before_coding,
+    blocking_level as blocking_level,
+)
 
 
 def repairs(top: Path, reviewed: str) -> bool:
     """Read worker merge repairs before replay can remove their history."""
-    from forge import review
-
     files = repo.git("log", "--ancestry-path", "--merges", "--remerge-diff", "--format=",
                      "--name-only", "-z", f"{reviewed}..HEAD", cwd=top).split("\0")
-    return any(path and not path.startswith(review.BOOKKEEPING) for path in files)
+    return any(path and not path.startswith(event_log.BOOKKEEPING) for path in files)
 
 
 def base(top: Path, item: str, state: dict[str, Any], target: str,
          previous: dict[str, Any]) -> str:
     """Return a synthetic base only when the earlier review still covers its inputs."""
-    from forge import review
-
     reviewed = previous.get("commit")
-    if (not reviewed or "skipped" in previous or review.blocking(previous)
+    if (not reviewed or "skipped" in previous or review_history.blocking(previous)
             or state.get("stacked_on") or target.startswith("forge-stack/")):
         return ""
-    if previous.get("blocking_level") == "P0" and review.blocking_level(top, item, state, target) != "P0":
+    if (previous.get("blocking_level") == "P0"
+            and blocking_level(top, item, state, target) != "P0"):
         return ""
     if repo.run("git", "merge-base", "--is-ancestor", reviewed, "HEAD", cwd=top).returncode:
         return ""
@@ -37,7 +40,7 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
         return ""
     if "/" in item:
         key = item.split("/", 1)[0]
-        if repo.run("git", "show", f"{reviewed}:plans/{key}.md", cwd=top).stdout != review.task(top, item)[0]:
+        if repo.run("git", "show", f"{reviewed}:plans/{key}.md", cwd=top).stdout != proof.task(top, item)[0]:
             return ""
         def entry(commit: str) -> Any:
             shown = repo.run("git", "show", f"{commit}:plans/roadmap.json", cwd=top)
@@ -53,9 +56,9 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
         if any(saved.get(key, "") != state.get(key, "") for key in ("why", "done_when")):
             return ""
     # Exclude incoming main on both reads so its worker evidence cannot replace this item's.
-    if (review.before_coding(top, incoming, reviewed) != review.before_coding(top, incoming)
-            or any(review.commit_paragraph(top, incoming, label, reviewed) !=
-                   review.commit_paragraph(top, incoming, label)
+    if (before_coding(top, incoming, reviewed) != before_coding(top, incoming)
+            or any(proof.commit_paragraph(top, incoming, label, reviewed) !=
+                   proof.commit_paragraph(top, incoming, label)
                    for label in ("Functional check:", "Proof list:"))):
         return ""
     merged = repo.run("git", "merge-tree", "--write-tree", "--no-messages", reviewed, incoming, cwd=top)
@@ -65,7 +68,7 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
     with tempfile.TemporaryDirectory(prefix="forge-merge-review-") as folder:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(folder) / "index")}
         repo.run("git", "read-tree", merged.stdout.splitlines()[0], cwd=top, env=env).check_returncode()
-        named = [f":(exclude,literal){path}" for path in sorted(review.owner_records(state))]
+        named = [f":(exclude,literal){path}" for path in sorted(plan_records.owner_records(state))]
         repo.run("git", "reset", "-q", "HEAD", "--", ".factory", "plans", *named,
                  cwd=top, env=env).check_returncode()
         tree = repo.run("git", "write-tree", cwd=top, env=env)
@@ -76,11 +79,9 @@ def base(top: Path, item: str, state: dict[str, Any], target: str,
 
 def covers(top: Path, item: str, state: dict[str, Any], target: str,
            previous: dict[str, Any]) -> bool:
-    from forge import review
-
     merged = base(top, item, state, target, previous)
     if not merged:
         return False
     files = repo.git("diff", "--name-only", "-z", merged, "HEAD", cwd=top).split("\0")
-    named = review.owner_records(state)
-    return not any(path and (not path.startswith(review.BOOKKEEPING) or path in named) for path in files)
+    named = plan_records.owner_records(state)
+    return not any(path and (not path.startswith(event_log.BOOKKEEPING) or path in named) for path in files)

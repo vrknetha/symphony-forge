@@ -1,11 +1,13 @@
 """Measure waits at task admission and at the separate stacked close gate."""
+import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from forge import repo
-from forge.workflows import task, time_records
+from forge.workflows import plan_scope, refusals, task_records as task, time_records
 from forge.workflows.status_facts import when
 
 Row = dict[str, Any]
@@ -15,11 +17,88 @@ def allows_stack(top: Path, item: str, dep: str) -> bool:
     return item.partition("/")[0] == dep.partition("/")[0] and repo.config(top)["stack"] != "off"
 
 
+def _on_branch(top: Path, commit: str, head: str) -> bool:
+    return bool(re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit)) and repo.run(
+        "git", "merge-base", "--is-ancestor", commit, head, cwd=top).returncode == 0
+
+
+def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
+              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
+    """The shared waiting-part admission rule, returning its base or refusal."""
+    try:
+        key = item.split("/", 1)[0]
+        waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
+        blockers = plan_scope.waits_for(item, waiting, scope, started)
+        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
+            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
+                               "Parts of another story must merge first.", "forge next")
+        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
+        if waiting and not stacked:
+            repo.refuse(refusals.TASK["waiting"], item=item, deps=", ".join(waiting))
+        for other, theirs in started.items():
+            if stacked and other == blockers[0]:
+                continue
+            shared = [path for path in scope if any(task._overlap(path, their) for their in theirs)]
+            if shared:
+                repo.refuse(refusals.TASK["overlap"], item=item, paths=", ".join(shared), other=other)
+        return stacked, None
+    except repo.Refused as error:
+        shared = []
+        for other, theirs in started.items():
+            if other == item:
+                continue
+            for a in scope:
+                for b in theirs:
+                    if task._overlap(a, b):
+                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
+                        shared.append(a if not left else b if not right else max((left, right), key=len))
+        if shared:
+            problem, _, next_step = str(error).partition("\nNext: ")
+            error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",
+                                 next_step, error.code, error.entry)
+        return None, error
+
+
+def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
+    """The single reviewed remote base for a new part; refuse before any start mutation."""
+    top = top or repo.root()
+    if not blockers or not all(allows_stack(top, item, base) for base in blockers):
+        return None
+    if len(blockers) != 1:
+        repo.refuse(refusals.TASK["two_bases"], item=item, deps=", ".join(blockers))
+    base = blockers[0]
+    ref = "origin/task/" + base.replace("/", "-")
+    state = json.loads(task.show(ref, repo.state_path(base), top) or "{}")
+    if not state or state.get("branch") != ref.removeprefix("origin/"):
+        local = ref.removeprefix("origin/")
+        local_state = json.loads(task.show(local, repo.state_path(base), top) or "{}")
+        if local_state.get("branch") == local:
+            repo.refuse(refusals.TASK["base_local"], item=item, base=base)
+        repo.refuse(refusals.TASK["base_not_started"], item=item, base=base)
+    if below := state.get("stacked_on"):
+        merged = task._merge_commit(main, below, top)
+        if not merged:
+            repo.refuse(refusals.TASK["base_stacked"], item=item, base=base, below=below)
+        if repo.run("git", "merge-base", "--is-ancestor", merged, ref, cwd=top).returncode:
+            repo.refuse(refusals.TASK["base_behind"], item=item, base=base, below=below,
+                        default=main.removeprefix("origin/"))
+    if repo._pin(task.show(ref, "forge.toml", top) or "") != repo._pin(task.show(main, "forge.toml", top) or ""):
+        repo.refuse(refusals.TASK["base_older"], item=item, base=base)
+    from forge.workflows import review_records as review
+    result = state.get("review") or {}
+    if (result.get("status") != "clean" or not _on_branch(top, str(result.get("commit", "")), ref)
+            or review.blocking(result)
+            or result.get("changed") != review.fingerprint(ref, base, top, state, main)):
+        repo.refuse(refusals.TASK["base_not_built"], item=item, base=base)
+    return ref
+
+
 def waiting_to_stack(top: Path, item: str, main: str) -> bool:
     """True when an unstarted task in this story can stack on item once its review is pushed."""
     if "/" not in item or repo.config(top)["stack"] == "off":
         return False
-    from forge.workflows import plan_scope, story
+    from forge.workflows import plan_scope
+    from forge.workflows import plan_records as story
     key = item.split("/", 1)[0]
     rows = task.rows(task.sections(story._plan(top, key)))
     if not rows:
@@ -30,19 +109,19 @@ def waiting_to_stack(top: Path, item: str, main: str) -> bool:
         if child == item or child in busy or task._merged(main, child, top):
             continue
         after = [dep for dep in plan_scope.after_parts(top, key, row, rows) if not task._merged(main, dep, top)]
-        if task.waits_for(child, after, task.cell_list(row.get("Scope", "")), busy) == [item]:
+        if plan_scope.waits_for(child, after, task.cell_list(row.get("Scope", "")), busy) == [item]:
             return True
     return False
 
 
 def admissions(top, key, rows, states, main, history):
     busy = task._started(main, top, history)
-    waits = {row["id"]: task.waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]
+    waits = {row["id"]: plan_scope.waits_for(f"{key}/{row['id']}", [dep for dep in row["after"]
              if not task._merged(main, dep, top)], row["scope"], busy)
              for row in rows if not states[row["id"]]}
     admission = {row["id"]: repo.command_fact(
         ("can start", f"{key}/{row['id']}", tuple(row["after"]), tuple(row["scope"]), main), top,
-        lambda: task.can_start(f"{key}/{row['id']}", row["after"], row["scope"], busy, main, top))
+        lambda: can_start(f"{key}/{row['id']}", row["after"], row["scope"], busy, main, top))
         for row in rows if row["id"] in waits}
     return waits, admission
 
@@ -63,7 +142,7 @@ def _save(top, events):
 
 
 def _merge_date(top, main, dep):
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
     if "/" not in dep:
         parts = task.rows(task.sections(task.show(main, f"plans/{dep}.md", top) or ""))
@@ -94,7 +173,7 @@ def before_start(top: Path, item: str, after: list[str], blockers: list[str], de
     # The runner cannot launch stacks. Its list already includes scope
     # overlaps, so check the sole blocker for interactive eligibility.
     if refusal and len(blockers) == 1 and os.environ.get("FORGE_RUNNER"):
-        stacked, refusal = task.can_start(item, blockers, [], {}, main, top, for_timing=True)
+        stacked, refusal = can_start(item, blockers, [], {}, main, top, for_timing=True)
     events = by_item.get(item, [])
     starts = {e["dependency"]: e for e in events if e.get("event") == "dependency wait start"
               and e.get("phase") == "pre_start" and e.get("wait_id") and e.get("dependency")
@@ -122,7 +201,7 @@ def before_start(top: Path, item: str, after: list[str], blockers: list[str], de
         if stacked and dep in blockers:
             # Admission verified this single remote base. Another clone may
             # have published its review without a local release event.
-            from forge.workflows import story
+            from forge.workflows import plan_records as story
 
             state = story.json_of(task.show(stacked, repo.state_path(dep), top))
             reviews = [s.get("at") for s in state.get("steps", []) if s.get("step") == "review"]
@@ -172,8 +251,8 @@ def dependents(top, item, rows, approval, main, busy, events):
         if item not in row["after"] or child in busy or task._merged(main, child, top):
             continue
         pending = [dep for dep in row["after"] if not task._merged(main, dep, top)]
-        decision = task.can_start(child, pending, row["scope"], busy, main, top)
-        before_start(top, child, row["after"], task.waits_for(child, pending, row["scope"], busy),
+        decision = can_start(child, pending, row["scope"], busy, main, top)
+        before_start(top, child, row["after"], plan_scope.waits_for(child, pending, row["scope"], busy),
                      decision, approval, main, events, record=True)
 
 
@@ -239,7 +318,8 @@ def released(top, dep, main, *, merged_at=None):
                and (not merged_at or e["dependency"] != dep)]
     if not pending:
         return
-    from forge.workflows import plan_scope, story
+    from forge.workflows import plan_scope
+    from forge.workflows import plan_records as story
 
     for item in {e["item"] for e in pending}:
         key, name = item.split("/")
@@ -247,7 +327,7 @@ def released(top, dep, main, *, merged_at=None):
         row = rows.get(name)
         if row:
             after = plan_scope.after_parts(top, key, row, rows)
-            base, error = task.can_start(item, after, task.cell_list(row["Scope"]), busy, main, top,
+            base, error = can_start(item, after, task.cell_list(row["Scope"]), busy, main, top,
                                          for_timing=True)
             if base and not error:
                 _save(top, [_end(e, at) for e in pending if e["item"] == item

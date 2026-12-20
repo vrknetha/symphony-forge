@@ -5,6 +5,7 @@ board_facts calls `facts` once per board with the weekly merged pull request sea
 from __future__ import annotations
 
 import math
+import re
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from pathlib import Path
@@ -17,14 +18,62 @@ Item = dict[str, Any]
 WEEK = timedelta(weeks=1)
 
 
-def _through(pr: Item) -> bool:
-    from forge.workflows import board_facts
+def item_key(branch: str, paths: list[str]) -> str | None:
+    """An item's own state identifies a Forge branch; its prefix alone does not."""
+    for path in paths:
+        fix = re.fullmatch(r"\.factory/fixes/([^/]+)\.json", path)
+        plan = re.fullmatch(r"\.factory/stories/([^/]+)/story\.json", path)
+        part = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", path)
+        if fix and branch == f"fix/{fix[1]}":
+            return fix[1]
+        if plan and branch == f"story/{plan[1]}":
+            return plan[1]
+        if part and branch == f"task/{part[1]}-{part[2]}":
+            return f"{part[1]}/{part[2]}"
+    return None
 
-    return board_facts.through_forge(pr)
+
+def through_forge(pr: Item) -> bool:
+    branch = str(pr.get("headRefName") or "")
+    if not branch.startswith(("story/", "task/", "fix/")):
+        return False
+    files = pr.get("files")
+    if time_records.view_body(pr.get("body") or "") or not isinstance(files, list) or len(files) >= 100:
+        return True  # Missing or capped file evidence cannot establish that the state is absent.
+    return item_key(branch, [file["path"] for file in files if isinstance(file, dict)
+                             and isinstance(file.get("path"), str)]) is not None
+
+
+def full_weeks(now: datetime, count: int) -> list[datetime]:
+    """The Mondays (00:00 UTC) that start the last `count` full weeks, oldest first."""
+    now = now.astimezone(timezone.utc)
+    monday = datetime(now.year, now.month, now.day, tzinfo=timezone.utc) - timedelta(days=now.weekday())
+    return [monday - timedelta(weeks=n) for n in range(count, 0, -1)]
+
+
+def person(record: Item | str | None = None, name: str | None = None, *, field: str | None = None,
+           names: dict | None = None) -> Item:
+    """Use a loaded login and keep its name; a login alone is also a visible name."""
+    if field:
+        actors = record if isinstance(record, dict) else {}
+        summary = actors.get("summary") or {}
+        event = next((entry for entry in actors.get("events", [])
+                      if entry.get("event") == {"started_by": "item started", "approved_by": "plan approved"}[field]), {})
+        record = ({"name": summary.get(field), "login": summary.get(field + "_login")}
+                  if summary.get(field) or summary.get(field + "_login")
+                  else {"name": event.get("by"), "login": event.get("by_login"), "email": event.get("email")})
+    record = {"login": record} if isinstance(record, str) else record or {}
+    login = record.get("login")
+    display = record.get("name") or name or login
+    identity = ("login", login.casefold()) if login else (
+        ("email", record["email"].casefold()) if record.get("email") else None)
+    if names is not None and identity and display:
+        display = names.setdefault(identity, display)
+    return {"name": display, "login": login}
 
 
 def _split(prs: list[Item]) -> Item:
-    through = sum(map(_through, prs))
+    through = sum(map(through_forge, prs))
     return {"through": through, "around": len(prs) - through}
 
 
@@ -36,10 +85,8 @@ def facts(top: Path, history: Item, counts: Item, items: list[Item],
           github: Item | None, names: dict | None = None) -> tuple[Item, str]:
     """The team keys `pace`, `go_live`, `trends` and `around_forge`, and the sentence's go-live
     clause. Pace and go-live read git; trends and the around-Forge list need GitHub."""
-    from forge.workflows import board_facts
-
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
-    starts = board_facts.full_weeks(now, 6)
+    starts = full_weeks(now, 6)
     parts, fixes = [], []
     for rel, at in history["dates"].items():
         when = time_records.when(at)
@@ -83,24 +130,24 @@ def facts(top: Path, history: Item, counts: Item, items: list[Item],
                  for week in github["weeks"]]
         full = found[:6]
         # Grouped by login, which is unique; the display name is only the label.
-        person = lambda pr: board_facts.person(pr.get("author"), names=names)
-        identity = lambda pr: ((person(pr)["login"] or "").casefold() or None, None if person(pr)["login"] else (
-            ((pr.get("author") or {}).get("email") or person(pr)["name"] or "Unknown").casefold()))
-        people = {identity(pr): person(pr)["name"] or "Unknown"
+        author = lambda pr: person(pr.get("author"), names=names)
+        identity = lambda pr: ((author(pr)["login"] or "").casefold() or None, None if author(pr)["login"] else (
+            ((pr.get("author") or {}).get("email") or author(pr)["name"] or "Unknown").casefold()))
+        people = {identity(pr): author(pr)["name"] or "Unknown"
                   for week in full if week["complete"] for pr in week["prs"]}
         trends = {"weeks": [week["start"][:10] for week in full],
                   "team": [_split(week["prs"]) if week["complete"] else None for week in full],
-                  "people": [{"name": name, "login": person[0], "weeks": [
-                      _split([pr for pr in week["prs"] if identity(pr) == person])
+                  "people": [{"name": name, "login": who[0], "weeks": [
+                      _split([pr for pr in week["prs"] if identity(pr) == who])
                       if week["complete"] else None for week in full]}
-                      for person, name in sorted(people.items(), key=lambda person: (person[1].casefold(),
-                                                                                    str(person[0])))]}
+                      for who, name in sorted(people.items(), key=lambda entry: (entry[1].casefold(),
+                                                                                 str(entry[0])))]}
         # Last week's and this week's searches hold the last 7 days; a capped one leaves it unknown.
         if all(week["complete"] for week in found[-2:]):
-            around = sorted(({"title": pr.get("title"), "author": person(pr)["name"] or "Unknown",
-                              "author_login": person(pr)["login"], "merged_at": pr.get("mergedAt"),
+            around = sorted(({"title": pr.get("title"), "author": author(pr)["name"] or "Unknown",
+                              "author_login": author(pr)["login"], "merged_at": pr.get("mergedAt"),
                               "url": pr.get("url")} for week in found[-2:] for pr in week["prs"]
-                             if not _through(pr) and (at := time_records.when(pr.get("mergedAt")))
+                             if not through_forge(pr) and (at := time_records.when(pr.get("mergedAt")))
                              and at >= now - WEEK),
                             key=lambda pr: time_records.when(pr["merged_at"]), reverse=True)
     return {"pace": pace, "go_live": go_live, "trends": trends, "around_forge": around,

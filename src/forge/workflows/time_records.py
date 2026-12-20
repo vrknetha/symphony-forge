@@ -12,17 +12,16 @@ from typing import Any
 
 from forge import repo
 from forge.state.item_records import date_transitions as date_transitions, now as now
-from forge.workflows import owner_touches
-from forge.workflows.status_facts import _timestamp as _timestamp, when as when
+from forge.workflows import event_log, owner_touches
+from forge.workflows.event_log import (
+    HISTORY_SECTION as HISTORY_SECTION, MANAGED_BLOCK as MANAGED_BLOCK,
+    _timestamp as _timestamp, replace_history, when as when,
+)
 
 CATEGORIES = ("building", "own_tests", "reviewing", "fixing_findings", "waiting_for_ci",
               "waiting_in_line", "waiting_for_owner", "nothing_running")
 LABELS = ("building", "own tests", "reviewing", "fixing findings", "waiting for CI",
           "waiting in line", "waiting for the owner", "unmeasured time")
-MANAGED_BLOCK = re.compile(r"<!-- forge:begin -->.*?\n<!-- forge:end -->", re.S)
-HISTORY_SECTION = re.compile(
-    r"## How it went\r?\n(?P<content>.*?)(?=\r?\n(?:## |Proof list:|Before coding:|Functional check:|</details>|"
-    r"<!-- forge:(?:runner-stop |end -->))|\Z)", re.S)
 RESUMED = "<!-- forge:history-resumed -->"
 
 
@@ -186,9 +185,7 @@ def _restore_review_severity(top: Path, key: str, state: dict[str, Any], events:
                   and any(f.get("priority") == "P0" for f in event["findings"])]
     by_id = {current["id"]: current}
     if any(event["id"] not in by_id for event in candidates):
-        from forge.workflows import review
-
-        by_id.update((saved["id"], saved) for saved in review._history(top, key, "", current)
+        by_id.update((saved["id"], saved) for saved in event_log._history(top, key, "", current)
                      if saved.get("id"))
     for event in candidates:
         original = by_id.get(event["id"], {}).get("findings") or []
@@ -521,9 +518,7 @@ def item(top: Path, key: str, state: dict[str, Any], *,
 
 def change_size(top: Path, review_ref: str) -> tuple[int, int]:
     """Product lines (added plus removed) and files changed against review_ref."""
-    from forge.workflows import review
-
-    excluded = list(review.DOC_EXCLUDES)
+    excluded = list(event_log.DOC_EXCLUDES)
     excluded += [path.replace(":(glob)", ":(exclude,glob)") for path in repo.TEST_PATHS]
     stats = repo.git("diff", "--numstat", "-z", "--no-renames", f"{review_ref}...HEAD",
                      "--", ".", *excluded, cwd=top)
@@ -1120,8 +1115,7 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
 
 def refresh_record(top: Path, key: str, state: dict[str, Any], body: str, *, ended_at: str | None = None) -> str:
     history = how_it_went(top, key, state, body, preserve_ready=True, ended_at=ended_at)
-    from forge.workflows import pr_block
-    return pr_block.replace_history(body, history)
+    return replace_history(body, history)
 
 
 def _claim(intervals: list[dict[str, Any]], fold: dict[str, Any]) -> list[dict[str, Any]]:

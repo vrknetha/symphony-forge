@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import string
 from datetime import date
@@ -42,8 +43,11 @@ from forge.workflows.plan_records import (
     SIGNOFF_CHOICE as SIGNOFF_CHOICE,
     _text,
     _write,
-    signoff_question as signoff_question,
 )
+
+
+from forge.workflows import owner_choices as _owner_choices
+signoff_question = _owner_choices.signoff_question
 from forge.workflows.read_notes import FRONTMATTER, _record as _front  # pyright: ignore[reportPrivateUsage] -- shared frontmatter parser
 
 REFUSALS = {
@@ -89,12 +93,15 @@ REFUSALS = {
     "not_pending": ("{key} is {status}, and only a pending roadmap item can be retired.", "forge next"),
 }
 
-SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+from forge.workflows import story as _story
+SLUG = _story.SLUG
 LANE = re.compile(r"fix/(?P<fix>[a-z0-9][a-z0-9-]*)|story/(?P<key>[A-Z][A-Z0-9-]*)")
 SPEC_SECTIONS = ("Why", "Behaviour", "Acceptance criteria")
-RULE_ID = re.compile(r"\bR-\d+\b")
+from forge.workflows import sync_output as _sync
+RULE_ID = _sync.RULE_ID
 DECISION_SECTIONS = ("Context", "Decision", "Consequences")
-SIGNOFF_SECTIONS = ("Signed design", "Proof", "Decisions")
+from forge.workflows import design as _design
+SIGNOFF_SECTIONS = _design.SIGNOFF_SECTIONS
 MEASURE_LINE = re.compile(r"^-[ \t]*(Metric|Baseline|Target|Check date|Result):(.*(?:\n[ \t]+\S.*)*)",
                           re.M)  # a field wraps onto indented lines
 MEASURE_FIELDS = {"Metric": "- Metric:", "Baseline": "- Baseline:", "Target": "- Target:",
@@ -249,18 +256,10 @@ def decision_new(args: argparse.Namespace) -> None:
           f'confirms in chat: forge decision accept {args.slug} --by "<name>"')
 
 
-def _spec_lines(top: Path) -> list[tuple[str, int, str]]:
-    return [(path.relative_to(top).as_posix(), number, line)
-            for path in sorted((top / "docs/specs").rglob("*.md"))
-            if path.name != "README.md" and not path.name.endswith(".read.md")
-            for number, line in enumerate(_text(path).splitlines(), 1)]
+_spec_lines = _sync._spec_lines
 
 
-def old_spec_lines(top: Path) -> list[str]:
-    # ponytail: misses unnumbered checks and repeated BR rules; widen when a client needs it.
-    return [f"{rel}:{number}: {line}" for rel, number, line in _spec_lines(top)
-            if re.match(r"[\s>*|-]*(?:\d+\.\s*)?\**(?:VAL|UAT|AC)-\d+\b", line)
-            and not RULE_ID.search(line)]
+old_spec_lines = _sync.old_spec_lines
 
 
 def decision_accept(args: argparse.Namespace) -> None:
@@ -297,7 +296,8 @@ def decision_accept(args: argparse.Namespace) -> None:
         repo.refuse(REFUSALS["unfilled"], rel=rel, sections=", ".join(unfilled), slug=args.slug,
                     by=by)
     if signed:
-        from forge import fullrun, review, sync
+        from forge import fullrun, review
+        from forge.workflows import sync_output as sync
 
         gaps = []
         sample_data = repo.sample_data(top)
@@ -404,23 +404,15 @@ def decision_accept(args: argparse.Namespace) -> None:
             print("\n".join(lines))
 
 
-def tested_product(top: Path, *, clean: bool = False) -> str:
-    """Identify the committed product that sign-off reviews, excluding its decision records."""
-    from forge import review
+from forge.workflows import proof as _proof
 
-    excluded = (*review.BOOKKEEPING, "docs/decisions/")
-    # Generated test output is untracked; only the start must also be free of test inputs
-    # that the review clone cannot see.
-    if repo.git("status", "--porcelain", *([] if clean else ["--untracked-files=no"]), "--", ".",
-                *(f":(exclude){name}" for name in excluded), cwd=top):
-        return ""
-    entries = repo.git("ls-tree", "-r", "-z", "--full-tree", "HEAD", cwd=top).split("\0")
-    files = [entry for entry in entries if not entry.partition("\t")[2].startswith(excluded)]
-    return hashlib.sha256("\0".join(files).encode("utf-8")).hexdigest()
+
+tested_product = _proof.tested_product
 
 
 def _app_files(top: Path, names: list[str], ref: str | None = None) -> list[str]:
-    from forge import init, sync
+    from forge import init
+    from forge.workflows import sync_output as sync
 
     scaffold = init._scaffold(top, "yes")
     candidates = [name for name in names if name and name not in scaffold and not name.lower().endswith(".md")
@@ -462,7 +454,7 @@ def _signoff_known(top: Path, result: dict[str, Any], round_number: int) -> None
 def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence: str,
                     *, unchanged: bool = False, sample_data: bool = False) -> str:
     """Keep sign-off rounds in the record across squash merges and reuse owner choices."""
-    from forge import ask_tool, close, review, score
+    from forge import ask_tool, review, score, task
 
     rel = ".factory/client-signoff.json"
     document = json.loads(_text(top / rel) or "{}")
@@ -493,9 +485,21 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
             item, state = review.branch_item(repo.current_branch(top), top)
             opened = score.open_findings(previous)
             if choice == "split":
+                import contextlib
+                import io
                 details = "; ".join(f"{f['title']} ({f['file']}:{f['line']})" for f in opened)
-                follow_up = close._start_follow_up(top, state, f"Sign-off findings: {details}",
-                                                   f"A review no longer finds: {details}")
+                out, here = io.StringIO(), os.getcwd()
+                try:
+                    os.chdir(top)
+                    with contextlib.redirect_stdout(out):
+                        task.fix_start(argparse.Namespace(
+                            why=f"Sign-off findings: {details}",
+                            done=f"A review no longer finds: {details}",
+                            slug=None, parent=repo.current_branch(top),
+                            kind=state.get("fix_kind") or "mechanical", split_fix=True))
+                finally:
+                    os.chdir(here)
+                follow_up = re.search(r"Started fix (\S+)", out.getvalue())[1]
                 for finding in opened:
                     finding["follow_up"] = f"Split into follow-up fix {follow_up}"
             previous.setdefault("dismissals", []).extend(
@@ -604,22 +608,7 @@ def _signoff_review(top: Path, args: argparse.Namespace, answers: str, evidence:
     return result["commit"]
 
 
-def prototype_plan(top: Path, ref: str | None = None) -> str:
-    """Read an accepted plan from a ref, or the checkout and default branch."""
-    base = ref or plan_records.landed_ref(top)
-    names = repo.git("ls-tree", "-r", "--name-only", base, "--", "docs/decisions", cwd=top).splitlines()
-    if ref is None:
-        names += [path.relative_to(top).as_posix() for path in (top / "docs/decisions").glob("*.md")]
-    for name in set(names):
-        if not re.fullmatch(r"docs/decisions/\d{4,}-prototype-plan\.md", name):
-            continue
-        texts = ((_text(top / name), plan_records.show(top, base, name) or "") if ref is None
-                 else (plan_records.show(top, base, name) or "",))
-        for text in texts:
-            fields, body = _front(text)
-            if fields.get("status") == "accepted":
-                return body
-    return ""
+prototype_plan = _design.prototype_plan
 
 
 def _working_build(top: Path) -> bool:
@@ -637,32 +626,72 @@ def _working_build(top: Path) -> bool:
     return bool(_app_files(top, history, base))
 
 
-def constitution(top: Path) -> str:
-    """The approved constitution on the default branch as last fetched, or no text."""
-    ref = plan_records.landed_ref(top)
-    text = plan_records.show(top, ref, "docs/product/CONSTITUTION.md")
-    if text is None:
-        return ""
-    # Next already lists the default branch while checking dependency refreshes.
-    names = repo.command_fact(("default file names", ref), top,
-                             lambda: repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top))
-    for name in names.split("\0"):
-        if re.fullmatch(r"docs/decisions/\d{4}-(?:app-constitution|prototype-plan)\.md", name):
-            fields, _ = _front(plan_records.show(top, ref, name) or "")
-            if fields.get("status") == "accepted":
-                return text
-    return ""
+constitution = _proof.constitution
+
+
+MUST_ANSWER_TOPICS = ("Sign-off person", "Demo workflow", "Users and roles",
+                      "Existing systems", "Sign-in", "Personal data", "Production host")
+ANSWER_TOPICS = (*MUST_ANSWER_TOPICS, "Data import", "Email or SMS", "Domain",
+                 "Backups and uptime", "Log retention")
+ANSWER_LINE = re.compile(r"^- [^:]+: (.+) \(([^(),]+), (\d{4}-\d{2}-\d{2})\)$")
+LATER_LINE = re.compile(r"^- [^:]+: later, when (\S.*)$")
+
+
+def parse_answers(top: Path) -> dict[str, list[tuple[str, str] | None]]:
+    """Read topic entries from this checkout's answers section; None marks a malformed entry."""
+    from datetime import date
+
+    page = top / "docs/product/BRIEF.md"
+    text = page.read_text(encoding="utf-8") if page.is_file() else ""
+    found: dict[str, list[tuple[str, str] | None]] = {}
+    in_answers = False
+    for line in text.splitlines():
+        line = line.rstrip()
+        if line == "## Answers":
+            in_answers = True
+            continue
+        if line.startswith("#") and re.match(r"^#{1,6} ", line):
+            in_answers = False
+        if not in_answers:
+            continue
+        topic = next((name for name in ANSWER_TOPICS
+                      if line == f"- {name}" or line.startswith((f"- {name}:", f"- {name} "))), None)
+        if topic is None:
+            continue
+        if line[2:].partition(":")[0] != topic:
+            found.setdefault(topic, []).append(None)
+            continue
+        answer = ANSWER_LINE.fullmatch(line)
+        later = LATER_LINE.fullmatch(line)
+        if later:
+            found.setdefault(topic, []).append(("later", ""))
+        elif answer and answer[1].strip() and answer[2].strip():
+            try:
+                date.fromisoformat(answer[3])
+            except ValueError:
+                found.setdefault(topic, []).append(None)
+            else:
+                found.setdefault(topic, []).append((answer[1], answer[2]))
+        else:
+            found.setdefault(topic, []).append(None)
+    return found
+
+
+def open_must_answer_topics(top: Path) -> list[str]:
+    """Topics that cannot be treated as one settled answer before client sign-off."""
+    answers = parse_answers(top)
+    return [topic for topic in MUST_ANSWER_TOPICS
+            if len(answers.get(topic, [])) != 1 or answers[topic][0] is None
+            or answers[topic][0][0] in ("ask the client", "later")]
 
 
 def sample_data_off(top: Path, item: str) -> dict[str, Any]:
     """Real data needs its personal-data answer before the settings change can close."""
-    from forge import nextstep
-
     cfg = repo.config(top)
     base = repo.git("merge-base", "HEAD", plan_records.landed_ref(top), cwd=top)
     if repo.sample_data(top, ref=base) and not repo.sample_data(top, cfg):
-        answers = nextstep.parse_answers(top).get("Personal data", [])
-        if ("Personal data" in nextstep.open_must_answer_topics(top)
+        answers = parse_answers(top).get("Personal data", [])
+        if ("Personal data" in open_must_answer_topics(top)
                 or len(answers) == 1 and answers[0]
                 and answers[0][0].strip().lower() in ("ask the client", "later", "not known yet")):
             repo.refuse(("Personal data needs a settled answer before sample_data turns off.",
@@ -671,8 +700,6 @@ def sample_data_off(top: Path, item: str) -> dict[str, Any]:
 
 
 def _plan_gaps(top: Path, body: str) -> list[str]:
-    from forge import nextstep
-
     page = top / "docs/product/CONSTITUTION.md"
     missing = [] if page.is_file() else ["docs/product/CONSTITUTION.md is missing"]
     sections = _sections(re.sub(r"<!--.*?-->", "", _text(page), flags=re.S))
@@ -687,7 +714,7 @@ def _plan_gaps(top: Path, body: str) -> list[str]:
     for name in ("Summary", "Users", "Things it keeps track of"):
         if not brief.get(name, "").strip():
             missing.append(f"docs/product/BRIEF.md needs ## {name}")
-    if not repo.is_prototype(top) and not repo.sample_data(top) and "Personal data" in nextstep.open_must_answer_topics(top):
+    if not repo.is_prototype(top) and not repo.sample_data(top) and "Personal data" in open_must_answer_topics(top):
         missing.append("Personal data needs a settled answer in docs/product/BRIEF.md")
     return missing
 
@@ -813,31 +840,10 @@ def _roadmap_items(slug: str, body: str) -> dict[str, str]:
     return items
 
 
-def read_path(top: Path, target: str) -> Path:
-    """Specs keep precedence; numbered decision names select a decision with the same slug."""
-    spec = top / "docs" / "specs" / f"{target}.md"
-    if SLUG.fullmatch(target):
-        if spec.is_file():
-            return spec
-        decision = _decision(top, target, "forge read <NNNN-slug>")
-        if decision:
-            return top / decision
-    repo.refuse(plan_records.STORY_REFUSALS["no_spec"], slug=target)
+read_path = _story.read_path
 
 
-def _decision(top: Path, name: str, next_step: str, called: str = "") -> str:
-    """The one decision named NNNN-slug (that exact file) or slug, or "" when there is none."""
-    folder = top / "docs" / "decisions"
-    if not SLUG.fullmatch(name):
-        return ""
-    if re.match(r"\d{4}-", name) and (folder / f"{name}.md").is_file():
-        return f"docs/decisions/{name}.md"
-    found = sorted(f"docs/decisions/{path.name}"
-                   for path in folder.glob(f"[0-9][0-9][0-9][0-9]-{name}.md"))
-    if len(found) > 1:
-        repo.refuse(REFUSALS["ambiguous"], name=called or name, found=", ".join(found),
-                    next=next_step)
-    return found[0] if found else ""
+_decision = _story._decision
 
 
 def _decision_numbers(top: Path) -> set[int]:
@@ -864,11 +870,7 @@ def _set(text: str, **changes: str | None) -> str:
     return "---\n" + "\n".join(lines) + "\n---\n" + body
 
 
-def _sections(body: str) -> dict[str, str]:
-    """A Markdown body's `## ` sections, by title."""
-    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
-    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
-    return dict(zip(parts[1::2], parts[2::2]))
+from forge.workflows.plan_records import _sections as _sections
 
 
 def _answer_section(body: str) -> str:

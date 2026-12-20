@@ -88,7 +88,7 @@ with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as 
 
 CAPACITY = """import json, sys, threading, time
 from pathlib import Path
-from forge import machine
+from forge.workflows import lane_state as machine
 from forge.runner_events import EventWaiter
 
 closed = threading.Event()
@@ -230,7 +230,7 @@ def _branch(saved: dict[str, Any]) -> str:
 def _remote_pressure(info: Any) -> str | None:
     if not isinstance(info, dict):
         return None
-    from forge.workflows import machine
+    from forge.workflows import lane_state as machine
 
     reading = info.get("memory")
     if isinstance(reading, dict):
@@ -283,7 +283,7 @@ forge lanes --json || exit 5''')
     except (ValueError, KeyError, TypeError) as error:
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
     if not busy and operation == "work":
-        from forge.workflows import machine
+        from forge.workflows import lane_state as machine
 
         outstanding = sum(
             1 for run in machine.entries(read_only=True)

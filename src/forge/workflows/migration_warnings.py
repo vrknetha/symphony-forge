@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 
 from forge import repo
-from forge.workflows import board_facts, status_facts, story
+from forge.workflows import board_facts, status_facts
+from forge.workflows import plan_records as story
 
 
 def before_close(top: Path) -> bool:

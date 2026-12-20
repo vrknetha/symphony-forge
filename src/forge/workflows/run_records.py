@@ -26,21 +26,10 @@ def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
 def saved_commit(top: Path, head: str) -> bool:
     """A matching tree alone cannot prove that a local commit was pushed."""
     from forge import repo
-    from forge.workflows import story
 
     return bool(repo.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
                          "refs/remotes/origin", cwd=top)) or repo.run(
-        "git", "merge-base", "--is-ancestor", head, story.landed_ref(top), cwd=top).returncode == 0
-
-
-def _removable(path: Path, ref: str, head: str) -> bool:
-    from forge import repo
-    from forge.workflows import task
-
-    return (not (path / ".gitmodules").exists()
-            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
-            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
-            and not task.worktree_files(path))
+        "git", "merge-base", "--is-ancestor", head, transport.landed_ref(top), cwd=top).returncode == 0
 
 
 def _ancestor_pids() -> set[int]:
@@ -132,46 +121,6 @@ def _checkout_in_use(path: Path, *, ignore_ancestors: bool = False) -> bool:
     return os.name != "nt"
 
 
-def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
-                     restore_lock: bool) -> subprocess.CompletedProcess[str] | None:
-    import tempfile
-    from contextlib import suppress
-    from forge import repo
-    from forge.workflows import githooks, sync
-
-    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
-        return None
-    # Git's removal check skips ignored files. Move away from the editor's path before checking them again.
-    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
-    moved = scratch / "worktree"
-    try:
-        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
-        if done.returncode: return done
-        if _checkout_in_use(moved) or not _removable(moved, ref, head): return None
-
-        if restore_lock:
-            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
-                return None  # Tests do not stage their lockfile changes.
-            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
-                repo.git("checkout", "--", "uv.lock", cwd=moved)
-
-        untracked = {moved / name for name in repo.git(
-            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
-        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
-            if shim in untracked and not shim.is_symlink() and sync.read(shim) == expected:
-                shim.unlink()
-        if not _removable(moved, ref, head): return None
-        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
-    finally:
-        if moved.exists():
-            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
-            if restored.returncode and report is not None:
-                report(f"Forge kept the worktree at {moved}: {_last(restored)}",
-                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
-        with suppress(OSError):
-            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
-
-
 def questions(*answers: str) -> str:
     """The trailing Question: blocks of a round's last messages, each once."""
     return "\n\n".join(dict.fromkeys(match[1] for answer in answers
@@ -183,18 +132,6 @@ def _git_status(top: Path, *args: str) -> str:
 
     # The owner can commit a stop while the worker checks its checkout.
     return repo.git("status", "--porcelain", *args, cwd=top, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
-
-
-def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
-    from forge import repo
-    from forge.workflows import task
-
-    if _git_status(top, "--", "forge.toml") and not task.settings_allowed(item, top, state):
-        merging = repo.merge_open(top)
-        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
-        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
-        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
-              flush=True)
 
 
 def _test_place(top: Path) -> str:
@@ -358,3 +295,23 @@ def leave_folder(folder: Path, destination: Path) -> bool:
         os.chdir(destination)
         return True
     return False
+
+
+def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
+    """Only this item's own Done-when can permit forge.toml edits."""
+    from forge.state.item_records import ITEM, rows, sections
+    from forge.workflows import plan_records
+
+    done = state.get("done_when", "")
+    if (match := ITEM.fullmatch(item))["task"]:
+        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
+        row = rows(sections(text)).get(match["task"], {})
+        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
+        try:
+            parsed = plan_records.parse(text)
+        except ValueError as exc:
+            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
+        done = "\n".join(
+            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
+            for n in parsed["done"] if n in covers)
+    return "forge.toml" in done

@@ -12,7 +12,8 @@ def sentence(text: str) -> str:
 def approved(top: Path, item: str, commit: str | None = None, *,
              task_info: tuple[str, dict[str, str]] | None = None) -> set[str]:
     """The task's covered, owner-approved Done-when sentences; empty for a fix."""
-    from forge.workflows import read_notes, story
+    from forge.workflows import read_notes
+    from forge.workflows import plan_records as story
 
     if "/" not in item:
         return set()

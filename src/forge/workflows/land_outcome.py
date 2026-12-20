@@ -77,17 +77,19 @@ def consume(log: Path, item: str) -> Outcome | None:
 def refused(item: str, error: Refused) -> None:
     if not requested(item):
         return
-    from forge import codex, repo, runner, worker
-    from forge.workflows import checks, close, land, merge
+    from forge import repo
+    from forge.workflows import refusals, runner_log as runner
+    from forge.workflows import codex_records as codex
+    from forge.workflows import close_remote, merge_checks
 
     for entry, reason in (
-        (land.REFUSALS["item_locked"], "lock"),
+        (merge_checks.REFUSALS["item_locked"], "lock"),
         (codex.REFUSALS["busy"], "lock"),
-        (merge.REFUSALS["red_default"], "full_run"),
-        (merge.REFUSALS["pending"], "queue"),
-        (checks.REFUSALS["evidence_pending"], "evidence"),
-        (checks.REFUSALS["wait_ended"], "checks"),
-        (checks.REFUSALS["connection"], "network"),
+        (merge_checks.REFUSALS["red_default"], "full_run"),
+        (merge_checks.REFUSALS["pending"], "queue"),
+        (merge_checks.REFUSALS["evidence_pending"], "evidence"),
+        (merge_checks.REFUSALS["wait_ended"], "checks"),
+        (merge_checks.REFUSALS["connection"], "network"),
         (repo.REFUSALS["no_github"], "network"),
         (repo.REFUSALS["land_fetch_failed"], "network"),
     ):
@@ -96,7 +98,7 @@ def refused(item: str, error: Refused) -> None:
             return
     if runner._transient(str(error)):
         publish(item, "wait", "network", message=str(error))
-    elif error.entry in (close.REFUSALS["question"], worker.REFUSALS["question"]):
+    elif error.entry in (close_remote.REFUSALS["question"], refusals.WORKER["question"]):
         saved = codex.record(Path.cwd(), item)
         publish(item, "owner", "question", saved.get("question_id") or "",
                 message=saved.get("question") or str(error))

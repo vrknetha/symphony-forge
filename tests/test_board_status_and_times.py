@@ -244,6 +244,7 @@ def test_11_story_idle_time_tracks_its_parts(
         assert parent["waits_on"]
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("client,run_round", [
     ("new", 1), ("new", 2),
 ], ids=["new-older round", "new-current round"],
@@ -279,6 +280,26 @@ def test_12_exited_worker_run_does_not_hide_idle_time_or_stopped_worker(
     next_text = client.forge("next")
     assert next_text.returncode == 0, next_text.stderr
     assert "The fix correct-state's worker has stopped." in next_text.stdout
+    if run_round == 2:
+        queue = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge/agent-runs.json"
+        queue.parent.mkdir(parents=True, exist_ok=True)
+        queue.write_text(json.dumps([{
+            "id": "lane-test-active", "run_id": "active-test", "kind": "test",
+            "item": "correct-state", "repo_root": client.path.resolve().as_posix(),
+            "checkout_root": client.path.resolve().as_posix(),
+            "process": {"pid": os.getpid()}, "forge": {"pid": os.getpid()},
+            "started_at": OLD,
+        }]), encoding="utf-8")
+        _records(client, "events.jsonl", [
+            {"event": "run start", "id": "active-test", "item": "correct-state",
+             "kind": "test", "round": 2, "at": OLD},
+            {"event": "lane started", "item": "correct-state", "run_id": "active-test",
+             "lane_id": "lane-test-active", "at": OLD},
+        ])
+        testing = client.forge("next")
+        assert testing.returncode == 0, testing.stderr
+        assert "Tests are running for The fix correct-state." in testing.stdout
+        assert "Next: wait for them to finish, then forge next" in testing.stdout
 
 
 @pytest.mark.parametrize("client,command", [

@@ -8,36 +8,12 @@ from typing import Any
 
 from forge import repo, time_records
 from forge.state import score
-from forge.workflows import native, review, review_skip
-
-BEGIN, END = "<!-- forge:begin -->", "<!-- forge:end -->"
-SUMMARY = "<summary>Forge run details</summary>"
-QUOTED_END = "&lt;!-- forge:end --&gt;"
-
-
-def replace_history(body: str, history: str) -> str:
-    history = history.replace(END, QUOTED_END)
-
-    def update(block: re.Match[str]) -> str:
-        text = block[0].removesuffix(END).replace("\r\n", "\n").replace(END, QUOTED_END) + END
-        section = time_records.HISTORY_SECTION.search(text)
-        if section and SUMMARY in text:
-            return text[:section.start()] + history + text[section.start() + len(section[0].rstrip("\n")):]
-        if SUMMARY in text:
-            return text.replace(SUMMARY, SUMMARY + "\n\n" + history, 1)
-        if section:
-            text = text[:section.start()] + text[section.end():]
-        # Older bodies folded only findings, then printed history and proof below them.
-        old = "<details>\n<summary>Dismissed and advisory findings</summary>"
-        if old in text:
-            text = text.replace(old, "## Dismissed and advisory findings", 1).replace("</details>", "", 1)
-        start = re.search(r"(?m)^(?:## Dismissed and advisory findings|Proof list:|Before coding:|Functional check:)", text)
-        index = start.start() if start else text.index(END)
-        evidence = re.sub(r"\n{3,}", "\n\n", text[index:text.index(END)].strip())
-        contents = history + ("\n\n" + evidence if evidence else "")
-        return text[:index].rstrip() + f"\n\n<details>\n{SUMMARY}\n\n{contents}\n\n</details>\n" + END
-
-    return time_records.MANAGED_BLOCK.sub(update, body, count=1)
+from forge.workflows import review_skip
+from forge.workflows import native_offer as native
+from forge.workflows import review_records as review
+from forge.workflows.event_log import (
+    BEGIN as BEGIN, END as END, QUOTED_END as QUOTED_END, SUMMARY as SUMMARY, replace_history as replace_history,
+)
 
 
 def pending_lines(findings: list[dict[str, Any]]) -> list[str]:

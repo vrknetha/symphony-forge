@@ -7,9 +7,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from forge import board_facts, machine, releases, repo, runner_log, stops, time_records
+from forge import board_facts, releases, repo, runner_log, time_records
+from forge.workflows import lane_state as machine, stop_records as stops
 from forge.state.item_records import rows as item_rows, sections
-from forge.workflows import plan_records, plan_scope, task
+from forge.workflows import plan_records, plan_scope
 
 STALE_DAYS = 3
 MERGED = "merged and waiting for a release"
@@ -169,7 +170,7 @@ def rows(top: Path, *, landed_paths: set[str] | None = None, tagged: str | None 
                                   (record.get("approval") or {}).get("at", _start_at(record)))
             unstarted = next((part for part in pending if not part_refs[part]
                               and all("/" in dep and repo.ITEM.fullmatch(dep) and repo.state_path(dep) in paths
-                                      for dep in task.waits_for(
+                                      for dep in plan_scope.waits_for(
                                           f"{key}/{part}", plan_scope.after_parts(top, key, parts[part], parts, history)))), None)
             row["start"] = f"forge task start {key}/{unstarted}" if unstarted else ""
             if started:

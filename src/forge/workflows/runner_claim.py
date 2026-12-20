@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import story, task
+from forge.workflows import task_records as task
+from forge.workflows import plan_records as story
 
 CLAIM_PREFIX = "refs/forge-recovery/"
 CLAIM_TTL = 300.0
@@ -427,9 +428,9 @@ def routine_candidates(top: Path, eligible_by_branch: dict[str, str],
 
 def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
     """Refresh one candidate pull request and verify its routine recovery condition from Git."""
-    from forge.workflows import close, nextstep, time_records, work_queue
+    from forge.workflows import board_reads as board, owner_choices, pr_lookup, time_records, work_queue
 
-    pr = close._pull_request(top, branch)
+    pr = pr_lookup._pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN" or pr.get("isCrossRepository") is True:
         return None
     shared = work_queue.published_stop(pr)
@@ -455,7 +456,7 @@ def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
     stop = state.get("stop")
     if isinstance(stop, dict) and stop and not stop.get("choice"):
         return None
-    if nextstep.person_waits(top, item, state, "started", pr):
+    if board.person_waits(top, item, state, "started", pr):
         return None
     stacked_on = state.get("stacked_on")
     if stacked_on and not task._merged(f"origin/{default}", stacked_on, top):
@@ -468,7 +469,7 @@ def inspect_candidate(top: Path, item: str, branch: str) -> Candidate | None:
                           f"origin/{default}", remote_head, cwd=top).returncode == 0
     if up_to_date:
         ready = (time_records.from_body(pr.get("body") or {}).get("ready") or {})
-        if ready.get("commit") == remote_head and close.merger(top, state) != "agent":
+        if ready.get("commit") == remote_head and owner_choices.merger(top, state) != "agent":
             return None
     return Candidate(item=item, branch=branch, head=remote_head, pr=pr, shared=shared)
 

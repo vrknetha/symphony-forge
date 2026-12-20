@@ -16,8 +16,11 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, checks, close, repo, review
-from forge.workflows import agent_tools, antigravity, codex, design_skills, init, machine, quicktest, run_records, story, sync, task
+from forge import __version__, checks, repo, review
+from forge.workflows import agent_tools, antigravity, codex, design_skills, init, owner_choices, quicktest, run_records, task
+from forge.workflows import lane_state as machine
+from forge.workflows import sync_output as sync
+from forge.workflows import plan_records
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -48,11 +51,11 @@ def _forge_hooks(text: str) -> list[tuple[str, str]]:
     except (ValueError, AttributeError, TypeError, KeyError): return []
 _codex_trust = codex._codex_trust
 saved_commit = run_records.saved_commit
-_removable = run_records._removable
+_removable = task._removable
 _ancestor_pids = run_records._ancestor_pids
 _is_ancestor_cat_file = run_records._is_ancestor_cat_file
 _checkout_in_use = run_records._checkout_in_use
-_remove_finished = run_records._remove_finished
+_remove_finished = task._remove_finished
 def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
     if not isinstance(done, (subprocess.CompletedProcess, subprocess.CalledProcessError)): return str(done).partition("\nNext: ")[0]
     return ((done.stderr or "").strip() or (done.stdout or "").strip() or f"exit code {done.returncode}").splitlines()[-1]
@@ -109,7 +112,7 @@ def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str,
 def _in_main(top: Path, heads: Iterable[str]) -> set[str]:
     heads = list(dict.fromkeys(heads))
     if not heads: return set()
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "--stdin", "-z", cwd=top,
                      input=f"{landed} {landed}\n" + "".join(f"{landed} {head}\n" for head in heads))
     if trial.returncode or not trial.stdout: return set()
@@ -130,7 +133,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
                 return []
     names = {item.replace("/", "-") for item in requested}
     trees = {}
-    for entry in story.live_worktree_entries(top):
+    for entry in plan_records.live_worktree_entries(top):
         ref = entry.get("branch", "")
         if not ref.startswith("refs/heads/"): continue
         branch = ref.removeprefix("refs/heads/")
@@ -183,7 +186,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             pr_head = pr["headRefOid"]
             if repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode:
                 continue
-            if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
+            if item and plan_records.show(top, pr_head, repo.state_path(item[0])) is None:
                 continue
             if any(
                 closed_head != pr_head
@@ -213,7 +216,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             state = "merged"
         elif branch in closed:
             state = "closed"
-        elif (all_prs and branch.startswith("story/") and story.KEY.fullmatch(branch[6:])
+        elif (all_prs and branch.startswith("story/") and plan_records.KEY.fullmatch(branch[6:])
               and (_story_done(top, branch[6:]) or
                    (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
             if not saved_commit(top, head): continue
@@ -232,29 +235,31 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
 
 
 def _story_done(top: Path, name: str) -> bool:
-    landed = story.landed_ref(top)
-    state = story.json_of(story.show(top, landed, repo.state_path(name)))
+    landed = plan_records.landed_ref(top)
+    state = plan_records.json_of(plan_records.show(top, landed, repo.state_path(name)))
     if state.get("status") == "done": return True
     try:
-        tasks = story.parse(story.show(top, landed, f"plans/{name}.md") or "")["tasks"]
+        tasks = plan_records.parse(plan_records.show(top, landed, f"plans/{name}.md") or "")["tasks"]
     except ValueError:
         return False
     paths = [repo.state_path(name + "/" + row["id"]) for row in tasks]
     # Incomplete plans need no history lookup for tasks that have yet to merge.
     return (len(repo.blob_texts(top, [f"{landed}:{path}" for path in paths])) == len(paths)
-            and story.completed(top, name, landed).get("status") == "done")
+            and plan_records.completed(top, name, landed).get("status") == "done")
 
 
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import board, land, recovery, time_records, worktree_recovery
+    from forge import recovery, time_records, worktree_recovery
+    from forge.workflows import task_records as land
+    from forge.workflows import board_reads as board
     from forge.workflows import event_log
 
     try:
         if repo._pin(sync.read(top / "forge.toml")) != __version__: return 0
         common = repo._common_path(top)
-        event_log.clean_test_output(top)
+        clean_test_output(top)
         count = 0
         pending_records = recovery.pending_cleanups(top)
         if inspect_lock:
@@ -275,7 +280,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                             print(f"- Fixed: finished pending cleanup for {p_item}.")
                 finally:
                     with suppress(OSError, subprocess.SubprocessError, repo.Refused):
-                        event_log.clean_finished_item(top, p_item)
+                        clean_finished_item(top, p_item)
         skip_items = set(requested) | recovery.cleanup_record_items(top)
         finished = _finished(top, common, skip_items, all_prs)
         if not finished: return count
@@ -298,7 +303,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
             if item:
                 name, state_record = item
                 if (branch.startswith("task/") and task.part_removed(top, name)
-                        and not task._merged(story.landed_ref(top), name, top)):
+                        and not task._merged(plan_records.landed_ref(top), name, top)):
                     del kept[path]
                     continue
                 if branch.startswith("story/") and state not in ("merged", "done"):
@@ -323,8 +328,8 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                     if not any(row.get("event") == "item finished" for row in events.get(name, [])):
                         repo.record_event(top, name, "item finished", at=pr["mergedAt"],
                                           round=state_record.get("round"))
-                    close._refresh_record(top, name, state_record, pr)
-                receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
+                    owner_choices._refresh_record(top, name, state_record, pr)
+                receipt = plan_records.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
                     continue
             if state == "merged":
@@ -353,7 +358,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                 count += 1
                 del kept[path]
                 if item and not confirmed:
-                    event_log.clean_test_output(top, item[0])
+                    clean_test_output(top, item[0])
                 if report is not None:
                     if not result.branch_deleted and result.branch_error:
                         report(f"Removed {path}, but its branch {branch} is still here: "
@@ -383,7 +388,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
             count += 1
             del kept[path]
             if item and not confirmed:
-                event_log.clean_test_output(top, item[0])
+                clean_test_output(top, item[0])
             if repo.git("show-ref", "--hash", "--verify", ref, cwd=main) != head: continue
             deleted = repo.run("git", "branch", "-D", branch, cwd=main)
         except (OSError, ValueError, subprocess.SubprocessError, repo.Refused):
@@ -391,8 +396,8 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
         finally:
             if confirmed:
                 with suppress(OSError, subprocess.SubprocessError, repo.Refused):
-                    event_log.clean_test_output(top, confirmed)
-                    event_log.clean_finished_item(top, confirmed)
+                    clean_test_output(top, confirmed)
+                    clean_finished_item(top, confirmed)
         if report is not None:
             if deleted.returncode:
                 report(f"Removed {path}, but its branch {branch} is still here: "
@@ -413,9 +418,9 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
 
 def _unbuilt(top: Path) -> list[tuple[str, str]]:
     rows = []
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     now = datetime.fromisoformat(repo.now())
-    for branch, path in story.worktrees(top).items():
+    for branch, path in plan_records.worktrees(top).items():
         if not branch.startswith("fix/"): continue
         item = task.branch_item(branch, path)
         if not item: continue
@@ -527,7 +532,7 @@ def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
             dirty.remove("AGENTS.md")
             staged.discard("AGENTS.md")
     latest = _history(top, wanted, ref)
-    landed = (set(repo.git("rev-list", story.landed_ref(top), cwd=top).splitlines())
+    landed = (set(repo.git("rev-list", plan_records.landed_ref(top), cwd=top).splitlines())
               if cfg["repo"] != "forge-source" else set())
     owned = {commit for last in latest.values() for commit, _, subject in [last.partition(" ")]
              if commit in landed and subject.startswith(WHY)}
@@ -573,8 +578,8 @@ def _unfinished(name: str, branch: str, path: Path | None) -> tuple[str, str]:
     return (f"Doctor's fix {name} isn't merged yet, so doctor started no new one.",
             f"finish it with forge close {name}, or remove it with {remove}git branch " f"-D {branch}, then {REPAIR}")
 def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str | None]]:
-    ref, default = story.landed_ref(top), repo.default_branch(top)
-    if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, story.worktrees(top).get(branch))]
+    ref, default = plan_records.landed_ref(top), repo.default_branch(top)
+    if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, plan_records.worktrees(top).get(branch))]
     staged, changes = _changes(top, cfg, wanted, ref)
     free, held, _ = _split(top, wanted, staged, changes)
     heads = repo.git("rev-parse", "HEAD", ref, cwd=top).splitlines()
@@ -585,7 +590,7 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
     if not free: return held
     name = "forge-files-" + repo.now()[:16].replace("-", "").replace(":", "").replace("T", "-")
     branch = f"fix/{name}"
-    if (_files_fix_finished(top, branch) or story.show(top, ref, repo.state_path(name)) is not None
+    if (_files_fix_finished(top, branch) or plan_records.show(top, ref, repo.state_path(name)) is not None
             or repo.run("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=top).returncode == 0):
         return [(f"Doctor already used fix {name}, so doctor started no new one.",
                  f"run {REPAIR} again in the next minute"), *_rows(free), *held]
@@ -603,7 +608,7 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
         if free:
             free = sync.write(path, fixed, keep)
             repo.git("add", "-A", "-f", "--", *free, cwd=path)
-            proof = close.generated_fix_proof(DONE,
+            proof = sync.generated_fix_proof(DONE,
                 f"Forge {fixed['version']}'s forge sync brought these files up to date: "
                 + ", ".join(free) + ".", name)
             repo.git("commit", "-q", "-m", WHY, "-m", proof, "--", *free, cwd=path)
@@ -626,7 +631,7 @@ def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) ->
         if not fetched.returncode: return _in_fix(top, cfg, wanted)
         failed = [(f"doctor couldn't fetch {default} from origin, so it started no fix for " f"Forge's files: {_last(fetched)}",
                    f"check your network and GitHub access, then {REPAIR}")]
-    staged, changes = _changes(top, cfg, wanted, story.landed_ref(top) if on_default else "HEAD")
+    staged, changes = _changes(top, cfg, wanted, plan_records.landed_ref(top) if on_default else "HEAD")
     free, rows, keep = _split(top, wanted, staged, changes)
     if not fix or not free or failed: return failed + _rows(free) + rows
     try:  # forge sync's own write, so deletions and links behave exactly as there
@@ -940,3 +945,223 @@ def doctor(args: argparse.Namespace) -> int:
     print(host_access.report(top, cfg, item))
     if rows: repo.refuse(REFUSALS["problems"], count=len(rows))
     return 0
+
+
+def clean_test_output(top: Path, item: str | None = None, *, merged: bool = False) -> None:
+    """Remove finished work's test output and, for a named item, its Antigravity data."""
+    from forge.state import event_log as state_event_log
+
+    if item is not None:
+        antigravity.clean_finished_data(top, item, merged=merged)
+    folder = repo.forge_dir(top)
+    logs = {path.name for path in folder.glob("test-*.log")}
+    results = {path.name: path.stem.removeprefix(prefix)
+               for prefix in ("test-results-", "replay-results-")
+               for path in folder.glob(f"{prefix}*.txt")}
+    if not logs and not results:
+        return
+    root = machine.main_checkout(top).as_posix()
+    active = {entry["item"] for entry in machine.entries()
+              if entry["kind"] == "test" and entry["repo_root"] == root and entry["item"]}
+    if item in active:
+        return
+    live = set()
+    if item is None:
+        live = {entry.get("branch", "").removeprefix("refs/heads/")
+                for entry in plan_records.live_worktree_entries(top)}
+        live.update((repo.default_branch(top), "HEAD"))
+    state_event_log.clean_test_output(folder, item, active, live, logs, results)
+
+
+def _idle(guard: Path):
+    """Skip a guard in use instead of waiting for its owner to finish."""
+    import contextlib
+    from forge.state.locks import _try_lock, _unlock
+
+    @contextlib.contextmanager
+    def _mgr():
+        with guard.open("ab") as handle:
+            if not _try_lock(handle):
+                yield False
+                return
+            try:
+                yield True
+            finally:
+                _unlock(handle)
+
+    return _mgr()
+
+
+def _clean_item(top: Path, folder: Path, item: str, paths: set[Path]) -> None:
+    from forge.state.locks import _dropped_if_dead
+    from forge.state.run_files import item_file, read_record
+    from forge.workflows import event_log
+
+    lock = item_file(folder, item, ".lock", "Build", create=False)
+    record = read_record(lock.with_suffix(".json"))
+    if any(record.get(k) for k in ("pending", "question", "native_round")) or event_log.lock_alive(lock) is not False:
+        return
+    receipt = read_record(folder / "ready" / f"{item}.json")
+    archiving = receipt.get("pending_archives") or (
+        receipt and not receipt.get("tidied") and repo.merge_setting(top) == "agent")
+    for path in paths:
+        if archiving and record.get("conversation") and record.get("claude") and path.name.startswith("work-"):
+            continue  # Earlier records use the launch log to choose between the two chats.
+        if path.parent == folder:
+            path.unlink(missing_ok=True)
+    if any(p.parent == lock.parent for p in paths):
+        guard = lock.with_suffix(".guard")
+        with _idle(guard) as idle:
+            if not idle or event_log.lock_alive(lock) is not False:
+                return
+            if not archiving:
+                lock.with_suffix(".log").unlink(missing_ok=True)
+            lock.unlink(missing_ok=True)
+        _dropped_if_dead(guard)
+
+
+def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history: bool = False) -> None:
+    from forge.state import event_log as state_event_log
+    from forge.state.locks import _dropped_if_dead, _one_at_a_time
+    from forge.state.retention import THREAD_LIMIT, trim_thread
+    from forge.state.run_files import read_record
+    from forge.workflows import event_log
+
+    history = folder / "events.jsonl"
+    oversized = history.is_file() and history.stat().st_size > state_event_log.EVENT_LIMIT
+    files = {p.name: p for pattern in ("review-*.log", "review-*.json", "work-*.log",
+                                      "pr-body-*.md", "worktree-*.guard") for p in folder.glob(pattern)}
+    threads = folder / "threads"
+    builds: dict[str, set[Path]] = {}
+    large = {}
+    for path in threads.rglob("*"):
+        if path.suffix not in (".lock", ".guard", ".log", ".json") or path.is_symlink():
+            continue
+        family, *parts = path.relative_to(threads).with_suffix("").parts
+        item = "/".join(parts)
+        match = repo.ITEM.fullmatch(item)
+        if match and ((family == "task" and match["task"]) or (family == "fix" and match["fix"])):
+            builds.setdefault(item, set())
+            if path.suffix != ".json":
+                builds[item].add(path)
+        if (not only and family in ("task", "fix", "story", "read", "ask")
+                and path.suffix == ".log" and path.stat().st_size > THREAD_LIMIT):
+            large[path] = item
+    if not files and not any(builds.values()) and not large and not oversized:
+        return
+
+    finished = {only} if only else set()
+    owners = set(builds)
+    outputs: dict[str, set[str]] = {}
+    running = {}
+    if history.is_file():
+        with _one_at_a_time(folder / "events.lock"):
+            snapshot = repo.command_fact("retained history", top, dict) if share_history else None
+            for row in state_event_log.history_rows(folder, snapshot):
+                item = row.get("item")
+                if not isinstance(item, str) or not repo.ITEM.fullmatch(item):
+                    continue
+                owners.add(item)
+                if row.get("event") == "item finished":
+                    finished.add(item)
+                if row.get("event") == "run end":
+                    running.pop(row.get("run_id"), None)
+                elif row.get("event") == "run start" and isinstance(row.get("process"), dict):
+                    running[row.get("id")] = (item, row["process"])
+                if row.get("kind") == "review" and row.get("event") == "run start":
+                    name = f"review-{row.get('id')}.log"
+                    if name in files:
+                        outputs.setdefault(name, set()).add(item)
+
+    landed = repo.run("git", "ls-tree", "-r", "--name-only", plan_records.landed_ref(top), "--", ".factory", cwd=top)
+    for rel in landed.stdout.splitlines():
+        if (state := event_log.STATE.fullmatch(rel)) and (state["task"] or state["fix"]):
+            finished.add(state["fix"] or f"{state['key']}/{state['task']}")
+    root = machine.main_checkout(top).as_posix()
+    active = {entry["item"] for entry in machine.entries(read_only=True)
+              if entry.get("repo_root") == root and entry.get("item")}
+    active.update(item for item, process in running.values()
+                  if isinstance(process.get("pid"), int) and event_log._running(process))
+    for name, items in outputs.items():
+        if len(items) == 1:
+            builds.setdefault(next(iter(items)), set()).add(files[name])
+    if files and finished:
+        for entry in plan_records.live_worktree_entries(top):
+            branch = entry.get("branch", "").removeprefix("refs/heads/")
+            if found := task.branch_item(branch, Path(entry["worktree"])):
+                owners.add(found[0])
+    names: dict[str, set[str]] = {}
+    for item in owners | finished | active:
+        names.setdefault(item.replace("/", "-").casefold(), set()).add(item)
+
+    deferred = set()
+    for item in ({only} if only else finished):
+        flat = item.replace("/", "-")
+        paths = builds.get(item, set()).copy()
+        key = f"worktree-{flat.casefold()}"
+        guard = files.get(key + ".guard")
+        if names[flat.casefold()] == {item}:
+            paths.update(files[name] for name in (f"work-{flat}.log", f"review-{flat}.json",
+                                                  f"pr-body-{flat}.md") if name in files)
+        else:
+            guard = None
+        if not paths and not guard:
+            continue
+        deferred.add(item)
+        if item in active:
+            continue
+        with suppress(OSError):
+            if guard:
+                with _idle(guard) as idle:
+                    if not idle or any(not _dropped_if_dead(p) for p in folder.glob(key + ".*.use")):
+                        continue
+                    _clean_item(top, folder, item, paths)
+                _dropped_if_dead(guard)
+            elif names[flat.casefold()] != {item} or not any(
+                    not _dropped_if_dead(p) for p in folder.glob(key + ".*.use")):
+                _clean_item(top, folder, item, paths)
+            if not any(p.exists() for p in paths):
+                deferred.discard(item)
+
+    for path, item in large.items():
+        if item in active or not path.exists():
+            continue
+        if path in builds.get(item, ()) and (item in finished or (folder / "ready" / f"{item}.json").exists()):
+            continue
+        lock = path.with_suffix(".lock")
+        with suppress(OSError, ValueError), _idle(path.with_suffix(".guard")) as idle:
+            if idle and event_log.lock_alive(lock) is False:
+                record = read_record(path.with_suffix(".json"))
+                if any(record.get(k) for k in ("pending", "question", "native_round")):
+                    continue
+                if path in builds.get(item, ()):
+                    saved = record.get("conversation")
+                    with path.open("rb") as log:
+                        turns = (json.loads(line) for line in log if line.endswith(b"\n"))
+                        if any(not isinstance(turn, dict) or turn.get("conversation") not in (None, saved)
+                               for turn in turns):
+                            continue
+                trim_thread(path)
+    if oversized and not only:
+        clean_test_output(top)
+        output_ids = {path.stem.partition("-")[2] for pattern in ("review-*.log", "test-*.log")
+                      for path in folder.glob(pattern)}
+        state_event_log.compact(folder, deferred, output_ids)
+
+
+def retain_local(top: Path, *, share_history: bool = False) -> None:
+    """Run before a command reads shared history, including in an idle checkout."""
+    from forge import runner_log
+
+    folder = repo._common_path(top) / "forge"
+    if folder.is_dir():
+        with suppress(OSError):
+            runner_log.retain(folder)
+        with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+            _maintain(top, folder, share_history=share_history)
+
+
+def clean_finished_item(top: Path, item: str) -> None:
+    """Run after the last use of the pull request draft and worktree guard."""
+    with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
+        _maintain(top, repo._common_path(top) / "forge", item)

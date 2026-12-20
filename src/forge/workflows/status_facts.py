@@ -11,21 +11,8 @@ from typing import Any
 from forge import repo
 
 Item = dict[str, Any]
-STATE = re.compile(r"\.factory/(?:stories/(?P<key>[A-Z][A-Z0-9-]*)/(?:story|tasks/(?P<task>[A-Z0-9][A-Z0-9-]*))"
-                   r"|fixes/(?P<fix>[a-z0-9][a-z0-9-]*))\.json")
 
-
-def when(value: Any) -> datetime | None:
-    return _timestamp(value) if isinstance(value, str) else None
-
-
-@functools.lru_cache(maxsize=8192)
-def _timestamp(value: str) -> datetime | None:
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return parsed if parsed.tzinfo else None
-    except (AttributeError, TypeError, ValueError):
-        return None
+from forge.workflows.event_log import STATE as STATE, _timestamp as _timestamp, when as when
 
 
 def parsed_when(text: Any) -> datetime | None:
@@ -59,6 +46,16 @@ def branch_tips(top: Path) -> dict[str, str]:
             "refs/heads", "refs/remotes", cwd=top).splitlines()))
 
 
+def _commit(top: Path, ref: str) -> str:
+    tips = branch_tips(top)
+    if ref.startswith(("refs/heads/", "refs/remotes/")):
+        return tips.get(ref, "")
+    if ref in tips.values():
+        return ref
+    return repo.command_fact(("commits", "resolve", ref), top, lambda: repo.run(
+        "git", "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", cwd=top).stdout.strip())
+
+
 def event_history(top: Path) -> tuple[list[Item], dict[str, list[Item]]]:
     def read():
         from forge.workflows import event_log
@@ -69,9 +66,22 @@ def event_history(top: Path) -> tuple[list[Item], dict[str, list[Item]]]:
     return repo.command_fact("board events", top, read)
 
 
+def worker_alive(top: Path, item: str, kind: str, round_number: int | None) -> bool:
+    """A worker keeps its round while either its item lock or its machine place is live."""
+    from forge.workflows import codex_records as codex, event_log, lane_state
+
+    lock = codex._item_file(top, item, ".lock", "Grill" if kind == "read" else "Build")
+    live = repo.command_fact("live worker processes", top, lane_state.entries)
+    root = repo.command_fact("main checkout", top, lambda: lane_state.main_checkout(top).as_posix())
+    return event_log.lock_alive(lock) is not False or any(
+        run.get("repo_root") == root and run.get("item") == item
+        and run.get("kind") in (("read",) if kind == "read" else ("work", "worker"))
+        and run.get("round") == round_number for run in live)
+
+
 def active_runs(top: Path, item: str, activity: list[Item] | None = None,
                 round_number: int | None = None) -> list[Item]:
-    from forge.workflows import item_time, native
+    from forge.workflows import item_time
     if activity is None:
         activity = event_history(top)[1].get(item, [])
     ended = {e.get("run_id") for e in activity if e.get("event") == "run end"}
@@ -84,7 +94,7 @@ def active_runs(top: Path, item: str, activity: list[Item] | None = None,
         kind = event.get("kind")
         if kind == "forge":  # Close and recovery measure time without reserving the item.
             continue
-        if kind in ("work", "worker") and not native.worker_alive(top, item, kind, event.get("round")):
+        if kind in ("work", "worker") and not worker_alive(top, item, kind, event.get("round")):
             continue
         if kind in ("test", "read") and not item_time.live_step(item, event, activity, item_time.live_lanes(top)):
             continue
@@ -97,7 +107,7 @@ def wait_records(top: Path, item: str, pr_events: Sequence[Item] = ()) -> list[I
     record together, each marked `open` while nothing has ended it. Earlier workers answered
     questions without recording an end: a question with a later worker round, or one this
     machine asked whose record it has since cleared, counts as answered."""
-    from forge.workflows import codex
+    from forge.workflows import codex_records as codex
     local = event_history(top)[1].get(item, [])  # the log is read once per command
     events = {e.get("id"): e for e in [*pr_events, *local] if e.get("item") == item}
     ended = {e.get("wait_id") for e in events.values() if e.get("event") == "owner wait end"}
@@ -127,9 +137,9 @@ def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, *,
         return [{"reason": "blocked plan", "since": blocker["since"], "detail": blocker["problem"]},
                 *person_waits(top, item, state, stage, pr_open=pr_open, pr_events=pr_events)]
     if stage == "waiting for approval":
-        from forge.workflows import story
+        from forge.workflows import plan_records as story, read_notes
         notes = story.show(top, story.plan_ref(top, item), f"plans/{item}.read.md") or ""
-        return [{"reason": "approval", "since": story._record(notes)[0].get("read_at"),
+        return [{"reason": "approval", "since": read_notes._record(notes)[0].get("read_at"),
                  "detail": None}]
     recorded, waits = wait_records(top, item, pr_events), []
     opened = [e for e in recorded if e["open"]]

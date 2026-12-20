@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote
 
-from forge import __version__, owner_touches, pr_database, repo, story
+from forge import __version__, owner_touches, pr_database, repo
 from forge.adapters import antigravity
-from forge.workflows import githooks, pins, quicktest, sync
+from forge.workflows import githooks, pins, plan_records, quicktest
+from forge.workflows import sync_output as sync
 from forge.workflows.quicktest import NODE_TEST
 
 COMMANDS = [{
@@ -165,26 +166,9 @@ ADOPT_DONE = ("Forge runs this repo as a live app: forge.toml names its tests, a
               "folders, and AGENTS.md keeps the team's lines and its house rules.")
 
 
-def signed_in(tool: str, top: Path | None = None, *, executable: str | None = None) -> bool | None:
-    """Read the CLI's status; an unavailable check leaves sign-in unknown."""
-    binary = shutil.which(executable or tool)
-    if not binary:
-        return False
-    command = [binary, "auth", "status"] if tool == "claude" else [binary, "login", "status"]
-    try:
-        status = subprocess.run(command, cwd=top, input="", capture_output=True, text=True,
-                                encoding="utf-8", timeout=15)
-        if tool == "claude":
-            auth = json.loads(status.stdout)
-            value = auth.get("loggedIn") if isinstance(auth, dict) else None
-            return value if isinstance(value, bool) else None
-        if status.returncode == 0:
-            return True
-        if status.returncode == 1 and "Not logged in" in status.stdout + status.stderr:
-            return False
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        pass
-    return None
+from forge.workflows import resources
+
+signed_in = resources.signed_in
 
 
 def _signed_tools(claude: bool | None, codex: bool | None) -> str:
@@ -658,7 +642,7 @@ def _adopt(top: Path, args: argparse.Namespace) -> None:
     interactive = sys.stdin.isatty() and sys.stdout.isatty() and all(value is None for value in flags)
     if not interactive:
         _require_answers(args)
-    ref, default = story.landed_ref(top), repo.default_branch(top)
+    ref, default = plan_records.landed_ref(top), repo.default_branch(top)
     heads = repo.run("git", "rev-parse", "HEAD", f"{ref}^{{commit}}", cwd=top).stdout.split()
     if len(heads) != 2 or heads[0] != heads[1] or repo.git("status", "--porcelain", cwd=top):
         repo.refuse(REFUSALS["not_current"], ref=ref, default=default)
@@ -719,7 +703,7 @@ def _commit_adoption(top: Path, args: argparse.Namespace, ref: str, default: str
                    and (top / rel).exists() and sync.read(top / rel) != text)
     if taken:
         repo.refuse(REFUSALS["taken"], paths=", ".join(taken))
-    path = story.add_worktree(top, ADOPT_BRANCH, ref)
+    path = plan_records.add_worktree(top, ADOPT_BRANCH, ref)
     sync.write_file(path, "forge.toml", toml)
     sync.write_file(path, "plans/roadmap.json", ROADMAP)
     never = ", ".join(args.never_touch or []) or "nothing named yet"

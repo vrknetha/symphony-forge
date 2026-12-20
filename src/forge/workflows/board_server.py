@@ -26,7 +26,19 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from forge import repo
-from forge.workflows import board, board_item_time, machine, story
+import copy
+import functools
+import statistics
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from forge import __version__
+from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, task
+from forge.workflows import plan_records as story
+from forge.workflows.board_reads import (
+    STATE, STATUS, _checks, _day, _display_names, _event_history, _machine_history, _machine_prs,
+    _read, _read_rounds, _rollup, _stage_seconds, _starters, _step, _steps, _when, active_runs, repo_root,
+)
+from forge.workflows import board_item_time, board_reads
 
 PLAN = re.compile(r"/plan/([A-Z][A-Z0-9-]*)")
 APP = Path(__file__).resolve().parent.parent / "board_app"
@@ -105,7 +117,7 @@ class Snapshots:
         self.pages: dict[bool, tuple[str, dict[str, Any]]] = {}  # summary and item views by refs fingerprint
         try:  # the last run's snapshot and rows, so a restart shows the board at once and rebuilds warm
             saved = json.loads(self.saved.read_text(encoding="utf-8"))
-            if saved["forge"] == board.__version__:
+            if saved["forge"] == __version__:
                 self.cache["rows"], self.inputs = saved["rows"], tuple(saved["inputs"])
                 self.publish(saved["view"])
         except (OSError, ValueError, KeyError, TypeError):
@@ -218,9 +230,9 @@ class Snapshots:
         with self.lock:
             with repo.command_cache():
                 self.cache.update(rebuilt=[], local=self.local_files())
-                view = board.machine_board(self.top, cache=self.cache)
+                view = machine_board(self.top, cache=self.cache)
             view["snapshot"] = {"version": self.version + 1, "rows_rebuilt": self.cache["rebuilt"]}
-            rows = json.dumps({"forge": board.__version__, "inputs": seen, "rows": self.cache["rows"], "view": view})
+            rows = json.dumps({"forge": __version__, "inputs": seen, "rows": self.cache["rows"], "view": view})
         with self.done:
             self.publish(view)
             self.inputs = seen
@@ -236,7 +248,7 @@ class Snapshots:
             current = self.pages.get(summary)
             if current is None or current[0] != refs:
                 with repo.command_cache():
-                    current = refs, board.machine_board(self.top, trim=False, summary=summary,
+                    current = refs, machine_board(self.top, trim=False, summary=summary,
                                                         cache=None if summary else self.cache)
                     self.pages[summary] = current
             return current[1]
@@ -439,3 +451,40 @@ def serve(top: Path) -> int:
         server.server_close()
     print("The board has stopped.")
     return 0
+
+
+def board(args: Any) -> int:
+    from forge import known_issues
+
+    top = repo.root()
+    with repo.command_cache(snapshot=True):
+        repo.forge_dir(top)
+        repo.default_branch(top)
+        def local_history():
+            from forge import backfill, time_records
+            _event_history(top)
+            for pr in backfill.people(top):
+                time_records.view_body(pr.get("body") or "")
+            reads[1].result()
+            known_issues.inventory(top)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            if args.json:
+                reads = pool.submit(_machine_prs, top), pool.submit(board_facts.prs, top)
+                local = pool.submit(local_history)
+            if (args.json or args.out) and repo.fetch_tags(cwd=top, prune=True).returncode:
+                print("Could not refresh work from GitHub; showing the local git records.", file=sys.stderr)
+            if args.json:
+                view = machine_board(top, reads=reads)
+                local.result()
+                print(json.dumps(view))
+                return 0
+    if not args.out:
+        return serve(top)
+    out = Path(args.out)  # every item, finished ones included: what the live page's other pages read
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(json.dumps(machine_board(top, trim=False)).encode("utf-8"))  # same bytes on Windows
+    print(f"Wrote the board to {out}")
+    return 0
+
+
+machine_board = board_item_time.machine_board

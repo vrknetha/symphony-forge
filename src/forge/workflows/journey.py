@@ -6,7 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import codex, design, machine, records, review, status_facts, story, time_records
+from forge.git.item_records import _item_file
+from forge.state.run_files import read_record
+from forge.workflows import design, status_facts, time_records
+from forge.workflows import lane_state as machine
+from forge.workflows import plan_records as story
+from forge.workflows import review_records as review
 
 STEPS = ("ideas and client notes", "brief", "canvas design", "sign-off", "build",
          "deploy on Mainline", "run and improve")
@@ -14,7 +19,7 @@ STEPS = ("ideas and client notes", "brief", "canvas design", "sign-off", "build"
 
 def has_client_input(top: Path) -> bool:
     """Local notes or brief content, excluding Forge's empty scaffold."""
-    from forge.workflows.sync import TEMPLATES
+    from forge.workflows.resources import TEMPLATES
 
     scaffold = (TEMPLATES / "skeleton/docs/product/BRIEF.md").read_text(encoding="utf-8")
     placeholders = {line.strip() for line in scaffold.splitlines()}
@@ -31,7 +36,7 @@ def step_line(top: Path, cfg: dict[str, Any], history: dict[str, Any] | None = N
     """Name the first journey step whose landed facts still need work."""
     ref = story.landed_ref(top)
     brief = story.show(top, ref, "docs/product/BRIEF.md") or ""
-    sections = records._sections(re.sub(r"<!--.*?-->", "", brief, flags=re.S))
+    sections = story._sections(re.sub(r"<!--.*?-->", "", brief, flags=re.S))
     step_name: str | None = None
     if cfg["repo"] == "forge-source":
         number = 5
@@ -75,8 +80,8 @@ def started(top: Path, item: str, state: dict[str, Any], kind: str) -> str | Non
     runs = status_facts.active_runs(top, item, round_number=state.get("round"))
     if live := next((run for run in reversed(runs) if run.get("kind") in kinds), None):
         return live.get("at")
-    path = codex._item_file(top, item, ".json", "Grill" if kind == "read" else "Build")
-    pending = codex._json(path).get("pending") or {}
+    path = _item_file(top, item, ".json", "Grill" if kind == "read" else "Build")
+    pending = read_record(path).get("pending") or {}
     entry = pending.get("entry") or {}
     if entry.get("native"):
         live = next((run for run in machine.entries() if run["id"] == entry["id"]), None)

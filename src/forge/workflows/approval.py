@@ -20,8 +20,11 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, agychat, machine, owner_touches, repo
-from forge.workflows import ask_tool, design, story, task
+from forge import __version__, agychat, owner_touches, repo
+
+from forge.workflows import lane_state as machine
+from forge.workflows import ask_tool, design, story
+from forge.workflows import plan_records as task
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "
@@ -166,12 +169,9 @@ def terminal(args: Any) -> int:
     return 0
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+from forge.workflows import approval_ships
 
-    return {".claude/skills/remote-approval/SKILL.md":
-            sync._synced_text(".claude/skills/remote-approval/SKILL.md",
-                              "skills/remote-approval/SKILL.md")}
+ships = approval_ships.ships
 
 
 def _antigravity_input(payload: dict[str, Any]) -> bool:
@@ -526,11 +526,11 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
         print(f"Recorded the approval of {title}.")
     # A version mismatch warns only after the approval is recorded.
     if pinned.removeprefix("v") != __version__:
-        from forge import upgrade
+        from forge.workflows import release_notes
 
         installed, checkout = f"v{__version__}", machine.main_checkout(path)
         advice = (f"Ask your agent to install Forge {pinned}."
-                  if upgrade._numbers(pinned) > upgrade._numbers(installed)  # pyright: ignore[reportPrivateUsage] -- shared version tuple helper
+                  if release_notes._key(pinned) > release_notes._key(installed)
                   else f"Ask your agent to upgrade {checkout} to {installed}.")
         print(OTHER_VERSION.format(repo=checkout, pinned=pinned, installed=installed,
                                    advice=advice), file=sys.stderr)

@@ -179,3 +179,51 @@ def test_16_task_start(repo):
     assert started.returncode == 0, started.stderr
     assert repo.git("rev-parse", "task/BOARD-HELP~2") == repo.git("rev-parse", "origin/main")
     assert "passed: yes" in repo.git("show", "task/BOARD-HELP:plans/BOARD.read.md")
+
+    import os
+    import subprocess
+    import sys
+    import time
+
+    check = subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "from forge.workflows import pins, read_notes, story, task, time_records, upgrade",
+            "assert task.publish_start is story.publish_start",
+            "assert pins.resume_pin is upgrade.resume_pin",
+            "assert callable(time_records.refresh_record)",
+            "assert callable(read_notes.read_question)",
+            "assert callable(read_notes.read_loop)",
+        ])],
+        cwd=repo.path,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+        capture_output=True,
+        text=True,
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+
+    # Reading planning worktrees first must not cache away abandoned-chat cleanup.
+    abandoned = repo.path.parent / "forge-chats-interrupted" / "item"
+    repo.git("worktree", "add", "--no-checkout", "--detach", abandoned.as_posix(), "HEAD")
+    admin = repo.path / ".git/worktrees/item"
+    (admin / "HEAD").unlink()
+    initializing = admin / "locked"
+    initializing.write_text("initializing", encoding="utf-8")
+    old = time.time() - 3600
+    os.utime(initializing, (old, old))
+
+    cleanup = subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "from pathlib import Path",
+            "from forge.workflows import plan_records, story",
+            f"top = Path({json.dumps(repo.path.as_posix())})",
+            "plan_records.worktrees(top)",
+            "story.worktrees(top)",
+        ])],
+        cwd=repo.path,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+        capture_output=True,
+        text=True,
+    )
+    assert cleanup.returncode == 0, cleanup.stdout + cleanup.stderr
+    assert not admin.exists()
+    assert not abandoned.exists()

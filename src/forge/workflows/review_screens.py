@@ -10,21 +10,21 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from forge import checks, repo
-from forge.workflows import prcheck, ui_checks
+from forge import repo
+from forge.workflows import merge_checks, resources, selection, ui_checks
 
 
 def enabled(top: Path, cfg: dict[str, Any], head: str, files: list[str]) -> bool:
     if (cfg["repo"] != "client" or cfg["test_place"] != "ci" or "tests" not in cfg["checks"]
             or not ui_checks.screen_change(top, files)):
         return False
-    required = checks.required(top, repo.default_branch(top), head)
+    required = merge_checks.required(top, repo.default_branch(top), head)
     if required is not None and "tests" not in required:
         return False
-    workflow = repo.read_blob(top, f"{head}:{prcheck.WORKFLOW_PATH}") or ""
+    workflow = repo.read_blob(top, f"{head}:{selection.WORKFLOW_PATH}") or ""
     _, _, content = workflow.partition("\n")
     marker, _, body = content.partition("\n")
-    return (marker == prcheck.workflow_digest(body) and "      - name: Upload render screenshots\n" in body
+    return (marker == resources.workflow_digest(body) and "      - name: Upload render screenshots\n" in body
             and "          name: forge-screens-" in body)
 
 
@@ -47,7 +47,7 @@ def download(top: Path, item: str, number: int, head: str, run: dict[str, Any], 
                 or not pr.get("baseRefOid") or not run.get("run_attempt")):
             return ()
         prefix = f"forge-screens-{number}-{head}-{pr['baseRefOid']}-{run['run_attempt']}-"
-        uploads = checks._ask(top, item, ".artifacts",
+        uploads = merge_checks._ask(top, item, ".artifacts",
                               f"repos/{{owner}}/{{repo}}/actions/runs/{run['id']}/artifacts?per_page=100")
     except (repo.Refused, ValueError, subprocess.TimeoutExpired):
         return ()

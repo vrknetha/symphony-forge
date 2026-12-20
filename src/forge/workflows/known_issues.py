@@ -9,7 +9,8 @@ from typing import Any
 
 from forge import repo
 from forge.state import score
-from forge.workflows import backfill, board_facts, review, time_records
+from forge.workflows import backfill, board_facts, time_records
+from forge.workflows import review_records as review
 
 
 def _rows(item: str, known: list[dict[str, Any]]) -> list[dict[str, Any]]:

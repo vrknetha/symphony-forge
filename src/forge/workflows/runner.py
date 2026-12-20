@@ -14,160 +14,45 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, repo
-from forge.workflows import close, codex, doctor, event_log, ideas, land, land_outcome, machine, merge, native, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, story, task, work_queue, workqueue
+from forge.workflows import close, doctor, event_log, ideas, land, land_outcome, lane_state as machine, merge, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, work_queue, workqueue
+from forge.workflows import native_offer as native
+from forge.workflows import task_records as task
+from forge.workflows import codex_records as codex
+from forge.workflows import plan_records as story
 
-_SKIP_ENV = ("FORGE_NO_RUNNER", "FORGE_WORKER", "FORGE_RUNNER", "FORGE_BOX_GUEST", "CI")
-_RESTART = 75
-_PREVIOUS_PIN = "FORGE_RUNNER_PREVIOUS_PIN"
+from forge.workflows import runner_env
+from forge.workflows.runner_env import (
+    _PREVIOUS_PIN,
+    _SKIP_ENV,
+    _allowed_repo,
+    _child_cmd,
+    _read_json,
+    _runner_env,
+    _spawn,
+    _start_runner,
+    _state_dir,
+    _write_json,
+    active,
+    install_lock,
+    resume_after_install,
+    signal_wake,
+    wake,
+)
 _POLL_INITIAL = 60.0
 _POLL_CAP = 1800.0
 _POLL_MAX_AGE = 86400.0
 _DISK_RETRY = 300.0
 _DISK_FULL = "No space left on device"
 _UNPUBLISHED_PIN = re.compile(r"no version of symphony-forge==([\w.!+_-]+\b)")
-_TRANSIENT_HTTP = re.compile(
-    r"The requested URL returned error: 5\d\d|\bHTTP 50[234]\b|"
-    r"\b502 Bad Gateway\b|\b503 Service Unavailable\b|\b504 Gateway Timeout\b",
-    re.I,
-)
+from forge.workflows.runner_log import _TRANSIENT_HTTP, _transient
 
 
-def _state_dir() -> Path:
-    return machine._repos_file().parent
-
-
-def install_lock() -> Path:
-    folder = _state_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / "install.lock"
-
-
-def active() -> dict[str, Any]:
-    """The live runner's identity, pause status and active polls."""
-    info = _read_json(_state_dir() / "runner.json")
-    return info if info.get("pid") and codex._alive(info) is not False else {}
-
-
-def _allowed_repo(top: Path) -> bool:
-    """Under pytest, refuse any repo outside the test's temp folder."""
-    test_root = os.environ.get("FORGE_TEST_ROOT")
-    if os.environ.get("PYTEST_CURRENT_TEST") and not test_root:
-        return False
-    if not test_root:
-        return True
-    try:
-        return top.resolve().is_relative_to(Path(test_root).resolve())
-    except (OSError, ValueError):
-        return False
-
-
-def _read_json(path: Path) -> dict[str, Any]:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
-def _write_json(path: Path, data: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data), encoding="utf-8")
-    os.replace(tmp, path)
-
-
-def _child_cmd(args: list[str], module: str = "cli", *, tree: Path | None = None) -> list[str]:
-    python = [sys.executable]
-    source = Path(__file__).resolve().parents[2]
-    if tree is not None:
-        if command := land.checkout_command(tree):
-            python = [*command[:-1], "python"]
-            source = tree / "src"
-        elif (tree / "forge.toml").is_file():
-            pin = repo._pin((tree / "forge.toml").read_text(encoding="utf-8"))
-            default_pin = repo._pin(story.show(tree, story.landed_ref(tree), "forge.toml") or "")
-            if repo.VERSION.fullmatch(pin) and pin != __version__ and not repo._older(pin, default_pin):
-                python = ["uv", "run", "--no-project", "--with", f"symphony-forge=={pin}", "python", "-E"]
-                source = None
-    # Keep uv out of the worktree so it can be removed after a merge on Windows.
-    setup = f"import os; os.chdir({str(tree)!r}); " if tree is not None else ""
-    if source is not None:
-        setup += f"import sys; sys.path.insert(0, {str(source)!r}); "
-    code = f"{setup}from forge.{module} import main; raise SystemExit(main())"
-    return [*python, "-c", code, *args]
-
-
-def _runner_env(extra: dict[str, str] | None = None) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CODEX_THREAD_ID")}
-    if extra:
-        env.update(extra)
-    return env
-
-
-def signal_wake() -> None:
-    """Touch the runner's wake file so a sleeping runner runs a pass."""
-    state_dir = _state_dir()
-    try:
-        state_dir.mkdir(parents=True, exist_ok=True)
-        (state_dir / "runner.wake").touch()
-    except OSError:
-        pass
-
-
-def wake(cwd: Path) -> None:
-    """Start the background runner, or nudge it if one is already alive."""
-    if any(os.environ.get(name) for name in _SKIP_ENV):
-        return
-    try:
-        top = machine.main_checkout(cwd)
-    except Exception:
-        return
-    if not (top / "forge.toml").is_file() or not _allowed_repo(top):
-        return
-    machine.remember(top)
-    if active():
-        signal_wake()
-        return
-    _start_runner(top)
-
-
-def _start_runner(top: Path) -> None:
-    kwargs: dict[str, Any] = (
-        {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
-        if os.name == "nt" else {"start_new_session": True})
-    try:
-        with install_lock().open("ab") as gate:
-            if codex._try_lock(gate):
-                try:
-                    subprocess.Popen(_child_cmd([], "runner"), cwd=top, env=_runner_env(),
-                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                     stderr=subprocess.DEVNULL, **kwargs)
-                finally:
-                    codex._unlock(gate)
-    except OSError:
-        pass
-
-
-def resume_after_install(top: Path) -> None:
-    """Wake through the Forge on PATH, which may have replaced this process's release."""
-    if any(os.environ.get(name) for name in _SKIP_ENV) or active() or not (forge := shutil.which("forge")):
-        return
-    try:
-        # A read-only command wakes the runner even while the default branch still pins this release.
-        subprocess.run([forge, "lanes"], cwd=top, env=_runner_env({_PREVIOUS_PIN: __version__}),
-                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except OSError:
-        wake(top)
+_RESTART = 75
 
 
 def _local_started(top: Path) -> list[tuple[str, str, Path | None, dict[str, Any]]]:
     """Started, non-dropped local task/fix items (with or without a worktree)."""
     return work_queue.runner_local_started(top)
-
-
-def _transient(text: str) -> bool:
-    return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))
-            or bool(_TRANSIENT_HTTP.search(text)))
 
 
 def _retry_wait(count: int) -> float:
@@ -195,29 +80,6 @@ def _log_append(top: Path, text: str) -> None:
         runner_log.retain(folder)
     except OSError:
         pass
-
-
-def _spawn(top: Path, item: str, *, mode: str = "land",
-           tree: Path | None = None, build_only: bool = False, pin: str = "",
-           extra_env: dict[str, str] | None = None) -> tuple[subprocess.Popen[bytes], Path]:
-    """Redirect the child's output to a file so it survives the runner."""
-    env = _runner_env({"FORGE_RUNNER": "1", **(extra_env or {})})
-    out_path = repo.forge_dir(top) / f"{mode}-{item.replace('/', '-')}-{os.getpid()}-{time.monotonic_ns()}.log"
-    if mode == "land":
-        env[land_outcome.REQUEST] = json.dumps([str(out_path.with_suffix(".result")), item])
-        if pin:
-            env[runner_batch.PIN] = pin
-            tree = None  # An older item checkout may not enforce the batch pin.
-        if build_only:
-            env[land.BUILD_ONLY] = item
-    module = {"plan": "planrun", "answer": "stops", "batch": "runner_batch"}.get(mode)
-    mod_args = [item, pin] if mode == "plan" and pin else [pin if mode == "batch" else item]
-    command = _child_cmd(mod_args, module, tree=tree) if module else _child_cmd(["land", item], tree=tree)
-    with out_path.open("wb") as out:
-        proc = subprocess.Popen(
-            command, cwd=top, env=env,
-            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
-    return proc, out_path
 
 
 def _collect_output(top: Path, item: str, out_path: Path) -> list[str]:
@@ -765,7 +627,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                     try:
                         stop_file = stops._path(top)
                         stop_before = runner_events._stat_sig(stop_file)
-                        event_log.retain_local(top)
+                        from forge.workflows import doctor; doctor.retain_local(top)
                         wake = top in woken
                         woken.discard(top)
                         due = stops.maintain(top, utc_now, wake=wake)
@@ -939,7 +801,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                    and ((top, item) in running or lock_free_or_watch(top, "all"))}
                     # A catch-up merge can advance the branch before it updates the ready receipt.
                     merge_ready.update(item for root, item in running_ready if root == top)
-                    ci_ctx = land.checks.github.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
+                    ci_ctx = land.ci_pools.RunnerCI(top, default, local, running, merge_ready, events=events, forge_dir=forge_dir)
                     ordered = runner_batch.order_ready(top, [*local, *to_start], local, eligibility)
                     candidates = [item for item in ordered if item in merge_ready and item in local
                                   and local[item][1] is not None and (top, item) not in running and item not in live
@@ -948,7 +810,7 @@ def _loop(wake_path: Path, info_path: Path, runner_info: dict[str, Any]) -> int:
                                   and not any(run.get("process") and codex._alive(run["process"]) is not False
                                               for run in status_facts.active_runs(local[item][1], item))
                                   and (item in published_routine or local[item][0] not in active_claims)
-                                  and not land.checks.github.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
+                                  and not land.ci_pools.runner_conflicts_with_waiting(top, default, item, local[item][1], local[item][2], ci_ctx.waiting_trees, ci_ctx.files_cache)]
                     try:
                         batch, waiting = runner_batch.select(top, default, local, candidates, batches.get(top), held_batches, eligibility=eligibility, merge_ready=merge_ready, running_ready={item for root, item in running_ready if root == top})
                     except (repo.Refused, subprocess.CalledProcessError, json.JSONDecodeError) as exc:

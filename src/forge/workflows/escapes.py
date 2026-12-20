@@ -198,7 +198,7 @@ def resolve_regression(
 def amend_next(top: Path, item: str, state: dict[str, Any], *, unbuilt: bool) -> list[str]:
     """Return pending owner-wait guidance when an amend leaves an existing wait open."""
     from forge import ask_tool, owner_choices
-    from forge.workflows import close
+    from forge.workflows import pr_lookup, refusals
 
     if (stop := state.get("stop")) and not stop.get("choice"):
         if stop.get("predicted_files"):
@@ -209,11 +209,11 @@ def amend_next(top: Path, item: str, state: dict[str, Any], *, unbuilt: bool) ->
                 ]
         elif "question" in stop:
             shown = ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not owner_choices.split_fix(state))
-            return [shown, "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
+            return [shown, "Next: " + refusals.CLOSE["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
         else:
-            return ["Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
-    if question := owner_choices.worker_question(top, item, close.branch_pr(top, state)):
-        return [ask_tool.format_worker_question(question, target=item), "Next: " + close.REFUSALS["question"][1].format(item=item)]
+            return ["Next: " + refusals.CLOSE["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
+    if question := owner_choices.worker_question(top, item, pr_lookup.branch_pr(top, state)):
+        return [ask_tool.format_worker_question(question, target=item), "Next: " + refusals.CLOSE["question"][1].format(item=item)]
     command = "work" if unbuilt else "close"
     return [f"Next: forge {command} {item}"]
 

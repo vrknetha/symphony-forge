@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import docskip, release_notes, repo
-from forge.workflows import read_notes, review, spotted, sync
+from forge.workflows import read_notes, resources, review_history, review_records as review, spotted
+from forge.workflows import sync_output as sync
 
 EXCLUDED_DOC_DIRS = frozenset({"specs", "decisions", "product", "design"})
 AGENT_DOC_NAMES = frozenset({
@@ -109,7 +110,7 @@ def _modes_kept(top: Path, base: str, head: str) -> bool:
     rows = repo.git("diff", "--raw", "-z", "--no-renames", base, head, cwd=top).split("\0")
     for meta, path in zip(rows[::2], rows[1::2]):
         old, new = meta[1:].split()[:2]
-        expected = ("100755" if path in sync.EXECUTABLE and os.name != "nt"
+        expected = ("100755" if path in resources.EXECUTABLE and os.name != "nt"
                     else old if old != "000000" else "100644")
         if new not in ("000000", expected):
             return False
@@ -118,7 +119,6 @@ def _modes_kept(top: Path, base: str, head: str) -> bool:
 
 def generated_settings(item: str, state: dict[str, Any], previous: str, current: str) -> bool:
     """Permit version changes and the model edits made by an actual upgrade."""
-    from forge.workflows import upgrade
 
     old = tomllib.loads(previous)
     new = tomllib.loads(current)
@@ -126,7 +126,7 @@ def generated_settings(item: str, state: dict[str, Any], previous: str, current:
     release = new.pop("version", None)
     if old == new:
         return True
-    if release and upgrade.made(item, state, release):
+    if release and resources.upgrade_made(item, state, release):
         try:
             edited, _ = sync.upgrade_review_models(previous)
         except ValueError:
@@ -143,18 +143,17 @@ def upgrade_only(top: Path, item: str, cfg: dict[str, Any], base: str, head: str
     forge.toml's version and review-model migration, its own record and files exactly as forge
     sync writes them (content and mode), and no earlier review of it still blocks. Any error gets the
     model review. An item that is not named like an upgrade fix costs no git call."""
-    from forge.workflows import upgrade  # upgrade imports close, which imports this module
 
-    if not item.startswith(upgrade.PREFIX) or review.blocking(previous):
+    if not item.startswith(resources.UPGRADE_PREFIX) or review.blocking(previous):
         return False
-    release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
+    release = item.removeprefix(resources.UPGRADE_PREFIX).replace("-", ".")
 
     def blob(ref: str, path: str) -> str:  # bytes, so a changed comment or line ending shows
         return subprocess.run(["git", "show", f"{ref}:{path}"], cwd=top, capture_output=True,
                               check=True).stdout.decode("utf-8")
 
     try:
-        if not upgrade.made(item, json.loads(blob(head, repo.state_path(item))), release):
+        if not resources.upgrade_made(item, json.loads(blob(head, repo.state_path(item))), release):
             return False
         old, new = blob(base, "forge.toml"), blob(head, "forge.toml")
         expected, _ = sync.upgrade_review_models(repo.set_version(old, release))
@@ -182,7 +181,7 @@ def _blob_bytes(top: Path, ref: str, path: str) -> bytes:
 
 def _verified_bookkeeping(top: Path, item: str, state: dict[str, Any], head: str,
                           path: str, new_mode: str) -> bool:
-    if path in review.owner_records(state):
+    if path in review_history.owner_records(state):
         return False
     if path == repo.state_path(item):
         if new_mode != "100644":
@@ -320,12 +319,12 @@ def _is_merge_switch(top: Path, item: str, state: dict[str, Any], baseline: str,
 
 def _has_owner_decision(top: Path, baseline: str, head_sha: str, files: list[str],
                         state: dict[str, Any]) -> bool:
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
-    named = review.owner_records(state).intersection(files)
+    named = review_history.owner_records(state).intersection(files)
     if "plans/ideas.md" in named:
         return True
-    intent = review.OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
+    intent = review_history.OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
     words = set(re.findall(r"\b\w+\b", intent.lower()))
     for path in named:
         old = story.json_of(repo.read_blob(top, f"{baseline}:{path}"))

@@ -689,7 +689,7 @@ def _local_pr_link(cwd: Path | None, item: str | None) -> tuple[int, str | None]
 def _verified_unblocks(cwd: Path | None, item: str | None) -> list[str]:
     if cwd is None or not item:
         return []
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
 
     match = state_item_records.ITEM.fullmatch(item)
     if not match or not match["task"]:
@@ -914,7 +914,7 @@ def _starters(top: Path, ref: str = "--all") -> dict[str, str]:
 def _claim_details(top: Path, branch: str) -> tuple[str, str, str | None] | None:
     if not branch.startswith("task/"):
         return None
-    from forge.workflows import review
+    from forge.workflows import review_records as review
 
     found = review.branch_item(branch, top)
     if found is None:
@@ -946,7 +946,7 @@ def announce_claim(top: Path, branch: str) -> None:
     directory = slack_platform.config_dir()
     if not (directory / "slack.toml").exists():
         return
-    from forge.workflows import machine
+    from forge.workflows import lane_state as machine
 
     try:
         data = slack_format.config(directory)
@@ -968,3 +968,18 @@ def announce_claim(top: Path, branch: str) -> None:
 def announce_if_created(top: Path, branch: str, porcelain: str) -> None:
     if branch.startswith("task/") and branch_created(porcelain, branch):
         announce_claim(top, branch)
+
+
+def publish_start(top: Path, branch: str) -> None:
+    """Create the remote claim only if nobody else has made it."""
+    # Keep the original commit reachable after squash merges and branch cleanup.
+    tag = f"refs/tags/forge-start/{branch}"
+    transport.git("update-ref", tag, "HEAD", "", cwd=top)
+    pushed = transport.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
+                           f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
+                           "origin", branch, tag, cwd=top)
+    if pushed.returncode:
+        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
+        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
+    else:
+        announce_if_created(top, branch, pushed.stdout)

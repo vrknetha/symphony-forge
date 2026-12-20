@@ -13,9 +13,17 @@ from typing import Any
 
 from forge import agychat, repo
 
-ANTIGRAVITY_TOOL = "ask_question"
-CLAUDE_TOOL = "AskUserQuestion"
-CODEX_TOOL = "request_user_input"
+from forge.workflows.read_notes import (
+    ANTIGRAVITY_TOOL as ANTIGRAVITY_TOOL,
+    CLAUDE_TOOL as CLAUDE_TOOL,
+    CODEX_TOOL as CODEX_TOOL,
+    _quoted as _quoted,
+    _stop_instruction as _stop_instruction,
+    active_host as active_host,
+    format_stop_question as format_stop_question,
+    resolve_id as resolve_id,
+)
+
 HOST_TOOLS: dict[str, str] = {
     "antigravity": ANTIGRAVITY_TOOL,
     "claude": CLAUDE_TOOL,
@@ -65,61 +73,6 @@ _RESOLVE_OPTION_SETS: frozenset[frozenset[str]] = frozenset({
 })
 _BULLET = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.+?)\s*$")
 _INLINE_OPTIONS = re.compile(r"^\s*(?:options|choices)\s*:\s*(.+?)\s*$", re.I)
-
-
-def active_host() -> str | None:
-    """Return the active coordinator host ('antigravity', 'claude', 'codex') or None."""
-    return agychat.coordinator_app()
-
-
-def resolve_id(target: str) -> str:
-    """Deterministic Codex Plan Mode request_user_input id for a stop target."""
-    slug = re.sub(r"[^a-z0-9]+", "_", (target or "").lower()).strip("_")
-    return f"resolve_{slug or 'stop'}"
-
-
-def _quoted(options: list[str]) -> str:
-    return ", ".join(f'"{option}"' for option in options)
-
-
-def _stop_instruction(prompt: str, options: list[str], *, target: str, codex_choices: str,
-                      switch_note: bool = False) -> str:
-    host = active_host()
-    shown_target = target or "<target>"
-    quoted = _quoted(options)
-    qid = resolve_id(target)
-    typed = f"resolve {shown_target} <{codex_choices}>"
-    extra = f" (or `resolve {shown_target} switch <claude|codex|antigravity>` for another builder)" if switch_note else ""
-    if host == "antigravity":
-        return f'Ask the owner with {ANTIGRAVITY_TOOL} (single-choice), prompt "{prompt}", options: {quoted}.'
-    if host == "claude":
-        return f'Ask the owner with {CLAUDE_TOOL} (single-choice), prompt "{prompt}", options: {quoted}.'
-    if host == "codex":
-        return (f"In Codex Default chat, ask the owner to reply with `{typed}`{extra}; "
-                f'in Codex Plan Mode, use {CODEX_TOOL} (id "{qid}", prompt "{prompt}", options: {quoted}).')
-    return (f'Ask the owner with {ANTIGRAVITY_TOOL} (Antigravity) or {CLAUDE_TOOL} (Claude Code), '
-            f'prompt "{prompt}", options: {quoted}; or in Codex ask them to reply with `{typed}`{extra} '
-            f'in Default chat or use {CODEX_TOOL} (id "{qid}") in Plan Mode.')
-
-
-def format_stop_question(name: str, delivers: str, flagged: list[str], who: str, accept: str,
-                         parts: str = "Done when", *, can_split: bool = True, target: str = "") -> str:
-    """Format a review, cold-read, or sign-off round-limit stop question with the active host route."""
-    options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
-    codex_choices = "more|split|accept" if can_split else "more|accept"
-    prompt = f"How should Forge handle {name}?" if name else "How should Forge handle this stop?"
-    instruction = _stop_instruction(prompt, options, target=target, codex_choices=codex_choices)
-    return "\n".join([
-        who,
-        f"{name}: {delivers}" if delivers else name,
-        *(["It still has these problems:", *flagged] if flagged else []),
-        "One more round, split or accept?" if can_split else "One more round or accept?",
-        f"- One more round: repair these cases in its {parts} and run one more round.",
-        *(["- Split: move these cases into a new story or fix of their own; this one goes on "
-           "without them."] if can_split else []),
-        f"- Accept: {accept}",
-        instruction,
-    ])
 
 
 def format_stuck_question(question: str, *, item: str = "", tool: str = "", can_split: bool = True) -> str:
@@ -746,9 +699,9 @@ def _is_fresh(rec_at: object, stop_at: str | None) -> bool:
 
 
 def _read_title(path: Path, body: str, fallback: str) -> str:
-    from forge import review
+    from forge.workflows import read_notes
     heading = re.search(r"^# (.+)$", body, re.M)
-    return review.plain(heading[1]) if heading else fallback
+    return read_notes.plain(heading[1]) if heading else fallback
 
 
 def read_identity(rel: str, record: dict[str, Any]) -> str:
@@ -765,9 +718,13 @@ def signoff_identity(saved: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+def _split_fix(state: dict[str, Any]) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
 def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    from forge import review
-    from forge.workflows import owner_choices, plan_records, read_notes
+    from forge.workflows import plan_records, proof, read_notes
 
     try:
         trees = sorted(set(plan_records.worktrees(top).values()) | {top})
@@ -800,15 +757,18 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 skind = "review"
             if state_file.parent.name == "fixes":
                 sitem = state_file.stem
-                stitle = review.plain(state.get("why", "")) or sitem
+                stitle = read_notes.plain(state.get("why", "")) or sitem
             else:
                 skey = state_file.parent.parent.name
                 sitem = f"{skey}/{state_file.stem}"
-                stitle = review.plain(state.get("title", "") or state.get("why", "")) or ""
+                stitle = read_notes.plain(state.get("title", "") or state.get("why", "")) or ""
                 if not stitle:
-                    from forge import close
                     try:
-                        stitle = close._title(tree, sitem, state)[0]
+                        _, _, row = proof.task(tree, sitem)
+                        plan = (tree / "plans" / f"{skey}.md").read_text(encoding="utf-8")
+                        story_title = re.search(r"^# (.+)$", plan, re.M)
+                        stitle = (f"{story_title[1]}: {row.get('name', '')}"
+                                  if story_title else row.get("name", "")) or sitem
                     except Exception:
                         stitle = sitem
             key = (sitem, skind)
@@ -817,7 +777,7 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 "kind": skind,
                 "title": stitle,
                 "identity": "",
-                "can_split": not owner_choices.split_fix(state),
+                "can_split": not _split_fix(state),
                 "stop_tool": _clean_text(stop.get("tool")).lower(),
                 "stop_at": stop.get("at"),
             }

@@ -125,27 +125,7 @@ def _rulings(top: Path, base: str, history: list[dict[str, Any]]) -> str:
     return _bullets(found)
 
 
-def _history(top: Path, item: str, base: str, previous: dict[str, Any],
-             ref: str = "HEAD", *, state: dict[str, Any] | None = None,
-             path: str = "", section: str = "", include_merged: bool = False,
-             bind: Callable[..., Any] | None = None) -> list[dict[str, Any]]:
-    """Git owns earlier reviews; later dismissals replace that round's original result."""
-    path = path or repo.state_path(item)
-    rounds = {}
-    traversal = "--full-history" if include_merged else "--first-parent"
-    for sha in repo.git("rev-list", "--reverse", traversal, f"{base}..{ref}" if base else ref, "--", path,
-                        cwd=top).split():
-        saved = json.loads(repo.git("show", f"{sha}:{path}", cwd=top))
-        result = (saved.get(section, {}) if section else saved).get("review") or {}
-        if result.get("commit"):  # one per round: two rounds at one commit differ in their findings
-            if state is not None and bind is not None:
-                bind(top, item, state, result)
-            rounds[result["commit"], str(result.get("findings"))] = result
-    if previous.get("commit"):
-        if state is not None and bind is not None:
-            bind(top, item, state, previous)
-        rounds[previous["commit"], str(previous.get("findings"))] = previous
-    return list(rounds.values())
+from forge.workflows.event_log import _history as _history
 
 
 def _settled(history: list[dict[str, Any]], *, include_reworded: bool = True) -> dict[tuple[str, str], str]:
