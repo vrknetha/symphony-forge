@@ -659,7 +659,7 @@ def execute(request: Request, top: Path) -> Result:
 
 
 def _plan(request: Request, top: Path) -> Result:
-    from forge.workflows import planrun, story
+    from forge.workflows import plan_records as story, planrun
 
     item = request.item
     paths = (f"plans/{item}.md", f"plans/{item}.read.md")
@@ -729,7 +729,7 @@ def _overlay(top: Path, files: dict[str, str | None]) -> None:
 
 def _read(request: Request, top: Path) -> Result:
     from forge import antigravity, review_process
-    from forge.workflows import records, story
+    from forge.workflows import plan_records as story, records
 
     item, files = request.item, request.inputs["files"]
     doc = next((Path(name) for name in files if not name.endswith(".read.md")), Path())
@@ -775,7 +775,7 @@ def _read(request: Request, top: Path) -> Result:
 
 def _reader_output(request: Request, top: Path) -> str:
     from forge import antigravity
-    from forge.workflows import story
+    from forge.workflows import sdk_read as story
 
     item, prompt = request.item, request.inputs["prompt"]
     chosen = {key: value for key, value in {"model": request.model, "effort": request.effort}.items() if value}

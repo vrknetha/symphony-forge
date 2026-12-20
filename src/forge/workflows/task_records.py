@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import os
 import re
 import subprocess
 import tempfile
@@ -173,3 +174,19 @@ def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
                        f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
         with contextlib.suppress(OSError):
             scratch.rmdir()  # Never delete files if Git could not move the worktree back.
+
+
+@contextlib.contextmanager
+def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
+    """Hold the guard from the check for active users through removal."""
+    from forge.workflows import codex_records as codex
+
+    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
+    with codex._one_at_a_time(key):
+        for path in key.parent.glob(f"{key.name}.*.use"):
+            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
+                continue  # This land command is done with its checkout when merge finishes.
+            if not codex._dropped_if_dead(path):
+                yield False
+                return
+        yield True

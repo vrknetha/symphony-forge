@@ -251,7 +251,8 @@ def _story_done(top: Path, name: str) -> bool:
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import land, recovery, time_records, worktree_recovery
+    from forge import recovery, time_records, worktree_recovery
+    from forge.workflows import task_records as land
     from forge.workflows import board_reads as board
     from forge.workflows import event_log
 

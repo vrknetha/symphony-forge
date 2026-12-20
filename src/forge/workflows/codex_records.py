@@ -88,6 +88,22 @@ def _paths(target: str, top: Path | None = None) -> tuple[Path, Path, Path, bool
     return top, doc, doc.with_suffix(".read.md"), False
 
 
+NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+
+
+def keep_reader_chat(top: Path, target: str, reader: str, chat: str) -> bool:
+    """Commit a reader identity without accepting its read or changing its findings."""
+    top, _, notes, _ = _paths(target, top)
+    fields, body = read_notes._record(plan_records._text(notes))
+    identity = {"conversation": chat if reader == "codex" else "",
+                "session": chat if reader == "claude" else ""}
+    if all(fields.get(key, "") == value for key, value in identity.items()):
+        return False
+    plan_records._write(notes, read_notes._notes({**fields, **identity}, body))
+    rel = notes.resolve().relative_to(top.resolve()).as_posix()
+    return repo.commit_state("Keep the reader conversation", rel, top=top)
+
+
 def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
     """The item's record: its Codex processes, conversation, checkout, approval, the commit its
     last turn started from, and HEAD when a turn last ended. A cold read's (Grill) is its own."""

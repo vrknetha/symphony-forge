@@ -104,8 +104,7 @@ def chat_checkout(path: Path) -> bool:
 
 
 def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
-    from forge import land
-    from forge.workflows import run_records
+    from forge.workflows import run_records, task_records as land
     from forge.workflows import task_records as task
 
     if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
@@ -174,7 +173,7 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
 
 def preserve_chats(top: Path) -> None:
     """Move earlier-release local bindings into their owning branches during upgrade's sync."""
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
     threads = repo.forge_dir(top) / "threads"
     paths = sorted({path.with_suffix(".json") for path in threads.rglob("*")
                     if path.suffix in (".json", ".log")})
@@ -270,7 +269,7 @@ def preserve_chats(top: Path) -> None:
                 if folder == "read":
                     if not branch and not (owner / "docs/specs" / f"{item}.md").is_file():
                         return  # A renamed or deleted spec no longer owns this reader record.
-                    checkout, _, notes, _ = story._paths(item, owner)
+                    checkout, _, notes, _ = codex_records._paths(item, owner)
                     rel = notes.relative_to(checkout).as_posix()
                 else:
                     rel = repo.state_path(item)
@@ -298,13 +297,13 @@ def preserve_chats(top: Path) -> None:
                         repo.refuse(REFUSALS["chat_dirty"], path=owner / rel)
                     if folder == "read":
                         reader = fields.get("reader", "").split(" ")[0]
-                        if recovered or reader not in story.NAMES:
+                        if recovered or reader not in codex_records.NAMES:
                             reader = "codex" if saved.get("conversation") else "claude"
                         chat = (saved.get("conversation") if reader == "codex" else
                                 (saved.get("claude") or {}).get("id"))
                         if chat:
                             repo._work_branch(owner)
-                            story.keep_reader_chat(owner, item, reader, chat)
+                            codex_records.keep_reader_chat(owner, item, reader, chat)
                     else:
                         remember(owner, item)
             finally:
@@ -429,7 +428,7 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         return True
     if "/" not in item:
         return False
-    from forge import nextstep
+    from forge.workflows import board_reads as nextstep
     from forge.state import item_records
     from forge.workflows import plan_records, plan_scope
 

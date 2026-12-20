@@ -118,7 +118,7 @@ class AgentTool:
         if self.family == "codex":
             return codex.run(top, item, prompt=prompt, sandbox=CODEX_READ, **options)
         if self.family == "claude":
-            from forge.workflows import story
+            from forge.workflows import sdk_read as story
 
             return story._sdk_read(top, item, prompt=prompt, **options)
         return antigravity.read(top, item, prompt=prompt, **options)
