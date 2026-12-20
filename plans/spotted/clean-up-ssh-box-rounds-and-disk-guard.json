@@ -45,11 +45,44 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Retain the dirty build's committed-change recovery assertion",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 86,
+      "text": "Gate: Retain the dirty build's committed-change recovery assertion",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Verify failed plan collection preserves a recoverable remote result",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 510,
+      "text": "Gate: Verify failed plan collection preserves a recoverable remote result",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_ssh_build_round.py\tGate: Preserve SSH build commit and usage provenance assertions during cleanup",
       "kind": "edge",
       "path": "tests/test_ssh_build_round.py",
       "line": 286,
       "text": "Gate: Preserve SSH build commit and usage provenance assertions during cleanup",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_review_round.py\tGate: Check that close removes the entire remote review run",
+      "kind": "edge",
+      "path": "tests/test_ssh_review_round.py",
+      "line": 69,
+      "text": "Gate: Check that close removes the entire remote review run",
       "from": "review",
       "item": "clean-up-ssh-box-rounds-and-disk-guard",
       "status": "open",
