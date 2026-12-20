@@ -131,7 +131,7 @@
       "gain": 4,
       "harm": 3,
       "line": 267,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 3,
       "security": false,
@@ -179,41 +179,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "22fdd60eaac373b8d91fce12f07effd1d0b08ae82233fd50a850eceb043780b4",
-    "changed": "e212bd400084f95fe452e87e65b21a95292230348a80ec222623528bbb51f878",
-    "commit": "2b48b94da82d3619b475fe515143be10b16fcfce",
+    "branch_diff": "230ebed37a7761608a11fd539b979688799138f106df5f533967067d5e66224e",
+    "changed": "8fecafef299099d8fe6422569ad3d6ff87005ee7becc9d7d2761b8b92169a54b",
+    "commit": "0cd7eb4f5bb3e7e0585d9c79968e90809e4ff881",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 10
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - Review validation fails and the coordinator returns to resolve it more than ten minutes later.\nThe grace period protects freshly completed reviews, but line 268 still makes an inactive review eligible for deletion solely because its `.done` marker is older than 600 seconds. A failed collection retains its pending record until explicit discard, as test 7 demonstrates. Once the grace period expires, another readiness check can remove that recovery copy while leaving the record intact. Protect outstanding collections independently of age and exercise test 7 with an aged `.done` marker, while retaining reclamation of genuinely abandoned completed runs.",
-        "file": "src/forge/workflows/box_ssh_rounds.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 268,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
-        "work": 2
-      }
-    ],
-    "id": "ad8d35e6-ec6e-4308-b39b-7e89002121d6",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0f2b8809-7955-44b0-ade3-ef3b81568990",
     "last_finding_number": 12,
     "review_inputs": {
-      "cited": "f8978ace79291d6130aba17af64609f649d6e4ff0e5f090c9c630e94ad42044f",
-      "product": "73b16f48e99d86e8758c835eed3a50f85beb8f1c451c89e20cee2c32596112eb",
-      "proof": "ac8b04b8bb991b6de82765b5af6e2dc6b7a815509c95c5b271d03a32b5523a13",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0e4bd306896af370cc296544011e3dc5144ef97cdb0a70ed407ac49647ecf09b",
+      "proof": "bcc493ccedc85bfca6b0698909aaf6cb5437c4a26a5273217aff3ac02af1c8b8",
       "requirements": "c7580446b083f0d6fa0e35600b41ef2fdb1ef3d85f690a2ebdc07d21fb6ffbec",
       "review_level": "P1",
-      "tests_workflows": "510c07b7cdd4c60b2f42564eacfb809e1f6d4421f7e64bb477c2ff076d2b51f7"
+      "tests_workflows": "48a56b5cfdb405083a061c3b8cf78d3917801dd60986273d21d76d584daf51fc"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
@@ -283,6 +269,10 @@
       "at": "2026-12-20T18:26:05.964512+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:35:36.733768+00:00",
+      "step": "review"
     }
   ],
   "stop": {
