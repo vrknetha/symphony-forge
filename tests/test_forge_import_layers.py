@@ -41,10 +41,11 @@ def test_1_legal_lower_layer_edge_passes(tmp_path):
         "adapters/host.py": "from forge.git import transport\n",
         "workflows/__init__.py": "",
         "workflows/flow.py": "def run():\n    from forge.adapters import host as h\n    return h\n",
-        "templates/starter/app.py": "from forge.workflows import flow\n",
+        "templates/starter/app.py": "def broken(:\n",
     })
     result = _run_check(pkg)
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "Runtime Python files: 9 (8 in layers, 0 simple forwards)" in result.stdout
     assert "OK: zero import cycles" in result.stdout
 
 
@@ -210,3 +211,57 @@ def test_9_aliased_and_relative_dynamic_imports_fail(tmp_path):
     assert "state/core.py:11" in result.stdout
     assert "forge.git.helper" in result.stdout
     assert "state -> git" in result.stdout
+
+
+@pytest.mark.platform
+def test_10_bootstrap_cli_cycle_fails_with_path(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "cli.py": 'ROUTES = {"flow": "flow"}\n',
+        "state/__init__.py": "",
+        "git/__init__.py": "",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/flow.py": "def run():\n    from forge import cli\n    return cli\n",
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Cycle groups: 1" in result.stdout
+    assert "forge.cli -> forge.workflows.flow -> forge.cli" in result.stdout
+
+
+@pytest.mark.platform
+def test_11_compatibility_wrapper_cycle_fails_with_path(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "repo.py": (
+            "from forge.git.transport import git\n"
+            "def run():\n"
+            "    from forge.workflows import flow\n"
+            "    return flow\n"
+        ),
+        "state/__init__.py": "",
+        "git/__init__.py": "",
+        "git/transport.py": "def git():\n    return 1\n",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/flow.py": "from forge.repo import git\n",
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Cycle groups: 1" in result.stdout
+    assert "forge.repo -> forge.workflows.flow -> forge.repo" in result.stdout
+
+
+def test_12_missing_or_empty_package_root_fails(tmp_path):
+    missing = _run_check(tmp_path / "does-not-exist")
+    assert missing.returncode != 0
+    assert "OK: zero import cycles" not in missing.stdout
+    assert "does not exist" in missing.stdout
+
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    empty = _run_check(empty_dir)
+    assert empty.returncode != 0
+    assert "OK: zero import cycles" not in empty.stdout
+    assert "no runtime Python files" in empty.stdout

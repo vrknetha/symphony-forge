@@ -124,10 +124,13 @@ Run from the repository root:
 python3 scripts/check_forge_imports.py --check
 ```
 
-After the upward-import and cycle-clearing merges (`LAYER-UPWARD` through `CYCLE-ZERO`),
-the check scans all 349 runtime Python files (197 in the four layer packages `state`,
-`git`, `adapters`, and `workflows`, plus 142 simple forwarding shims, bootstrap files, and
-thin root compatibility wrappers), excluding `src/forge/templates`. It exits 0:
+After the upward-import and cycle-clearing merges (`LAYER-UPWARD` through `CYCLE-ZERO`
+and `CYCLE-BOOTSTRAP`), the check scans all 350 runtime Python files (208 canonical
+nodes: 198 in the four layer packages `state`, `git`, `adapters`, and `workflows`, plus
+10 root, bootstrap, and mixed compatibility files; and 142 simple forwarding shims),
+excluding `src/forge/templates`. It checks cycles across the complete canonical runtime
+graph (collapsing simple forwards while preserving canonical ownership for layer checks)
+and exits 0:
 
 - **Canonical mutual import pairs:** 0
 - **Upward layer violations:** 0

@@ -443,15 +443,20 @@ def _check_tree(root: Path):
 
     module_forwards, name_owners = _collect_forwards(files, trees)
     raw_edges: dict[str, set[str]] = {name: set() for name in files}
-    canonical_edges: dict[str, set[str]] = defaultdict(set)
+    canonical_edges: dict[str, set[str]] = {
+        _canonical(name, module_forwards): set() for name in files
+    }
     violations: list[tuple[Path, int, str, str, str, str]] = []
 
     def record_edge(source: str, line: int, raw_target: str, canonical_target: str, label: str):
         if raw_target in files and raw_target != source:
             raw_edges[source].add(raw_target)
         src_canon = _canonical(source, module_forwards)
+        raw_canon = _canonical(raw_target, module_forwards) if raw_target in files else None
         dst_canon = _canonical(canonical_target, module_forwards)
-        if src_canon != dst_canon and _layer_of(src_canon) is not None and _layer_of(dst_canon) is not None:
+        if raw_canon is not None and src_canon != raw_canon:
+            canonical_edges[src_canon].add(raw_canon)
+        if src_canon != dst_canon and dst_canon in canonical_edges:
             canonical_edges[src_canon].add(dst_canon)
         src_layer = _layer_of(src_canon)
         dst_layer = _layer_of(dst_canon)
@@ -517,16 +522,16 @@ def _check_tree(root: Path):
         if path.name not in ALLOWED_ROOT_FILES and name not in module_forwards:
             unexpected_root.append(path)
 
-    # Mutual pairs and SCC cycle groups on canonical layer modules
+    # Mutual pairs and SCC cycle groups on the complete canonical runtime graph
+    # (including forge, forge.cli, and mixed compatibility wrappers; simple forwards collapsed)
     layer_modules = sorted(m for m in files if _layer_of(m) is not None)
-    for m in layer_modules:
-        canonical_edges.setdefault(m, set())
+    all_modules = sorted(canonical_edges)
     pair_count = sum(
         a < b and a in canonical_edges[b]
-        for a in layer_modules
+        for a in all_modules
         for b in canonical_edges[a]
     )
-    groups = list(cycle_groups({m: canonical_edges[m] for m in layer_modules}))
+    groups = list(cycle_groups({m: canonical_edges[m] for m in all_modules}))
 
     return {
         "files": len(files),
@@ -540,7 +545,16 @@ def _check_tree(root: Path):
 
 
 def check(root: Path) -> int:
+    if not root.exists():
+        print(f"Error: package root does not exist: {root.as_posix()}")
+        return 1
+    if not root.is_dir():
+        print(f"Error: package root is not a directory: {root.as_posix()}")
+        return 1
     result = _check_tree(root)
+    if result["files"] == 0:
+        print(f"Error: no runtime Python files found under {root.as_posix()}")
+        return 1
     print(f"Runtime Python files: {result['files']} ({result['layer_files']} in layers, {result['forwards']} simple forwards)")
     print(f"Canonical mutual import pairs: {result['pairs']}")
     print(f"Upward layer violations: {len(result['violations'])}")
