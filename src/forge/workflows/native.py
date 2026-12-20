@@ -179,7 +179,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
         if pending.get("nudged") or pending.get("merge_recovery"):
             codex._record(path, native_round=None, native={
                 "session": owner["id"], "subagent": subagent, "head": head,
-                "rounds": pending["result"]["round"], "outcome": "failed",
+                "role": pending["role"], "rounds": pending["result"]["round"], "outcome": "failed",
             })
             repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],
                               run_id=pending["run_id"], outcome="failed", **UNKNOWN_USAGE)
@@ -242,6 +242,7 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
                   native={"session": owner["id"], "subagent": subagent,
                           "native_run": pending["entry"]["process"].get("native_run"),
                           "head": repo.git("rev-parse", "HEAD", cwd=top),
+                          "role": pending["role"],
                           "model": pending["model"],
                           "rounds": pending["result"]["round"], "outcome": outcome})
     repo.record_event(top, item, "run end", kind="work", round=pending["result"]["round"],

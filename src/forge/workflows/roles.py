@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
-from forge.git.transport import blob_texts, git, root
+from forge.git.transport import _common_path, blob_texts, git, root
 from forge.state import refuse
 from forge.state.item_records import state_path
 from forge.state.settings import (
@@ -24,6 +25,9 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
+LOCAL_PREFIX = "forge-local-"
+LOCAL_MARK = "Forge writes this temporary local role from forge.local.toml; it is excluded from Git."
+LOCAL_EXCLUDES = (f".codex/agents/{LOCAL_PREFIX}*.toml", f".claude/agents/{LOCAL_PREFIX}*.md")
 INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
 BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
          + INVESTIGATE +
@@ -175,6 +179,91 @@ def subagent_defaults(cfg: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _render(name: str, family: str, description: str, instructions: str,
+            model: str, effort: str, *, mark: str = MARK) -> str:
+    if family == "codex":
+        return "".join([
+            f"# {mark}\n", f"name = {json.dumps(name)}\n", f"description = {json.dumps(description)}\n",
+            f"model = {json.dumps(model)}\n" * bool(model),
+            f"model_reasoning_effort = {json.dumps(effort)}\n" * bool(effort),
+            f"developer_instructions = {json.dumps(instructions)}\n"])
+    return "".join([
+        f"---\n# {mark}\n", f"name: {name}\n", f"description: {json.dumps(description)}\n",
+        # Quoted, so no value from forge.toml can add a line such as tools to the frontmatter.
+        f"model: {json.dumps(model)}\n" * bool(model),
+        f"effort: {json.dumps(effort)}\n" * bool(effort),
+        f"---\n\n{instructions}\n"])
+
+
+def _role_settings(path: Path, family: str) -> tuple[str | None, str | None]:
+    """Read (model, effort) from a role file, or (None, None) when missing or unreadable."""
+    if not path.is_file():
+        return None, None
+    text = path.read_text(encoding="utf-8")
+    if family == "codex":
+        try:
+            data = tomllib.loads(text)
+        except tomllib.TOMLDecodeError:
+            return None, None
+        model, effort = data.get("model"), data.get("model_reasoning_effort")
+        return (model if isinstance(model, str) else None,
+                effort if isinstance(effort, str) else None)
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not match:
+        return None, None
+    fields: dict[str, str] = {}
+    for line in match.group(1).splitlines():
+        if line.startswith("#") or ": " not in line:
+            continue
+        key, raw = line.split(": ", 1)
+        raw = raw.strip()
+        if raw.startswith('"'):
+            try:
+                value = json.loads(raw)
+                if isinstance(value, str):
+                    fields[key] = value
+                    continue
+            except ValueError:
+                pass
+        fields[key] = raw.strip('"')
+    return fields.get("model"), fields.get("effort")
+
+
+def _ensure_excluded(top: Path) -> None:
+    exclude = _common_path(top) / "info" / "exclude"
+    current = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
+    lines = set(current.splitlines())
+    missing = [pattern for pattern in LOCAL_EXCLUDES if pattern not in lines]
+    if missing:
+        exclude.parent.mkdir(parents=True, exist_ok=True)
+        prefix = f"{current.rstrip()}\n" if current.strip() else ""
+        exclude.write_text(prefix + "".join(f"{pattern}\n" for pattern in missing), encoding="utf-8")
+
+
+def native_role(top: Path, role: str, family: str, chosen: dict[str, str],
+                *, has_local: bool) -> tuple[str, Path | None]:
+    """Return the effective native role and local role file path (excluded from Git) when a
+    forge.local.toml override disagrees with the committed role file."""
+    rel_dir, ext = (".codex/agents", "toml") if family == "codex" else (".claude/agents", "md")
+    local_name = f"{LOCAL_PREFIX}{role}"
+    local_path = top / rel_dir / f"{local_name}.{ext}"
+    wanted = (chosen.get("model") or None, chosen.get("effort") or None)
+    if has_local and _role_settings(top / rel_dir / f"{role}.{ext}", family) != wanted:
+        if local_path.is_file() and LOCAL_MARK not in local_path.read_text(encoding="utf-8"):
+            refuse(REFUSALS["foreign_role"], path=f"{rel_dir}/{local_name}.{ext}")
+        _ensure_excluded(top)
+        _, description, instructions = ROLES[role]
+        text = _render(local_name, family, description, instructions,
+                       wanted[0] or "", wanted[1] or "", mark=LOCAL_MARK)
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        if not local_path.is_file() or local_path.read_text(encoding="utf-8") != text:
+            local_path.write_text(text, encoding="utf-8")
+        return local_name, local_path
+    if local_path.is_file() and LOCAL_MARK in local_path.read_text(encoding="utf-8"):
+        local_path.unlink(missing_ok=True)
+    return role, None
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     wanted = {}
     for name, (kind, description, instructions) in ROLES.items():
@@ -184,18 +273,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             model, effort = worker_models(cfg, kind, "codex").values()
         if building and (budget := subagent_defaults(cfg)):
             model, effort = budget["model"], budget["effort"]
-        wanted[f".codex/agents/{name}.toml"] = "".join([
-            f"# {MARK}\n", f"name = {json.dumps(name)}\n", f"description = {json.dumps(description)}\n",
-            f"model = {json.dumps(model)}\n" * bool(model),
-            f"model_reasoning_effort = {json.dumps(effort)}\n" * bool(effort),
-            f"developer_instructions = {json.dumps(instructions)}\n"])
+        wanted[f".codex/agents/{name}.toml"] = _render(name, "codex", description, instructions, model, effort)
         model, effort = _chosen(cfg, kind, "claude", building)
-        wanted[f".claude/agents/{name}.md"] = "".join([
-            f"---\n# {MARK}\n", f"name: {name}\n", f"description: {json.dumps(description)}\n",
-            # Quoted, so no value from forge.toml can add a line such as tools to the frontmatter.
-            f"model: {json.dumps(model)}\n" * bool(model),
-            f"effort: {json.dumps(effort)}\n" * bool(effort),
-            f"---\n\n{instructions}\n"])
+        wanted[f".claude/agents/{name}.md"] = _render(name, "claude", description, instructions, model, effort)
     return wanted
 
 

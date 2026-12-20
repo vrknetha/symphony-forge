@@ -335,11 +335,18 @@ def _work(args: argparse.Namespace) -> bool:
         if previous and last != family:  # a failed start leaves nothing of the other to resume
             codex._record(codex._item_file(top, item, ".json", kind), conversation=None,
                           start=None, head=None, claude=None, antigravity=None)
+        effective_role, local_role_path = role, None
         if is_native:
+            model_kind = "design" if design and not claude_frontend else kind.lower()
+            has_local = model_kind in config.get("local", {}).get("models", {})
+            effective_role, local_role_path = roles.native_role(
+                top, role, family, chosen, has_local=has_local)
             session, (session_record, thread, fresh) = None, native.resumable(top, item, owner)
             if saved.get("round_location"):
                 thread, fresh = None, "its last round ran on another machine"
-            elif claude_frontend and thread and session_record.get("model") != chosen:
+            elif thread and session_record.get("role") and session_record.get("role") != effective_role:
+                thread, fresh = None, "the role configuration changed for local model settings"
+            elif (claude_frontend or local_role_path is not None) and thread and session_record.get("model") != chosen:
                 thread, fresh = None, "the model or effort changed"
         else:
             thread, fresh = (codex.conversation(top, item, approval) if on_codex
@@ -421,9 +428,10 @@ def _work(args: argparse.Namespace) -> bool:
             base = git("rev-parse", "HEAD", cwd=top)
             brief = with_tests(brief)
             driver = agent_tools.tool(family, native=True)
-            options = dict(owner=owner, entry=admission, round_number=round_number, role=role,
+            options = dict(owner=owner, entry=admission, round_number=round_number, role=effective_role,
                            fresh_brief=with_tests(fresh_brief) if fresh_brief else brief,
-                           why=fresh, chosen=chosen, head=base, incoming=incoming)
+                           why=fresh, chosen=chosen, head=base, incoming=incoming,
+                           local_role_path=local_role_path)
             if thread:
                 driver.resume(top, item, brief, thread, **options)
             else:
@@ -606,9 +614,18 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     if repo.route(cfg, family, command="work", item=item) == "native" and (
             family != "codex" or cfg["codex_fast"] != "off"):
         with native.hold(top, item, kind, chosen) as (owner, entry):
-            _, thread, why = native.resumable(top, item, owner)
-            native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, "worker",
-                            prompt, prompt, thread, why, chosen, family, base, incoming)
+            session_record, thread, why = native.resumable(top, item, owner)
+            has_local = kind.lower() in cfg.get("local", {}).get("models", {})
+            role, local_role_path = roles.native_role(
+                top, "worker", family, chosen, has_local=has_local)
+            if thread and (
+                (session_record.get("role") and session_record.get("role") != role)
+                or (local_role_path is not None and session_record.get("model") != chosen)
+            ):
+                thread, why = None, "the role configuration changed for local model settings"
+            native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, role,
+                            prompt, prompt, thread, why, chosen, family, base, incoming,
+                            local_role_path=local_role_path)
         return
     models = _ready(top, cfg, kind, family, False, False)
     with codex.hold(top, item, kind), machine.agent_slot(top, "work", item, chosen["model"], chosen["effort"]):
