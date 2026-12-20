@@ -1,14 +1,15 @@
 {
   "accounting_since": "2026-12-20T03:57:19.204152+00:00",
+  "allow_large": "Owner approved editing all needed code files for the main full-suite regressions left after layer cycle refactors",
   "base": "4529ec6630d92150889969f3dc23e528213235e6",
   "branch": "fix/fix-full-suite-regressions-left-on-main",
   "done_when": "All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions, while preserving zero full-graph import cycles, zero upward layer violations, and the 4/9 startup module ceilings.",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "round": 1,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-20T03:57:19.190685+00:00",
@@ -26,7 +27,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "bbf111d7f32310435f783569"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Fix full-suite regressions left on main after layer cycle refactors",
   "worker": "antigravity",
   "worker_question": {
