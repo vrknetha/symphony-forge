@@ -580,7 +580,7 @@ NUDGING = "The worker left changes uncommitted, so Forge asks it once to follow 
 
 
 def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
-    from forge.workflows import run_records, task
+    from forge.workflows import run_records, task_records as task
 
     task._restore_settings(item, top, state)
     return repo.merge_open(top) or bool(run_records._git_status(top, "-uall"))
@@ -588,7 +588,7 @@ def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
 
 def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
-    from forge.workflows import agent_tools, antigravity, run_records, task
+    from forge.workflows import agent_tools, antigravity, run_records, task_records as task
 
     if request.operation not in ("work", *TURN_NAMES) or request.tool not in repo.FAMILIES:
         raise ValueError("This Forge installation cannot run the requested operation and tool.")

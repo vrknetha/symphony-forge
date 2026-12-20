@@ -42,10 +42,10 @@ def tool_problem(host: str, clone: str, family: str, *, setup: bool = False,
     if family == "claude" and done.returncode == 1:
         next_step = f"check the Claude Agent SDK and uv on {host}"
     if pinned and done.returncode == 3:
-        from forge import review
+        from forge.workflows import review_records as review
 
         return "Antigravity cold reads need the pinned Autoreview helper", (
-            f"on {host}, run {review.REFUSALS['helper'][1]}")
+            f"on {host}, run {review._HELPER_REFUSAL[1]}")
     return ((_last(done.stderr) or "The installed Forge round runner could not check this tool."), next_step
             ) if done.returncode else ("", "")
 
@@ -60,7 +60,7 @@ def _refuse(problem: str, next_step: str) -> NoReturn:
 
 
 def setup(top: Path, args: Any) -> int:
-    from forge import review
+    from forge.workflows import review_records as review
 
     cfg = repo.config(top)
     saved = box.record(top) or {}

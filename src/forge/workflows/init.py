@@ -166,26 +166,9 @@ ADOPT_DONE = ("Forge runs this repo as a live app: forge.toml names its tests, a
               "folders, and AGENTS.md keeps the team's lines and its house rules.")
 
 
-def signed_in(tool: str, top: Path | None = None, *, executable: str | None = None) -> bool | None:
-    """Read the CLI's status; an unavailable check leaves sign-in unknown."""
-    binary = shutil.which(executable or tool)
-    if not binary:
-        return False
-    command = [binary, "auth", "status"] if tool == "claude" else [binary, "login", "status"]
-    try:
-        status = subprocess.run(command, cwd=top, input="", capture_output=True, text=True,
-                                encoding="utf-8", timeout=15)
-        if tool == "claude":
-            auth = json.loads(status.stdout)
-            value = auth.get("loggedIn") if isinstance(auth, dict) else None
-            return value if isinstance(value, bool) else None
-        if status.returncode == 0:
-            return True
-        if status.returncode == 1 and "Not logged in" in status.stdout + status.stderr:
-            return False
-    except (OSError, subprocess.TimeoutExpired, ValueError):
-        pass
-    return None
+from forge.workflows import resources
+
+signed_in = resources.signed_in
 
 
 def _signed_tools(claude: bool | None, codex: bool | None) -> str:

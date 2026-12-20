@@ -138,22 +138,9 @@ REFUSALS = {
 
 def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
     """Only this item's own Done-when can permit forge.toml edits."""
-    done = state.get("done_when", "")
-    if (match := ITEM.fullmatch(item))["task"]:
-        from forge.state.item_records import rows, sections
-        from forge.workflows import plan_records
+    from forge.workflows import run_records
 
-        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
-        row = rows(sections(text)).get(match["task"], {})
-        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
-        try:
-            parsed = plan_records.parse(text)
-        except ValueError as exc:
-            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
-        done = "\n".join(
-            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
-            for n in parsed["done"] if n in covers)
-    return "forge.toml" in done
+    return run_records.settings_allowed(item, top, state)
 
 
 def pre_commit(args: argparse.Namespace) -> None:

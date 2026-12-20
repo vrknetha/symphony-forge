@@ -28,7 +28,7 @@ from typing import Any
 from forge import merge_review, repo
 from forge.state import score
 from forge.workflows import (
-    ask_tool, autoreview, machine, noise, proof, read_notes, review_records, review_retry, spotted,
+    ask_tool, autoreview, noise, proof, read_notes, review_records, review_retry, spotted,
 )
 from forge.workflows.review_records import (
     commit_paragraph as commit_paragraph,
@@ -46,7 +46,7 @@ from forge.state.item_records import sections
 
 from forge.workflows import review_records
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
-AUTOREVIEW_PIN = review_records.AUTOREVIEW_PIN
+AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 # Its standard installs: the Codex skills folder, then the Claude one.
 HELPERS = review_records.HELPERS
 # Untracked in the review tree, which branch mode leaves out of the diff.

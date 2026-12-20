@@ -24,7 +24,7 @@ command = partial(transport.command, antigravity_script=Path(review_process.__fi
 
 
 def signed_in(top: Path, family: str) -> bool | None:
-    from forge.workflows import antigravity, init
+    from forge.workflows import antigravity, resources as init
 
     if family == "antigravity":
         return antigravity.signed_in(top)[0]

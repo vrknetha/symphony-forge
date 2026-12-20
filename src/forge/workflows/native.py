@@ -546,7 +546,7 @@ def _proof_paragraph(text: str) -> str:
 def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owner: dict[str, Any],
                  subagent: str) -> bool:
     """What a build round does once its worker ends; True keeps the place for the commit nudge."""
-    from forge.workflows import run_records, task
+    from forge.workflows import run_records, task_records as task
 
     top, head = Path(pending["checkout"]), pending["head"]
     incoming = pending.get("incoming", "")

@@ -215,9 +215,7 @@ def check_settings_change(item: str, top: Path, state: dict[str, Any], default: 
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 
 
-def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
-    from forge.workflows import githooks
-    return githooks.settings_allowed(item, top, state)
+settings_allowed = task_records.settings_allowed
 
 
 from forge.workflows.pins import main_ref as main_ref
@@ -884,15 +882,7 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
                 raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
 
 
-def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
-    from forge.workflows import run_records
-
-    if run_records._git_status(top, "--", "forge.toml") and not settings_allowed(item, top, state):
-        merging = repo.merge_open(top)
-        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
-        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
-        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
-              flush=True)
+_restore_settings = task_records._restore_settings
 
 
 def fix_drop(args: argparse.Namespace) -> None:

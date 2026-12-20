@@ -201,3 +201,15 @@ def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
                 yield False
                 return
         yield True
+
+
+settings_allowed = run_records.settings_allowed
+
+
+def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
+    if run_records._git_status(top, "--", "forge.toml") and not settings_allowed(item, top, state):
+        merging = repo.merge_open(top)
+        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
+        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
+        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
+              flush=True)

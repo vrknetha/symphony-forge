@@ -547,7 +547,7 @@ CHOOSE = r"""          pin() {
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge.workflows import pr_database, quicktest, resources
+    from forge.workflows import event_log as review, pr_database, quicktest, resources
 
     if repo.sample_data(top, cfg):
         return {}
