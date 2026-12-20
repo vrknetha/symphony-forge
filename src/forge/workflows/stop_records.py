@@ -34,6 +34,15 @@ def review_choices(state: dict[str, Any], *, stuck: bool = False) -> str:
     return "more|accept" if split_fix(state) else "more|split|accept"
 
 
+def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | None = None) -> bool:
+    """Whether this item was already told to the owner with the same signature."""
+    data = _read(_path(top))
+    if data.get("runner_stops", {}).get(item, {}).get("kind") == "routine":
+        return False
+    recorded = data["told"].get(item) if signature is None else signature
+    return recorded is not None and recorded == _sig(top, item, tree)
+
+
 def _path(top: Path) -> Path:
     return repo.forge_dir(top) / "runner.json"
 

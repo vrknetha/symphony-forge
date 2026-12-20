@@ -488,7 +488,7 @@ def check_failing_checks(top: Path, item: str, state: dict[str, Any],
 def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refused, *,
                  failing: list[tuple[str, str]] = (), default: str = "") -> Repair | None:
     """Classify a refusal inside a background runner land child."""
-    from forge import worker
+    from forge.workflows import agent_tools as worker, stop_records
 
     if error.entry in (close_remote.REFUSALS["conflict"], close_remote.REFUSALS["replay_conflict"]):
         if not authorized(top, item, state):
@@ -505,7 +505,7 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
                        task.REFUSALS["empty_fix_unverified"]):
         return check_empty_branch(top, item, state)
     if error.entry in (review.REFUSALS["bad_doc"], story.REFUSALS["bad_doc"],
-                       task.REFUSALS["no_task"], worker.REFUSALS["brief"]):
+                       task.REFUSALS["no_task"], worker.WORKER_REFUSALS["brief"]):
         return check_missing_row(top, item, state)
     if error.entry is close_remote.REFUSALS["tests_failed"] and proof.uncommitted(top):
         return check_uncommitted(top, item, state)
@@ -514,7 +514,7 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
 
 def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repair | None:
     """Shared eligibility check for resuming a parked owner stop after upgrade."""
-    from forge import worker
+    from forge.workflows import agent_tools as worker, stop_records
 
     state = state if state is not None else (repo.read_state(item, top) or {})
     if not state or repo.merge_open(top):
@@ -559,6 +559,6 @@ def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repai
         if state.get("tests"):
             return check_failing_checks(top, item, state, [], retest=str(state["tests"]))
         if branch := state.get("branch"):
-            if failing := worker._failing(branch):
+            if failing := stop_records._failing(branch):
                 return check_failing_checks(top, item, state, failing)
     return None

@@ -61,9 +61,10 @@ def attach(record: dict, previous: dict, identity: str, text: str, now: float) -
                               "next_attempt_at": now, "failed_attempts": 0, "retry_until": now + DAY}
 
 
-def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> dict | None:
+def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool,
+            stop_log_fn=None, stop_message_fn=None, notify_stop_fn=None) -> dict | None:
     """Return the updated stop, or clear it if the owner already answered."""
-    from forge.workflows import board_facts, board_reads as board, close, stops
+    from forge.workflows import board_facts, board_reads as board, close_remote as close, stop_records as stops
 
     question = record["question"].copy()
     attempt = question["next_attempt_at"]
@@ -96,9 +97,9 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> di
     if (not sig or item in data["stopped"] or sig != stops._sig(top, item, tree)
             or source(top, item, tree, question["text"], sig) != (question["id"], question["text"])):
         return None
-    message = stops._stop_message(top, item, sig, stops._stop_log(stops._path(top), data))
-    accepted = stops.notify_stop(top, item, tree, question["text"], message,
-                                 first=question["failed_attempts"] == 0)
+    message = stop_message_fn(top, item, sig, stop_log_fn(stops._path(top), data))
+    accepted = notify_stop_fn(top, item, tree, question["text"], message,
+                              first=question["failed_attempts"] == 0)
     due = None
     if accepted or question["first_accepted_at"] is not None:
         if accepted and question["first_accepted_at"] is None:

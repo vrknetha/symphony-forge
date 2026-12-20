@@ -10,6 +10,31 @@ from forge import prcheck, repo
 from forge.workflows import checks
 
 
+def require_current(top: Path, item: str, head: str, default: str) -> None:
+    """Check the target and all pending heads again after individual check waits."""
+    from forge.workflows import runner_log, stop_records
+
+    if not (pin := os.environ.get(runner_log.PIN)):
+        return
+    target, members = json.loads(pin)
+    if any(stop_records.stopped(top, name) for name in members):
+        raise runner_log.Changed
+    branch, original = members[item]
+    expected = {f"refs/heads/{name}": sha for name, sha in members.values()}
+    expected[f"refs/heads/{default}"] = target
+    expected[f"refs/heads/{branch}"] = head
+    refs = repo.git("ls-remote", "--refs", "origin", *expected, cwd=top)
+    if {ref: sha for sha, ref in (line.split() for line in refs.splitlines())} != expected:
+        raise runner_log.Changed
+    if head == original:
+        return
+    # An individual catch-up can update its review record, but cannot add code.
+    combined = combine(top, target, [original])
+    if not combined or repo.run("git", "diff", "--quiet", combined, head, "--", ".",
+                               f":(exclude){repo.state_path(item)}", cwd=top).returncode:
+        raise runner_log.Changed
+
+
 def combine(top: Path, target: str, heads: list[str]) -> str:
     """Return the combined commit, or an empty string on a conflict."""
     for head in heads:

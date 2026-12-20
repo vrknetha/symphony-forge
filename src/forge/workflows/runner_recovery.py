@@ -169,7 +169,7 @@ def partition(
     set[str],
 ]:
     """Split the shared inventory into runner work items, eligible plans, approved stories and tidy flag."""
-    from forge.workflows import planrun, stops, upgrade, work_queue
+    from forge.workflows import planrun, stop_records as stops, upgrade, work_queue
 
     work_items: list[tuple[str, str, Path | None, dict[str, Any]]] = []
     plans: dict[str, tuple[Path | None, str]] = {}
@@ -247,7 +247,7 @@ def retry_pending_cleanups(
     schedule_only: bool = False,
 ) -> tuple[set[str], list[str]]:
     """Retry pending merged-worktree cleanups, bounding retries to still-registered checkouts."""
-    from forge.workflows import event_log, recovery, stops, worktree_recovery
+    from forge.workflows import event_log, recovery, stop_records as stops, worktree_recovery
 
     pending = recovery.pending_cleanups(top)
     active: set[str] = set()
@@ -308,7 +308,7 @@ def scan_repo(
     bool,
 ]:
     """Collect work items, plans and pending cleanups for one repo pass."""
-    from forge.workflows import planrun, stops, work_queue
+    from forge.workflows import planrun, stop_records as stops, work_queue
     from forge.workflows import plan_records
 
     if not use_recovery:
@@ -338,7 +338,7 @@ def routine_claims(
     now: float,
 ) -> tuple[dict[str, str], set[str]]:
     """Return routine-recovery candidates and active remote claim branches for one repo."""
-    from forge.workflows import runner_claim, stops, work_queue
+    from forge.workflows import runner_claim, stop_records as stops, work_queue
 
     unfinished_items, _ = work_queue.unfinished(top)
     shared_stops = stops._read(stops._path(top)).get("shared_stops", {})
@@ -418,7 +418,7 @@ def publish_owner_stop(top: Path, item: str, branch: str, message: str,
                        recipient_login: str | None, *, originating: bool,
                        remove_worktree: bool = True) -> bool:
     """Publish a newly raised owner decision to the pull request for its recorded owner."""
-    from forge.workflows import runner_questions, stops
+    from forge.workflows import runner_questions, stop_records as stops
     from forge.workflows import codex_records as codex
 
     pr = close._pull_request(top, branch)

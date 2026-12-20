@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path, PureWindowsPath
 
 from forge import repo, review
-from forge.workflows import stops
+from forge.workflows import stop_records as stops
 from forge.workflows import task_records as task
 from forge.workflows import lane_state as machine
 from forge.state import locks as codex

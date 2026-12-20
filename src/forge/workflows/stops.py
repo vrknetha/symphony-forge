@@ -95,13 +95,7 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
                 _write(path, data)
 
 
-def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | None = None) -> bool:
-    """Whether this item was already told to the owner with the same signature."""
-    data = _read(_path(top))
-    if data.get("runner_stops", {}).get(item, {}).get("kind") == "routine":
-        return False
-    recorded = data["told"].get(item) if signature is None else signature
-    return recorded is not None and recorded == _sig(top, item, tree)
+parked = stop_records.parked
 
 
 def resume_story(item: str, *, tool: str | None = None, note: str | None = None) -> int:
@@ -268,7 +262,9 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     for item, record in list(records.items()):
         if not record.get("question"):
             continue
-        updated = runner_questions.deliver(top, item, record, now, wake=wake)
+        updated = runner_questions.deliver(
+            top, item, record, now, wake=wake,
+            stop_log_fn=_stop_log, stop_message_fn=_stop_message, notify_stop_fn=notify_stop)
         if updated != record:
             with codex._one_at_a_time(path):
                 latest = _read(path)
