@@ -28,5 +28,10 @@
   },
   "touch_tracking": true,
   "why": "Fix full-suite regressions left on main after layer cycle refactors",
-  "worker": "antigravity"
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-20T04:01:15.499022+00:00",
+    "question": "Question: Allow this fix to change these code files: src/forge/workflows/host_access.py, src/forge/workflows/box_rounds.py, src/forge/workflows/merge.py, src/forge/workflows/escapes.py, src/forge/workflows/resources.py, src/forge/workflows/review_skip.py, src/forge/workflows/runner_recovery.py, src/forge/workflows/commands.py, src/forge/workflows/runner_env.py (and any additional code files required by the remaining failing tests)?\nThe coordinator can record the choice with forge fix allow-large \"Fix full-suite regressions left on main after layer cycle refactors\".\n- Allow editing all needed code files for these regressions (recommended)\n- Convert this fix into a story instead",
+    "wait_id": "75ca9f6d-6bb4-4a33-b82d-795675409af3"
+  }
 }
