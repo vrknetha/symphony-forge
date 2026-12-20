@@ -398,9 +398,25 @@ def related(base: str, *, small: bool = False, round_files: list[str] | None = N
                 + git_files("ls-files", "--others", "--exclude-standard"))
     if round_files is not None:
         added.intersection_update(round_files)
-    picked |= {path for path in readers
-               if docskip.reads_file_relative(path.read_text("utf-8-sig"), inputs, added)}
-    picked = docskip.test_readers(readers, picked, source_root) | guide_readers  # Names match inside one app only.
+    input_readers = {path for path in readers
+                     if docskip.reads_file_relative(path.read_text("utf-8-sig"), inputs, added)}
+    input_conftests = {path for path in input_readers if path.name == "conftest.py"}
+    picked = docskip.test_readers(readers, picked | input_conftests, source_root) | guide_readers  # Names match inside one app only.
+    if input_readers:
+        # Unchanged readers of non-Python inputs expand one hop so shared test servers
+        # pull in their callers without walking unrelated helper imports across the suite.
+        names = [(path.stem, source_root(path)) for path in input_readers]
+        picked |= input_readers
+        for path in readers:
+            if path in picked:
+                continue
+            targets = [name for name, folder in names if path.is_relative_to(folder)]
+            if targets:
+                text = path.read_text("utf-8-sig")
+                if any(name in text for name in targets):
+                    picked.add(path)
+                    if path.name == "conftest.py":
+                        picked.update(test for test in tests if test.is_relative_to(path.parent))
     return sorted(path.as_posix() for path in picked if path in tests), everything, False, missed
 
 

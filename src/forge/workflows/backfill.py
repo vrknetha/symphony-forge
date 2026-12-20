@@ -111,8 +111,17 @@ def rebuild(top: Path, pr: dict[str, Any], *, pushed_head: str = "", read_checks
         raise ValueError("The item's start commit could not be read")
     start = starts[0]
     commits = [start, *repo.git("rev-list", "--reverse", "--ancestry-path", f"{start}..{head}", cwd=top).splitlines()]
-    history = [(commit, repo.git("show", "-s", "--format=%cI%x00%s%x00%aN%x00%aE", commit,
-                                cwd=top).split("\0"), next((one for path in paths
+    meta = repo.run("git", "log", "--no-walk", "--stdin",
+                    "--format=%H%x00%cI%x00%s%x00%aN%x00%aE%x1e",
+                    input="\n".join(commits) + "\n", cwd=top)
+    meta.check_returncode()
+    fields_by_commit = {}
+    for record in meta.stdout.split("\x1e"):
+        record = record.strip("\r\n")
+        if record:
+            sha, *fields = record.split("\0")
+            fields_by_commit[sha] = fields
+    history = [(commit, fields_by_commit[commit], next((one for path in paths
                                     if (one := _json(top, commit, path))), {})) for commit in commits]
     # State timestamps survive rewrites and a fix's move to its task path.
     saved_start = min((at for _, _, one in history for step in one.get("steps", [])
