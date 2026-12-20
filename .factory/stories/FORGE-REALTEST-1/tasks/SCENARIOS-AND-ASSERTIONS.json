@@ -54,23 +54,50 @@
       "security": false,
       "title": "The cancellation example passes when both responses omit the cancellation timestamp",
       "work": 2
+    },
+    {
+      "area": "src/forge/standards.md",
+      "file": "src/forge/standards.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 264,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: Restore the test failure requirements removed by the standards trim",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "667217076dbb14824612a120e5632bdc96ba2dd7161ec5b28420cae2da3b305a",
-    "changed": "b62f0ab268e165b1484eb9e4f7dd35d6b5d7d0388b7430d6e27e5cdd88596643",
-    "commit": "901a468a8abb9508ab71f99f9abe64a1e59668ee",
+    "branch_diff": "5173c652ee5259be8d736fa4b0f890c21e46a051647796cfbca4da058c918381",
+    "changed": "8800143fb315c0bed21fffe4ca4d1f170f94e71aa33bdf8d16c30a788fd01aa8",
+    "commit": "41773226ebb65345c94d9ec988247cbc79656ac2",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "0856d28f-21d6-4247-a57b-a7173716fb61",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate. The coordinator explicitly required preserving every existing rule during the size repair. Lines 264\u2013265 remove the requirements to detect and fail on processes left behind by crashed test workers and to fail when bounded file-operation retries are exhausted. The same omissions appear in both synced standards copies. Cleanup alone permits a harness to silently reap leaked processes and report success. Restore both explicit failure requirements in the canonical standards and sync the copies.\nCase: normal use - a test worker crashes while running a subprocess, and the harness cleans up the orphan without reporting the leak.",
+        "file": "src/forge/standards.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 264,
+        "priority": "P1",
+        "title": "Gate: Restore the test failure requirements removed by the standards trim",
+        "work": 1
+      }
+    ],
+    "id": "8f6faee1-5bdb-49b6-81fe-07f50af742b8",
+    "last_finding_number": 5,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "aa6417a4cee69233c86d32680d6266b4f4283ba002125a7745bea7889c25593c",
-      "proof": "41d1862fc8e00918ea580fe09a7d8c6418ada28f2915edfd819600add2a994bd",
+      "cited": "efd1377adf89257ca9c095b25916cb9be8b1527ac17880c0d27c0c4f3602bdcc",
+      "product": "b27759f5256a029d1c725120d89bb457e0bc27c00d0c668a6d3b9f7b049f9ad9",
+      "proof": "3a7d032a3b02dcc714c9e44f3084f917e7d0c106a7d79042e0f20a2c604a8506",
       "requirements": "cb5dba0b2a74315aff201aab86d6f8ab36c29dba50b330adb81a18e9449bd9a7",
       "review_level": "P1",
       "tests_workflows": "1a61dbb2bcb1bc47907b9a0b5afaa14cb55e42729111f816afb93ce9687aad83"
@@ -78,7 +105,7 @@
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T12:00:37.679194+00:00",
@@ -106,6 +133,10 @@
       "at": "2026-12-20T13:06:22.099547+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T13:12:39.363755+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

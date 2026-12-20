@@ -43,6 +43,17 @@
       "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/standards.md\tGate: Restore the test failure requirements removed by the standards trim",
+      "kind": "edge",
+      "path": "src/forge/standards.md",
+      "line": 264,
+      "text": "Gate: Restore the test failure requirements removed by the standards trim",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
