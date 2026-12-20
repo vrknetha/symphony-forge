@@ -238,7 +238,7 @@
     },
     "status": "clean"
   },
-  "round": 5,
+  "round": 6,
   "stacked_on": "FORGE-LAYERS-1/SLACK",
   "status": "fixing",
   "steps": [
@@ -293,6 +293,11 @@
     {
       "at": "2026-12-20T04:07:35.991453+00:00",
       "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T06:12:40.283234+00:00",
+      "round": 6,
       "step": "resume"
     }
   ],
