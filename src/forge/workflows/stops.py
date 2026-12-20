@@ -39,60 +39,7 @@ if TYPE_CHECKING:
     from forge.runner_events import EventWaiter
 
 
-@contextlib.contextmanager
-def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
-    """Keep the reason from the current command for the owner and builder."""
-    from forge.workflows import refusals, runner_log as mainred
-
-    path = _path(top)
-    message = ""
-    try:
-        yield
-    except repo.Refused as error:
-        logs = []
-        if error.entry in (refusals.CLOSE["tests_failed"], refusals.CLOSE["stuck"],
-                           refusals.CLOSE["hotspot"]):
-            logs = [(repo.read_state(item, tree) or {}).get("tests", "")]
-        elif error.entry is refusals.CHECKS["red"]:
-            logs = [log for _, log in stop_records._failing(repo.current_branch(tree))]
-        elif error.entry is refusals.MERGE["retest_failed"]:
-            logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
-        # Worker questions have their own record so answers on another machine can clear them.
-        if error.entry not in (refusals.CHECKS["wait_ended"], refusals.CHECKS["evidence_pending"],
-                               refusals.CLOSE["question"],
-                               agent_tools.WORKER_REFUSALS["question"]):
-            named = []
-            proof = []
-            for log in logs:
-                lines = mainred.clean_log(log).splitlines()
-                for line, following in zip(lines, lines[1:]):
-                    if line == "Failed tests:" and following.startswith("- "):
-                        named.append(following)
-                proof.extend(line for line in lines if line.startswith("Done-when proof:"))
-            message = str(error)
-            if evidence := named or proof:
-                _, separator, step = message.partition("\nNext: ")
-                message = evidence[0] + separator + step
-            elif error.entry in (close.REFUSALS["stuck"], close.REFUSALS["hotspot"]):
-                message = ""
-        raise
-    except subprocess.CalledProcessError as error:
-        from forge import cli
-
-        problem, step = cli.REFUSALS["failed"]
-        command = " ".join(map(str, error.cmd[:2]))
-        detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
-        message = str(repo.Refused(problem.format(command=command, problem=detail), step))
-        raise
-    finally:
-        with contextlib.suppress(OSError), codex._one_at_a_time(path):
-            data = _read(path)
-            refusals = data.setdefault("refusals", {})
-            if message:
-                refusals[item] = [_sig(top, item, tree), message]
-                _write(path, data)
-            elif refusals.pop(item, None):
-                _write(path, data)
+track_refusal = stop_records.track_refusal
 
 
 parked = stop_records.parked

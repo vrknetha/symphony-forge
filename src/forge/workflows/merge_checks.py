@@ -16,26 +16,7 @@ from forge.git.item_records import branch_item
 from forge.workflows import event_log, slack_post
 
 ENABLE = "let-the-agent-merge"
-REFUSALS = {
-    "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
-                      "land the removal in its own fix. Change only the checks list and test_place, "
-                      "and keep only the changes from forge sync in the workflows and AGENTS.md. "
-                      "Then close this change."),
-    "connection": ("GitHub did not answer while Forge was checking status.", "forge close {item}"),
-    "not_green": ("The checks are not green yet: {reason}.", "forge close {item}"),
-    "red": ("Checks failed on the pull request: {names}.", "forge work {item}"),
-    "evidence_pending": ("Evidence is pending: {reason}.", "forge {command} {item}"),
-    "wait_ended": ("The check wait ended: {reason}. No decision is needed. "
-                   "Run forge land again to resume without restarting checks.", "forge land {item}"),
-    "item_locked": ("Another land run is working on {item}.", "wait for it to end, then forge land {item}"),
-    "red_default": ("The full run {run} failed. Hold this task.",
-                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
-                    "after that fix merges, and this task continues when the suite passes."),
-    "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
-    "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
-    "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
-                     "commit or set aside these changes, then forge merge {item}"),
-}
+from forge.workflows.refusals import MERGE_CHECKS as REFUSALS
 
 
 def evidence_pending(item: str, reason: str, command: str = "close") -> None:

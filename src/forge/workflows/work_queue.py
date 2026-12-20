@@ -444,7 +444,7 @@ def _item_stop(item: str, runner_stops: Item, manual_stops: set[str], pr: Item |
 
 def runner_local_started(top: Path) -> list[tuple[str, str, Path | None, Item]]:
     """Started local task/fix items (with a worktree or local-only branch) for the runner."""
-    from forge.workflows import upgrade
+    from forge.workflows import resources
 
     items, _ = unfinished(top)
     found = []
@@ -455,9 +455,9 @@ def runner_local_started(top: Path) -> list[tuple[str, str, Path | None, Item]]:
             continue
         if not entry.state:
             continue
-        if entry.item.startswith(upgrade.PREFIX):
-            release = entry.item.removeprefix(upgrade.PREFIX).replace("-", ".")
-            if upgrade.made(entry.item, entry.state, release):
+        if entry.item.startswith(resources.UPGRADE_PREFIX):
+            release = entry.item.removeprefix(resources.UPGRADE_PREFIX).replace("-", ".")
+            if resources.upgrade_made(entry.item, entry.state, release):
                 continue
         found.append((entry.item, entry.branch, entry.tree, entry.state))
     return found

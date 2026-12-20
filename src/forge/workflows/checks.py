@@ -52,7 +52,7 @@ def phase(top: Path, item: str, name: str):
 
 @contextmanager
 def track_close(top: Path, item: str):
-    from forge import stops
+    from forge.workflows import stop_records as stops
 
     with ExitStack() as recovery, stops.track_refusal(top, item, top):
         with phase(top, item, "close") as finish:

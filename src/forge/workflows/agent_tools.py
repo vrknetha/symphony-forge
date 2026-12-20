@@ -20,27 +20,7 @@ from forge.workflows import native_offer as native
 
 HERE = Path(__file__).resolve().parent.parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
-WORKER_REFUSALS = {
-    "merged": ("The pull request for {item} is already merged. Start a new fix for follow-up work.",
-               'forge fix start "<why>" --done "<done when>"'),
-    "no_checkout": ("{item} has no checkout here, so it hasn't been started.", "forge next"),
-    "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
-    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
-                      "If the message contains an image, reduce the image size before you retry.",
-                      "forge work {item}"),
-    "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
-                "prompt such as a hooks review. Its log is {log}.",
-                "forge doctor --fix, then forge work {item}"),
-    "sdk": ("{problem}", "forge doctor --fix"),
-    "claude_sdk": ("{problem}", "cd {top} && forge doctor --fix"),
-    "turn": ("The Codex turn didn't complete: {why}; its log is {log}.", "forge work {item}"),
-    "brief": ('"What changes for you" or "Done when" in the story doc of {item}\'s checkout isn\'t '
-              "what story {key} approved, so Forge sends no brief from it.",
-              "git -C {top} checkout {base} -- {doc}, commit it, then forge work {item}"),
-    "empty_note": round_notes.EMPTY_NOTE,
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
-}
+from forge.workflows.refusals import WORKER as WORKER_REFUSALS
 
 CODEX_BUILD = "full-access"
 CODEX_READ = "read-only"

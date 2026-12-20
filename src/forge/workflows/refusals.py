@@ -1,7 +1,27 @@
 """Shared refusal tables imported across workflow layers (acyclic leaf)."""
 from __future__ import annotations
 
-from forge.workflows import merge_checks
+MERGE_CHECKS = {
+    "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
+                      "land the removal in its own fix. Change only the checks list and test_place, "
+                      "and keep only the changes from forge sync in the workflows and AGENTS.md. "
+                      "Then close this change."),
+    "connection": ("GitHub did not answer while Forge was checking status.", "forge close {item}"),
+    "not_green": ("The checks are not green yet: {reason}.", "forge close {item}"),
+    "red": ("Checks failed on the pull request: {names}.", "forge work {item}"),
+    "evidence_pending": ("Evidence is pending: {reason}.", "forge {command} {item}"),
+    "wait_ended": ("The check wait ended: {reason}. No decision is needed. "
+                   "Run forge land again to resume without restarting checks.", "forge land {item}"),
+    "item_locked": ("Another land run is working on {item}.", "wait for it to end, then forge land {item}"),
+    "red_default": ("The full run {run} failed. Hold this task.",
+                    "merge the repair fix that forge next shows. Forge starts the full suite on the default branch "
+                    "after that fix merges, and this task continues when the suite passes."),
+    "pending": ("GitHub has not finished merging the pull request for {item}.", "check the pull request, then forge merge {item}"),
+    "retest_failed": ("The combined change failed its tests.\n{tests}", "forge work {item}"),
+    "dirty_retest": ("The worktree has uncommitted changes:\n{files}",
+                     "commit or set aside these changes, then forge merge {item}"),
+}
+
 
 
 _REMOTE_REFUSALS = {
@@ -23,7 +43,7 @@ CLOSE_REMOTE = _REMOTE_REFUSALS
 CHECKS = {
     "timeout": ("On the pull request, the tests ran out of time{duration}.",
                 "rerun the tests job, or split the suite, then forge close {item}"),
-    **merge_checks.REFUSALS,
+    **MERGE_CHECKS,
     "no_start": ("The review check failed to start on GitHub.",
                  "push a new commit or reopen the pull request on GitHub, so the check starts again"),
     "conflict": ("GitHub reports this pull request clashes with the default branch, so it runs no checks on it.",
@@ -68,7 +88,7 @@ CLOSE = {
 
 
 MERGE = {
-    "red_default": merge_checks.REFUSALS["red_default"],
+    "red_default": MERGE_CHECKS["red_default"],
     "disabled": ("forge merge is disabled by merge = \"human\" in the default branch's forge.toml.",
                  "the repo owner runs forge merge enable in their own terminal"),
     "owner_only": ("Only the repo owner switches on agent merges, on {default}, from a terminal outside Claude Code or Codex.", "the repo owner runs forge merge enable on {default} in a terminal outside Claude Code or Codex"),
@@ -78,8 +98,8 @@ MERGE = {
     "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
     "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
     "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
-    "retest_failed": merge_checks.REFUSALS["retest_failed"],
-    "dirty_retest": merge_checks.REFUSALS["dirty_retest"],
+    "retest_failed": MERGE_CHECKS["retest_failed"],
+    "dirty_retest": MERGE_CHECKS["dirty_retest"],
     "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
            "open or correct its pull request, then forge close {item}"),
     "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
@@ -87,7 +107,7 @@ MERGE = {
     "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
                       "open the pull request timeline, fix the failure, then run forge close {item}"),
     "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
-    "pending": merge_checks.REFUSALS["pending"],
+    "pending": MERGE_CHECKS["pending"],
     "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
     "retarget": ("Forge could not point {other}'s pull request at {default}, so it kept {item}'s branch.",
                  "check that pull request, then forge merge {item}"),
@@ -147,4 +167,26 @@ TASK = {
                              "forge work {item}"),
     "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
                          "forge work {item}"),
+}
+
+WORKER = {
+    "merged": ("The pull request for {item} is already merged. Start a new fix for follow-up work.",
+               'forge fix start "<why>" --done "<done when>"'),
+    "no_checkout": ("{item} has no checkout here, so it hasn't been started.", "forge next"),
+    "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
+    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
+                      "If the message contains an image, reduce the image size before you retry.",
+                      "forge work {item}"),
+    "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
+                "prompt such as a hooks review. Its log is {log}.",
+                "forge doctor --fix, then forge work {item}"),
+    "sdk": ("{problem}", "forge doctor --fix"),
+    "claude_sdk": ("{problem}", "cd {top} && forge doctor --fix"),
+    "turn": ("The Codex turn didn't complete: {why}; its log is {log}.", "forge work {item}"),
+    "brief": ('"What changes for you" or "Done when" in the story doc of {item}\'s checkout isn\'t '
+              "what story {key} approved, so Forge sends no brief from it.",
+              "git -C {top} checkout {base} -- {doc}, commit it, then forge work {item}"),
+    "empty_note": round_notes.EMPTY_NOTE,
+    "question": ("The worker is waiting for an answer:\n{question}",
+                 'forge work {item} --note "<answer>"'),
 }
