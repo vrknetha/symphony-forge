@@ -15,6 +15,7 @@ ALLOWED_ROOT_FILES = frozenset({
     "__init__.py",
     "cli.py",
     "box.py",
+    "github.py",
     "repo.py",
     "review_process.py",
     "runner_claim.py",

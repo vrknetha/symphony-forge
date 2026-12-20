@@ -124,35 +124,15 @@ Run from the repository root:
 python3 scripts/check_forge_imports.py --check
 ```
 
-At `6ad4f8b1ac39e4c6ed1448dd6cd48e17073627bb` the check scans all 325 runtime Python files
-(173 in the four layer packages `state`, `git`, `adapters`, and `workflows`, plus 141 simple
-forwarding shims, bootstrap files, and wrapper shims), excluding `src/forge/templates`.
-It exits 1 because the combined tree still has violations:
+After the upward-import and cycle-clearing merges (`LAYER-UPWARD` through `CYCLE-ZERO`),
+the check scans all 349 runtime Python files (197 in the four layer packages `state`,
+`git`, `adapters`, and `workflows`, plus 142 simple forwarding shims, bootstrap files, and
+thin root compatibility wrappers), excluding `src/forge/templates`. It exits 0:
 
-- **Canonical mutual import pairs:** 121
-- **Cycle groups:** 1 (107 modules across `adapters.live_note`, `git.github`, and `workflows.*`)
-  - `forge.adapters.live_note -> forge.workflows.event_log -> forge.workflows.codex -> forge.adapters.live_note`
-  - `forge.adapters.live_note -> forge.workflows.time_records -> forge.workflows.event_log -> forge.workflows.codex -> forge.adapters.live_note`
-  - `forge.git.github -> forge.workflows.board -> forge.workflows.workqueue -> forge.git.github`
-  - `forge.git.github -> forge.workflows.plan_scope -> forge.workflows.run_records -> forge.git.github`
-  - `forge.git.github -> forge.workflows.review -> forge.workflows.run_records -> forge.git.github`
-- **Upward layer violations:** 12
-  - `src/forge/adapters/live_note.py:30` -> `forge.workflows.event_log` (`adapters -> workflows`)
-  - `src/forge/adapters/live_note.py:30` -> `forge.workflows.time_records` (`adapters -> workflows`)
-  - `src/forge/git/github.py:374` -> `forge.workflows.review` (`git -> workflows`)
-  - `src/forge/git/github.py:407` -> `forge.adapters.process_control` (`git -> adapters`, `_alive`)
-  - `src/forge/git/github.py:417` -> `forge.adapters.process_control` (`git -> adapters`, `identity`)
-  - `src/forge/git/github.py:503` -> `forge.workflows.run_records` (`git -> workflows`, `repo.run` via `forge.repo`)
-  - `src/forge/git/github.py:524` -> `forge.workflows.plan_scope` (`git -> workflows`)
-  - `src/forge/git/github.py:524` -> `forge.workflows.story` (`git -> workflows`)
-  - `src/forge/git/github.py:524` -> `forge.workflows.task` (`git -> workflows`)
-  - `src/forge/git/github.py:547` -> `forge.workflows.board` (`git -> workflows`)
-  - `src/forge/git/github.py:703` -> `forge.workflows.spotted` (`git -> workflows`)
-  - `src/forge/git/github.py:703` -> `forge.workflows.task` (`git -> workflows`)
-- **Unexpected root implementations:** 2
-  - `src/forge/docskip.py`
-  - `src/forge/run_usage.py`
+- **Canonical mutual import pairs:** 0
+- **Upward layer violations:** 0
+- **Cycle groups:** 0
+- **Unexpected root implementations:** 0
 
-Because these violations remain on the combined tree, `tests/test_forge_import_layers.py`
-was not yet added to `.forge/always-tests.txt` with a passing real-tree gate; the owner
-needs to decide whether to clear them first or defer enforcement.
+`tests/test_forge_import_layers.py` runs the check against both fixture graphs and the real
+`src/forge` tree through `.forge/always-tests.txt`.

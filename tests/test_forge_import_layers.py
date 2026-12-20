@@ -142,3 +142,13 @@ def test_6_old_and_canonical_imports_share_live_objects():
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "identity ok"
+
+
+def test_7_real_tree_has_no_import_violations():
+    result = _run_check(ROOT / "src" / "forge")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Canonical mutual import pairs: 0" in result.stdout
+    assert "Upward layer violations: 0" in result.stdout
+    assert "Cycle groups: 0" in result.stdout
+    assert "Unexpected root implementations: 0" in result.stdout
+    assert "OK: zero import cycles" in result.stdout
