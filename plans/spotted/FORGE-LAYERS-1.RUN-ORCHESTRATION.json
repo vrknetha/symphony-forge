@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/stops.py\tBreak the circular dependency between the stop and worker workflows",
+      "kind": "edge",
+      "path": "src/forge/workflows/stops.py",
+      "line": 89,
+      "text": "Break the circular dependency between the stop and worker workflows",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

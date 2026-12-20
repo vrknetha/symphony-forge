@@ -1,7 +1,7 @@
 """Manifest metadata narrows real pytest; Forge never refreshes a client's uv lock.
 
 Only explicit harmless lines narrow tests; unknown sections fail closed.
-These tests use real pytest and uv, including setup and an earlier adoption.
+These tests use real pytest and uv on a new client.
 """
 import json
 import os
@@ -15,9 +15,8 @@ from pathlib import Path
 import pytest
 
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_upgrade_command import (  # noqa: F401 (fixtures)
-    env, unsynced_up, _repo_adopted_on_the_previous_release,
-)
+
+from test_testplace_workflow import _jobs
 
 STORY = "FIX-ANY-PYPROJECT-TOML-CHANGE-MAKES-FORGE-TE"
 UV = shutil.which("uv")
@@ -146,12 +145,14 @@ def test_1_only_known_harmless_manifest_lines_keep_tests_related(repo, change, f
     if change == "malformed":
         assert result.returncode == 4, result.stdout + result.stderr
         assert "Shared test inputs changed" in result.stdout
-        assert "Expected ']'" in result.stderr and "Traceback" not in result.stderr
+        output = result.stdout + result.stderr
+        assert "Expected ']'" in output and "Traceback" not in output
         return
     assert result.returncode == 0, result.stdout + result.stderr
     assert ("2 passed" if full else "1 passed") in result.stdout, result.stdout
     assert ("Shared test inputs changed" in result.stdout) == full
 
+@pytest.mark.platform
 @pytest.mark.parametrize("case", ["success", "failed-tests", "missing-lock"])
 def test_2_uv_setup_and_test_runs_keep_an_older_worktrees_lock_unchanged(repo, monkeypatch, case):
     monkeypatch.setenv("UV_FROZEN", "0")  # Forge's policy wins over the caller's environment.
@@ -170,7 +171,9 @@ def test_2_uv_setup_and_test_runs_keep_an_older_worktrees_lock_unchanged(repo, m
     if case == "missing-lock":
         # uv releases use different failure codes; the contract is frozen refusal without a new lock.
         assert result.returncode != 0, result.stdout + result.stderr
-        assert "Unable to find lockfile at `uv.lock`" in result.stderr, result.stderr
+        output = result.stdout + result.stderr
+        assert "Unable to find lockfile at `uv.lock`" in output, output
+        assert "Traceback" not in output, output
         assert not (repo.path / "uv.lock").exists()
     else:
         assert result.returncode == {"success": 0, "failed-tests": 1}[case], result.stdout + result.stderr
@@ -180,20 +183,23 @@ def test_2_uv_setup_and_test_runs_keep_an_older_worktrees_lock_unchanged(repo, m
 
 
 def check_generated_ci(repo, lock, *, launcher=None):
+    repo.enable_sdks()
     if repo.git("branch", "--show-current") == "main":
         repo.git("switch", "-qc", "fix/check-client-ci")
     synced = subprocess.run([sys.executable, str(launcher or repo.bin / "forge"), "sync"],
                             cwd=repo.path, capture_output=True, text=True, timeout=60)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     for host in (".codex", ".claude"):
-        guide = " ".join((repo.path / host / "skills/forge/SKILL.md").read_text("utf-8").split())
+        guide = " ".join((repo.path / host / "skills/forge/close-reference.md").read_text("utf-8").split())
         assert "every change triggers the full command unless all changed lines are known-harmless" in guide
         assert "`include`, `exclude` and `force-include`" in guide
     workflow = (repo.path / ".github/workflows/forge.yml").read_text("utf-8")
-    tests_job = workflow.split("  tests:\n", 1)[1].split("  forge-pr-check:\n", 1)[0]
+    tests_job = _jobs(workflow)["tests"]
     frozen = re.search(r"^      UV_FROZEN: '([^']+)'$", tests_job, re.M)
     assert frozen, tests_job
     command = json.loads(re.search(r'^      - run: (".*")$', tests_job, re.M)[1])
+    # Actions executes the generated step detached, without a local Forge item.
+    repo.git("checkout", "-q", "--detach", "HEAD")
     result = subprocess.run(command, shell=True, cwd=repo.path, capture_output=True, text=True,
                             env={**os.environ, "UV_FROZEN": frozen[1]}, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -204,7 +210,7 @@ def check_generated_ci(repo, lock, *, launcher=None):
 def test_3_new_clients_get_related_manifest_tests_and_frozen_uv(repo, gh, tmp_path):
     client = _new_repo(repo, gh, tmp_path)
     (client / "pyproject.toml").write_text(MANIFEST, "utf-8")
-    initialized = repo.forge("init", cwd=client)
+    initialized = repo.forge("init", "--actions", "yes", cwd=client)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
     base = configure(repo, uv=True)
@@ -215,17 +221,30 @@ def test_3_new_clients_get_related_manifest_tests_and_frozen_uv(repo, gh, tmp_pa
     assert "1 passed" in result.stdout
     assert (client / "uv.lock").read_bytes() == lock
     check_generated_ci(repo, lock)
+    check_nested_project_inputs(repo)
 
 
-def test_4_earlier_adopted_clients_get_related_manifest_tests_and_frozen_uv(unsynced_up):
-    _repo_adopted_on_the_previous_release(unsynced_up)
-    repo = unsynced_up.repo
-    repo.path = unsynced_up.folder
-    base = configure(repo, uv=True)
-    lock = (repo.path / "uv.lock").read_bytes()
-    commit_manifest(repo, (repo.path / "pyproject.toml").read_text("utf-8") + 'description = "Updated description"\n')
-    result = pick(repo, base, launcher=unsynced_up.tmp / "uvbin/forge")
+def check_nested_project_inputs(repo, *, launcher=None):
+    # A nested dependency edit must reach its own tests and an outside reader, without
+    # expanding to unrelated test roots. The old basename-only shared-input rule runs all four.
+    repo.write("tests/nested/pyproject.toml", MANIFEST)
+    repo.write("tests/nested/uv.lock", "version = 1\n")
+    repo.write("tests/nested/test_dependency.py", "def test_nested():\n    assert True\n")
+    repo.write("tests/test_nested_contract.py",
+               "# tests/nested/pyproject.toml\n# tests/nested/uv.lock\n"
+               "def test_nested_contract():\n    assert True\n")
+    repo.write("tests/test_unrelated.py", "def test_unrelated():\n    assert False\n")
+    repo.git("add", "-A")
+    repo.git("-c", f"core.hooksPath={repo.path / '.git/no-hooks'}", "commit", "-qm",
+             "Give the nested project its own dependency checks")
+    base = repo.git("rev-parse", "HEAD")
+    repo.write("tests/nested/pyproject.toml", MANIFEST.replace(
+        "dependencies = []", 'dependencies = ["pytest"]'))
+    repo.write("tests/nested/uv.lock", "version = 2\n")
+    repo.git("add", "-A")
+    repo.git("-c", f"core.hooksPath={repo.path / '.git/no-hooks'}", "commit", "-qm",
+             "Change only nested project dependencies")
+    result = pick(repo, base, launcher=launcher)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "1 passed" in result.stdout
-    assert (repo.path / "uv.lock").read_bytes() == lock
-    check_generated_ci(repo, lock, launcher=unsynced_up.tmp / "uvbin/forge")
+    assert "2 passed" in result.stdout, result.stdout
+    assert "Shared test inputs changed" not in result.stdout

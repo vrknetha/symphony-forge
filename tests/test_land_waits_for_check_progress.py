@@ -4,7 +4,6 @@ Audit: premature command exits, failed-answer retries and stalled-check refusals
 Only third-party responses and elapsed wall time are faked; no production test seam is added.
 """
 import json
-import os
 import shutil
 import sys
 
@@ -18,21 +17,7 @@ STORY = "land-waits-ci"
 
 
 @pytest.fixture
-def clock(land, tmp_path, monkeypatch):
-    folder = tmp_path / "clock"
-    folder.mkdir()
-    (folder / "sitecustomize.py").write_text("""import time
-real = time.monotonic
-elapsed = 0
-
-def sleep(seconds):
-    global elapsed
-    elapsed += seconds
-
-time.sleep = sleep
-time.monotonic = lambda: real() + elapsed
-""", encoding="utf-8")
-    monkeypatch.setenv("PYTHONPATH", str(folder) + os.pathsep + os.environ.get("PYTHONPATH", ""))
+def clock(land, fake_clock, monkeypatch):
     monkeypatch.setenv("FORGE_CHECKS_WAIT", "60")
     return land
 
@@ -45,7 +30,7 @@ def _pending(stage=0):
                 "completed" if stage >= 3 else "in_progress")]
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_1_land_waits_through_a_long_run_with_progress(clock, history):
     env, repo = clock, clock.repo
     if history == "upgraded":
@@ -76,7 +61,7 @@ def test_1_land_waits_through_a_long_run_with_progress(clock, history):
         repo.git("init", "-q", "-b", "main", str(client))
         repo.git("remote", "add", "origin", str(remote), cwd=client)
         env.gh.respond("api", stdout="{}")
-        made = repo.forge("init", cwd=client)
+        made = repo.forge("init", "--actions", "yes", cwd=client)
         assert made.returncode == 0, made.stderr
         repo.path = client
         _install(repo.bin, "gh", GH.format(python=sys.executable, remote=remote.as_posix(), url=URL)
@@ -85,8 +70,9 @@ def test_1_land_waits_through_a_long_run_with_progress(clock, history):
     repo.git("push", "-q", "origin", "main")
     _fix(env, "working", worked=True)
     # More than three fixed waits, with queued->running and completed jobs renewing progress.
-    looks = [look for stage in range(4) for look in [_pending(stage)] * 3]
-    looks += [[dict(row, id=2) for row in _pending(3)]] * 3
+    # Each remote answer now lasts a minute, instead of one 15-second poll.
+    looks = [_pending(stage) for stage in range(4)]
+    looks += [[dict(row, id=2) for row in _pending(3)]]
     _queue(env, RUNS, *_runs(*looks, GREEN))
     done = repo.forge("land", ITEM)
     assert done.returncode == 0, done.stdout + done.stderr
@@ -96,7 +82,7 @@ def test_1_land_waits_through_a_long_run_with_progress(clock, history):
     else:
         assert f"{ITEM} is ready; a human merges" in done.stdout
     assert done.stdout.count(f"Closing {ITEM}.") == 1
-    assert len(env.gh_calls(*RUNS)) >= 16
+    assert len(env.gh_calls("api", path="/check-runs?")) >= 6
 
 
 @pytest.mark.parametrize("answer", ["{", "failed"])
@@ -143,20 +129,25 @@ def test_3_land_stops_when_github_shows_no_check_progress(clock, answer):
             "has not reported" if answer == "old-head" else "is still running") in done.stderr
     assert not env.gh_calls("pr", "merge")
     if answer == "unreadable":
-        # Each failed progress lookup now exhausts four read attempts and seven seconds.
-        assert len(env.gh_calls(*RUNS)) == 16
+        # Four attempts take seven seconds before the failure cache starts.
+        # The wait's deadline expires before that cached failure does.
+        assert len(env.gh_calls("api", path="/check-runs?")) == 4
     else:
-        assert 4 <= len(env.gh_calls(*RUNS)) <= 6
+        assert len(env.gh_calls("api", path="/check-runs?")) == 2
 
 
 def test_4_close_keeps_its_fixed_wait(clock):
+    # The explicit override keeps its short wait and now names that limit.
     env = clock
     _fix(env, "working", worked=True)
     _queue(env, RUNS, *_runs(*[look for stage in range(4) for look in [_pending(stage)] * 3], GREEN))
     done = env.repo.forge("close", ITEM)
     assert done.returncode == 1
-    assert "The checks are not green yet: tests is still running" in done.stderr
-    assert "no check progress" not in done.stderr
+    # Sixty-second polling reaches the limit while both matrix jobs still run.
+    # The refusal names every active check at that point.
+    assert ("The checks are not green yet: GitHub has shown no check progress for 1 minutes: "
+            "tests (windows-latest) is still running; tests (ubuntu-latest) is still running; "
+            "forge-pr-check is still running.") in done.stderr
     assert not env.gh_calls("pr", "merge")
 
 
@@ -177,7 +168,7 @@ def test_5_land_keeps_progress_waiting_during_merge_revalidation(clock, answer):
     elif answer == "unreadable":
         answers = ["{", *_runs(GREEN)]
     elif answer == "long":
-        answers = _runs(*[look for stage in range(4) for look in [_pending(stage)] * 3], GREEN)
+        answers = _runs(*[_pending(stage) for stage in range(4)], GREEN)
     else:
         answers = _runs(_pending(1))
     _queue(env, RUNS, *_runs(GREEN), *answers)
@@ -188,7 +179,8 @@ def test_5_land_keeps_progress_waiting_during_merge_revalidation(clock, answer):
     if answer == "stuck":
         assert done.returncode == 1, done.stdout + done.stderr
         assert "GitHub has shown no check progress" in done.stderr
-        assert "tests is still running" in done.stderr
+        for runner in ("windows-latest", "ubuntu-latest"):
+            assert f"tests ({runner}) is still running" in done.stderr
         assert not env.gh_calls("pr", "merge")
     else:
         assert done.returncode == 0, done.stdout + done.stderr

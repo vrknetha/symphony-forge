@@ -1,0 +1,158 @@
+{
+  "accounting_since": "2026-12-16T00:50:13.293863+00:00",
+  "branch": "task/FORGE-SLACK-UX-2-SHARED-CHANNEL",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "config() in src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 173,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 519,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Interactive setup ignores the advertised secondary-project default when moving an existing repository",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox._handle() in src/forge/slack_inbox.py",
+      "file": "src/forge/slack_inbox.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 599,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Existing Claude channels retry rejected registrations indefinitely after a listener upgrade",
+      "work": 2
+    },
+    {
+      "area": "test_3_shared_channel_multi_project_routing() in tests/test_slack_ux2.py",
+      "file": "tests/test_slack_ux2.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1557,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Related projects can share one Slack channel using unambiguous aliases and session names without breaking single-project channels.",
+      "work": 2
+    },
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 480,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Moving a project to a shared channel drops unrelated sessions by default",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2b47d7f136fcd8c89e3c2486ce2535933f4a50b984e625797df598f283179020",
+    "changed": "8aaa772064f6029c16d14783e69285b63b291b6bc35053855eb694f2825ffe20",
+    "commit": "f92c0957f1738ab7581e8a44c5a3daafd950b370",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer moves a repository with sessions `main` and `ops` onto a channel where another repository already uses `main`.\nThe default-selection logic discards the entire existing session list when any one name collides. Accepting the suggested defaults replaces both sessions with a single generated name, leaving the previously distinct `ops` coordinator unreachable. Preserve non-conflicting sessions in order and suggest replacements only for conflicting names. The interactive move test currently starts with just `main`, so it misses this loss.\nAdds work: preserve unaffected session names when generating shared-channel defaults; F 2 x H 2 = 4; 2 x C = 2",
+        "file": "src/forge/slack_setup.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 480,
+        "priority": "P1",
+        "title": "Moving a project to a shared channel drops unrelated sessions by default",
+        "work": 2
+      }
+    ],
+    "id": "5f0461cd-cdc6-43da-95c2-9c2e5e2bf5e9",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T14:04:17.777431+00:00",
+      "dependency": "FORGE-SLACK-UX-2/LIFECYCLE",
+      "ended_at": "2026-12-15T23:22:10.981648+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a6d60b8a-ea93-470d-ab2b-07cd5b87ff01"
+    },
+    {
+      "at": "2026-12-15T14:18:04.197679+00:00",
+      "dependency": "FORGE-SLACK-UX-2/SETUP-NAMES",
+      "ended_at": "2026-12-15T22:52:24Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f00aad06-07ab-46fe-82d2-cfc050aef89a"
+    },
+    {
+      "at": "2026-12-16T00:50:13.278870+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T00:51:27.071668+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T01:04:53.803625+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T01:05:11.869582+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T01:11:47.071683+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T01:51:05.419272+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T02:05:20.398499+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "66a86fae-2ab8-4eae-8890-752302ec7eb3",
+    "head": "3cda30842c605a59fae5a8f6e7a7c3bfe3f23019",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

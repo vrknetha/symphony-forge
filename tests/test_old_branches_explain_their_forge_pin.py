@@ -12,6 +12,8 @@ from conftest import ROOT
 from test_fix_when_the_installed_forge_differs_from_th import _calls, _uv
 from test_setup import _fresh_client, _version
 
+pytestmark = pytest.mark.platform
+
 STORY = "old-branch-pin"
 
 
@@ -43,7 +45,8 @@ def test_1_old_branches_explain_the_pin_after_a_fetched_upgrade(repo, gh, tmp_pa
     repo.git("switch", "-q", "-c", "fix/old-work")
     log = _uv(repo)
     notice = f"Merge origin/main into this branch to use Forge {version} and its rules."
-    command = ("fix", "start", "Tidy the readme", "--done", "It reads well")
+    # Sync follows this checkout's pin. Independent fix starts now follow the published default.
+    command = ("sync",)
     before = repo.forge(*command)
     assert before.returncode == 3
     original = (f"Forge {version} is installed, but this repo pins v1.2.2, so v1.2.2 "
@@ -63,7 +66,7 @@ def test_1_old_branches_explain_the_pin_after_a_fetched_upgrade(repo, gh, tmp_pa
     ran = repo.forge(*command)
     assert ran.returncode == 3
     assert ran.stderr == original.rstrip() + f" {notice}\n"
-    assert _calls(log)[-1]["args"][3].endswith("@v1.2.2")
+    assert _calls(log)[-1]["args"][3] == "symphony-forge==1.2.2"
 
     # Even a stale local default is not told to merge itself.
     repo.git("switch", "-q", "main")

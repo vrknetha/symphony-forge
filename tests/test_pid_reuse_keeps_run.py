@@ -1,12 +1,11 @@
 """A reused agent process id does not drop a run whose Forge process still runs."""
 import json
 import os
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, machine_cores
+from conftest import machine_cores
 from test_close import env  # noqa: F401
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_codex_worker import sdk_data  # noqa: F401
@@ -18,9 +17,9 @@ from test_story import worktree
 STORY = "pid-reuse-keeps-run"
 
 
-@pytest.fixture(params=["new", "adopted"])
+@pytest.fixture(params=["new"])
 def client(env, lane_adapter, request):
-    """A repo made by forge init, or one adopted on an earlier release, on this release's settings."""
+    """A repo made by forge init."""
     repo = env.repo
     config = (repo.path / "forge.toml").read_text(encoding="utf-8")
     if request.param == "new":
@@ -32,11 +31,6 @@ def client(env, lane_adapter, request):
             with (Path(home) / "config.toml").open("a", encoding="utf-8") as trusted:
                 trusted.write(f'\n[projects.{json.dumps(str(path))}]\ntrust_level = "trusted"\n')
         repo.git("switch", "-qc", "fix/upgrade-client")
-    else:
-        repo.git("switch", "-qc", "fix/upgrade-client")
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path, dirs_exist_ok=True)
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt the earlier release")
     repo.write(".factory/fixes/upgrade-client.json", json.dumps({
         "kind": "fix", "branch": "fix/upgrade-client", "status": "working",
         "why": "Refresh client guidance", "done_when": "Guidance uses this release"}))
@@ -51,24 +45,26 @@ def client(env, lane_adapter, request):
     return lane_adapter
 
 
+@pytest.mark.platform
 def test_1_a_reused_agent_pid_keeps_the_run_while_forge_runs(env, tmp_path, person, client):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     machine_cores(repo, 2)
     item, name = make_work(repo, "First typo")
     hold_agents(env)
     # A dirty first turn makes the same work round start a second agent, the commit nudge.
-    dirty = str(worktree(repo, "fix/" + item) / "dirty.txt")
-    for provider in ("claude", "codex-app-server"):
+    dirty = json.dumps((worktree(repo, "fix/" + item) / "dirty.txt").as_posix())
+    for provider, indent, named, marker, path_type in (
+            ("claude_agent_sdk/__init__.py", "    ", 'name = Path.cwd().name',
+             '    yield AssistantMessage([TextBlock("SDK worker output")], options.model)', "Path"),
+            ("codex-app-server", "            ", 'name = pathlib.Path(cwd).name',
+             '            turns += 1', "pathlib.Path")):
         stub = repo.bin / provider
-        codex = provider == "codex-app-server"
-        indent = "            " if codex else ""
-        named = 'name = pathlib.Path(cwd).name' if codex else 'name = pathlib.Path.cwd().name'
-        marker = '            turns += 1' if codex else 'print("No findings.")'
         stub.write_text(stub.read_text("utf-8").replace(named,
             f'{named}\n{indent}if name == {name!r} and (here / "first-ended").exists():\n'
             f'{indent}    name += "-nudge"').replace(marker,
             f'{indent}if name == {name!r}:\n'
-            f'{indent}    pathlib.Path({dirty!r}).write_text("needs committing")\n'
+            f'{indent}    {path_type}({dirty}).write_text("needs committing")\n'
             f'{indent}    (here / "first-ended").touch()\n' + marker), "utf-8")
     queue = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge/agent-runs.json"
 

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tMoving always_test and runner rules out of skill.md breaks existing full-suite guide tests",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 1977,
+      "text": "Moving always_test and runner rules out of skill.md breaks existing full-suite guide tests",
+      "from": "review",
+      "item": "eighteen-tests-fail-on-main-at-22da96962",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "accounting_since": "2026-12-19T15:17:53.890039+00:00",
+  "branch": "task/FORGE-LAYERS-1-REVIEW",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "run() in src/forge/workflows/review.py",
+      "file": "src/forge/workflows/review.py",
+      "gain": null,
+      "harm": null,
+      "line": 985,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Defer local Autoreview validation until a local review is needed",
+      "work": null
+    },
+    {
+      "area": "drop() in src/forge/workflows/noise.py",
+      "file": "src/forge/workflows/noise.py",
+      "gain": null,
+      "harm": null,
+      "line": 43,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve approved findings for callers using the existing noise API",
+      "work": null
+    },
+    {
+      "area": "proof_list() in src/forge/workflows/proof.py",
+      "file": "src/forge/workflows/proof.py",
+      "gain": null,
+      "harm": null,
+      "line": 607,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Remove the remaining review and proof import cycle",
+      "work": null
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "500585088f068f8bd4d38e815461d9a4589ba4546a200cd6f4597896393e5716",
+    "changed": "e3092587771fd681f0223da9d5150931c9d14b17b588bbe121ba911a966b6f08",
+    "commit": "70e1e093a64de5db5f02272830cd3d554523ddea",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f3dc6ff8-684a-4dfe-af2d-41d2a6488181",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6d7d8b7425987ea53b8b12e268afedc12d12a8d5cebf20b2f9c564c10f997503",
+      "proof": "3092a6486e3fbf7f722a41512d4604ff1ca2f11a4059587c2c048a16ec443375",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "4a7a2740eff915adb025af21fb37135281e5eb79ec4bd2bdd592b0e070656cbd"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/TEST",
+      "ended_at": "2026-12-19T15:13:44.949809+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "bc7c2881-49da-4bdb-83ed-c4450ea17c67"
+    },
+    {
+      "at": "2026-12-19T13:47:26.060687+00:00",
+      "dependency": "FORGE-COST-1/REVIEW",
+      "ended_at": "2026-12-19T14:32:42Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0c020c0d-651a-40cf-90b2-668ad18c78ec"
+    },
+    {
+      "at": "2026-12-19T15:17:53.875858+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T15:18:18.381228+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:31:39.646029+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T15:31:47.588857+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:36:46.980483+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "8c76002b-bdfa-4947-9f78-a5a095828d80",
+    "head": "d069cce9b5bd4599aa75c7f3862fef2d46afe199",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

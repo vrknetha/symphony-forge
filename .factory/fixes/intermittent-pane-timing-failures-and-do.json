@@ -1,0 +1,76 @@
+{
+  "base": "0f4ce7b9b6a8c6a7ee71986b363d0d05de3f440a",
+  "branch": "fix/intermittent-pane-timing-failures-and-do",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a227b3-109c-78a1-acd4-a25cadde42ee",
+    "head": null,
+    "start": "f2dfdf046e205ca400d4a2e72ee70c83bce866b1"
+  },
+  "done_when": "When GITHUB_ACTIONS=true, both tests report a skip reason that says they run on the laptop and in local full runs. Elsewhere, existing test requirements still apply and the pane test uses a single 0.3-second limit.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_proto_deploy.py",
+      "file": "tests/test_proto_deploy.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 62,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: cleanup test still pulls postgres:16-alpine on GitHub Actions",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0ca0943f44d2371efa51d06b82f3d7971cc17601352c6e55b03690c7502a93bd",
+    "changed": "67aff0c25427a72dd65b0f3921f83fa0c3e7c931d6d9b1e2a2803a7818620081",
+    "commit": "7996e069143ef67165aa5c1b10c851e8fe6d766a",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nThe GitHub Actions skip in `tests/test_proto_deploy.py:61-63` only decorates `test_10_new_client_deploys_only_after_migration`, leaving its sibling caller exposed to the same anonymous Docker Hub pull rate limits named in the Why line.\n\nEvidence:\n- `tests/test_fix_the_prototype_deploy_test_leaves_its_doc.py:10,21,32-33` imports `LINUX_CONTAINERS` from `tests/test_proto_deploy.py` (lines 56-58) and runs `docker create ... postgres:16-alpine` whenever `FORGE_CONTAINERS=1` on Linux.\n- `.github/workflows/forge.yml:66,226` sets `FORGE_CONTAINERS: '1'` on `ubuntu-24.04` in both the PR `tests` job and the nightly `full-suite` job, and `src/forge/fasttest.py:483` (`docskip.test_readers`) selects `tests/test_fix_the_prototype_deploy_test_leaves_its_doc.py` whenever `tests/test_proto_deploy.py` is selected.\n- Because the Done-when line names only the two tests (`test_pane_speed.py` and `test_proto_deploy.py`), this is a non-blocking follow-up (matching the worker's `Spotted:` note) to handle `tests/test_fix_the_prototype_deploy_test_leaves_its_doc.py` separately.",
+        "file": "tests/test_proto_deploy.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 62,
+        "priority": "P2",
+        "title": "Follow-up: cleanup test still pulls postgres:16-alpine on GitHub Actions",
+        "work": 1
+      }
+    ],
+    "id": "714639c8-6cad-4f97-854f-49e2bb5bc2d1",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T14:25:53.020683+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T14:26:14.281636+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T14:35:58.480969+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "dc81ec10f94d9826750a7009001c810ec0e4f818",
+    "keys": {},
+    "round": null
+  },
+  "why": "Intermittent pane timing failures and Docker Hub rate limits on anonymous Postgres pulls send parts back to their builders.",
+  "worker": "codex"
+}

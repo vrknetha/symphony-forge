@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tIn pull request CI, the runner wait reached 90 seconds without a runner log in the case that dates a ready fix eight days earlier.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 641,
+      "text": "In pull request CI, the runner wait reached 90 seconds without a runner log in the case that dates a ready fix eight days earlier.",
+      "from": "worker",
+      "item": "a-half-made-temporary-checkout-with-an-u",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-22"
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tNot done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load\tthe-default-branch-fails-these-tests-tes-21",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 573,
+      "text": "Not done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load",
+      "from": "blocking",
+      "item": "the-default-branch-fails-these-tests-tes-21",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-22"
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tThe CI run recorded one ready branch before the final merge entry where the test required both ready branches.",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 576,
+      "text": "The CI run recorded one ready branch before the final merge entry where the test required both ready branches.",
+      "from": "worker",
+      "item": "a-dropped-connection-in-that-final-step",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-22"
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tGate: regression test for ready-work scan fetch failure",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 857,
+      "text": "Gate: regression test for ready-work scan fetch failure",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-22",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner.py\tSibling _ready_for_human calls still crash the runner on a git fetch failure",
+      "kind": "edge",
+      "path": "src/forge/runner.py",
+      "line": 857,
+      "text": "Sibling _ready_for_human calls still crash the runner on a git fetch failure",
+      "from": "review",
+      "item": "the-default-branch-fails-these-tests-tes-22",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -2,9 +2,11 @@
 
 Real Forge commands and git build every item; only GitHub, the reviewer and the reader are
 stubs. Board and next output is all the tests read.
+Owns src/forge/board.py and src/forge/board_facts.py's shared request counts.
 """
 import json
-import re
+import os
+import shlex
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,6 +18,8 @@ from test_close import STORY_DOC, approve_story, blocked, body, env, finding  # 
 from test_board_github_once import github_read_once
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_story import READER, worktree
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-BOARD-2"
 
@@ -55,7 +59,7 @@ def read_story(repo, key, doc):
 
 
 def github(env, prs):
-    """GitHub answers each list with only the rows in the requested state."""
+    """GitHub answers each list with only the rows in the requested state, head and merge dates."""
     gh = env.repo.bin / "gh"
     source = gh.read_text("utf-8")
     if "STATE FILTER" not in source:
@@ -66,6 +70,11 @@ def github(env, prs):
         if args[:2] == ["pr", "list"] and "--head" in args and output.startswith("["):
             head = args[args.index("--head") + 1]
             output = json.dumps([pr for pr in json.loads(output) if pr.get("headRefName") == head])
+        if args[:2] == ["pr", "list"] and "--search" in args and output.startswith("["):
+            query = args[args.index("--search") + 1].removeprefix("merged:")
+            low, _, high = query.partition("..")
+            output = json.dumps([pr for pr in json.loads(output) if (day := (pr.get("mergedAt") or "")[:10])
+                                 and low <= day <= high])
         sys.stdout.write(output)'''), "utf-8")
     env.gh.respond("pr", "list", stdout=json.dumps(prs))
 
@@ -97,11 +106,18 @@ def expected(previous, *, ready=1, progress=1):
             "finished_last_7_days": {"parts": 1, "fixes": 1 + previous}}
 
 
-@pytest.mark.parametrize("case", ["counts", "newer-push", "github-once", "approved-not-started", "newer-findings"])
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "earlier-adoption"])
+@pytest.mark.parametrize("previous,case", [
+    (False, case) for case in ("counts", "newer-push", "github-once", "approved-not-started",
+                             "newer-findings", "older-part")
+], ids=[
+    "new-client-counts", "new-client-newer-push", "new-client-github-once",
+    "new-client-approved-not-started", "new-client-newer-findings", "new-client-older-part"])
 def test_1_every_item_has_one_state_and_the_same_counts_on_every_machine(env, monkeypatch, previous, case):
     if case == "github-once":
         github_read_once(env, monkeypatch, previous)
+        return
+    if case == "older-part":
+        older_part(env, monkeypatch, previous)
         return
     if case == "newer-push":
         newer_push(env, monkeypatch, previous)
@@ -184,6 +200,8 @@ def test_1_every_item_has_one_state_and_the_same_counts_on_every_machine(env, mo
     assert states["gone"] == "done" and states["keep"] == "in progress"
     following = env.repo.forge("next")
     assert "SHOP/T2 is ready to merge" in following.stdout, following.stdout
+    # A closed part and fix now share advice; each board row keeps its own next step.
+    assert "Next: forge land SHOP/T2 shelf" in following.stdout, following.stdout
 
     # Machine B has no receipt and no worktree; the pull request's record says T2 is ready.
     # It sees the plan reads once A shares their story branches.
@@ -196,12 +214,25 @@ def test_1_every_item_has_one_state_and_the_same_counts_on_every_machine(env, mo
     assert data["team"]["counts"] == expected(previous)
     part = rows(data)["SHOP/T2"]
     assert part["state"] == "ready to merge"
-    assert part["next"] == {"command": None,
-                            "line": "Show a saved basket is ready to merge; Forge Test merges it from their machine."}
+    assert part["next"] == {"command": "forge merge SHOP/T2",
+                            "line": "Show a saved basket is ready to merge.",
+                            "step": "forge merge SHOP/T2"}
     following = env.repo.forge("next")
-    assert "SHOP/T2 is ready to merge; Forge Test merges it from their machine." in following.stdout, following.stdout
+    assert "SHOP/T2 is ready to merge" in following.stdout, following.stdout
+    assert "Next: forge land SHOP/T2 shelf" in following.stdout, following.stdout
     assert "forge task start SHOP/T2" not in following.stdout
-    assert "The fix shelf is ready to merge; Forge Test merges it from their machine." in following.stdout
+    assert "The fix shelf is ready to merge." in following.stdout
+    assert "Next: forge merge shelf" not in following.stdout
+    # A part and a fix started on A with no pull request yet are started here too, never offered.
+    assert env.repo.git("ls-remote", "origin", "refs/heads/task/SHOP-T3", "refs/heads/fix/keep").count("\n") == 1
+    assert "forge task start SHOP/T3" not in following.stdout
+    assert "SHOP/T3 has no checkout on this machine." in following.stdout
+    assert "The fix keep has no checkout on this machine." in following.stdout
+    assert "Next: forge work SHOP/T3" in following.stdout
+    assert "Next: forge work keep" in following.stdout
+    there = rows(board(env.repo))
+    assert there["SHOP/T3"]["next"]["command"] == "forge work SHOP/T3"
+    assert there["keep"]["next"]["command"] == "forge work keep"
 
     # In a human-merge repo the same part gives the human-merge line.
     env.repo.path = machine_a
@@ -214,8 +245,7 @@ def test_1_every_item_has_one_state_and_the_same_counts_on_every_machine(env, mo
     # Machine A without its receipt closes again to write one.
     env.repo.path = machine_a
     (machine_a / ".git/forge/ready/SHOP/T2.json").unlink()
-    machine = env.repo.forge("next", "--json")
-    assert rows(json.loads(machine.stdout))["SHOP/T2"]["next"]["command"] == "forge close SHOP/T2"
+    assert rows(board(env.repo))["SHOP/T2"]["next"]["command"] == "forge close SHOP/T2"
     again = env.close("SHOP/T2")
     assert again.returncode == 0, again.stdout + again.stderr
     assert (machine_a / ".git/forge/ready/SHOP/T2.json").is_file()
@@ -254,9 +284,7 @@ def newer_push(env, monkeypatch, previous):
     clock(monkeypatch, now := now + timedelta(minutes=2))
     for where in (machine_a, machine_b):
         env.repo.path = where
-        data, machine = board(env.repo), env.repo.forge("next", "--json")
-        assert rows(data)["SHOP/T2"]["state"] == "in progress", where
-        assert rows(json.loads(machine.stdout))["SHOP/T2"]["state"] == "in progress", where
+        assert rows(board(env.repo))["SHOP/T2"]["state"] == "in progress", where
 
     # A closes the newer commit clean; after a fetch both machines see it ready again.
     env.repo.path = machine_a
@@ -283,9 +311,11 @@ def newer_push(env, monkeypatch, previous):
     env.repo.path = machine_a
     part = rows(board(env.repo))["SHOP/T2"]
     assert part["state"] == "ready to merge"
+    folder_arg = f'"{folder}"' if os.name == "nt" else shlex.quote(str(folder))
     assert part["next"] == {"command": None, "line": (
-        "Show a saved basket is ready to merge, but this worktree is behind its pull request.")}
-    assert f"Next: git -C {folder} pull, then forge close SHOP/T2" in env.repo.forge("next").stdout
+        "Show a saved basket is ready to merge, but this worktree is behind its pull request."),
+        "step": f"git -C {folder_arg} pull, then forge close SHOP/T2"}
+    assert f"Next: git -C {folder_arg} pull, then forge close SHOP/T2" in env.repo.forge("next").stdout
 
 
 def approved_not_started(env, previous):
@@ -308,11 +338,6 @@ def approved_not_started(env, previous):
     assert data["team"]["counts"]["stories"]["building"] == 0
     assert rows(data)["gone"]["state"] == "done"
     assert data["team"]["counts"]["fixes"]["in progress"] == 0
-    page = env.tmp / "board.html"
-    written = env.repo.forge("board", "--out", str(page))
-    assert written.returncode == 0, written.stderr
-    text = re.sub(r"<[^>]+>", " ", page.read_text("utf-8"))
-    assert "Approved, not started: 1" in text and "Building: 0" in text
 
     # An edit to the Why after the read stops it counting as approved, as forge next's gate says.
     plan = worktree(env.repo, "story/CART") / "plans/CART.md"
@@ -330,6 +355,8 @@ def newer_findings(env, monkeypatch, previous):
     worktree here shows what the newer review on another machine found."""
     client(env, previous)
     configure(env, "human")
+    # This scenario shares a blocked review from machine B through its pull request.
+    env.use_local_tests()
     item, _ = env.start_fix(round=1)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
@@ -344,7 +371,8 @@ def newer_findings(env, monkeypatch, previous):
     record = resumed / ".factory/fixes" / f"{item}.json"  # a second worker round, as forge work starts it
     env.commit(resumed, record.relative_to(resumed).as_posix(),
                json.dumps({**json.loads(record.read_text("utf-8")), "round": 2, "status": "working"}))
-    env.reviews(blocked(finding("P1", "Basket disappears")))
+    # The newer second review needs a P0 to remain blocked, rather than a P1 follow-up.
+    env.reviews(blocked(finding("P0", "Basket disappears")))
     stopped = env.close(item)
     assert stopped.returncode == 1, stopped.stdout + stopped.stderr
     newer = json.loads(env.repo.git("show", f"origin/fix/{item}:.factory/fixes/{item}.json"))
@@ -361,3 +389,50 @@ def newer_findings(env, monkeypatch, previous):
     assert row["findings"]["titles"] == ["Basket disappears"]
     assert row["round"] == newer["round"]
     assert row["gates"]["review"]["status"] == "blocked"
+
+
+def older_part(env, monkeypatch, previous):
+    """A part of an unfinished story merged before the weekly searches still brings its time from
+    its pull request, from one request for everything merged before the weekly searches."""
+    client(env, previous)
+    conftest._install(env.repo.bin, "claude", READER.format(python=sys.executable))
+    configure(env, "agent")
+    then = datetime.now(timezone.utc) - timedelta(weeks=8)
+    for name in ("FORGE_NOW", "GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+        monkeypatch.setenv(name, then.isoformat())
+    approve_story(env.repo, PLAN)
+    env.repo.git("merge", "-q", "--no-edit", "story/SHOP")
+    env.repo.git("push", "-q", "origin", "main")
+    started = env.repo.forge("task", "start", "SHOP/T1")
+    assert started.returncode == 0, started.stdout + started.stderr
+    env.commit(Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]), "t1.py", "print('T1')\n")
+    at = lambda hours: (then - timedelta(hours=hours)).isoformat()  # noqa: E731
+    with (env.repo.path / ".git/forge/events.jsonl").open("a", encoding="utf-8") as events:
+        for event in ({"id": "T1-phase", "event": "work phase", "phase": "building", "at": at(2)},
+                      {"id": "T1-start", "event": "run start", "kind": "worker", "round": 1, "at": at(2)},
+                      {"id": "T1-end", "event": "run end", "kind": "worker", "run_id": "T1-start", "at": at(1)}):
+            events.write(json.dumps({**event, "item": "SHOP/T1"}) + "\n")
+    closed = env.close("SHOP/T1")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    pr = {**ready_pr(env, "SHOP/T1", "task/SHOP-T1"), "state": "MERGED", "mergedAt": then.isoformat()}
+    env.repo.git("merge", "-q", "--no-edit", "task/SHOP-T1")
+    env.repo.git("push", "-q", "origin", "main")
+    github(env, [pr])
+    for name in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+        monkeypatch.delenv(name)
+    clock(monkeypatch, datetime.now(timezone.utc))
+    for log in ("events.jsonl", "timings.jsonl"):  # only the pull request remembers the part's time
+        (env.repo.path / ".git/forge" / log).unlink(missing_ok=True)
+    asked = lambda: [call for call in env.gh_calls("pr", "list")  # noqa: E731
+                     if any(arg.startswith("merged:*..") for arg in call)]
+    shop = rows(board(env.repo))["SHOP"]
+    assert shop["state"] == "building" and "SHOP/T1" not in [c["id"] for c in shop["children"]]
+    board(env.repo)
+    assert len(asked()) == 1, "history is reused within the day"
+    # Without the record in its pull request, the part's recorded time is gone from the runway.
+    github(env, [{**pr, "body": ""}])
+    # Historical PRs now refresh daily rather than every minute.
+    clock(monkeypatch, datetime.now(timezone.utc) + timedelta(days=1, minutes=2))
+    bare = rows(board(env.repo))["SHOP"]
+    first = lambda row: min(datetime.fromisoformat(i["start"]) for i in row["intervals"])  # noqa: E731
+    assert first(shop) <= then - timedelta(hours=2) < first(bare), (shop["intervals"], bare["intervals"])

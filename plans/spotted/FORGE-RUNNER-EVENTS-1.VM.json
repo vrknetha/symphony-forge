@@ -1,0 +1,147 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 780,
+      "text": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/stops.py\tRemote stop instructions can start a competing runner in the listening checkout\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 657,
+      "text": "Remote stop instructions can start a competing runner in the listening checkout",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tGate: functional check\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 865,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_setup.py\tTest: New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_setup.py",
+      "line": 174,
+      "text": "Test: New repos get this behavior at setup and existing repos get it on upgrade, with guidance for starting the VM coordinator and receiving",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_vm_runner.py\tStandard: Tests check behaviour at the boundary the user touches\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_vm_runner.py",
+      "line": 278,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_vm_runner.py\tStandard: Tests own and clean up every process they start\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_vm_runner.py",
+      "line": 130,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_vm_runner.py\tTest: Prove the disconnected VM publishes its first question without manual recovery\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_vm_runner.py",
+      "line": 251,
+      "text": "Test: Prove the disconnected VM publishes its first question without manual recovery",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_vm_runner.py\tTest: a VM publishes stops the owner can see and act on under the existing approval and merge settings\tFORGE-RUNNER-EVENTS-1/VM",
+      "kind": "bug",
+      "path": "tests/test_vm_runner.py",
+      "line": 273,
+      "text": "Test: a VM publishes stops the owner can see and act on under the existing approval and merge settings",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/close.py\tFollow-up: Preserve the failed answer-clearance operation on retry",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 220,
+      "text": "Follow-up: Preserve the failed answer-clearance operation on retry",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/close.py\tNot done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 791,
+      "text": "Not done: a VM advances approved work and publishes stops the owner can see and act on under the existing approval and merge settings.",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tPreserve human-only merge rules for pull requests discovered by the watcher",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 737,
+      "text": "Preserve human-only merge rules for pull requests discovered by the watcher",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_vm_runner.py\tFollow-up: Exercise a pre-PR question published after the listener starts waiting",
+      "kind": "edge",
+      "path": "tests/test_vm_runner.py",
+      "line": 228,
+      "text": "Follow-up: Exercise a pre-PR question published after the listener starts waiting",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_vm_runner.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_vm_runner.py",
+      "line": 291,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/VM",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

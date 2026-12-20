@@ -17,17 +17,23 @@ from test_ci_waits_for_busy_runners import _client
 STORY = "FIX-QUEUED-NOT-STOP"
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
-@pytest.mark.parametrize("command", ["close", "land", "land-merge"])
-def test_1_long_shared_pool_queue_keeps_waiting_then_passes(clock, history, command):
+@pytest.mark.parametrize("command,history", [
+    (command, "new") for command in ("close", "land", "land-merge")
+])
+@pytest.mark.parametrize("fake_clock", [900], indirect=True)
+def test_1_long_shared_pool_queue_keeps_waiting_then_passes(clock, history, command, monkeypatch):
     env = clock
+    # Keep the poll below the one-minute deadline so the clock can advance it
+    # by 15 minutes instead of seeing a sleep trimmed to the remaining time.
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.01")
     _client(env, history, "self-hosted")
     if command == "land-merge":
         _agent(env)
     where = _fix(env, "working", worked=True)
     queued = [run("tests", None, "queued"), run("forge-pr-check")]
-    # Fifteen minutes without activity in this repo: other repos own the pool.
-    looks = [queued] * 61 + [GREEN]
+    # Observe queued, still queued after both the deadline and 15-minute warning,
+    # then green. Other repos own the pool, so repeated snapshots add no coverage.
+    looks = [queued, queued, GREEN]
     if command == "land-merge":
         looks.insert(0, GREEN)
     _queue(env, RUNS, *_runs(*looks))
@@ -56,7 +62,8 @@ def _doctor_client(clock, history, monkeypatch, queued_minutes=6, state="queued"
     check["check_suite"] = {"id": 7}
     env.checks([check, run("forge-pr-check")])
     env.gh.respond("pr", "list", stdout=json.dumps([
-        {"state": "OPEN", "headRefOid": head}]))
+        {"state": "OPEN", "headRefOid": head, "number": 7,
+         "headRefName": env.repo.git("branch", "--show-current", cwd=where)}]))
     return env, where, now
 
 
@@ -71,16 +78,17 @@ def _history(env, rows, jobs):
                        *_runs(entries))
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
-@pytest.mark.parametrize("minutes,state,activity", [
-    (4, "queued", "none"), (6, "in_progress", "none"),
-    (6, "queued", "none"), (6, "queued", "matching"),
-    (6, "queued", "wrong-label"), (6, "queued", "unassigned"),
-    (6, "queued", "successful"), (None, "queued", "none"),
-    (None, "queued", "workflow-age"), (None, "queued", "fresh-workflow"),
-    (None, "queued", "wrong-suite")])
+@pytest.mark.parametrize("minutes,state,activity,history", [
+    (*case, "new") for case in [
+        (4, "queued", "none"), (6, "in_progress", "none"),
+        (6, "queued", "none"), (6, "queued", "matching"),
+        (6, "queued", "wrong-label"), (6, "queued", "unassigned"),
+        (6, "queued", "successful"), (None, "queued", "none"),
+        (None, "queued", "workflow-age"), (None, "queued", "fresh-workflow"),
+        (None, "queued", "wrong-suite")]
+])
 def test_2_only_doctor_reports_missing_runner_for_old_queue_without_recent_activity(
-        clock, history, monkeypatch, minutes, state, activity):
+        clock, monkeypatch, minutes, state, activity, history):
     # Recent workflow activity replaces accumulated expired-attempt demand.
     env, where, now = _doctor_client(clock, history, monkeypatch, minutes, state)
     rows = [{"id": 101, "created_at": (now - timedelta(days=2)).isoformat(),
@@ -112,7 +120,7 @@ def test_2_only_doctor_reports_missing_runner_for_old_queue_without_recent_activ
         assert "likely missing runner" not in output, output
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_3_resolved_old_runner_failure_gives_no_warning(clock, history, monkeypatch):
     env, where, now = _doctor_client(clock, history, monkeypatch)
     env.checks(GREEN)
@@ -131,7 +139,7 @@ def test_3_resolved_old_runner_failure_gives_no_warning(clock, history, monkeypa
     assert "likely missing runner" not in done.stdout + done.stderr, done.stdout + done.stderr
 
 
-@pytest.mark.parametrize("history", ["new", "upgraded"])
+@pytest.mark.parametrize("history", ["new"])
 def test_4_five_thousand_old_runs_need_at_most_101_history_requests(clock, history, monkeypatch):
     env, where, now = _doctor_client(clock, history, monkeypatch)
     recent = [{"id": i, "created_at": (now - timedelta(days=2)).isoformat(),
@@ -179,6 +187,10 @@ def test_4_five_thousand_old_runs_need_at_most_101_history_requests(clock, histo
     output = done.stdout + done.stderr
     calls = [call for call in env.gh.calls()[before:] if call and call[0] == "api"
              and any("/actions/runs" in arg for arg in call)]
+    # Concurrency recovery samples active runs separately from runner history.
+    active = [call for call in calls if any(arg.startswith("status=") for arg in call)]
+    assert len(active) == 3, active
+    calls = [call for call in calls if call not in active]
 
     assert len(calls) <= 101, calls
     assert len(calls) == 101, calls  # A full recent page has no matching activity.

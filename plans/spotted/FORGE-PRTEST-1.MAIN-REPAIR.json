@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_fix_the_prototype_deploy_test_leaves_its_doc.py\tThe test needs Docker Hub when the Postgres image is absent.",
+      "kind": "edge",
+      "path": "tests/test_fix_the_prototype_deploy_test_leaves_its_doc.py",
+      "line": 34,
+      "text": "The test needs Docker Hub when the Postgres image is absent.",
+      "from": "worker",
+      "item": "FORGE-PRTEST-1/MAIN-REPAIR",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

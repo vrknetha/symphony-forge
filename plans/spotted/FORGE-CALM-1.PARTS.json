@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx\tMoreDetails closes while the person fixes an invalid optional field, hiding the input that has focus\tFORGE-CALM-1/PARTS",
+      "kind": "bug",
+      "path": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "line": 16,
+      "text": "MoreDetails closes while the person fixes an invalid optional field, hiding the input that has focus",
+      "from": "blocking",
+      "item": "FORGE-CALM-1/PARTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx\tStarter typecheck fails: JSON.parse gets a value that may be undefined in likelyDefaults\tFORGE-CALM-1/PARTS",
+      "kind": "bug",
+      "path": "src/forge/templates/starter/libs/shared/ui/src/components/form-section.tsx",
+      "line": 51,
+      "text": "Starter typecheck fails: JSON.parse gets a value that may be undefined in likelyDefaults",
+      "from": "blocking",
+      "item": "FORGE-CALM-1/PARTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/starter/apps/web/src/calm-parts.test.tsx\tFollow-up: right-aligned number columns are not checked by any test",
+      "kind": "edge",
+      "path": "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
+      "line": 22,
+      "text": "Follow-up: right-aligned number columns are not checked by any test",
+      "from": "review",
+      "item": "FORGE-CALM-1/PARTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

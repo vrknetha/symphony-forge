@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tskill.md still restricts forge ask resume to Claude and Gemini, breaking test_2_a_new_repos_guide_shows_ask\tforge-ask-always-uses-the-models-in-forg",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 112,
+      "text": "skill.md still restricts forge ask resume to Claude and Gemini, breaking test_2_a_new_repos_guide_shows_ask",
+      "from": "blocking",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_command.py\tResumed Codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips\tforge-ask-always-uses-the-models-in-forg",
+      "kind": "bug",
+      "path": "tests/test_ask_command.py",
+      "line": 105,
+      "text": "Resumed Codex ask test asserts model_reasoning_effort on thread/resume, which codex_turn.py strips",
+      "from": "blocking",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_recovers_by_itself.py\tThe CI test for releasing a branch after a repair is parked failed in group 4.",
+      "kind": "bug",
+      "path": "tests/test_runner_recovers_by_itself.py",
+      "line": 50,
+      "text": "The CI test for releasing a branch after a repair is parked failed in group 4.",
+      "from": "worker",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ask_lite_defaults_and_ephemeral_chat.py\tReal Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "kind": "edge",
+      "path": "tests/test_ask_lite_defaults_and_ephemeral_chat.py",
+      "line": 71,
+      "text": "Real Codex ask test fails in the documented offline test suite because prepare_test_tools.py excludes openai-codex-cli-bin",
+      "from": "review",
+      "item": "forge-ask-always-uses-the-models-in-forg",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

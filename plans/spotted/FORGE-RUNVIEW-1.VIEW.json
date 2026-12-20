@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_view.py\tBusy view scrolls owner stops and error banner off the top of the alternate screen\tFORGE-RUNVIEW-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/runner_view.py",
+      "line": 193,
+      "text": "Busy view scrolls owner stops and error banner off the top of the alternate screen",
+      "from": "blocking",
+      "item": "FORGE-RUNVIEW-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_view.py\tNot done: On Windows, macOS, and Linux, the terminal view updates as builds, tests, and reviews change and shows when the owner needs to act\tFORGE-RUNVIEW-1/VIEW",
+      "kind": "bug",
+      "path": "src/forge/runner_view.py",
+      "line": 133,
+      "text": "Not done: On Windows, macOS, and Linux, the terminal view updates as builds, tests, and reviews change and shows when the owner needs to act",
+      "from": "blocking",
+      "item": "FORGE-RUNVIEW-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_terminal_view.py\tGate: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity\tFORGE-RUNVIEW-1/VIEW",
+      "kind": "bug",
+      "path": "tests/test_runner_terminal_view.py",
+      "line": 185,
+      "text": "Gate: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity",
+      "from": "blocking",
+      "item": "FORGE-RUNVIEW-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/runner_windows_console.py\tWindows console test wrapper triggers ValueError in os.get_terminal_size",
+      "kind": "edge",
+      "path": "tests/runner_windows_console.py",
+      "line": 244,
+      "text": "Windows console test wrapper triggers ValueError in os.get_terminal_size",
+      "from": "review",
+      "item": "FORGE-RUNVIEW-1/VIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

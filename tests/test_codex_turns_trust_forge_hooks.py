@@ -17,7 +17,9 @@ from conftest import _install
 from test_codex_worker import ROOT, _codex_repo, _sent, _stub, _toml, sdk_data  # noqa: F401
 from test_story import DOC, new_story, setup
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_live_adopt import ANSWERS
+from test_live_adopt import OLD_ANSWERS
+
+pytestmark = pytest.mark.platform
 
 STORY = "codex-hook-trust"
 GRILL = {"grill.codex": {"model": "gpt-6-sol", "effort": "high"},
@@ -101,7 +103,7 @@ def test_1_forge_s_own_untrusted_hooks_are_trusted_on_fresh_and_resumed_worker_t
     assert built.returncode == 0, built.stdout + built.stderr
     assert _sent(calls, "hooks/list") == [{"cwds": [str(folder)]}]
     assert {hook["eventName"] for hook in _listed(calls)} == {
-        "sessionStart", "preCompact", "preToolUse", "postToolUse"}
+        "sessionStart", "sessionEnd", "preCompact", "userPromptSubmit", "preToolUse", "postToolUse"}
     assert {hook["sourcePath"] for hook in _listed(calls)} == {
         str(repo.path / ".codex" / "hooks.json")}
     [start] = _sent(calls, "thread/start")
@@ -181,8 +183,10 @@ def test_3_reader_turns_trust_forge_s_own_hooks_and_stop_on_a_changed_one(
     untrusted = repo.forge("read", "SHOP")
 
     assert untrusted.returncode != 0
-    assert untrusted.stderr == ("Codex doesn't trust this project, so it would skip Forge's hooks; "
-                                "Forge starts no Codex turn here.\nNext: forge doctor\n")
+    assert untrusted.stderr.startswith(
+        "Codex doesn't trust this project, so it would skip Forge's hooks; Forge starts no Codex "
+        f'turn here.\nNext: open Codex here and trust the project, or add trust_level = "trusted" '
+        f'under [projects.{json.dumps(str(repo.path.resolve()))}] in {codex_home / "config.toml"}, the main checkout')
     assert not calls.exists()
     (codex_home / "config.toml").write_text(
         f'[projects.{json.dumps(str(repo.path))}]\ntrust_level = "trusted"\n', encoding="utf-8")
@@ -212,7 +216,7 @@ def test_3_reader_turns_trust_forge_s_own_hooks_and_stop_on_a_changed_one(
         line = [line for line in text.splitlines() if line.startswith(("1. ", "2. "))][-1]
         notes.write_text(text.replace(line, f"{line}\n   Disposition: cut"), encoding="utf-8")
 
-    # The next round resumes the reader's conversation, again with each hook's current hash.
+    # Round two resumes with current hook hashes, and the settled repeat does not reopen.
     dispose()
     monkeypatch.setenv("STUB_CODEX_RESUME", "1")
     before = len(_stub(calls))
@@ -224,8 +228,11 @@ def test_3_reader_turns_trust_forge_s_own_hooks_and_stop_on_a_changed_one(
     assert resume["config"]["hooks"] == _trusted(calls, before)
     assert len(_sent(calls, "thread/start")) == 1
 
-    # A foreign untrusted hook stops a round that would resume: neither the resume nor a turn.
-    dispose()
+    # A changed plan starts another read. A foreign untrusted hook stops it before resume.
+    plan = shop / "plans" / "SHOP.md"
+    plan.write_text(DOC.replace("People lose their basket when they leave.",
+                                "People lose their basket when they switch devices."),
+                    encoding="utf-8")
     text, named = _edits(forge_own)[2]
     hooks_file.write_text(text, encoding="utf-8")
     before = len(_stub(calls))
@@ -236,14 +243,15 @@ def test_3_reader_turns_trust_forge_s_own_hooks_and_stop_on_a_changed_one(
     assert _stopped(calls, before)
 
 
-@pytest.mark.parametrize("lifecycle", ["new", "adopted-on-v1.2.2"])
+@pytest.mark.parametrize("lifecycle", ["new"])
 def test_5_new_and_upgraded_clients_trust_forge_hooks_and_refuse_changed_or_foreign_hooks(
         repo, gh, tmp_path, monkeypatch, sdk_data, lifecycle, claude_session):
     client = _new_repo(repo, gh, tmp_path)
     if lifecycle == "new":
-        made = repo.forge("init", cwd=client)
+        made = repo.forge("init", "--actions", "yes", cwd=client)
         assert made.returncode == 0, made.stdout + made.stderr
-        started = repo.forge("fix", "start", "Hook trust", "--done", "Forge hooks are trusted", cwd=client)
+        started = repo.forge("fix", "start", "Hook trust", "--done", "Forge hooks are trusted",
+                             "--kind", "mechanical", cwd=client)
         assert started.returncode == 0, started.stdout + started.stderr
         _canonical_checkout(repo, client, "fix/hook-trust")
     else:
@@ -254,7 +262,7 @@ def test_5_new_and_upgraded_clients_trust_forge_hooks_and_refuse_changed_or_fore
         repo.git("push", "-q", "-u", "origin", "main", cwd=client)
         made = subprocess.run(
             ["uv", "tool", "run", "--from",
-             "git+https://github.com/knacklabs/symphony-forge@v1.2.2", "forge", "init", *ANSWERS],
+             "git+https://github.com/knacklabs/symphony-forge@v1.2.2", "forge", "init", *OLD_ANSWERS],
             cwd=client, capture_output=True, text=True, encoding="utf-8", timeout=120)
         assert made.returncode == 0, made.stdout + made.stderr
         repo.git("merge", "-q", "--ff-only", "fix/adopt-forge", cwd=client)
@@ -293,7 +301,7 @@ def test_5_new_and_upgraded_clients_trust_forge_hooks_and_refuse_changed_or_fore
 
     assert asked.returncode == 0, asked.stdout + asked.stderr
     assert {hook["eventName"] for hook in _listed(calls)} == {
-        "sessionStart", "preCompact", "preToolUse", "postToolUse"}
+        "sessionStart", "sessionEnd", "preCompact", "userPromptSubmit", "preToolUse", "postToolUse"}
     [start] = _sent(calls, "thread/start")
     assert start["config"]["hooks"] == _trusted(calls)
     assert len(_sent(calls, "turn/start")) == 1

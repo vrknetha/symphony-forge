@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_short_task_names_run_tests.py\tFunctional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter\tFORGE-NEWESTONLY-1/TESTS-4",
+      "kind": "bug",
+      "path": "tests/test_short_task_names_run_tests.py",
+      "line": 17,
+      "text": "Functional: two kept short-task-name tests fail with a TypeError after run_task lost its adopted parameter",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_short_task_names_run_tests.py\tGate: run_task lost its `adopted` argument but test_short_task_names_run_tests.py still passes it\tFORGE-NEWESTONLY-1/TESTS-4",
+      "kind": "bug",
+      "path": "tests/test_short_task_names_run_tests.py",
+      "line": 17,
+      "text": "Gate: run_task lost its `adopted` argument but test_short_task_names_run_tests.py still passes it",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_agent_sdk.py\tGate: test_6 Claude SDK worker cases lose the settings their assertions depend on\tFORGE-NEWESTONLY-1/TESTS-4",
+      "kind": "bug",
+      "path": "tests/test_tools_agent_sdk.py",
+      "line": 37,
+      "text": "Gate: test_6 Claude SDK worker cases lose the settings their assertions depend on",
+      "from": "blocking",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_tools_agent_sdk.py\tFunctional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "kind": "edge",
+      "path": "tests/test_tools_agent_sdk.py",
+      "line": 37,
+      "text": "Functional: test_6 [bundled-cli-new] and [design-preflight-new] still run on init's default models, so their sonnet/medium assertions fail",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_upgrade_waits_for_machine_runs.py\tFunctional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "kind": "edge",
+      "path": "tests/test_upgrade_waits_for_machine_runs.py",
+      "line": 16,
+      "text": "Functional: test_1 upgrade-waits [new] cannot start because `up` is imported without the `unsynced_up` fixture it depends on",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\ttests/test_combined_script_quick_test.py\tThe earlier-adopted guide case repeats the new-repo assertions outside this part's file range.",
+      "kind": "improve",
+      "path": "tests/test_combined_script_quick_test.py",
+      "line": 122,
+      "text": "The earlier-adopted guide case repeats the new-repo assertions outside this part's file range.",
+      "from": "worker",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\ttests/test_fullcap_start.py\tThe earlier-adopted behind case repeats the new-repo start check outside this part's file range.",
+      "kind": "improve",
+      "path": "tests/test_fullcap_start.py",
+      "line": 24,
+      "text": "The earlier-adopted behind case repeats the new-repo start check outside this part's file range.",
+      "from": "worker",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\ttests/test_python_picker_follows_imports_in_nested_apps.py\tThe earlier-adopted picker cases repeat the new-repo picker checks outside this part's file range.",
+      "kind": "improve",
+      "path": "tests/test_python_picker_follows_imports_in_nested_apps.py",
+      "line": 34,
+      "text": "The earlier-adopted picker cases repeat the new-repo picker checks outside this part's file range.",
+      "from": "worker",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_uistandards_words.py\tSimpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
+      "kind": "simplify",
+      "path": "tests/test_uistandards_words.py",
+      "line": 32,
+      "text": "Simpler: dead `if adopted:` branches left behind single-valued `[False]` parameters \u2192 delete the branch and the parameter",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_upgrade_skips_model_review.py\tSimpler (existing): dead earlier-adopted branches remain in kept tests",
+      "kind": "simplify",
+      "path": "tests/test_upgrade_skips_model_review.py",
+      "line": 69,
+      "text": "Simpler (existing): dead earlier-adopted branches remain in kept tests",
+      "from": "review",
+      "item": "FORGE-NEWESTONLY-1/TESTS-4",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

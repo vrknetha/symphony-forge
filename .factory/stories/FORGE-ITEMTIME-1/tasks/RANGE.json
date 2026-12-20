@@ -1,0 +1,102 @@
+{
+  "branch": "task/FORGE-ITEMTIME-1-RANGE",
+  "chat": {
+    "approval": "477e6878e9d502e29e34609c848c4a1aadda3808ce4540e9f2d5aa565f24d27d",
+    "claude": null,
+    "conversation": "01a26d8b-095c-7c80-bcc1-8b68728a5594",
+    "head": null,
+    "start": "04d6d7833c2ac87ca0e6aad5de72b7a8b10f030a"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "report.lookup() in src/forge/board_item_time.py",
+      "file": "src/forge/board_item_time.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 43,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: guard missing gh binary in range PR lookup",
+      "work": 1
+    },
+    {
+      "area": "handler.Handler.board() in src/forge/board_server.py",
+      "file": "src/forge/board_server.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 343,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: ITEM-UI and RANGE-UI deliver board percentage display and live client board checks",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "72347e0197ffc4bbf49a16edfcdbf5347a5522c47dacd605ff0c0084df3c9dd6",
+    "changed": "8a4a26781213362b426c4005866f007e2feabc0ef787c4b83962846233e03457",
+    "commit": "f8022a7e2c7d1b1c497a279b9cd11ab8df97b4f7",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCalling board_facts._listing directly crashes GET /board.json?page=item-time with HTTP 500 when gh is not installed instead of returning readable Git rows with incomplete=true.\nEvidence: src/forge/board_item_time.py:43 calls board_facts._listing(top, \"merged\", ...) without checking shutil.which(\"gh\"). board_facts._listing (src/forge/board_facts.py:276-277) calls repo.run(\"gh\", ...), which raises repo.Refused via transport.run (src/forge/git/transport.py:166-170), causing board_server.py:291-292 to return HTTP 500. Every sibling board read guards shutil.which(\"gh\") (src/forge/board_facts.py:172,260,300,333; src/forge/releases.py:18; src/forge/backfill.py:238) so the rest of forge board degrades cleanly without gh.\nCase: rare - opening forge board on a machine without gh on PATH (most Forge setups have gh installed, so this is a follow-up rather than a blocker).\nAdds work: guard shutil.which(\"gh\") before calling _listing; F 1 x H 2 = 2; 2 x C = 2.",
+        "file": "src/forge/board_item_time.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 2,
+        "line": 43,
+        "priority": "P2",
+        "title": "Follow-up: guard missing gh binary in range PR lookup",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nDone-when 4's rendered duration/percentage display in the item drawer and Insights range panel, and Done-when 5's regular board entry-point checks across Forge, a newly initialized client, and a newly adopted live client, are assigned to downstream tasks ITEM-UI and RANGE-UI (plans/FORGE-ITEMTIME-1.md:49-50). This branch completes RANGE's backend /board.json?page=item-time contract (src/forge/board_server.py:343-346) and its required HTTP proof list in tests/test_board_server.py.",
+        "file": "src/forge/board_server.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 343,
+        "priority": "P2",
+        "title": "Later: ITEM-UI and RANGE-UI deliver board percentage display and live client board checks",
+        "work": 1
+      }
+    ],
+    "id": "69020af0-4080-4557-a27d-d525f4905f86",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T03:26:27.617118+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T03:55:56.382740+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T04:22:10.193556+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "247b9dc2e0b8cdcc66bc49c9a09aa890bb5531b9",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

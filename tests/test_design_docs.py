@@ -29,9 +29,10 @@ def test_5_guide_explains_design_models_and_fallback():
                       .split("### Notes, worker questions and quick answers", 1)[0].split())
 
     assert "[models.design.claude]" in models and "[models.design.codex]" in models
-    assert "claude-sonnet-5-5` at xhigh effort" in models
+    assert "claude-sonnet-5-5` at high effort" in models
     # The guide names the current default; decision 0097 keeps the model it was decided with.
-    assert "gpt-6.1-sol` at high effort" in models
+    assert ("Forge uses `[models.design.codex]` instead. The default is "
+            "`gpt-6.3-astra` at medium effort.") in models
     assert "User-facing" in models and "Prototype before sign-off" in models
     # Tools now selects the design family; workers controls routing only with both tools.
     assert ("uses its selected tool's design entry: `[models.design.codex]` on Codex and "
@@ -42,6 +43,10 @@ def test_5_guide_explains_design_models_and_fallback():
     assert "Claude fails before changing the checkout" in models
     assert "prints and logs the fallback reason" in models
     assert "without a Codex retry" in models
-    assert ("When Claude Code coordinates the round, design work runs as its native "
+    # The approved effort story sends Claude rounds through the SDK when installed.
+    # Native design rounds remain the fallback when that SDK is absent.
+    assert "Claude worker rounds use the Agent SDK whenever installed" in models
+    assert ("When Claude Code coordinates without the SDK, design work runs as "
+            "its native "
             "`frontend` subagent; a failed native round gets no automatic Codex retry") in models
     assert "With one tool selected, Forge reports the failure without a Codex retry" in models

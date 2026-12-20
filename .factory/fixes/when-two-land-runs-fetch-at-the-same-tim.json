@@ -1,0 +1,71 @@
+{
+  "base": "0e0bead5af16f6def0a795870f0aef8e4fcc6ffa",
+  "branch": "fix/when-two-land-runs-fetch-at-the-same-tim",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25b60-d689-7711-8d1b-5d474519cff7",
+    "head": null,
+    "start": "ddbff935c257aa2037c31e332cb7043b1ac30235"
+  },
+  "done_when": "Land waits briefly and retries the failed fetch when the remote branch reference is locked, continues if the retry succeeds, and prints a Next line with the same land command if the retry fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a3973356663c36298ddc9de9b86b5eb998b77c665c9758a5bd56322df595736a",
+    "changed": "050671716c599194030e812987806ca3634580ed8df33dadc0f1ee7b5046e65c",
+    "commit": "bbb04f26ea74186a7075a61490a745aebf2643cd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c43220a1-93e7-4af5-bbc8-94253d13ac36",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/cli.py",
+    "src/forge/repo.py",
+    "src/forge/stops.py",
+    "tests/test_land_starts_a_change_again_after_git_lock_collisions.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T15:16:09.971211+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T15:16:40.723099+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T15:29:32.128138+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T16:02:52.075766+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:08:02.379661+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "970bec09-b8a3-4f71-ab8d-bd01cc59ba84",
+    "head": "64e85f2a6366f0d043ac5e6c4e5061e45f1c402b",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "When two land runs fetch at the same time, a temporary lock on the remote branch reference can stop one run and send the owner to forge doctor.",
+  "worker": "codex"
+}

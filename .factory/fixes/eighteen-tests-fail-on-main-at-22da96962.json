@@ -1,0 +1,93 @@
+{
+  "base": "22da969627b8cb77cd8c78a5d2e2587330810477",
+  "branch": "fix/eighteen-tests-fail-on-main-at-22da96962",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22f21-81e4-72b3-92ed-e6c5c989847c",
+    "head": null,
+    "start": "ef1decee6e952e7bd0ea5fc79e3ac5085ec7c5ba"
+  },
+  "done_when": "Reproduce the 18 reported failures locally, repair each against the approved Done-when, and get a green full run on main.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 1977,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Moving always_test and runner rules out of skill.md breaks existing full-suite guide tests",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e7a45ff1ab3249bd45ce9281169b4af2b84f66868e61d3ee9f3027454d69428d",
+    "changed": "9498d99a078e3813fe434cab2f8ce73d1f2143336674427747add818b479e009",
+    "commit": "bf3a9fc289f7705c5210d86fcfbe6b9674e9c090",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the full test suite on main after this branch merges will fail tests/test_close_always_tests.py and tests/test_close_keeps_full_tests_in_ci.py.\n\nTo bring src/forge/templates/skill.md under the 193,740-character limit checked by tests/test_guide_loads_by_topic.py, this branch replaced the always_test, optional-package Node command, and Go/other-runner paragraphs at src/forge/templates/skill.md:1977-1978 (and its synced copies .claude/skills/forge/SKILL.md:1977-1978 and .codex/skills/forge/SKILL.md:1977-1978) with links to src/forge/templates/slow-ci-reference.md:104-127.\n\nThose phrases no longer appear anywhere in src/forge/templates/skill.md or the synced SKILL.md copies, which breaks two existing tests in the full suite that read SKILL.md / skill.md directly without guide_with_references:\n1. tests/test_close_always_tests.py:100-106 (test_3_the_guides_name_always_test) reads src/forge/templates/skill.md, .claude/skills/forge/SKILL.md, and .codex/skills/forge/SKILL.md and asserts \"List them in `always_test` in `forge.toml` (in a settings fix whose `--done` names `forge.toml`), as test files or pytest node IDs\" and \"close runs them on every change\".\n2. tests/test_close_keeps_full_tests_in_ci.py:100-105 (test_2_new_and_previously_adopted_clients_receive_local_selection_and_related_ci, both [jest-init] and [vitest-init] cases) reads (client / host / \"skills/forge/SKILL.md\") and asserts \"full test command\", \"Go and other runners run the full test command\", and \"optional-package Node command\".\n\nBecause Forge's PR CI runs test_select = \"small\", those unchanged test files are not selected on this PR, so merging as-is will break the full run on main. Update those two tests to read through guide_with_references (matching tests/test_affected_ts_starter.py:200 and tests/test_combined_script_quick_test.py:128-133) or move guide sections that no direct SKILL.md test asserts on.",
+        "file": "src/forge/templates/skill.md",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 1977,
+        "priority": "P1",
+        "title": "Moving always_test and runner rules out of skill.md breaks existing full-suite guide tests",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: After merging to main, trigger the full suite with `gh workflow run forge.yml --ref main` and verify the full run passes on the merged commit.\nOwner: Release coordinator\n\nThe Done-when requirement to get a green full run on main can only be proven after this fix merges; PR checks run small selection (test_select = \"small\") and the Proof list relies on a local check: entry for the 59 reported cases.",
+        "file": "src/forge/repo.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 838,
+        "priority": "P2",
+        "title": "After merge: Reproduce the 18 reported failures locally, repair each against the approved Done-when, and get a green full run on main.",
+        "work": 1
+      }
+    ],
+    "id": "2d883630-38be-454e-9eee-ca2d6938442b",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T01:03:51.221825+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T01:04:11.459630+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T01:22:15.404779+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T02:01:26.108238+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "819ffd0a123a4cdae0fbb9d8d96d41a135663f45",
+    "keys": {},
+    "round": null
+  },
+  "why": "Eighteen tests fail on main at 22da96962 and block the v1.2.55 release, including merge tests that still expect a fresh CI run after changes that touch different files.",
+  "worker": "codex"
+}

@@ -1,0 +1,77 @@
+{
+  "branch": "task/FORGE-LOCAL-RETENTION-1-STOPS",
+  "chat": {
+    "approval": "891cbd24b584458f696082700c290bd5bb85a4efd3f3cbc1fa2b461117f6c192",
+    "claude": null,
+    "conversation": "01a26eef-4a76-7610-9da8-6964857d2494",
+    "head": null,
+    "start": "b59f04e783a2dda5304639df8cd8b9c6dcdd8187"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_2_running_runner_limits_all_histories_without_another_command() in tests/test_local_retention.py",
+      "file": "tests/test_local_retention.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 156,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: unguarded multi-write seeding can race the active runner in test_2",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "13f08218178a1d687e616a9c7e5e1dfa40e5656fe59eb4574ab7179cf3168df8",
+    "changed": "064b6f5fbb40d635d65cf337f05de2f11c3bfddcf231206756db8dde3805836e",
+    "commit": "bb4e788807c8dae2433e014f1f42384fca9aba2d",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nIn tests/test_local_retention.py:155-159, test_2_running_runner_limits_all_histories_without_another_command appends >4 MiB / >16 MiB and then the `latest-{index}` sentinel in two separate unguarded `write()` calls while the background runner is already executing `event_log.retain_local(top)` every 0.5 seconds (`FORGE_RUNNER_PASS=0.5`). On Unix, if a runner pass runs `os.replace(temp, path)` after the first large write pushes `events.jsonl`, `threads/read/OLD.log`, or `runner.log` past its limit and before the second `write()` finishes, the sentinel line lands in the unlinked inode, `_wait_for` returns immediately, and the `latest-{index}` assertion at lines 162-164 can flake on a slow CI runner. Writing the full seeded contents (including the sentinel) to a sibling temp file and replacing each log atomically, or seeding while holding the log's guard file, avoids the race.",
+        "file": "tests/test_local_retention.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 156,
+        "priority": "P2",
+        "title": "Follow-up: unguarded multi-write seeding can race the active runner in test_2",
+        "work": 1
+      }
+    ],
+    "id": "922af90e-3798-4860-b39a-ee5fd9d53709",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T10:16:58.439587+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T10:25:02.777729+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T10:55:19.068385+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "92731445509263919a658f02764cccbb5c7c3276",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

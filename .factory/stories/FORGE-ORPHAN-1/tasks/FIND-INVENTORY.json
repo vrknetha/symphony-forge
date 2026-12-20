@@ -1,0 +1,134 @@
+{
+  "branch": "task/FORGE-ORPHAN-1-FIND-INVENTORY",
+  "chat": {
+    "approval": "667cae8b7eaa13162746215ec8e33a87a59fbee4b66e13e706381ac5e3571405",
+    "claude": null,
+    "conversation": "01a26656-1e22-7862-ae14-9762bc07ca4c",
+    "head": null,
+    "start": "ae5ba7ed873fa2de66d2665bf1793c53bcba38f8"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_report() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 329,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Approved stories without a local checkout are hidden and story branches add bogus queue rows",
+      "work": 2
+    },
+    {
+      "area": "inventory() in src/forge/recovery.py",
+      "file": "src/forge/recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 239,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Parts of held/dropped stories and parts removed from plans resurface as active work",
+      "work": 2
+    },
+    {
+      "area": "inventory() in src/forge/recovery.py",
+      "file": "src/forge/recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 187,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unbounded serial git fetch and gh pr list calls for every permanent forge-start tag on each queue read",
+      "work": 2
+    },
+    {
+      "area": "queue_rows() in src/forge/recovery.py",
+      "file": "src/forge/recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 107,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "recovery.queue_rows overwrites Held paused items and actionable Can start now remote PRs to Waiting",
+      "work": 1
+    },
+    {
+      "area": "_read_pending() in src/forge/recovery.py",
+      "file": "src/forge/recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 70,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "_read_pending rejects all valid cleanup records when the repo path has a symlink or Windows short path",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c19365f12be4f960b16427c9da3bd8bafa73891232c60692adf0c1da04a1044a",
+    "changed": "417e959a12026b668d92579a2a44bf78326a10590fb1b331f11b204867297966",
+    "commit": "5e0450625f151b5c938774490e60ade51ab32bf0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fd30a5ee-e65c-49ec-98d9-e31788967abd",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T12:40:08.144590+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T18:20:46.911354+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T19:49:06.275345+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T19:49:57.417767+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T20:13:50.375225+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T01:51:50.379103+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T02:21:53.583505+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4bc9ee1a-9a1a-49ed-bf71-a8b6e4b66d07",
+    "head": "be7620f7389c4f1d598feadc203b34aadef9e5dc",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

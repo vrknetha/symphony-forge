@@ -1,0 +1,87 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/forge-stores-a-story-s-ssh-plan-round-un",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25a86-c6b7-7013-ae16-812ee66cc1d1",
+    "head": null,
+    "start": "40c981cc5278756c7dd2d6e07080923d966e87e9"
+  },
+  "done_when": "The first Next line gives a working forge read command that collects the finished plan from either the story path or the v1.2.58 fix path and continues to the cold read without rerunning the planner, and new rounds use the story path.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 512,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adding the SSH recovery note pushes skill.md over its 63,000-byte limit",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4a547fbbe584943daa67f424c9a90a58de4c80c6a7e30f52abd742eecb6c7857",
+    "changed": "21cd10f664a44e53460761326e2be749ad675b8f3d6572ba06b1afe382577964",
+    "commit": "949a08a8790949251898f5a82c46509e6f0c93df",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "09e4f75c-11b8-4357-b366-5f42528fe4e9",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/box_rounds.py",
+    "src/forge/box_ssh_rounds.py",
+    "src/forge/codex.py",
+    "src/forge/planrun.py",
+    "src/forge/story.py",
+    "tests/test_ssh_plan_round.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T11:17:55.513428+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:18:29.125273+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T11:33:56.068487+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T12:06:29.792323+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:12:48.985043+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "888468b2-fbca-4652-8d70-cacec94ef376",
+    "head": "8df25bb72acc5def8e4c61a29da90d4c522ad47b",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge stores a story\u2019s SSH plan round under the fix path, sends the owner to a work command that rejects planning stories, and discards the finished result when the planner retries.",
+  "worker": "codex"
+}

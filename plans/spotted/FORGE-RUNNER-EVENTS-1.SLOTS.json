@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tThe macOS queue observer still scans the directory every second and can delay admission\tFORGE-RUNNER-EVENTS-1/SLOTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 171,
+      "text": "The macOS queue observer still scans the directory every second and can delay admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_land_releases_check_wait_slots.py\tTest: The slot handoff proofs still pass with timer polling and delayed admission\tFORGE-RUNNER-EVENTS-1/SLOTS",
+      "kind": "bug",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 108,
+      "text": "Test: The slot handoff proofs still pass with timer polling and delayed admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/machine.py\tQueued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "kind": "edge",
+      "path": "src/forge/machine.py",
+      "line": 441,
+      "text": "Queued commands can ignore Ctrl+C on Windows before Python 3.14",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_land_releases_check_wait_slots.py\tStandard: Clean up the entire land process tree when the capacity test fails",
+      "kind": "edge",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 380,
+      "text": "Standard: Clean up the entire land process tree when the capacity test fails",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_land_releases_check_wait_slots.py\tThe Windows capacity test can discard the required busy-runner observation",
+      "kind": "edge",
+      "path": "tests/test_land_releases_check_wait_slots.py",
+      "line": 243,
+      "text": "The Windows capacity test can discard the required busy-runner observation",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

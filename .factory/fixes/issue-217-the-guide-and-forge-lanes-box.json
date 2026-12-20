@@ -1,0 +1,81 @@
+{
+  "base": "adba7889d9b8e867f67396ceb410ea2dd00d12ba",
+  "branch": "fix/issue-217-the-guide-and-forge-lanes-box",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2370f-f23b-7b72-adee-ff914162b67d",
+    "head": null,
+    "start": "a95f5f54f2b5c213f485bc88558009564f44239c"
+  },
+  "done_when": "forge lanes --box setup's success line and the guide say build rounds do not run on the machine yet and run on the laptop",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 674,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: change does not say what new and existing client repos get",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "79dc3da3b47c9f5b7e29c6a6210018b023b70ab45fa132b2101eb8ec4c4c77a8",
+    "changed": "5979f2bfa6b899f164c09725dc0a614482a51e42f778be9705b4b45790beb52c",
+    "commit": "19652dd43653e8a2f87092fac764f2e226395edd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nRaise: Gate\nCase: normal use - a new client repo runs init or adoption, or an existing client repo upgrades to the new Forge release.\nThe change updates Forge's setup message and shipped guide without stating what a new client repo (init or adoption) and an existing client repo (on upgrade to the new release) each get. This repository's AGENTS.md review rules require every change to Forge (other than a release version bump) to state what each repo gets and to report a missing statement as P1. Neither src/forge/templates/skill.md:674-676 (and its synced copies in .claude/skills/forge/SKILL.md and .codex/skills/forge/SKILL.md) nor any other changed file states that new repos get the updated guide and setup line at init/adoption and existing repos get them on upgrade and forge sync.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 674,
+        "priority": "P1",
+        "title": "Gate: change does not say what new and existing client repos get",
+        "work": 1
+      }
+    ],
+    "id": "6c3fb786-6e3a-4205-a7af-dd3bc0f9d17e",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T14:01:32.391795+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T14:01:59.250295+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T14:11:55.711003+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "6a76b68637ebb3945ae1b7f8b157616aafd0bb9d",
+    "keys": {},
+    "round": null
+  },
+  "why": "Issue 217: the guide and forge lanes --box setup say Codex build rounds start on the ssh machine, but no code sends a round there (REMOTE-1 part ROUND was never built). Until the machine runs rounds, setup's success line and the guide's 'Build rounds on a machine you own' section must say rounds do not run there yet and still run on the laptop",
+  "worker": "codex"
+}

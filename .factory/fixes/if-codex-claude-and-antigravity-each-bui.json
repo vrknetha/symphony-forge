@@ -1,0 +1,85 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/if-codex-claude-and-antigravity-each-bui",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23578-13e2-79a3-b515-4c458266baf2",
+    "head": null,
+    "start": "4a20cc07316d2b26901d53eea4956e6e5e8ef083"
+  },
+  "done_when": "An item built by all three families closes with an installed reviewer that did not build the latest round, and if merge requires another review, it uses the family that actually reviewed at close even after the shared setting changes.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_merge_reuses_the_family_that_closed_the_change() in tests/test_merge_keeps_close_reviewer.py",
+      "file": "tests/test_merge_keeps_close_reviewer.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 44,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Proof test changes forge.local.toml instead of the shared forge.toml setting and skips uninstalled-reviewer fallback",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6398a41abb56aa14dbfd5e52eed907bb951454262845bf0ad0e8e260ebacf2dc",
+    "changed": "24c90ebe718859456c14630a3e52092859a75bd2d0d8873ec1f53573fa974822",
+    "commit": "e829302ed151c1b996e948e4bb32a8cc61a2ac4d",
+    "dismissals": [],
+    "family": "antigravity",
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nCase: normal use - a team updates reviews in the shared forge.toml on the default branch while a pull request is being merged, or closes a three-builder item on a machine where only one non-latest reviewer is installed.\nThe proof test for the Done-when line never exercises a change to the shared forge.toml setting or the uninstalled-reviewer fallback, so its assertions would still pass if either detail broke. At tests/test_merge_keeps_close_reviewer.py:39 and :44, the test writes reviews only to forge.local.toml (the per-clone override) and never changes reviews in forge.toml on the default branch. Because \"reviews\" is in local, routing.routed_reviews at src/forge/routing.py:74-76 returns early without reading origin/main:forge.toml, and repo._with_local masks any merged forge.toml change; if src/forge/close.py:228 or :277 applied routing.routed_reviews after _review_config or failed to override a shared forge.toml change, this test would still pass. In addition, lines 24-25 install all three tools so the first non-latest candidate (codex) always succeeds and the fallback loop at src/forge/roles.py:119-124 is never exercised. Update the test to change reviews in the shared forge.toml on the default branch (without forge.local.toml) and verify fallback when one non-latest reviewer is uninstalled.",
+        "file": "tests/test_merge_keeps_close_reviewer.py",
+        "gain": 3,
+        "harm": 1,
+        "line": 44,
+        "priority": "P1",
+        "title": "Test: Proof test changes forge.local.toml instead of the shared forge.toml setting and skips uninstalled-reviewer fallback",
+        "work": 1
+      }
+    ],
+    "id": "813c78ed-8acb-4a04-b9e5-06ec5442eaa6",
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/merge.py",
+    "src/forge/review.py",
+    "src/forge/roles.py",
+    "tests/test_merge_refreshes_behind_base.py",
+    "tests/test_personal_review_choice.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T06:33:53.660989+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:36:27.478417+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:04:57.112883+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "9e1a16d8495520c5896ca655d699a0ff1bd7fc37",
+    "keys": {},
+    "round": null
+  },
+  "why": "If Codex, Claude and Antigravity each built a round, the reviewer rule can rule out every family, and a merge retry can use a different reviewer because close saves only a family chosen by hand.",
+  "worker": "codex"
+}

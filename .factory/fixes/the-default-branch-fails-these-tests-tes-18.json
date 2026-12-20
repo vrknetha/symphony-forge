@@ -1,0 +1,54 @@
+{
+  "base": "e0748619eb784194cbe6e2c77f783f86f5cef117",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-18",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c4a-6d58-7062-bca7-43af7f8b5acd",
+    "head": null,
+    "start": "8cab9119aac4fcddc0f43c5488c9e843cc93868f"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2b900c09e205e330a51803f6fe32ccdfc3249531f4081118ca2cb5baddeae9c7",
+    "changed": "668300806bb98178327dbbc0e68614fa1ca0750d45771f097a12cc09ee106995",
+    "commit": "fb027a5b24789efc77191a3cd24114658ee941ff",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bde91fd7-fb27-4411-95a6-aa9db06214ab",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T16:57:24.378366+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T16:57:53.493531+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T17:08:48.014827+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "34eca387b2b78bc1dbe237fa5c098444d684c32c",
+    "keys": {},
+    "round": null
+  },
+  "why": "The default branch fails these tests: tests/test_lanes_view.py::test_4_doctor_and_board_show_the_machine_split_and_agent_entries[codex-6-3-False]",
+  "worker": "codex"
+}

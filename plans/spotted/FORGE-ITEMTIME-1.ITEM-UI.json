@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/item.css\tShared .time-breakdown table styles lose to pages.css inside Insights\tFORGE-ITEMTIME-1/ITEM-UI",
+      "kind": "bug",
+      "path": "src/forge/board_app/item.css",
+      "line": 409,
+      "text": "Shared .time-breakdown table styles lose to pages.css inside Insights",
+      "from": "blocking",
+      "item": "FORGE-ITEMTIME-1/ITEM-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_server.py\tA missing checkout for another task interrupted a live board refresh.",
+      "kind": "bug",
+      "path": "src/forge/board_server.py",
+      "line": 214,
+      "text": "A missing checkout for another task interrupted a live board refresh.",
+      "from": "worker",
+      "item": "FORGE-ITEMTIME-1/ITEM-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/pages.css\tFollow-up: Keep Next release Fixes count right-aligned",
+      "kind": "edge",
+      "path": "src/forge/board_app/pages.css",
+      "line": 132,
+      "text": "Follow-up: Keep Next release Fixes count right-aligned",
+      "from": "review",
+      "item": "FORGE-ITEMTIME-1/ITEM-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/board_app/item.js\tAn offline item page shows a browser error before the instruction to go back to Now.",
+      "kind": "improve",
+      "path": "src/forge/board_app/item.js",
+      "line": 447,
+      "text": "An offline item page shows a browser error before the instruction to go back to Now.",
+      "from": "worker",
+      "item": "FORGE-ITEMTIME-1/ITEM-UI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

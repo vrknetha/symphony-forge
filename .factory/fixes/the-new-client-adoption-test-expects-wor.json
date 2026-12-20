@@ -1,0 +1,51 @@
+{
+  "base": "bf435b35f65fb2c63857185337f2d104ef4e6413",
+  "branch": "fix/the-new-client-adoption-test-expects-wor",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22681-8d41-7bb1-a56b-cfe7dc36e5b3",
+    "head": null,
+    "start": "baa68c6781317900c1836d999a8e7f3ac16ab871"
+  },
+  "done_when": "The new-client adoption test passes in CI with only its stale assertion updated to check the current brief\u2019s rule for editing forge.toml.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3551547012e8da963ea4b6c9460f8fcb2a2a0a5bf146f520d6ba91307cd25a44",
+    "changed": "d2ac5dfaf02b9dc91b7f986bff7b87971b29941f1cb1de6f948f77cfa72d21b3",
+    "commit": "50f3e773b7f7c4784c8b40f5bbcae049a2421abb",
+    "dismissals": [],
+    "findings": [],
+    "id": "1da06864-87b6-443b-9c9a-7f120a833259",
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T08:52:11.752831+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T08:52:32.025599+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T08:55:46.023047+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "6c1ea9b1ad659cfe833b2d309dc43a02644687a9",
+    "keys": {},
+    "round": null
+  },
+  "why": "The new-client adoption test expects wording about forge.toml that the worker brief no longer uses.",
+  "worker": "codex"
+}

@@ -1,0 +1,100 @@
+{
+  "base": "970ed9c8c62a108e8779615875065cbf2bdd4fc2",
+  "branch": "fix/forge-refuses-to-install-while-rounds-ar",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22378-8eb6-71c0-8c7e-aa255474ffd5",
+    "head": null,
+    "start": "2a6bd59333cf9d1d383b86269e1c2701fd5c940f"
+  },
+  "done_when": "With one round running and another ready, upgrade reports which round it is waiting for, holds the ready round until installation finishes, then lets it start. Cancelling the upgrade also lets the runner resume.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_upgrade() in src/forge/upgrade.py",
+      "file": "src/forge/upgrade.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 283,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Resumed runner hijacks the in-progress upgrade fix worktree",
+      "work": 1
+    },
+    {
+      "area": "_loop() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 456,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Paused runner stays alive inside the replaced Forge tool environment",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_waits_and_then_releases_ready_work() in tests/test_upgrade_pauses_the_runner.py",
+      "file": "tests/test_upgrade_pauses_the_runner.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 21,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start, even after a crash",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e59f7039ad626ce577cd878c0d63a01ee8f4491cbdfc0ec491a40b1062993414",
+    "changed": "6a20aea12369f16eb34559b8949ff10aca6a62fc72b00521bacf1cd04a65738b",
+    "commit": "cb9170a8b221c316ddf30556273c0bbda3f2d343",
+    "dismissals": [],
+    "findings": [],
+    "id": "98c12471-d9cb-4e27-bd0b-8eae7722f753",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T18:43:20.635612+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T18:43:48.568017+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:04:52.510473+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T19:05:16.599301+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T19:21:24.942059+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a4acdd66-a4ce-4d20-b5b3-395634e0b5dd",
+    "head": "e48f00378c4de6a271bb2eee6017c8917b538612",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Forge refuses to install while rounds are active, but the background runner can keep replacing finished rounds, so the owner has to stop work by hand. New and existing client repos get the repair with the release that includes it. The first upgrade from v1.2.50 still needs the manual workaround.",
+  "worker": "codex"
+}

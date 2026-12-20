@@ -1,0 +1,213 @@
+{
+  "accounting_since": "2026-12-19T01:30:25.661939+00:00",
+  "branch": "task/FORGE-SLACK-DELIVERY-1-UNLISTED-MENTION-STATUS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "listen._route_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 524,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A bot mention dropped because the sender is unlisted produces a warning and increments a count shown by `forge-slack status`.",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1079,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New and upgraded repos receive the same delivery behavior and synced guides.",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1027,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Keep the upgrade test independent of Unix temporary directories",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9571467db9d5ed33a094be87e828f9adede218d94ba4cf9f757ba4c3d193ed32",
+    "changed": "b7556596f42bc6481d6fc7582ef33e93645b6a37a666a997d58c198130a53308",
+    "commit": "91e1126454269882f5d380292f13e940a95b9b92",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5f77cf7a-b90b-4466-bcd8-bf64d7dd1366",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "911f5ee9bdb7656873025de95e97941cbc142f9945d024de62c3787c8fd67eb0",
+      "proof": "b51436aed3a730d33394ff4d06b85f23c19edba4aff98f0f4ffbb63fb4d776e3",
+      "requirements": "139ecd7171e363e9102f50a3b3dcc22ae2146917ee23231a3dd6cbc92cfea314",
+      "review_level": "P1",
+      "tests_workflows": "d4e4095d124c00a5c0d51d4f1854e8cd139341ce47009b2e76f8c483fd7af0f4"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T22:49:17.737714+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5bec78c9-976f-4b2e-ab77-76d24d3e2666"
+    },
+    {
+      "at": "2026-12-17T16:07:26.160679+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "67af73ec-cd51-482b-b2b5-92517a9b63a8"
+    },
+    {
+      "at": "2026-12-17T16:08:50.048901+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "ended_at": "2026-12-17T17:12:15Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "06ea0491-08f8-46c5-a175-c13002fe6b90"
+    },
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T22:49:17.737714+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d7b86e32-4e74-4ccd-8867-aea66c9cd1d1"
+    },
+    {
+      "at": "2026-12-17T16:09:36.918006+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "703a1e39-cea8-4dea-a3eb-c21b90112779"
+    },
+    {
+      "at": "2026-12-17T17:13:58.263744+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a1155ede-986f-4494-983c-0ed0868eb7d2"
+    },
+    {
+      "at": "2026-12-17T17:48:24.644741+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4ba3e4c9-14d0-407a-956a-1af9d3459536"
+    },
+    {
+      "at": "2026-12-18T12:52:43.529250+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1597b727-9940-4a01-9af6-1c2f07e48b45"
+    },
+    {
+      "at": "2026-12-18T13:14:43.387910+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1bddd0b5-66b9-47f9-a422-1a70b0339194"
+    },
+    {
+      "at": "2026-12-18T13:20:26.099357+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/THREAD-SHARE",
+      "ended_at": "2026-12-18T13:30:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "35ad278a-9a1c-4375-bf20-a8a7b64dff11"
+    },
+    {
+      "at": "2026-12-18T13:21:54.465319+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "ended_at": "2026-12-18T13:37:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f3dd7209-1a24-4459-aece-d9f0a27d53b1"
+    },
+    {
+      "at": "2026-12-18T13:39:52.901425+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/LIFECYCLE",
+      "ended_at": "2026-12-18T14:05:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "81132cf6-59ed-488b-bf32-04218adabb12"
+    },
+    {
+      "at": "2026-12-18T23:07:04.403915+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:47:21+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8b7d2141-5cac-4786-a078-33e92e8efbe4"
+    },
+    {
+      "at": "2026-12-18T23:07:04.403994+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/MANIFEST-GUIDES",
+      "ended_at": "2026-12-19T01:28:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5f6e5345-d516-4ac7-9952-c3a4fc616fb3"
+    },
+    {
+      "at": "2026-12-19T01:30:25.647609+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T01:30:49.435491+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T01:44:10.497600+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T01:44:19.518608+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T01:52:34.772643+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7e11c1e8-ae6c-41a8-a2d2-b9daedfc00cc",
+    "head": "ea6e24a14e912b95fcedd6c2b2aac2fb61111f26",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

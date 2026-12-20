@@ -1,0 +1,98 @@
+{
+  "accounting_since": "2026-12-15T13:27:50.426451+00:00",
+  "base": "916507906fdb5c3ce573a4f6d61c0812ad10c8be",
+  "branch": "fix/fix-stacked-pr-pending-check",
+  "done_when": "In src/forge/prcheck.py, when forge hook pr-check refuses with REFUSALS['stacked'] because a stacked pull request still targets its parent branch rather than the default branch, it writes review-pending=true to GITHUB_OUTPUT (matching the existing pending-review mechanism at prcheck.py:277-295) so GitHub shows forge-pr-check as pending rather than a red failure while still refusing merge until retargeted. Proved by tests/test_stack_close.py verifying GITHUB_OUTPUT receives review-pending=true for a stacked PR targeting its parent while still exiting 1 with the stacked message; new and existing clients get this via the installed forge hook pr-check command on setup or upgrade without needing a workflow edit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_stacked_close_uses_only_its_changes_and_waits_for_its_base() in tests/test_stack_close.py",
+      "file": "tests/test_stack_close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 126,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify pending status with the stacked parent as the PR base",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0e5ec3efbf65188aac71b1c437d14c4206e0c34922345d7a40e4be2349f765ad",
+    "changed": "5bab40ade6bd62019fc7da9b30ed1da60247dd24f77debfbc8cdc98977054a72",
+    "commit": "00348585158c5d937169a20bec591193934d77b4",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2de96fd8-5c7b-4651-ab06-cbc644f3b267",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T13:27:50.410947+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T13:28:51.618451+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:37:49.482501+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T13:37:49.503160+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T13:38:13.119185+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T13:38:27.645070+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T13:48:10.485181+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T13:37:49.503160+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_stack_close.py",
+    "reason": "Continue with recommended: pass the stacked parent branch SHA as --base in test_stack_close.py to prove pending status with the real parent base.",
+    "wait_id": "51c32e4f-09a5-4678-a2e7-19a26658955c",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "7f5a8640-7601-4669-ab18-c57497f59adc",
+    "head": "4baf85358f65355b6e91e186f2101cb41700aeb8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "86ead641b59f97ce9811c2dd"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Report forge-pr-check as pending instead of failure for stacked pull requests targeting a parent branch",
+  "worker": "antigravity"
+}

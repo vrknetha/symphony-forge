@@ -1,0 +1,88 @@
+{
+  "base": "befcb09dc2aebb8f0778abead6e523ed931334ba",
+  "branch": "fix/the-merged-list-can-make-a-partly-merged",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c31-b626-7e42-a348-01ee2cef1f99",
+    "head": null,
+    "start": "d6356a0a8b53ba602644e95e7ad8f185484fb933"
+  },
+  "done_when": "In new client repos and existing repos after upgrade, the Now page shows each merged part\u2019s position and its story\u2019s status in both Merged views, keeps the original name of parts removed from the plan, and never shows Planning after all approved parts have merged.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "team() in src/forge/board_facts.py",
+      "file": "src/forge/board_facts.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 709,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A story with all approved parts merged drops its new plan's approval request from Needs you",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b71d62b06db55369bb6607ec90ae5f8b25fec6a801a9bf6066ad79bf48158ccd",
+    "changed": "d2c7faef1e559abe9d120f22cb0c5f392ec6a9de88c64799588a8e46bb21fead",
+    "commit": "bc748e7cb78d470a4d646fb45d136be5556cd647",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Functional. Case: normal use - every approved part of a story has merged, and someone writes a follow-up draft of its plan (the draft case this fix targets). The draft's plan read passes and the story waits for the owner's approval. In `team()`, `story_state` returns \"waiting for approval\" because `approved()` fails on the draft's hash. `merged_plan` then finds the landed approved plan fully merged, so lines 708-713 overwrite `row[\"state\"]` with \"done\". `needs_you` (board_facts.py:563-566) adds a story's approval ask only when `blocker or row.get(\"state\") == \"waiting for approval\"`. The approval request for the new draft therefore disappears from the Now page's Needs you strip and from `team.needs_you`. The story also counts as done in `counts[\"stories\"]`. The ruling (\"A draft leaves the approved merge status in place\") is about the merge status shown on screen. It does not cover hiding the owner's pending approval, so this is a separate problem. The fix's tests do not reach this case: test_3's draft is an uncommitted edit with no plan read. To fix it, apply the merged override only to the shown stage/status, or skip it when the state is \"waiting for approval\".",
+        "file": "src/forge/board_facts.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 709,
+        "priority": "P1",
+        "title": "A story with all approved parts merged drops its new plan's approval request from Needs you",
+        "work": 1
+      }
+    ],
+    "id": "98ab8cd7-89b6-49c6-9d37-58e945c39c54",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/board.py",
+    "src/forge/board_app/now.css",
+    "src/forge/board_app/now.js",
+    "tests/test_board_now_facts.py",
+    "tests/test_board_status_and_times.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T13:56:38.679839+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:56:58.432056+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T14:25:54.065085+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d9879ec5a2cd31f73a36c1d94569a48e8c8660c2",
+    "keys": {},
+    "round": null
+  },
+  "why": "The Merged list can make a partly merged story look finished, the current plan can hide a removed part\u2019s original name, and a story with all approved parts merged can still show as Planning.",
+  "worker": "codex"
+}

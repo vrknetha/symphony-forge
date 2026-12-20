@@ -1,0 +1,105 @@
+{
+  "branch": "task/FORGE-SETUPAPPROVAL-1-TOOLS",
+  "chat": {
+    "approval": "e747dfcf0c774617b23d01ed4f4823853612419f2b59b39c3d9da3b41828ff35",
+    "claude": null,
+    "conversation": "01a26eef-4a76-7993-b8f0-96f607763a25",
+    "head": null,
+    "start": "cb2feedf7cb4e8d17de0cceef6ee8d4979bbcc62"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_read() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 193,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Opting in to tools = \"antigravity\" on main does not reach open branches during reads, host access, or pre-merge close",
+      "work": 2
+    }
+  ],
+  "land": {
+    "conflict": "8857b360b58b37a63baa5e0fa2c60ce0631aa30c",
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e7cd5fa52f77bef377df69753cdb6be1078bb0b8a411b5c9eafb1e3eaee1b924",
+    "changed": "4dde7a4d7a5999326bbfc9a2fead1ba7edd50191d75264701e86854438d7dd9f",
+    "commit": "a246c4db59bed7925a5b9c7de63aa3530453ee49",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "592dce9d-2753-4ea7-a7e5-fe57371354ee",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T10:24:17.845380+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T10:25:03.360832+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T10:51:52.639233+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T11:23:13.575762+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T11:33:04.814811+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T12:26:09.856018+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:19:39.881858+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T13:48:25.475339+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:52:01.595134+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T14:23:09.006571+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T14:28:58.286266+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "640f3455-a12e-4498-b49c-39ea11730e0b",
+    "head": "2168d09ff1ef5cee5cd16a5a9bfb6c2d95d1a57c",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

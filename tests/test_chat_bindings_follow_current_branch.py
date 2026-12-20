@@ -16,7 +16,7 @@ from test_worker_and_reader_chats_survive_rounds import (
 STORY = "reuse-worker-chats"
 
 
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "adopted-v1.2.2"])
+@pytest.mark.parametrize("adopted", [False], ids=["new"])
 @pytest.mark.parametrize("app", ["codex", "claude"])
 @pytest.mark.parametrize("kind", ["worker", "reader"])
 def test_21_returning_machine_resumes_the_committed_replacement_chat(
@@ -34,7 +34,7 @@ def test_21_returning_machine_resumes_the_committed_replacement_chat(
     run()
     first = chat()
     old_record = record.read_bytes()
-    store = repo.bin / ("threads.json" if app == "codex" else "claude-sessions.json")
+    store = repo.bin / ("threads.json" if app == "codex" else "claude-sdk-sessions.json")
     old_chats = json.loads(store.read_text("utf-8"))
     # Machine B cannot load A's chat. Keep an unrelated Codex chat so its stub
     # allocates a distinct replacement ID, just as the native provider does.

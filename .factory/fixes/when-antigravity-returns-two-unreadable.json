@@ -1,0 +1,58 @@
+{
+  "base": "c0d7fc3cd8b1f0342ac3620e640146c835caa757",
+  "branch": "fix/when-antigravity-returns-two-unreadable",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23657-4815-7132-be48-e9105c57482d",
+    "head": null,
+    "start": "9d2ea2ef350baf51ab8b4ffbc9eab07047cf273e"
+  },
+  "done_when": "After two unreadable Antigravity replies, forge start tries one other available agent family once, acts on a valid reply, and starts nothing if no valid reply is obtained.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a440a1c2035c9da3925cb70b294e713b32054a9175d4da33f37332abca34bf5b",
+    "changed": "f31d7cbc9e9814a6ab7fe5139818db747faf96624a196694b3fbec80543ea490",
+    "commit": "388187619c9d7a10f24bfe85470e8a2cc9d54711",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4cba5739-6300-4072-aa3e-68a52b70e9e4",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/intake.py",
+    "tests/test_start_uses_builder_explorer.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T10:40:00.059631+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T10:40:15.854560+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:50:00.082900+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4489687143633849135f9fea832584b644d1dd77",
+    "keys": {},
+    "round": null
+  },
+  "why": "When Antigravity returns two unreadable replies, Forge stops sorting the idea even when another agent family is available.",
+  "worker": "codex"
+}

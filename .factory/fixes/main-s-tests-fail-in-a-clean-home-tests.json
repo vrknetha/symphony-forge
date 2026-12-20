@@ -1,0 +1,54 @@
+{
+  "base": "a62aeab56f43299e4825a66f2cf4a7b1b5ed56c0",
+  "branch": "fix/main-s-tests-fail-in-a-clean-home-tests",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2489c-32d7-7631-bf72-e01e2c95d90e",
+    "head": null,
+    "start": "d1e0df50fe889fde400bad25dc7286722ca98ca0"
+  },
+  "done_when": "In a home with no user skills, a repo made by forge init that then adds a web app gets the companion design skills its workers need, and that test passes in CI",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d59568f36fa7fb76324d6f1b83e47219924e1061399fdcb43cad6472ecd9472f",
+    "changed": "b35a5332ca6a9d86a62d4dc3eadc064a4700172b223ea08925367964a0d2e77d",
+    "commit": "d73a21a50466be4a91be953b44548e4e8453efb4",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "946ffea9-ee1b-4567-8c7a-0a08cc424715",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T23:48:22.888221+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T23:48:44.101606+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T23:52:21.203532+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "6840a9d4c824ab32876875031808a131ddd6ec10",
+    "keys": {},
+    "round": null
+  },
+  "why": "Main's tests fail in a clean home: tests/test_design_skills.py::test_8_a_client_repo_gets_the_design_skills_and_the_installers_install_them[new init] adds a web app after init, then forge doctor reports 'animate is required for UI work but isn't installed' for the claude and codex workers. It passes only on a machine whose user skill folders already hold animate. It fails every pull request's CI that selects it (backup reviewer, handback, file overlaps).",
+  "worker": "codex"
+}

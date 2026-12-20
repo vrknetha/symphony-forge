@@ -1,0 +1,269 @@
+{
+  "accounting_since": "2026-12-17T09:36:34.209571+00:00",
+  "base": "3f8bcea0755f1e84db83c9a5511372848cc2faf8",
+  "branch": "fix/slack-roster-discovery-and-inline-mentions",
+  "done_when": "1) forge-slack manifest adds channels:read and users:read (and documents groups:read alongside groups:history for private channels); 2) forge-slack setup and runtime send/listen auto-discover channel human members ([people] name->U...) via conversations.members and users.info merged under explicit overrides (degrading cleanly on missing_scope for older apps with a one-line scope tip) and setup prints discovered channel bot B0... IDs for explicit [bots]/[slack.bots] approval; 3) slack_transport wakes our primary session when an authorized [bots] app mentions our user or bot ID inline even without --to or when another recipient is listed first (ignoring self-posts unless addressed to another local session) and tests assert full delivered body text; 4) forge-slack send supports multiple --to recipients (repeated --to or comma-separated) resolving names to <@USER_ID> tags; 5) synced coordinator guides (run-reference.md, skill.md) instruct coordinators to always tag people or bots with <@USER_ID> or --to <name> instead of plain names when expecting a reply, verified for new and upgraded repos",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "run_setup() in src/forge/slack_setup.py",
+      "file": "src/forge/slack_setup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 640,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep discovered people scoped to their project channel",
+      "work": 3
+    },
+    {
+      "area": "listen._route_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 538,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Reject mismatched From headers before accepting inline bot mentions",
+      "work": 2
+    },
+    {
+      "area": "send() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 837,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Avoid a full sequential Slack roster lookup on every send",
+      "work": 2
+    },
+    {
+      "area": "test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_mentions() in tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 484,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: authorized inline bot mentions without --to using the Forge sender envelope",
+      "work": 2
+    },
+    {
+      "area": "test_3_listen_discovers_humans_and_wakes_on_inline_and_multi_recipient_bot_mentions() in tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 470,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: listener merges discovered channel members under explicit overrides",
+      "work": 2
+    },
+    {
+      "area": "discover_channel_roster() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 296,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: avoid assigning another member's unique display name as a fallback",
+      "work": 2
+    },
+    {
+      "area": "listen._route_message() in src/forge/slack_transport.py",
+      "file": "src/forge/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 563,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Route session-qualified inline bot mentions to the named session",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 118,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
+      "round": 3,
+      "security": false,
+      "title": "Not done: 5) The synced skill must require tagging when expecting a reply",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "a61efa8be8979b0e5c9e5255b9bb2425e0602f63",
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-17T09:58:08.967658+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "tests/test_slack_discovery_multito_and_bot_mentions.py",
+      "reason": "Owner chose one more round to add both test cases (unaddressed From-envelope inline mention and listener explicit-override merge)",
+      "wait_id": "6993537f-53d0-471b-8325-8b5d00b92630",
+      "worker_round": 1
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "99338de48f68b345ea659d83df0ee19172436b8f8bccb9336a54f9fa177124a9",
+    "changed": "dbe2e11a721f9f9a4c9984146ab422a4ea0f7968e5727d0cbab0a9f2031ff0db",
+    "commit": "4c1ad40ea8a92c4f92c2669db40ed980ec09f446",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
+        "finding": 2
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 7,
+      "2": 8
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an authorized bot posts `<@U1> ui: please review` without a Forge envelope.\nThe inline fallback checks only the mentioned ID and selects `channel_main[channel]`. It therefore wakes main instead of ui, and even an unknown session wakes main. The same path discards self-posts explicitly naming another local session. This contradicts the session routing documented in `src/forge/templates/run-reference.md:70`. Resolve a leading session-qualified address before applying the bare-mention fallback and cover these cases through the listener.",
+        "file": "src/forge/slack_transport.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 563,
+        "priority": "P1",
+        "title": "Route session-qualified inline bot mentions to the named session",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Not done\nCase: normal use - a coordinator sends an initial question and expects another coordinator to answer.\nThe skill instructs coordinators to 'tag replies', which covers outgoing replies but omits the initial request that needs a response. The run reference states the intended rule correctly. The new guide test checks only three isolated tokens in SKILL.md, so it passes with this missing instruction. State when tagging is required in the skill and verify that instruction for both new and upgraded repositories.",
+        "file": "src/forge/templates/skill.md",
+        "gain": 3,
+        "harm": 3,
+        "line": 118,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: 5) The synced skill must require tagging when expecting a reply",
+        "work": 1
+      }
+    ],
+    "id": "0df51252-a172-49b9-99cd-bbcff95a2020",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "580051e6bc8b2deb9bbb3a9a999f8552896514142c921618084f092618ea0d68",
+      "product": "09c9acc29d5cec228e58f328e183278eadb2990303898d5ed318cd882390bc85",
+      "proof": "9d2490bc1eb6285ffb6cdd57b37687b4778df79ec51662428a6ea605c849799d",
+      "requirements": "2ae3d57f637f7382f4290fa1a6f7f537c84b576c0f5c919e118de2f704f03be2",
+      "review_level": "P1",
+      "tests_workflows": "3920097b4c4a6d097ff645fa37b1934879def045458f5a904b4cd25187901596"
+    },
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T09:36:34.194116+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T09:36:51.706837+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T09:58:08.954625+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T09:58:08.967658+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T09:58:50.941768+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T09:59:11.913011+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T10:03:32.045338+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T10:35:41.649657+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T17:21:00.249344+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T17:25:18.322489+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T17:25:18.341026+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T17:32:06.305331+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 4,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T17:25:18.341026+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "src/forge/templates/skill.md",
+    "reason": "Owner accepted the shortened wording in skill.md because run-reference.md already states the full rule and skill.md stays under the 61,500-byte limit.",
+    "wait_id": "cdc89635-a7d3-47de-bd8c-b3b3626a5fce",
+    "worker_round": 4
+  },
+  "stuck": {
+    "close": "bcdea420-387f-4f94-aaea-c1c712f04804",
+    "head": "e39e5aee2056439c0b486448448615b3d028620d",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "44a0afaf9012032de15f6f05",
+    "46afd3b2ad4ea73639babcbc"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Coordinators have to hunt manually for channel U... people IDs and B0... bot IDs, authorized bot messages tagging multiple people inline without --to are dropped, --to only accepts one recipient, and guides do not warn against plain names",
+  "worker": "antigravity"
+}

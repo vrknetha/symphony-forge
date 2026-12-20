@@ -1,0 +1,56 @@
+{
+  "base": "8af97a9331167ca02a337fca88ae6e636ef5bc43",
+  "branch": "fix/the-v1-2-58-release-notes-miss-the-main",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c88-c752-7eb3-ac18-f794c5aea16f",
+    "head": null,
+    "start": "35080ba0311b1a455bdcbc68a75975850f4649b4"
+  },
+  "done_when": "src/forge/release-notes/v1.2.58.md has an actionable line for e573de435 and for any other shipped change merged after the notes, and .github/release-notes-check.py v1.2.58 HEAD passes. Only the notes file changes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "55689caf27dac7039e34f5ae6876848985d5fffecacb85d9502fa5bb4a8af0d1",
+    "changed": "36be55c25dcaf4290831577600eeef739f797dd55bdebaa1f2fd902325bb71b1",
+    "commit": "a33dbc905c83085f8248883a38e2088789ceb177",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "51995d5c-d3d6-429e-952e-e78c366b5402",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T18:04:48.404135+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T18:05:53.477909+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T18:11:01.201975+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "1edcf0ceee3b0dc00aa530b5abe020cab54b5254",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The v1.2.58 release notes miss the main repair e573de435 (The default branch fails these tests), which changed shipped Forge files after the notes were written, so .github/release-notes-check.py v1.2.58 refuses the cut at 8af97a933.",
+  "worker": "codex"
+}

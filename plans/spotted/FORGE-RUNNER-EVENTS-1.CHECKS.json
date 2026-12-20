@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/checks.py\tRecheck the pull request and other check results before accepting green\tFORGE-RUNNER-EVENTS-1/CHECKS",
+      "kind": "bug",
+      "path": "src/forge/checks.py",
+      "line": 383,
+      "text": "Recheck the pull request and other check results before accepting green",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tDrop obsolete workflow-attempt reads from the wait schedule\tFORGE-RUNNER-EVENTS-1/CHECKS",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 275,
+      "text": "Drop obsolete workflow-attempt reads from the wait schedule",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tExpire saved GitHub throttles when the machine clock resets on reboot\tFORGE-RUNNER-EVENTS-1/CHECKS",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 101,
+      "text": "Expire saved GitHub throttles when the machine clock resets on reboot",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/github_watch.py\tGive the final check at the wait deadline fresh evidence\tFORGE-RUNNER-EVENTS-1/CHECKS",
+      "kind": "bug",
+      "path": "src/forge/github_watch.py",
+      "line": 281,
+      "text": "Give the final check at the wait deadline fresh evidence",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/checks.py\tNot done: waits longer between requests when nothing changes or GitHub limits requests",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 415,
+      "text": "Not done: waits longer between requests when nothing changes or GitHub limits requests",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_github_watch.py\tFollow-up: make the batching proof tolerate equivalent GraphQL formatting",
+      "kind": "edge",
+      "path": "tests/test_github_watch.py",
+      "line": 60,
+      "text": "Follow-up: make the batching proof tolerate equivalent GraphQL formatting",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/CHECKS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

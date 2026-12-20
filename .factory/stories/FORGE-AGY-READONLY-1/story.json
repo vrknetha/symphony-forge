@@ -1,0 +1,39 @@
+{
+  "approval": {
+    "at": "2026-12-06T07:33:27.904756+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01DPbJK4TbQ66VwTGsFEF5mU",
+    "hash": "87a59f8b56983cf840d0d357b1880b4d2461cc8384d00b454f8f21824e90a7b6",
+    "round": 3,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "doc": "plans/FORGE-AGY-READONLY-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-06T07:03:21.103015+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T07:12:15.063984+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T07:29:32.680865+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T07:32:20.624421+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T07:33:27.904981+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Give Antigravity the same read-only access as Codex",
+  "touch_tracking": true,
+  "touches": 1
+}

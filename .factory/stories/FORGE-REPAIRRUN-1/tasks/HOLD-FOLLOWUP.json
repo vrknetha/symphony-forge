@@ -1,0 +1,95 @@
+{
+  "branch": "task/FORGE-REPAIRRUN-1-HOLD-FOLLOWUP",
+  "chat": {
+    "approval": "80f79e49921c34f047c49d0aed46e77d486d798eb3f4b1c4c526c9756aac9266",
+    "claude": null,
+    "conversation": "01a23268-f256-7b23-a2e2-9cd823107d66",
+    "head": null,
+    "start": "12b7151d0b47860b4be14a3e6417645f6cfb6c72"
+  },
+  "known": [
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 189,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Queued forge land --all leaves parked parts parked on a full-run hold",
+      "work": 1
+    },
+    {
+      "area": "_run() in src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 189,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: missing Approach before code commit \u2192 record the three-line approach before code",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "aafe89547be478e1db604bfd02032cd43cfbeb8ad968a05c8de5d0c86ad851e3",
+    "changed": "39c77da078fd84c5bed12dc951c1bf66dca443279588cf5164cb0e9a5e311680",
+    "commit": "078c2dbd6d5317049685dada03cba019f2c10bed",
+    "dismissals": [],
+    "findings": [],
+    "id": "216eaa8a-ce88-4efe-a46e-375671e7e806",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T16:19:49.846369+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T16:21:05.659022+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T04:43:39.368580+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T05:43:01.201039+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T05:45:53.024734+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T08:58:36.365394+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:47:33.389240+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d376b9ae-b5f6-480a-874b-6d1d55203883",
+    "head": "e16c43419f1b542ff3a7c014c32cd38ddffcd23e",
+    "keys": {},
+    "round": 2
+  },
+  "tool": "claude",
+  "worker": "claude"
+}

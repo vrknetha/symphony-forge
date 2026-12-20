@@ -1,0 +1,89 @@
+{
+  "base": "4f60944fc20d22aa856d8d4b110f4ddacd78d071",
+  "branch": "fix/setup-leaves-the-box-without-the-pinned",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25aa2-fab2-7d71-b11a-c9c8e52ebde6",
+    "head": null,
+    "start": "40019eef2ae74d0ca9b7035faa999b4fa4b01b41"
+  },
+  "done_when": "Setup on a new box or a rerun after upgrading an existing box installs the pinned Autoreview helper and marks only Forge\u2019s clone as trusted in Claude Code while preserving existing settings.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/ssh_host.py",
+      "file": "tests/ssh_host.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 18,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Isolate host-side configuration",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "88cf5628a652541f3068e77f5a895a042c4f8c61899c161101b4c7ab45b82627",
+    "changed": "e6933c00157b1465869bcb6ae4b29a4478a8912002e8f2ab7a1b1c932096d137",
+    "commit": "ca9042e1dbb250639fcd1a306670560e373119f5",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running pytest in a shell or Claude Code session with CLAUDE_CONFIG_DIR set causes SSH setup tests to rewrite the developer's real $CLAUDE_CONFIG_DIR/.claude.json and fail test_2_setup_trusts_only_the_clone_and_keeps_claude_settings.\n\nThis breaks the Standards rule: \"Isolate host-side configuration: point every machine-wide path (`HOME`, `XDG_CONFIG_HOME`, the repos list) at the test's temp folder, never real settings.\"\n\nIn src/forge/box_ssh.py:50-66, setup now resolves `Path(os.environ.get(\"CLAUDE_CONFIG_DIR\") or Path.home()) / \".claude.json\"` and writes the trusted clone entry there. Neither tests/conftest.py:485-491 nor the stand-in SSH host environment in tests/ssh_host.py:44-52 clears or overrides `CLAUDE_CONFIG_DIR` (unlike `HOME`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`, `CODEX_HOME`, `CODEX_BIN`, `AGY_BIN`, and `AUTOREVIEW*`). As a result, any test invoking `forge lanes --box setup` through `ssh_host` (`tests/test_box_setup_review_and_trust.py`, `tests/test_host_setup.py`, `tests/test_ssh_build_round.py`, `tests/test_ssh_read_round.py`, `tests/test_ssh_review_round.py`) inherits the caller's `CLAUDE_CONFIG_DIR`, mutates the real `$CLAUDE_CONFIG_DIR/.claude.json` with temporary test clone paths, and fails tests/test_box_setup_review_and_trust.py:46-61 when asserting `box_host.home / \".claude.json\"`.\n\nFix: strip `CLAUDE_CONFIG_DIR` in the stand-in SSH environment in tests/ssh_host.py:51-52 (`env.pop(\"CLAUDE_CONFIG_DIR\", None)`).",
+        "file": "tests/ssh_host.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 18,
+        "priority": "P1",
+        "title": "Standard: Isolate host-side configuration",
+        "work": 1
+      }
+    ],
+    "id": "97977811-65ad-46f8-8c29-714c5f123295",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/box_ssh.py",
+    "tests/ssh_host.py",
+    "tests/test_host_setup.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T11:48:26.130671+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T11:49:18.288436+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T12:03:30.815222+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "b5ed41f14d2abb659e77a5ace68c42ac07af5874",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Setup leaves the box without the pinned Autoreview helper, so reviews fall back to the laptop, and leaves Forge\u2019s clone untrusted in Claude Code, so Claude skips the repo\u2019s settings and hooks.",
+  "worker": "codex"
+}

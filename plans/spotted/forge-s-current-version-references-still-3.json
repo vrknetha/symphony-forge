@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.57.md\tFollow-up: v1.2.56 AWS known issue still lists the two limits v1.2.57 says it fixed",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.57.md",
+      "line": 38,
+      "text": "Follow-up: v1.2.56 AWS known issue still lists the two limits v1.2.57 says it fixed",
+      "from": "review",
+      "item": "forge-s-current-version-references-still-3",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

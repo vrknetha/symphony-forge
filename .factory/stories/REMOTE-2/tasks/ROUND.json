@@ -1,0 +1,112 @@
+{
+  "branch": "task/REMOTE-2-ROUND",
+  "chat": {
+    "approval": "c4f0e17d445ece7f858adcad260bcd544618e9b1220e770d780f2c015e2de34b",
+    "claude": null,
+    "conversation": "01a2375d-a34f-75e0-b247-958be7125c55",
+    "head": null,
+    "start": "841e36393deffbd40b1502df9ff45e4936dccd2e"
+  },
+  "known": [
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 117,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Remote Codex worktrees have no .codex/hooks.json in the host clone, bypassing Forge's deny hook",
+      "work": 1
+    },
+    {
+      "area": "_work() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 222,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "forge work refuses single-tool Codex repos from a terminal before dispatching to SSH",
+      "work": 1
+    },
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 115,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "SSH prepare omits origin/<default> from input.bundle, failing update-ref when default advances",
+      "work": 1
+    },
+    {
+      "area": "prepare() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 121,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "SSH prepare packs and uploads the entire Git history on every build round",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c5fbaa31aee831cf082f3f15b2be9b102a47342ed5c093db946c69ced3e250d1",
+    "changed": "50b7350c81052819a444a9728c93aef754eaff9b1d1563822c55c7927e1f69fd",
+    "commit": "02aad019eec9341d236f5b247f31166f6e5ad448",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "35289fc7-4e18-44e5-996f-f420f58c81b0",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T15:26:22.688195+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T15:26:51.205540+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:14:32.840939+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T16:14:58.637575+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T16:49:23.524747+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "af4a254a-8331-46eb-95ea-ee20a9ffa437",
+    "head": "4e776aa9a03017221f552a8eabc09407ca2ec6d7",
+    "keys": {
+      "the open P0 remote codex worktrees have no .codex/hooks.json in the host clone, bypassing forge's deny hook in src/forge/box_ssh_rounds.py": 1
+    },
+    "round": 1
+  },
+  "worker": "codex"
+}

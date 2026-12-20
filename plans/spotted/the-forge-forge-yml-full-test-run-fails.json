@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\t.test_durations\tNot done: Full test suite (1)-(6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main\tthe-forge-forge-yml-full-test-run-fails",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 4,
+      "text": "Not done: Full test suite (1)-(6); full-suite-result of the forge (forge.yml) workflow pass again on the next run on main",
+      "from": "blocking",
+      "item": "the-forge-forge-yml-full-test-run-fails",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

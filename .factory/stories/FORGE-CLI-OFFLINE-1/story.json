@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "at": "2026-12-06T19:17:05.496425+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01YSsPfzCN23mBo2KD9MvWY8",
+    "hash": "63d4cc5e3e84a4d14d0c9b039df8c8ea122281a07f6d515a28e6313d3bd20e91",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c73-e624-7523-a359-1f59160bb446",
+    "head": null,
+    "start": "3b63a8f3ef30f40734e5fdf66e51b179328635b7"
+  },
+  "doc": "plans/FORGE-CLI-OFFLINE-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-06T15:29:27.365889+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T17:33:29.288399+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T17:58:59.130352+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T19:17:05.496613+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Easier command help and fast offline status",
+  "touch_tracking": true,
+  "touches": 1
+}

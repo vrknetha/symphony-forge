@@ -1,0 +1,75 @@
+{
+  "accounting_since": "2026-12-18T19:51:11.764248+00:00",
+  "base": "5f3c75f283ea35dca61f6c429aef4dc069822e2f",
+  "branch": "fix/fix-e49af346a-prompt-tests",
+  "done_when": "Replacement cold-read prompts (fresh_prompt) keep undispositioned earlier findings once without duplicating plan notes or dispositions, and test_tools_native_reads.py::test_5, test_fix_autoreview_brief_rounds.py::test_1, test_leaninstr_build.py::test_6[end-to-end], and test_prompt_deduplication_and_negative_checks.py all pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "regression": {
+    "commit": "e49af346a127eea79dc688eb0db724a530f4e4f7",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "e49af346a",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a5738adeb0e9f50cc27486cc261b14e9b420610f8dc7eca9da42be2a0f7fb622",
+    "changed": "556d18ae6d877bf3c525d146fe50662e1d929e760a53675757075d5cc00ca478",
+    "commit": "73ebdfbc32ca23661073d54c77de054f76ecda4d",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ff797750-dda3-4294-b667-2b719b728fdb",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "2ffd05db57ea2cf793229bf3a0417ef3caf71943582e612460ac9f24ed84e66f",
+      "proof": "7729a5f740c1367ace1a61de4c1ec0907e647d276d39801a9948b161f92469c1",
+      "requirements": "db29d8da4cc5dc7d6951c74c4d8e11a7c851c3b516fbcb1d0919cf92db0f1a79",
+      "review_level": "P1",
+      "tests_workflows": "845a0efe442e5e246369fac47c373a13b3e166861bcd692489ddbbeb034f475b"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-12-18T19:51:11.746776+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T19:51:24.541495+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T19:56:36.669111+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T20:00:41.520214+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T20:10:03.632122+00:00",
+      "round": 3,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "2e9c875c-6049-461e-a993-ea105c03bcbc",
+    "head": "cc985391f2a7457b112523944ea17e3704d85c4b",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "Commit e49af346a broke four tests on main: fresh_prompt in src/forge/story.py drops undispositioned earlier findings for replacement cold readers (breaking both cases of test_tools_native_reads.py::test_5), and two existing prompt tests still assert pre-deduplication strings from review.py and brief.md.",
+  "worker": "antigravity"
+}

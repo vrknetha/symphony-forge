@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_slack_wake.py\tGate: functional check\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 265,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "tests-test-slack-wake-py-reads-listener"
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\tStandard: Tests own and clean up every process they start\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 139,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "tests-test-slack-wake-py-reads-listener"
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\tTest: 2. A Codex message counts as delivered only when its thread resumes\tFORGE-SLACK-1/WAKE",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 336,
+      "text": "Test: 2. A Codex message counts as delivered only when its thread resumes",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "tests-test-slack-wake-py-reads-listener"
+    },
+    {
+      "key": "edge\ttests/test_slack_wake.py\tGate: functional check",
+      "kind": "edge",
+      "path": "tests/test_slack_wake.py",
+      "line": 767,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "tests-test-slack-wake-py-reads-listener"
+    },
+    {
+      "key": "edge\ttests/test_slack_wake.py\tStandard: Tests own and clean up every process they start",
+      "kind": "edge",
+      "path": "tests/test_slack_wake.py",
+      "line": 606,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "review",
+      "item": "FORGE-SLACK-1/WAKE",
+      "status": "done",
+      "closed_by": "tests-test-slack-wake-py-reads-listener"
+    }
+  ]
+}

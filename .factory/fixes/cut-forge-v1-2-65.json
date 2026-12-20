@@ -1,0 +1,65 @@
+{
+  "accounting_since": "2026-12-16T10:53:22.724888+00:00",
+  "allow_large": "Version bump refreshes all version-pinned files and synced workflows across the repo",
+  "base": "e15ef14147369dcbb3b7511958e54ffafc310af7",
+  "branch": "fix/cut-forge-v1-2-65",
+  "done_when": "src/forge/__init__.py sets __version__ to 1.2.65, release pins are refreshed via scripts/refresh-release-pins.py and forge sync, src/forge/release-notes/v1.2.65.md covers all client-visible changes since v1.2.64 without internal work, tests, or client names, and .github/release-notes-check.py v1.2.65 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.65.md",
+      "file": "src/forge/release-notes/v1.2.65.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 14,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Qualify the Slack zero-miss delivery guarantee",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ec923cc66ed7698247f7c34401f1488b965ff1586e2988926bc3cdc757f6ae92",
+    "changed": "80db717d8b19bbc3080081012bc8cffb9909855e41dc0d9152d6b89d90043050",
+    "commit": "d715b90d1f652926fb5d038efb805d0328a5b6fe",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe release notes promise zero-miss delivery, including thread replies, but the documented reconnect mechanism uses `conversations.history`. Slack directs applications to [`conversations.replies`](https://docs.slack.dev/reference/methods/conversations.history/) for threaded messages and describes [event delivery](https://docs.slack.dev/apis/events-api/) as best-effort. A coordinator whose laptop sleeps through a thread reply cannot rely on the described catch-up mechanism to recover it. Qualify the guarantee and explain which messages reconnect recovers.",
+        "file": "src/forge/release-notes/v1.2.65.md",
+        "gain": 2,
+        "harm": 2,
+        "line": 14,
+        "priority": "P2",
+        "title": "Follow-up: Qualify the Slack zero-miss delivery guarantee",
+        "work": 1
+      }
+    ],
+    "id": "db7e48ae-ee85-4d38-b62a-80e1a39d7245",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T10:53:22.705777+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T11:04:48.504900+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Cut Forge v1.2.65 with release notes covering all client-visible changes since v1.2.64"
+}

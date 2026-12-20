@@ -1,0 +1,144 @@
+{
+  "base": "714e1167037b056ec1b0bc9040be69f932c84f76",
+  "branch": "fix/review-findings-split-from-forge-provide-2",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23611-eba6-7450-9c92-36090658f531",
+    "head": null,
+    "start": "ee41a1aab5518d773650b468c402089df6ae919c"
+  },
+  "done_when": "A review no longer finds: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "27e59c87dd2e600ccafad03e5fbaf7af49b60caa5c26d06e92e96f462a2129fc",
+    "changed": "b6f17fc65b7ca9c39ea36fd6890a7c1f53b3ae4816e88e09b3cf63f6d49b8e86",
+    "commit": "3737b95c07d6eb68e0b509c8b841217422e40463",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ebd052e8-4ec4-40f3-aa65-2a1536fb1ce0",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 10,
+  "stacked_on": "FORGE-PROVIDER-1/INSTALL",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T09:21:01.193659+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T09:24:28.511224+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:31:38.906420+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:34:32.353253+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:38:22.194461+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T09:42:08.378800+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T09:44:32.107107+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T10:31:27.887588+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:36:02.086760+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T10:42:40.386723+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:45:24.874341+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T11:11:02.394032+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T11:18:02.316640+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T11:21:20.769372+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T11:24:29.311534+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T11:27:16.578243+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T11:28:45.307226+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T12:14:48.438485+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T12:20:40.481369+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T12:26:44.696740+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T12:29:22.813141+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T13:01:48.601603+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T13:17:23.323757+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "69b50f4e-528c-4263-8b41-ca3dcac1dd80",
+    "head": "7cefcc49a54cb12385df3abcfb47c8e6285e2a6f",
+    "keys": {},
+    "round": 9
+  },
+  "why": "Review findings split from FORGE-PROVIDER-1/INSTALL: Test: spend-stop removal succeeds in the fake while IT's role still uses the policy (tests/aws_fakes.py:231)",
+  "worker": "codex"
+}

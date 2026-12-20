@@ -1,0 +1,235 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/doctor.py\tAn older merged pull request can override a newer closed-without-merge checkout\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 187,
+      "text": "An older merged pull request can override a newer closed-without-merge checkout",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/merge.py\tMerge cleanup failures omit the recovery instructions and can hide the saved copy\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/merge.py",
+      "line": 568,
+      "text": "Merge cleanup failures omit the recovery instructions and can hide the saved copy",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tCleanup can delete files outside the worktree through a restored symlink\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 512,
+      "text": "Cleanup can delete files outside the worktree through a restored symlink",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 219,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: clean filters hide local results",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 327,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: executable changes are lost",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDisputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 973,
+      "text": "Disputed keep The clean-checkout shortcut can discard tracked edits hidden from Git status: nested Git history is deleted",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tDocumented restore can change bytes that passed recovery verification\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 371,
+      "text": "Documented restore can change bytes that passed recovery verification",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tNot done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 370,
+      "text": "Not done: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tSaving ignored private files exposes their contents through shared Git storage\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 199,
+      "text": "Saving ignored private files exposes their contents through shared Git storage",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tThe clean-checkout shortcut can discard tracked edits hidden from Git status\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 576,
+      "text": "The clean-checkout shortcut can discard tracked edits hidden from Git status",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worktree_recovery.py\tWindows directory junctions let cleanup delete files outside the worktree\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 264,
+      "text": "Windows directory junctions let cleanup delete files outside the worktree",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_orphan_cleanup.py\tTest: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.\tFORGE-ORPHAN-1/CLEAN",
+      "kind": "bug",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 122,
+      "text": "Test: A merged item stays in the queue until Forge verifies that any saved work can be recovered and the worktree folder is gone.",
+      "from": "blocking",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_wake.py\tListener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "kind": "bug",
+      "path": "tests/test_slack_wake.py",
+      "line": 628,
+      "text": "Listener restart test intermittently times out with queue.Empty waiting for the reconnected channel event on origin/main.",
+      "from": "worker",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/doctor.py\tMerge cleanup ignores live shells and agents throughout its process ancestry",
+      "kind": "edge",
+      "path": "src/forge/doctor.py",
+      "line": 320,
+      "text": "Merge cleanup ignores live shells and agents throughout its process ancestry",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/nextstep.py\tGate: functional check",
+      "kind": "edge",
+      "path": "src/forge/nextstep.py",
+      "line": 404,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tA file deletion error during retry silently stops cleanup for every other item",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 709,
+      "text": "A file deletion error during retry silently stops cleanup for every other item",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tFollow-up: Batch filtered-file checks during merged-worktree inspection",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 282,
+      "text": "Follow-up: Batch filtered-file checks during merged-worktree inspection",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tFollow-up: Restore can turn a verified symbolic link into a regular file",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 554,
+      "text": "Follow-up: Restore can turn a verified symbolic link into a regular file",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worktree_recovery.py\tPending cleanup gives no explanation when a registered checkout contains new work",
+      "kind": "edge",
+      "path": "src/forge/worktree_recovery.py",
+      "line": 1127,
+      "text": "Pending cleanup gives no explanation when a registered checkout contains new work",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_cleanup.py\tGate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "kind": "edge",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 66,
+      "text": "Gate: the recovery byte-preservation test expects different bytes from its Windows fixture",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_orphan_cleanup.py\tStandard: Pending-cleanup tests depend on private record fields",
+      "kind": "edge",
+      "path": "tests/test_orphan_cleanup.py",
+      "line": 323,
+      "text": "Standard: Pending-cleanup tests depend on private record fields",
+      "from": "review",
+      "item": "FORGE-ORPHAN-1/CLEAN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

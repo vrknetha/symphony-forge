@@ -1,0 +1,86 @@
+{
+  "branch": "task/FORGE-MERGEBATCH-1-CI",
+  "chat": {
+    "approval": "7e72e1c3ad070d1edff81e057d1229c8e2a3704aed1ccdef81c8f1ccac1d9c37",
+    "claude": null,
+    "conversation": "01a26f5f-9872-71e0-b1ab-26d4ddc94685",
+    "head": null,
+    "start": "9cae4de6fb65f10be78a4ee2fb0c9012ff54adde"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "check() in src/forge/merge_batch.py",
+      "file": "src/forge/merge_batch.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 70,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: RUNNER integrates batch selection and merge blocking for Done-when 2",
+      "work": 1
+    },
+    {
+      "area": "test_2_only_a_complete_combined_run_passes() in tests/test_merge_batch.py",
+      "file": "tests/test_merge_batch.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 102,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: RUNNER wires macOS, Linux, and Windows CI execution for Done-when 4",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1bd31e716587c949739af460295daf643e2eedb4909bd9df8f5730d324437f22",
+    "changed": "e58f3bc2be39463f1c6242c04c69b56b8421a97acb152550f0921e006aa6a1d3",
+    "commit": "5205ff98f0cf718488baffb567aa4a806bc27ecd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "daf52e7f-66a5-488a-b64c-3444fcdfecbe",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T12:11:07.767061+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T12:27:43.094125+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T12:57:41.759354+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T13:40:10.737682+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T14:03:17.149409+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f1099fe2-f449-4792-9673-be27940f2206",
+    "head": "420faf12e77d9791b1bd580de8cde2bcc732ad78",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

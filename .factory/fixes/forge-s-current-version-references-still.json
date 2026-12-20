@@ -1,0 +1,66 @@
+{
+  "allow_large": "A release bump changes the version in each file that names it; same as earlier release fixes",
+  "base": "5f82eccdad3bc297b5856e624602f3a46ea5bb8c",
+  "branch": "fix/forge-s-current-version-references-still",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22e33-e146-7ba0-94df-1d8eee331d3d",
+    "head": null,
+    "start": "5cb1d08d7851c1cbbdb478cee65e86f8673e48ac"
+  },
+  "done_when": "All current release references, including the forge.toml pin and uv.lock, point to v1.2.55, older minimum-version references are preserved, and src/forge/release-notes/v1.2.55.md gives agents one actionable line per merged change and records the unconfirmed live Antigravity chat check with a Workaround line. The release notes check, release version tests, and release notes tests pass, with changes limited to those needed for the release.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6f59b78a823801a3574b796ac2e9638fb66ab49398112403f6038a09573db213",
+    "changed": "8935684de992632123d286f48b013695a4f32faad16ba1c0826c6a8c6a748faa",
+    "commit": "b1c1cbb1c4e813f4a5df792dc7acb04012b301e3",
+    "dismissals": [],
+    "findings": [],
+    "id": "d2cefc25-0c90-4e1e-87ff-ac3791ca85bc",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T20:44:10.764246+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T20:44:38.350119+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T21:29:47.130574+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T22:06:46.611097+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T22:43:24.712347+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T22:51:37.929795+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "843dae10-deb0-44ee-9fad-f184e7a892d6",
+    "head": "dd6fbdb031e7af3c0d6a0d0fae64bcd681bdefc9",
+    "keys": {},
+    "round": 2
+  },
+  "why": "Forge\u2019s current version references still point to the previous release, and agents need release notes explaining what merged since v1.2.54 and what remains unverified.",
+  "worker": "codex"
+}
