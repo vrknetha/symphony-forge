@@ -93,7 +93,7 @@ REFUSALS = {
     "not_pending": ("{key} is {status}, and only a pending roadmap item can be retired.", "forge next"),
 }
 
-from forge.workflows import story as _story
+from forge.workflows import codex_records as _story
 SLUG = _story.SLUG
 LANE = re.compile(r"fix/(?P<fix>[a-z0-9][a-z0-9-]*)|story/(?P<key>[A-Z][A-Z0-9-]*)")
 SPEC_SECTIONS = ("Why", "Behaviour", "Acceptance criteria")

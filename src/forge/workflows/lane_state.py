@@ -355,6 +355,67 @@ def leave(entry: dict[str, Any]) -> None:
         _wait(run)
 
 
+def _default_unblocks(top: Path, item: str) -> bool:
+    """Whether an unstarted part in an unfinished story waits on `item`."""
+    import errno
+    from forge.workflows import plan_records, plan_scope, task_records as task
+
+    landed = plan_records.landed_ref(top)
+    paths = set(repo.git("ls-tree", "-r", "--name-only", landed, "--", ".factory/stories", cwd=top).splitlines())
+    keys = {path.split("/")[2] for path in paths if path.endswith("/story.json")}
+    keys.update(plan_records.stories_here(top))
+    keys.update(ref.split("/story/", 1)[1] for ref in repo.git(
+        "for-each-ref", "--format=%(refname)", "refs/heads/story/",
+        "refs/remotes/origin/story/", cwd=top).splitlines())
+    states = repo.blob_texts(top, [f"{landed}:{path}" for path in paths if path.endswith("/story.json")])
+    finished = {spec.split(":", 1)[1].split("/")[2] for spec, text in states.items()
+                if plan_records.json_of(text).get("status") == "done"}
+    busy = task._started(landed, top)
+    for key in keys - finished:
+        try:
+            plan_text = plan_records._plan(top, key)
+        except OSError as exc:
+            if exc.errno == errno.ENOSPC:
+                raise
+            plan_text = ""
+        except (repo.Refused, UnicodeDecodeError, CalledProcessError):
+            plan_text = ""
+        parts = task.rows(task.sections(plan_text))
+        for tid, part in parts.items():
+            dependent = f"{key}/{tid.strip('` ')}"
+            if repo.state_path(dependent) in paths:
+                continue
+            waits = plan_scope.waits_for(dependent, plan_scope.after_parts(top, key, part, parts),
+                                         task.cell_list(part.get("Scope", "")) if dependent not in busy else [], busy)
+            if item in waits:
+                return True
+    return False
+
+
+def _default_title(path: Path, item: str | None, state: dict[str, Any], read: bool = False, target: bool = False) -> str | None:
+    """An item's plain name: a fix's why, a story's title, a part's name from its plan."""
+    match = repo.ITEM.fullmatch(item) if item else None
+    if not match:
+        return None
+    title = state.get("why") if match["fix"] else state.get("title")
+    named = target and not match["key"]
+    if named or match["task"] or (not title and read):
+        from forge.state import item_records as task
+
+        doc = path / "plans" / f"{match['key']}.md" if match["key"] else path / "docs" / "specs" / f"{item}.md"
+        if not match["key"]:
+            from forge.workflows import codex_records
+
+            with contextlib.suppress(repo.Refused):
+                doc = codex_records.read_path(path, item)
+        if doc.is_file():
+            sections = task.sections(doc.read_text(encoding="utf-8"))
+            heading = (task.rows(sections).get(match["task"], {}).get("Name")
+                       if match["task"] else sections.get("#"))
+            title = heading or title if named else heading
+    return title
+
+
 def join(kind: str, repo_path: Path, item: str | None, model: str | None, effort: str | None,
          read_round: int | None = None, *, remote: dict[str, Any] | None = None,
          remote_wait: Any = None,
@@ -367,9 +428,11 @@ def join(kind: str, repo_path: Path, item: str | None, model: str | None, effort
     me = identity(os.getpid()) or {"pid": os.getpid()}
     root = main_checkout(repo_path)
     # Reviews bypass the agent queue and may run from an isolated snapshot.
+    unblocks_lookup = unblocks_fn if unblocks_fn is not None else _default_unblocks
+    title_lookup = title_fn if title_fn is not None else _default_title
     unblocks = bool(
-        unblocks_fn and kind not in ("test", "review") and item and "/" in item
-        and unblocks_fn(repo_path, item)
+        kind not in ("test", "review") and item and "/" in item
+        and unblocks_lookup(repo_path, item)
     )
     round_number = None
     near_end = False
@@ -381,9 +444,7 @@ def join(kind: str, repo_path: Path, item: str | None, model: str | None, effort
             round_number = (round_number + 1 if isinstance(round_number, int)
                             else 1 if state.get("status") == "started" else None)
             near_end = bool(state.get("tests") or (round_number and round_number > 1))
-    title = (title_fn(repo_path, item, state, kind == "read", kind == "read")
-             if title_fn is not None else
-             (state.get("why") if item and (m := repo.ITEM.fullmatch(item)) and m["fix"] else state.get("title")))
+    title = title_lookup(repo_path, item, state, kind == "read", kind == "read")
     title = title or ("A question" if kind == "ask" else None)
     entry = {"id": str(uuid.uuid4()), "version": __version__, "kind": kind, "repo_root": root.as_posix(),
              "checkout_root": repo_path.resolve().as_posix(),

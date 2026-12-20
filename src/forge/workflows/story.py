@@ -235,9 +235,9 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
         finally:
             staged.unlink(missing_ok=True)
     except OSError as exc:
-        repo.refuse(("Could not write the first story plan in {path}: {exc}.",
-                     f"check disk space and permissions, then retry forge story new {key}"),
-                    path=doc, exc=exc)
+        repo.refuse((f"Forge could not save the plan for {key}. {{exc}}",
+                     "retry after you fix the write error"),
+                    exc=exc)
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],

@@ -14,7 +14,7 @@ from forge.workflows import repo_runtime as repo
 from forge.git import github
 from forge.workflows import plan_records as story
 from forge.workflows import review_records as review
-from forge.workflows import checks, close
+from forge.workflows import checks, close, selection
 
 COMMANDS = [{
     "words": "merge", "run": "merge", "changes_state": False,
@@ -165,17 +165,17 @@ def _reuse_checks(worktree: Path, base: str, head: str, target: str, config: dic
                 source = Path(name)
                 if source.suffix != ".py":
                     continue
-                root = fasttest.source_root(source)
+                root = selection.source_root(source)
                 for test in map(Path, selected):
                     folders = (Path("."), root, test.parent, *(folder for folder in source.parents
                                 if folder.name in {"test", "tests"}))
                     for folder in set(folders):
                         if not source.is_relative_to(folder):
                             continue
-                        parts = fasttest.module_parts(source.relative_to(folder))
+                        parts = selection.module_parts(source.relative_to(folder))
                         if parts[-1] == "__init__":
                             parts.pop()
-                        if parts and fasttest.mentions(test, ".".join(parts), source):
+                        if parts and selection.mentions(test, ".".join(parts), source):
                             return False
             return True
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):

@@ -36,7 +36,7 @@ def test_1_nightly_next_command_quotes_only_when_needed(repo, gh, platform, work
     repo.git("push", "-q", "origin", "main")
     shim = (repo.bin / "forge").read_text("utf-8")
     override = (
-        "from forge import repo\nfrom types import FunctionType, SimpleNamespace\n"
+        "from forge.workflows import repo_runtime as repo\nfrom types import FunctionType, SimpleNamespace\n"
         "repo.quote = FunctionType(repo.quote.__code__, "
         f"dict(repo.quote.__globals__, os=SimpleNamespace(name={platform!r})))\n"
     )

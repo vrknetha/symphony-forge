@@ -91,6 +91,12 @@ def test_2_previously_approved_large_stories_can_still_be_read_and_started(
     old = tmp_path / "earlier-release/src"
     shutil.copytree(ROOT / "src/forge", old / "forge", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copyfile(ROOT / "tests/fixtures/forge-v1.2.2/src/forge/story.py", old / "forge/story.py")
+    (old / "forge/workflows/story.py").write_text(
+        "import sys\nfrom forge import story\nsys.modules[__name__] = story\n", encoding="utf-8")
+    (old / "forge/runner.py").write_text("def wake(top): pass\n", encoding="utf-8")
+    planrun = old / "forge/workflows/planrun.py"
+    planrun.write_text(planrun.read_text("utf-8").replace(
+        "return story._read(args, top, doc, notes, is_story, config, stack)", "return story.read(args)"), "utf-8")
     _install(repo.bin, "forge", FORGE_SHIM.format(python=sys.executable, src=str(old)))
     read = repo.forge("read", "SHOP")
     assert read.returncode == 0, read.stdout + read.stderr

@@ -11,10 +11,10 @@ def test_1_background_runner_starts_without_a_console_window(repo, monkeypatch):
     shim.write_text(shim.read_text("utf-8").replace(entry, """
 import subprocess
 from types import SimpleNamespace
-from forge import runner
+from forge.workflows import runner_env
 
 # Simulate Windows only at the runner launch boundary. Git and paths use the host OS.
-runner.os = SimpleNamespace(name="nt", environ=os.environ)
+runner_env.os = SimpleNamespace(name="nt", environ=os.environ)
 subprocess.CREATE_NO_WINDOW = 0x08000000
 subprocess.CREATE_NEW_PROCESS_GROUP = 0x00000200
 subprocess.DETACHED_PROCESS = 0x00000008

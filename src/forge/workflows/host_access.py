@@ -5,7 +5,7 @@ from typing import Any
 from forge.workflows import repo_runtime as repo
 from forge.adapters.review_process import CLAUDE_FILE_TOOLS
 from forge.state import item_records as task
-from forge.workflows import agent_tools, plan_records as story, read_notes, resources as sync, roles, routing
+from forge.workflows import agent_tools, plan_records as story, read_notes, resources as sync, roles, routing, sync_helpers
 from forge.workflows import codex_records as codex
 
 NAMES = roles.FAMILY_NAMES
@@ -20,9 +20,9 @@ def _turn(family: str, cfg: dict, here: str | None, *, build: bool) -> str:
     session = "this session" if here else "a matching session"
     text = (f"{name} runs as a native agent in {session}. Session and project permissions control "
             "file reads and writes, shell network access, built-in web and connected tools.")
-    if family == "codex" and sync.FULL_ACCESS["sandbox_mode"] == "danger-full-access":
+    if family == "codex" and sync_helpers.FULL_ACCESS["sandbox_mode"] == "danger-full-access":
         text += " Where applied, Forge gives Codex full host access"
-        text += " without approval prompts." if sync.FULL_ACCESS["approval_policy"] == "never" else "."
+        text += " without approval prompts." if sync_helpers.FULL_ACCESS["approval_policy"] == "never" else "."
     if here and cfg["boxes"] != "ssh":
         return text
     return f"{text} Background runs use different permissions. {background}"
