@@ -20,7 +20,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from forge import repo, review
-from forge.workflows import plan_records, resources
+from forge.workflows import fullrun_ships, plan_records, resources
 from forge.workflows.selection import (
     INVOCATION_HEADER,
     RESULTS,
@@ -36,19 +36,8 @@ from forge.workflows.selection import (
 STATUS = "forge-full-suite"
 COMPANION_STATUS = "forge-companion-suite"
 FALLBACK_PATH = resources.FALLBACK_PATH
-
-
-def fallback_eligible(top: Path, cfg: dict) -> bool:
-    return (repo.test_place(cfg) == "ci" and not cfg.get("full_suite_workflow")
-            and not repo.sample_data(top, cfg))
-
-
-def ships(top: Path, cfg: dict) -> dict[str, str]:
-    if not fallback_eligible(top, cfg):
-        return {FALLBACK_PATH: ""} if (top / FALLBACK_PATH).is_file() else {}
-    template = resources.TEMPLATES / "nightly-fallback.yml"
-    return {FALLBACK_PATH: template.read_text("utf-8").replace(
-        "<runner>", json.dumps(cfg.get("runner", repo.DEFAULTS["runner"])))}
+fallback_eligible = fullrun_ships.fallback_eligible
+ships = fullrun_ships.ships
 
 
 @contextmanager
@@ -477,7 +466,8 @@ def _write_test_tail(sink, text):
 
 def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
-    from forge.workflows import codex, machine
+    from forge.workflows import machine
+    from forge.workflows import codex_records as codex
 
     with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
             command, shell=True, cwd=top, env=env, stdin=subprocess.DEVNULL,

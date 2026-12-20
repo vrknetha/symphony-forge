@@ -260,7 +260,7 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
     """Run a command. A run in the lane also writes its output to its log, which the pane's Open output reads."""
     if entry is None:
         return subprocess.run(command, shell=True, env=environment).returncode
-    from forge import codex
+    from forge.workflows import codex_records as codex
 
     with Path(entry["output_path"]).open("w+b") as sink, subprocess.Popen(
             command, shell=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

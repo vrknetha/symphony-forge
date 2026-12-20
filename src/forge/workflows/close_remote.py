@@ -36,7 +36,7 @@ REFUSALS = {
 @contextmanager
 def using_worktree(top: Path, item: str):
     """Keep cleanup out from checkout lookup through the last use."""
-    from forge import codex
+    from forge.workflows import codex_records as codex
     from forge.workflows import pins
 
     repo.state_path(item)  # Validate before using the name in a lock path.
@@ -68,7 +68,7 @@ def using_worktree(top: Path, item: str):
 @contextmanager
 def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
     """Hold the guard from the check for active users through removal."""
-    from forge import codex
+    from forge.workflows import codex_records as codex
 
     key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
     with codex._one_at_a_time(key):

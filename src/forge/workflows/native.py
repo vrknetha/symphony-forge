@@ -412,15 +412,7 @@ def current_report(top: Path, item: str, base: str, branch_diff: str) -> str:
 from forge.workflows.event_log import lock_alive as lock_alive
 
 
-def worker_alive(top: Path, item: str, kind: str, round_number: int | None) -> bool:
-    """A worker keeps its round while either its item lock or its machine place is live."""
-    lock = codex._item_file(top, item, ".lock", "Grill" if kind == "read" else "Build")
-    live = repo.command_fact("live worker processes", top, machine.entries)
-    root = repo.command_fact("main checkout", top, lambda: machine.main_checkout(top).as_posix())
-    return lock_alive(lock) is not False or any(
-        run.get("repo_root") == root and run.get("item") == item
-        and run.get("kind") in (("read",) if kind == "read" else ("work", "worker"))
-        and run.get("round") == round_number for run in live)
+from forge.workflows.status_facts import worker_alive as worker_alive
 
 
 def cancel(entry: dict[str, Any]) -> None:

@@ -567,7 +567,8 @@ OLD_CODE_SECONDS = float(os.environ.get("FORGE_OLD_CODE_SECONDS", 300))
 def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], gone: list[str]) -> str:
     """Run close's test command on the code before the fix, in a temporary copy. Returns the run's
     per-test results, then a `# error` line with the first error line of its output."""
-    from forge.workflows import codex, machine, selection
+    from forge.workflows import machine, selection
+    from forge.workflows import codex_records as codex
 
     temp = Path(tempfile.mkdtemp(prefix="forge-before-")).resolve()
     results = repo.forge_dir(top) / f"replay-results-{item}.txt"

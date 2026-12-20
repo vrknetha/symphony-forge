@@ -16,7 +16,8 @@ from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
 from forge import __version__, repo
-from forge.workflows import codex, deny, lane_state as machine, read_notes
+from forge.workflows import lane_state as machine, read_notes
+from forge.workflows import codex_records as codex
 from forge.adapters import antigravity as transport
 from forge.adapters.antigravity import (
     FULL_FLAGS, INSTALL as INSTALL, MINIMUM as MINIMUM, OLD as OLD, PROGRAM, SIGNED_OUT,
@@ -72,22 +73,25 @@ def _branch_folder(main: Path, branch: str) -> Path:
 
 def clean_item(top: Path, item: str, checkout: Path | None = None) -> None:
     """Remove a finished item's copies, private worker profile and work log."""
-    from forge.workflows import event_log, story
+    from forge.workflows import event_log
+    from forge.workflows import plan_records
 
     event_log._clean_agy_item(top, item, checkout,
-                              trees=story.worktrees(top) if checkout is None else None)
+                              trees=plan_records.worktrees(top) if checkout is None else None)
 
 
 def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
     """Clear item data at the same finish points as its test output."""
-    from forge.workflows import event_log, story
+    from forge.workflows import event_log
+    from forge.workflows import plan_records
 
-    event_log._clean_agy_finished(top, item, merged=merged, trees_fn=story.worktrees)
+    event_log._clean_agy_finished(top, item, merged=merged, trees_fn=plan_records.worktrees)
 
 
 def clean_old_data(top: Path) -> None:
     """Clear old item data when a repo moves to a newer release."""
-    from forge.workflows import records, story
+    from forge.workflows import records
+    from forge.workflows import plan_records
     from forge.git import item_records as task
 
     with suppress(OSError, ValueError, subprocess.SubprocessError, repo.Refused):
@@ -95,7 +99,7 @@ def clean_old_data(top: Path) -> None:
         if not root.is_dir():
             return
         main = repo.forge_dir(top).parent.parent
-        landed = story.landed_ref(top)
+        landed = plan_records.landed_ref(top)
         refs = set(repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin",
                             cwd=top).splitlines())
         branches = {ref.removeprefix("origin/") for ref in refs}
@@ -108,7 +112,7 @@ def clean_old_data(top: Path) -> None:
                 candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*"))
                 candidates.update(path.relative_to(folder).as_posix() for path in folder.glob("*/*")
                                   if repo.ITEM.fullmatch(path.relative_to(folder).as_posix()))
-        entries = story.worktree_entries(top)
+        entries = plan_records.worktree_entries(top)
         full = root / "full"
         if full.resolve() == full:
             for entry in entries:
@@ -126,22 +130,22 @@ def clean_old_data(top: Path) -> None:
                           for name in names for ref in (f"origin/{name}", name)
                           if ref in refs and (text := repo.read_blob(top, f"{ref}:{repo.state_path(item)}"))),
                          None)
-            record = story.json_of(state)
+            record = plan_records.json_of(state)
             parent = {}
             if "/" in item:
                 key = item.partition("/")[0]
-                parent = story.state_of(top, key, story.plan_ref(top, key))
+                parent = plan_records.state_of(top, key, plan_records.plan_ref(top, key))
             if (record.get("drop") or {}).get("later") or (parent.get("drop") or {}).get("later"):
                 continue
-            is_story = story.KEY.fullmatch(item)
+            is_story = plan_records.KEY.fullmatch(item)
             ended = (record.get("status") in ("dropped", "done")
-                     or (story.completed(top, item, landed).get("status") == "done" if is_story
+                     or (plan_records.completed(top, item, landed).get("status") == "done" if is_story
                          else task.merged(landed, item, top))
                      or parent.get("status") == "dropped")
             if not ended:
                 if "/" not in item and any(other.startswith(item + "/") for other in candidates):
                     continue  # Keep the containing folder for the story's parts.
-                if branches.intersection(names) or is_story and story.show(top, landed, f"plans/{item}.md"):
+                if branches.intersection(names) or is_story and plan_records.show(top, landed, f"plans/{item}.md"):
                     continue
                 with suppress(repo.Refused):
                     records.read_path(top, item)  # A spec or decision can also have a read copy.
@@ -183,7 +187,7 @@ def profile(top: Path, mode: str, checkout: Path | None = None) -> Path:
         # Publish once so another work round cannot replace the guard from its checkout.
         with TemporaryDirectory(dir=root) as temp:
             snapshot = Path(temp) / guard.name
-            shutil.copyfile(deny.__file__, snapshot)
+            shutil.copyfile(Path(__file__).with_name("deny.py"), snapshot)
             try:
                 os.link(snapshot, guard)
             except FileExistsError:
@@ -330,12 +334,13 @@ def clone_for_reading(source: Path, dest: Path, paths: list[str], drop: set[str]
 
 def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool) -> tuple[str, str]:
     """Point reviewers to design files only after the review copy has been filtered."""
-    from forge.workflows import roles, story, sync
+    from forge.workflows import resources, roles
+    from forge.workflows import plan_records
 
     owned = ""
     if named := re.search(r"^Design: (docs/design/[^/\s]+/) \(", changes, re.M):
         owned = named[1]
-    elif not changes and repo.is_prototype(top, cfg, ("HEAD", story.landed_ref(top))):
+    elif not changes and repo.is_prototype(top, cfg, ("HEAD", plan_records.landed_ref(top))):
         owned = "docs/design/prototype/"
     parts = ["## Design context",
              "Read `PRODUCT.md` and `DESIGN.md` in the review copy if present."]
@@ -346,7 +351,7 @@ def review_design_context(top: Path, cfg: dict, changes: str, user_facing: bool)
     if user_facing:
         parts.append("### Frontend\n\nFollow the design-skill rules in the Frontend section of the standards page. "
                      + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip())
-    audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
+    audit = resources._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
     parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
     return "\n\n".join(parts), owned
 
@@ -417,7 +422,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
          on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
     from forge import review
-    from forge.workflows import story
+    from forge.workflows import plan_records
     from forge.adapters import review_process
     helper = Path(review_process.__file__)
     pinned = review.helper().resolve()
@@ -430,7 +435,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
     folder = home(top)
     suffix = ""
     if not ask_key:
-        rules = story.agents_section(top, "Review rules")
+        rules = plan_records.agents_section(top, "Review rules")
         suffix = "\n\nThis repo's Review rules, from its AGENTS.md on the default branch:\n" + rules
     path = codex._item_file(top, target, ".json", "Grill")
     if kind == "grill":

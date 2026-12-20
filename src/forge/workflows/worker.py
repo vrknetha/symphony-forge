@@ -903,7 +903,7 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
                    inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
     """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
     from forge import autoreview
-    from forge.workflows import roles, sync
+    from forge.workflows import resources, roles
 
     body = task.sections(text).get("What changes for you", "")
     named = re.search(r"^Design: (docs/design/[^/\s]+/) \(", body, re.M)
@@ -945,7 +945,7 @@ def design_context(top: Path, text: str, user_facing: bool, *, review_base: str 
         parts += ["### impeccable and emil-design-eng\n\n"
                   "Follow the design-skill rules in the Frontend section of the standards page.",
                   "### frontend\n\n" + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip()]
-    audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
+    audit = resources._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
     parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
     return "\n\n".join(parts), owned
 

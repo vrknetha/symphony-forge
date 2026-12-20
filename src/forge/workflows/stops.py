@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from forge import repo, runner_log
-from forge.workflows import agent_tools, codex, stop_records, story, task
+from forge.workflows import agent_tools, stop_records, story, task
+from forge.workflows import codex_records as codex
 from forge.workflows.stop_records import (
     _notify as _notify,
     _path as _path,

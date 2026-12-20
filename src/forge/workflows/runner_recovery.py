@@ -91,9 +91,10 @@ def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) 
 
 def _has_candidates(top: Path) -> bool:
     """Whether local Git, origin Forge refs/start tags, cached PRs or cleanup records exist."""
-    from forge.workflows import board_facts, nextstep, recovery, story
+    from forge.workflows import board_facts, nextstep, recovery
+    from forge.workflows import plan_records
 
-    if (any(recovery._items(b) for b in story.worktrees(top))
+    if (any(recovery._items(b) for b in plan_records.worktrees(top))
             or board_facts.cached_open_prs(top)
             or recovery.cleanup_record_items(top)):
         return True
@@ -106,10 +107,11 @@ def _has_candidates(top: Path) -> bool:
 
 def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
     """Read the shared recovery inventory for one runner pass."""
-    from forge.workflows import board_facts, recovery, story, workqueue
+    from forge.workflows import board_facts, recovery, workqueue
+    from forge.workflows import plan_records
 
     with repo.command_cache(snapshot=True):
-        landed = story.landed_ref(top)
+        landed = plan_records.landed_ref(top)
         history = (workqueue.eligibility_history(top)
                    if repo.run("git", "rev-parse", "-q", "--verify", f"{landed}^{{commit}}", cwd=top).returncode == 0
                    else None)
@@ -135,13 +137,14 @@ def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
 
 def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
                        login_cache: list[str | None]) -> bool:
-    from forge.workflows import story, task
+    from forge.workflows import task
+    from forge.workflows import plan_records
 
     key, tid = item.split("/", 1)
     story_entry = entries.get(key)
     plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
     if not plan_text:
-        plan_text = story._plan(top, key) or ""
+        plan_text = plan_records._plan(top, key) or ""
     if not plan_text:
         return False
     row = task.rows(task.sections(plan_text)).get(tid, {})
@@ -217,10 +220,10 @@ def _schedule_pending_retry(
     now: float,
     retry_wait: Callable[[int], float],
 ) -> bool:
-    from forge.workflows import story
+    from forge.workflows import plan_records
 
     key = (top, item)
-    registered = {Path(e["worktree"]).resolve() for e in story.live_worktree_entries(top)}
+    registered = {Path(e["worktree"]).resolve() for e in plan_records.live_worktree_entries(top)}
     paths = {Path(record["original_path"]).resolve(), Path(record["moved_path"]).resolve()}
     if paths & registered:
         count = attempts.get(key, 0)
@@ -305,10 +308,11 @@ def scan_repo(
     bool,
 ]:
     """Collect work items, plans and pending cleanups for one repo pass."""
-    from forge.workflows import planrun, stops, story, work_queue
+    from forge.workflows import planrun, stops, work_queue
+    from forge.workflows import plan_records
 
     if not use_recovery:
-        plans = {key: (tree, "") for key, tree in story.stories_here(top).items()
+        plans = {key: (tree, "") for key, tree in plan_records.stories_here(top).items()
                  if (top, key) not in quiet and not stops.stopped(top, key)
                  and not stops.parked(top, key, tree)
                  and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
@@ -414,7 +418,8 @@ def publish_owner_stop(top: Path, item: str, branch: str, message: str,
                        recipient_login: str | None, *, originating: bool,
                        remove_worktree: bool = True) -> bool:
     """Publish a newly raised owner decision to the pull request for its recorded owner."""
-    from forge.workflows import codex, runner_questions, stops
+    from forge.workflows import runner_questions, stops
+    from forge.workflows import codex_records as codex
 
     pr = close._pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN":

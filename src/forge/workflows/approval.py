@@ -168,11 +168,11 @@ def terminal(args: Any) -> int:
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+    from forge.workflows import resources
 
     return {".claude/skills/remote-approval/SKILL.md":
-            sync._synced_text(".claude/skills/remote-approval/SKILL.md",
-                              "skills/remote-approval/SKILL.md")}
+            resources._synced_text(".claude/skills/remote-approval/SKILL.md",
+                                   "skills/remote-approval/SKILL.md")}
 
 
 def _antigravity_input(payload: dict[str, Any]) -> bool:

@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import githooks, land, machine, recovery, story
+from forge.workflows import githooks, land, machine, recovery
+from forge.workflows import plan_records
 
 GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "Forge",
@@ -587,7 +588,7 @@ def _save_copy(main: Path, item: str, branch: str, head: str, worktree: Path,
             repo.git("update-ref", "refs/recovery/worktree", worktree_commit, cwd=stage)
 
             prereqs: list[str] = []
-            landed = story.landed_ref(main)
+            landed = plan_records.landed_ref(main)
             mb = repo.run("git", "merge-base", head, landed, cwd=main)
             if mb.returncode == 0 and mb.stdout.strip() and mb.stdout.strip() != head:
                 prereqs = [f"^{mb.stdout.strip()}"]
@@ -690,7 +691,7 @@ def _reconstruct_to(main: Path, copy_dir: Path, target: Path) -> tuple[dict[str,
     prereqs = _bundle_prereqs(bundle)
     if prereqs is None:
         return None
-    landed = story.landed_ref(main)
+    landed = plan_records.landed_ref(main)
     for prereq in prereqs:
         if repo.run("git", "merge-base", "--is-ancestor", prereq, landed, cwd=main).returncode:
             return None
@@ -932,7 +933,7 @@ def _restore_moved(main: Path, moved: Path, original: Path, scratch: Path,
 
 def _registered_entry(main: Path, target: Path) -> dict[str, str] | None:
     resolved = target.resolve()
-    for entry in story.live_worktree_entries(main):
+    for entry in plan_records.live_worktree_entries(main):
         if Path(entry["worktree"]).resolve() == resolved:
             return entry
     return None
@@ -1136,7 +1137,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
             return True
 
         existing = [path for path in (moved, original) if path.exists()]
-        entries = {Path(e["worktree"]).resolve(): e for e in story.live_worktree_entries(main)}
+        entries = {Path(e["worktree"]).resolve(): e for e in plan_records.live_worktree_entries(main)}
         unregistered = [path for path in existing if path.resolve() not in entries]
         if unregistered:
             leftover = unregistered[0]

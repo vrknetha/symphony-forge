@@ -16,7 +16,8 @@ from typing import Any
 from forge import repo
 from forge.adapters import codex
 from forge.git import transport
-from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, status_facts, stops, story, task, work_queue
+from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, machine, mainred, native, owner_choices, plan_scope, status_facts, stops, task, work_queue
+from forge.workflows import plan_records, read_notes
 from forge.workflows import review_records as review
 from forge.workflows.work_queue import (
     _GIT_CACHE,
@@ -172,7 +173,7 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         if not (done or state.get("approval") or state.get("status") == "approved"):
             continue
         if not done:
-            plan = story._plan(top, key, history=history)
+            plan = plan_records._plan(top, key, history=history)
         parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
                  if repo.ITEM.fullmatch(f"{key}/{name}")}
         for name, where in retained.get(key, {}).items():
@@ -328,13 +329,13 @@ def _approval_current(key: str, record: Item, plan: str, path: Path | None) -> b
     if path is not None:
         return approval.waiting_digest(key, path) is None
     approved = (record.get("approval") or {}).get("hash")
-    return not approved or approved == story.approval_hash(plan)
+    return not approved or approved == plan_records.approval_hash(plan)
 
 
 def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None,
                history: Item | None) -> tuple[str, str] | None:
-    main = history["landed"] if history is not None else story.landed_ref(top)
-    ref = story.plan_ref(top, key, history)
+    main = history["landed"] if history is not None else plan_records.landed_ref(top)
+    ref = plan_records.plan_ref(top, key, history)
     local_plan = path is not None and ref == f"story/{key}" and (path / "plans" / f"{key}.md").is_file()
     if local_plan:
         notes_path, state_path = path / "plans" / f"{key}.read.md", path / repo.state_path(key)
@@ -344,14 +345,14 @@ def _plan_wait(top: Path, key: str, record: Item, plan: str, path: Path | None,
         notes = board._read(top, path if path and ref == f"story/{key}" else ref, f"plans/{key}.read.md", history)
         saved = json.dumps(record)
     else:
-        notes = story.show(top, ref, f"plans/{key}.read.md") or ""
-        saved = story.show(top, ref, repo.state_path(key)) or json.dumps(record)
+        notes = plan_records.show(top, ref, f"plans/{key}.read.md") or ""
+        saved = plan_records.show(top, ref, repo.state_path(key)) or json.dumps(record)
     try:
-        if story.rounds(notes, saved):
-            story.gate(key, f"plans/{key}.md", notes, repo.blob_hash(plan), plan, top)
+        if read_notes.rounds(notes, saved):
+            read_notes.gate(key, f"plans/{key}.md", notes, repo.blob_hash(plan), plan, top)
     except repo.Refused:
         return "Waiting", "Wait for the updated plan to pass its review."
-    if ref != main and story.plan_behind(top, key, main, history):
+    if ref != main and plan_records.plan_behind(top, key, main, history):
         return "Needs you", "Bring the latest changes into the story plan."
     return None
 
@@ -522,7 +523,7 @@ def _start_eligibility(
                 "git", "show-ref", "--verify", "--quiet", error.cmd[4], cwd=top).returncode != 1:
             raise
         return EligibilityPlan((), waiting_elsewhere=True)
-    trees = history["worktrees"] if history is not None and "worktrees" in history else story.worktrees(top)
+    trees = history["worktrees"] if history is not None and "worktrees" in history else plan_records.worktrees(top)
     plans = work_queue.story_plans(top, history)
     main_checkout = Path(board.repo_root(top))
     roadmap = {entry["key"]: entry.get("status") for entry in repo.roadmap(main_checkout)}
@@ -557,7 +558,7 @@ def _start_eligibility(
                      if repo.ITEM.fullmatch(f"{key}/{name}")}
         else:
             try:
-                doc = story.parse(plan, top, history=history, key=key)
+                doc = plan_records.parse(plan, top, history=history, key=key)
             except ValueError:
                 story_wait = ("Needs you", "Fix the malformed story plan.")
                 parts = {name: spec for name, spec in task.rows(task.sections(plan)).items()
@@ -775,9 +776,9 @@ def _blob_bytes(top: Path, spec: str) -> bytes | None:
 
 
 def _expected_roadmap(top: Path, ref: str, carry_ref: str, key: str) -> bytes | None:
-    entries = story.json_of(task.show(carry_ref, "plans/roadmap.json", top)).get("items", [])
+    entries = plan_records.json_of(task.show(carry_ref, "plans/roadmap.json", top)).get("items", [])
     entry = next((row for row in entries if isinstance(row, dict) and row.get("key") == key), None)
-    data = story.json_of(task.show(ref, "plans/roadmap.json", top))
+    data = plan_records.json_of(task.show(ref, "plans/roadmap.json", top))
     items = data.get("items") if isinstance(data.get("items"), list) else []
     if not entry or key in {row.get("key") for row in items if isinstance(row, dict)}:
         return None
@@ -804,7 +805,7 @@ def _is_expected_carry_commit(top: Path, commit: str, item: str, carry: tuple[st
 
 
 def _is_start_state(data: bytes | None, branch: str) -> bool:
-    parsed = story.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
+    parsed = plan_records.json_of(data.decode("utf-8", errors="replace")) if data is not None else {}
     return parsed.get("status") == "started" and parsed.get("branch") == branch
 
 
@@ -877,7 +878,7 @@ def prepare_checkout(
     if commits and not carry_done:
         raise repo.Refused(f"Branch {branch} already has commits beyond its base. Save or remove them before starting {item}.",
                            f"git log --oneline {base}..{branch}")
-    existing = story.worktrees(top).get(branch)
+    existing = plan_records.worktrees(top).get(branch)
     if existing is not None:
         if existing.resolve() != path.resolve():
             raise repo.Refused(f"Branch {branch} is already checked out at {existing}. Move or remove it before starting {item}.",
@@ -926,7 +927,7 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     if any(wait["reason"] == "review loop" for wait in waits):
         return "Needs you", "Decide how the worker should continue."
     if ((repair := state.get(mainred.FIELD)) and repair != mainred.RELEASED
-            and not mainred.ended(top, story.landed_ref(top), repair)):
+            and not mainred.ended(top, plan_records.landed_ref(top), repair)):
         return "Held", f'Wait for “{title(repair)}” to fix the default branch.'
     if full_run_failed and "/" in item and status == "ready" and not checks_pending:
         return "Held", "Wait for the full test run to pass on the default branch."
@@ -949,7 +950,7 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     if (base := state.get("stacked_on")) and "/" in base and stacked_built(top, item, state, status, pr):
         if not landed(base):
             return "Waiting", f'Wait for “{title(base)}” to merge.'
-        if not (closed_base := receipt.get("base")) or story.show(top, closed_base, repo.state_path(base)) is None:
+        if not (closed_base := receipt.get("base")) or plan_records.show(top, closed_base, repo.state_path(base)) is None:
             return "Can start now", f'Check the changes now that “{title(base)}” has merged.'
     if checks_pending or status == "waiting for checks":
         return "Waiting", CHECK_WAIT
@@ -978,7 +979,7 @@ def stacked_built(top: Path, item: str, state: Item, status: str | None, pr: Ite
     if status != "waiting for checks" or (state.get("review") or {}).get("status") != "clean":
         return False
     head = board.review_ref(top, state["branch"], pr)
-    base = githooks.fix_base(top, state, story.landed_ref(top), head)
+    base = githooks.fix_base(top, state, plan_records.landed_ref(top), head)
     return state["review"].get("changed") == review.fingerprint(head, item, top, state, base)
 
 

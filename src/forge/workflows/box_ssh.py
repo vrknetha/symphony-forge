@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, NoReturn
 
 from forge import repo
-from forge.workflows import githooks, lane_state as machine, sync
+from forge.workflows import githooks, lane_state as machine, resources
 from forge.git import item_records as task
 from forge.adapters import box, codex
 from forge.adapters.box_ssh import (
@@ -102,7 +102,7 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
     version = (got.get("FORGE", "").split() or [""])[-1]
     if version.removeprefix("v") != pin.removeprefix("v"):
         _refuse(f"{host} has {'Forge ' + version if version else 'no Forge'}, and this repo pins Forge {pin}.",
-                f"on {host}: {sync.install_line(pin)}, then {again}")
+                f"on {host}: {resources.install_line(pin)}, then {again}")
     codex_problem = codex_step = ""
     if got.get("CODEX") != "0":
         codex_problem = f"Codex is not signed in on {host}."
@@ -124,7 +124,7 @@ echo "CONFIG $(echo {CONFIG})"; cat {CONFIG} 2>/dev/null; true''')
                 'git config --global user.name "<name>" and user.email "<email>", then forge lanes --box setup')
     clone = f"{got['HOME']}/{folder}/clone"
     hook = (githooks.SHIM.replace("<version>", pin).replace("<hook>", "pre-commit").replace("<what>", "commit")
-            .replace("<install>", sync.install_line(pin)).replace("<run-prior>", '"$0.pre-forge" "$@"'))
+            .replace("<install>", resources.install_line(pin)).replace("<run-prior>", '"$0.pre-forge" "$@"'))
     default = shlex.quote(repo.default_branch(top))
     make = "" if got.get("CLONE") else (
         'mkdir -p "$F/runs" && git init -q "$C" && cat > "$C/.git/hooks/pre-commit" '

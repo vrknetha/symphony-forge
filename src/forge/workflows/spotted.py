@@ -157,7 +157,7 @@ def hotspots(items: list[dict[str, Any]], files: set[str]) -> list[dict[str, Any
 
 def before_signoff(top: Path, ref: str, offline: bool = False) -> set[str]:
     """Keys already noted when the default branch first accepted its sign-off."""
-    from forge.workflows import story
+    from forge.workflows import plan_records, read_notes
 
     cfg = repo.default_config(top, ref if offline else None)
     if cfg["repo"] != "client":
@@ -167,7 +167,7 @@ def before_signoff(top: Path, ref: str, offline: bool = False) -> set[str]:
         if (name != cfg["signoff"] if cfg["signoff"] else not repo.SIGNOFF.fullmatch(name)):
             continue
         def accepted(commit: str) -> bool:
-            front = story.FRONTMATTER.match(story.show(top, commit, name) or "")
+            front = read_notes.FRONTMATTER.match(plan_records.show(top, commit, name) or "")
             return bool(front and re.search(r"^status:\s*[\"']?accepted[\"']?\s*$", front[1], re.M))
 
         if not accepted(ref):

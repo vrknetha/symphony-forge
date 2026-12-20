@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import codex, story
+from forge.workflows import plan_records, read_notes
+from forge.workflows import codex_records as codex
 from forge.workflows import plan_records as task
 
 DAY = 86400
@@ -20,23 +21,23 @@ def source(top: Path, item: str, tree: Path, message: str, signature: str) -> tu
     from forge.workflows import approval, planrun
     from forge.workflows import review_records as review
 
-    if story.KEY.fullmatch(item):
+    if plan_records.KEY.fullmatch(item):
         text = message.partition("\nNext: ")[0].strip()
         digest = approval.waiting_digest(item, tree)
         if not digest:
             return None
         if text == planrun.APPROVAL:
-            committed = story.show(tree, "HEAD", f"plans/{item}.md")
-            return (digest, text) if committed and story.approval_hash(committed) == digest else None
-        plan = story._text(tree / "plans" / f"{item}.md")
+            committed = plan_records.show(tree, "HEAD", f"plans/{item}.md")
+            return (digest, text) if committed and plan_records.approval_hash(committed) == digest else None
+        plan = plan_records._text(tree / "plans" / f"{item}.md")
         if planrun.QUESTION in plan.splitlines():
             section = plan.partition(planrun.QUESTION + "\n")[2].split("\n##", 1)[0].strip()
             if section and section in (text, text.removeprefix("Question:").strip()):
                 return signature, section
             return None
-        notes = story._text(tree / "plans" / f"{item}.read.md")
-        if story.stopped(*story._record(notes), repo.config(tree)["cold_read_rounds"]):
-            return signature, story.read_question(plan, notes)
+        notes = plan_records._text(tree / "plans" / f"{item}.read.md")
+        if read_notes.stopped(*read_notes._record(notes), repo.config(tree)["cold_read_rounds"]):
+            return signature, read_notes.read_question(plan, notes)
         if text == planrun.DESIGN_QUESTION:
             return signature, text
         return None
@@ -72,7 +73,7 @@ def deliver(top: Path, item: str, record: dict, now: float, *, wake: bool) -> di
     send = now >= attempt if attempt else wake
     if os.name == "nt" and question["failed_attempts"]:
         send = False
-    if not story.KEY.fullmatch(item):
+    if not plan_records.KEY.fullmatch(item):
         if send:
             pr = close.branch_pr(top, record)
         else:

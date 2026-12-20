@@ -97,7 +97,8 @@ def require_size(top: Path, state: dict) -> None:
 
 
 def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
-    from forge import codex, nextstep
+    from forge import nextstep
+    from forge.workflows import codex_records as codex
 
     saved = codex.record(top, item)
     if pr is None:
@@ -223,7 +224,8 @@ def share_wait(top: Path, item: str, state: dict, push: bool = False, *,
 
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import codex, nextstep, owner_touches
+    from forge import nextstep, owner_touches
+    from forge.workflows import codex_records as codex
     from forge.workflows import plan_records
 
     pr = branch_pr(top, state) or {}

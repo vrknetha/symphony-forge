@@ -28,7 +28,9 @@ from typing import Any
 
 from threading import RLock
 from forge import __version__, repo
-from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, routing, status_facts, story, time_records
+from forge.workflows import approval, board_facts, board_graph, item_time, lane_state as machine, native, plan_scope, review_cause, routing, status_facts, time_records
+from forge.workflows import plan_records, read_notes
+from forge.workflows import codex_records as codex
 from forge.workflows import review_records as review
 
 CHECK_DATE = "2026-11-15"  # ponytail: the rebuild's check date, from the spec's success measure
@@ -49,7 +51,7 @@ _GIT_CACHE: dict[Path, Item] = {}
 
 def repo_root(top: Path) -> str:
     """The main worktree identifies a repo across all of its worktrees."""
-    return str(Path(story.worktree_entries(top)[0]["worktree"]).resolve())
+    return str(Path(plan_records.worktree_entries(top)[0]["worktree"]).resolve())
 
 
 def _machine_prs(top: Path) -> list[Item]:
@@ -146,7 +148,7 @@ def numbers_line(top: Path, checks: list[str], history: Item | None, facts: Item
     stories = []
     for key in [*roadmap, *sorted((set(found) | set(parts)) - set(roadmap))]:
         state = found.get(key, {})
-        completed = history["stories"][key] if key in history["stories"] else story.completed(
+        completed = history["stories"][key] if key in history["stories"] else plan_records.completed(
             top, key, history["landed"], history)
         if state.get("status") != "done" and completed.get("status") == "done":
             state = completed
@@ -170,7 +172,7 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
         pending = []
         if follow_notes:
             for text in found.values():
-                previous = story._record(text)[0].get("notes_seen")
+                previous = read_notes._record(text)[0].get("notes_seen")
                 if not previous or previous in seen:
                     continue
                 seen.add(previous)
@@ -180,7 +182,7 @@ def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> d
 
 def _machine_history(top: Path, *, queue: bool = False) -> Item:
     """A fresh bulk read: omit old completions before any per-item command work."""
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     cutoff = (_when(repo.now()) or datetime.now(timezone.utc)) - timedelta(days=7)
     newest, first, dates, messages = landed_history_facts(top, landed)
     history: Item = {"landed": landed, **(board_facts.queue_history(top, landed, newest, first, cutoff) if queue else {})}
@@ -190,7 +192,7 @@ def _machine_history(top: Path, *, queue: bool = False) -> Item:
               if STATE.fullmatch(rel)["key"] and not STATE.fullmatch(rel)["task"]}
     history.update(copies=copies, stories=states, dates=dates, messages=messages, states=landed_states)
     for key in states:
-        states[key] = story.completed(top, key, landed, history)
+        states[key] = plan_records.completed(top, key, landed, history)
     expired = {rel for rel, at in dates.items() if not rel.endswith("/story.json")
                and _when(at) is not None and _when(at) < cutoff}
     best: dict[str, Item] = {}
@@ -224,7 +226,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     found: list[tuple[str, Item, Path | str]] = []
     omitted = history.get("omitted_fixes", set()) if history is not None else set()
     try:
-        trees = story.worktrees(top)
+        trees = plan_records.worktrees(top)
         parsed: dict[str, Item] = {}  # most copies match; a shared state is never changed in place
         landed_ref = f"refs/{'remotes' if landed.startswith('origin/') else 'heads'}/{landed}"
         head_patterns = (tuple(f"refs/heads/{prefix}" for prefix in PREFIXES) if history is not None
@@ -265,7 +267,7 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                     try: text = (path / rel).read_text(encoding="utf-8")
                     except FileNotFoundError: continue
                     if text not in parsed:
-                        parsed[text] = repo.without_size_stop(story.json_of(text))
+                        parsed[text] = repo.without_size_stop(plan_records.json_of(text))
                     state = parsed[text]
                 found.append((rel, state, path))
     found.extend(snap["ref_copies"])
@@ -305,7 +307,7 @@ def _read(top: Path, where: Path | str, rel: str, history: Item | None = None) -
         return (where / rel).read_text(encoding="utf-8") if (where / rel).is_file() else ""
     if history is not None:
         return history["docs"].get(f"{where}:{rel}", "")
-    return story.show(top, where, rel) or ""
+    return plan_records.show(top, where, rel) or ""
 
 
 # --- a story, a part and the numbers ------------------------------------------------------------
@@ -376,11 +378,11 @@ def _read_rounds(notes: str) -> list[Item]:
     """Each round of a plan's cold read, from its notes: the round number, each finding's first
     line with its disposition (cut, defer or keep, and keep's reason), and the date of the latest
     round only, which is the one the notes' frontmatter records."""
-    record, body = story._record(notes)  # pyright: ignore[reportPrivateUsage] -- shared private helper in story
+    record, body = read_notes._record(notes)  # pyright: ignore[reportPrivateUsage] -- shared private helper in story
     rounds = []
     for number, text in re.findall(r"^## Round (\d+)[ \t]*\n(.*?)(?=^## Round \d|\Z)", body, re.M | re.S):
         findings = []
-        for finding in story._findings(text).values():  # pyright: ignore[reportPrivateUsage] -- shared private helper in story
+        for finding in read_notes._findings(text).values():  # pyright: ignore[reportPrivateUsage] -- shared private helper in story
             said = re.search(r"^\s*Disposition:\s*(cut|defer|keep)\b[\s:\-]*(?:because\s+)?(.*)$", finding, re.M | re.I)
             findings.append({"title": finding.split("\n", 1)[0].split(". ", 1)[1].strip(),
                              "disposition": said[1].lower() if said else None,
@@ -479,7 +481,7 @@ def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[s
                 if tree != base_tree:
                     snapshots[tree] = dict(snapshots[base_tree])
     texts = _blob_texts(top, list(dict.fromkeys(blob for files in snapshots.values() for blob in files.values())))
-    blobs = {blob: repo.without_size_stop(story.json_of(text)) for blob, text in texts.items()}
+    blobs = {blob: repo.without_size_stop(plan_records.json_of(text)) for blob, text in texts.items()}
     state_files = {tree_oid: {rel: blob for rel, blob in sorted(files.items()) if STATE.fullmatch(rel)}
                    for tree_oid, files in snapshots.items()}
     ref_copies: list[tuple[str, Item, str]] = []
@@ -502,7 +504,7 @@ def read_ref_snapshot(top: Path, landed: str, refs: dict[str, str], tips: dict[s
             for alias in (ref, ref.removeprefix("refs/heads/").removeprefix("refs/remotes/"))
             for rel, blob in snapshots[tree_oid].items() if rel not in state_files[tree_oid]}
     seen = list(dict.fromkeys(h for text in dict.fromkeys(docs.values())
-                              for h in map(story._record(text)[0].get,  # pyright: ignore[reportPrivateUsage] -- shared plan-read frontmatter parser
+                              for h in map(read_notes._record(text)[0].get,  # pyright: ignore[reportPrivateUsage] -- shared plan-read frontmatter parser
                                            ("read_hash", "notes_seen")) if h))
     past_notes = _blob_texts(top, seen, follow_notes=True)
     ref_data: Item = {
@@ -594,7 +596,7 @@ def at_ref(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | Non
     ref = review_ref(top, branch, pr)
     if not ref or ref == status_facts._commit(top, f"refs/heads/{branch}"):
         return state
-    there = repo.without_size_stop(story.json_of(story.show(top, ref, repo.state_path(item))))
+    there = repo.without_size_stop(plan_records.json_of(plan_records.show(top, ref, repo.state_path(item))))
     return {**there, "branch": branch} if there else state
 
 def remote_state(top: Path, item: str, branch: str, pr: dict[str, Any] | None = None,
@@ -606,7 +608,7 @@ def remote_state(top: Path, item: str, branch: str, pr: dict[str, Any] | None = 
         return repo.without_size_stop((refs.get(f"refs/remotes/origin/{branch}") or refs.get(f"refs/heads/{branch}")
                 or {}).get(repo.state_path(item)) or {})
     ref = review_ref(top, branch, pr)
-    return repo.without_size_stop(story.json_of(story.show(top, ref, repo.state_path(item)))) if ref else {}
+    return repo.without_size_stop(plan_records.json_of(plan_records.show(top, ref, repo.state_path(item)))) if ref else {}
 
 def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: set[str],
           history: dict[str, Any] | None = None, prs: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -615,8 +617,8 @@ def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: se
     if history is not None:
         landed = history["states"].get(repo.state_path(item))
     else:
-        text = story.show(top, story.landed_ref(top), repo.state_path(item))
-        landed = story.json_of(text) if text is not None else None
+        text = plan_records.show(top, plan_records.landed_ref(top), repo.state_path(item))
+        landed = plan_records.json_of(text) if text is not None else None
     if landed is not None:
         return {**landed, "status": "merged"}
     branch = f"task/{key}-{task}"
@@ -631,7 +633,7 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
                     ) -> tuple[str | None, dict[str, Any]]:
     """Report current blockers before honoring a matching close receipt."""
     try:
-        receipt = story.json_of(repo.ready_path(item, top).read_text(encoding="utf-8"))
+        receipt = plan_records.json_of(repo.ready_path(item, top).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         receipt = {}
     status, branch = state.get("status"), state.get("branch")
@@ -646,7 +648,7 @@ def _item_readiness(item: str, state: dict[str, Any], top: Path,
         evidence = {"commit": ref, "review": "clean", "shared": True}
     elif ref and not receipt and not record and checks == "pass":
         # An older release's pull request: its state file at the head says it was closed clean.
-        older = story.json_of(story.show(top, ref, repo.state_path(item)))
+        older = plan_records.json_of(plan_records.show(top, ref, repo.state_path(item)))
         if not older.get("drop") and older.get("review") and not review.blocking(older["review"]) and \
                 older.get("status") in ("waiting for checks", "ready"):
             evidence = {"commit": ref, "review": "clean", "shared": True}
