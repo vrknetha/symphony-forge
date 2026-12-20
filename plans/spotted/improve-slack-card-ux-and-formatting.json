@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: [label](url) links with parentheses lose part of their destination\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 430,
+      "text": "Not done: [label](url) links with parentheses lose part of their destination",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: body split cleanly within Slack's 3000-char section limit while preserving code and Slack tokens\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 472,
+      "text": "Not done: body split cleanly within Slack's 3000-char section limit while preserving code and Slack tokens",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: headings containing bold phrases produce malformed Slack mrkdwn\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 452,
+      "text": "Not done: headings containing bold phrases produce malformed Slack mrkdwn",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: preserve standard Markdown fenced blocks and code spans\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 428,
+      "text": "Not done: preserve standard Markdown fenced blocks and code spans",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_card_markdown_and_ux.py\tTest: body split cleanly within Slack's 3000-char section limit\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "tests/test_slack_card_markdown_and_ux.py",
+      "line": 169,
+      "text": "Test: body split cleanly within Slack's 3000-char section limit",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
