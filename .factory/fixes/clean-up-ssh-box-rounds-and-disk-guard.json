@@ -5,7 +5,7 @@
   "done_when": "Completed or discarded remote SSH box rounds remove their remote run directory, linked worktree, and temporary branch after verified collection (preserving builds that left uncommitted changes), failed remote preparation cleans partial directories, Antigravity reviews remove their temporary review copy after finishing, SSH readiness sweeps safe completed review/read/abandoned remote artifacts and orphaned Antigravity review copies before checking a 5 GiB free-disk floor that falls back locally with a clear reason, and all behavior is verified with real filesystem/git tests.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -213,7 +213,7 @@
     "status": "blocked"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
@@ -271,12 +271,23 @@
       "at": "2026-12-20T18:18:39.497875+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-20T18:25:39.757518+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-20T18:18:39.497875+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/box_ssh_rounds.py",
-    "wait_id": "38cb7686-9c8b-4013-b6de-30f7cbbeec96"
+    "reason": "One more round: have readiness sweep remove only worktree/ and temp branch for stale completed reviews/reads so .done and result.json stay intact for later clear_prepared/collection even after >10 minutes.",
+    "wait_id": "38cb7686-9c8b-4013-b6de-30f7cbbeec96",
+    "worker_round": 4
   },
   "stuck": {
     "close": "fbb7337c-d5ed-4828-ad44-e247f36051b9",
@@ -285,10 +296,11 @@
     "round": 3
   },
   "touch_ids": [
+    "316f037c333252a49f91b36e",
     "f581201457d02d478f2ecef3"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB",
   "worker": "antigravity"
 }
