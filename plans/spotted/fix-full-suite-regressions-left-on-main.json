@@ -34,6 +34,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/selection.py\tFast test selection drops indirect consumers of changed input files",
+      "kind": "edge",
+      "path": "src/forge/workflows/selection.py",
+      "line": 408,
+      "text": "Fast test selection drops indirect consumers of changed input files",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/selection.py\tFast test selection misses direct imports of package-level input readers",
       "kind": "edge",
       "path": "src/forge/workflows/selection.py",
@@ -56,11 +67,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/selection.py\tPackage initializer readers leave directly dependent tests unselected",
+      "kind": "edge",
+      "path": "src/forge/workflows/selection.py",
+      "line": 408,
+      "text": "Package initializer readers leave directly dependent tests unselected",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/selection.py\tPreserve transitive test selection for changed non-Python inputs",
       "kind": "edge",
       "path": "src/forge/workflows/selection.py",
       "line": 408,
       "text": "Preserve transitive test selection for changed non-Python inputs",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/workflows/backfill.py\tSuppress Git signature output when batching commit metadata",
+      "kind": "improve",
+      "path": "src/forge/workflows/backfill.py",
+      "line": 114,
+      "text": "Suppress Git signature output when batching commit metadata",
       "from": "review",
       "item": "fix-full-suite-regressions-left-on-main",
       "status": "open",

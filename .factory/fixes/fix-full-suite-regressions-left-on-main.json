@@ -86,48 +86,88 @@
       "security": false,
       "title": "Follow-up: Disable signature output when batching commit metadata",
       "work": 1
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Fast test selection drops indirect consumers of changed input files",
+      "work": null
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Package initializer readers leave directly dependent tests unselected",
+      "work": null
+    },
+    {
+      "area": "rebuild() in src/forge/workflows/backfill.py",
+      "file": "src/forge/workflows/backfill.py",
+      "gain": null,
+      "harm": null,
+      "line": 114,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Suppress Git signature output when batching commit metadata",
+      "work": null
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b6970fd844bcb6089ecb3e451ae6697e7b3307d6fe9bc7068e65b9479dd6e244",
+    "branch_diff": "2cdddf95cdc00a808d14d170c8cb13f371be7c98dc4f586ef0f66ed5342f09ac",
     "changed": "dae0139d65ded6614d358c8c52183e0a2198c18de7f6731ac202ac6f0df355f8",
-    "commit": "ffe8ed747951adc481e84fc7a86f3dfc6ead4c6f",
+    "commit": "df28c607c411c1dd07c06fd2ca31bf8df9a7d8f5",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 5,
-      "2": 6
+      "1": 7,
+      "2": 8,
+      "3": 9
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a test package loads a JSON fixture in its __init__.py and tests import the exported data directly.\nThe new lookup uses path.stem, which produces `__init__` for a package initializer. A test containing `from fixtures.payloads import DATA` never mentions `__init__`, so a change confined to the JSON fixture can leave that test out of CI. This affects direct imports independently of the previously accepted limitation on transitive imports. Derive the package name for initializers, as merge.py already does when checking module references, and cover this case in the picker tests.",
+        "body": "The new expansion follows only one dependency hop. If a fixture loader reads a changed JSON file, a shared helper imports that loader, and tests import the helper, the helper is selected but its tests are omitted. The previous transitive expansion covered this chain. Follow genuine import dependencies transitively while retaining the narrower handling of unrelated textual matches.",
         "file": "src/forge/workflows/selection.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
         "line": 408,
-        "priority": "P1",
-        "title": "Fast test selection misses direct imports of package-level input readers",
-        "work": 2
+        "priority": "P2",
+        "title": "Fast test selection drops indirect consumers of changed input files"
       },
       {
-        "body": "Gain 3, Work 1, Harm 2\nThe new batch parser assumes each record begins with its commit hash. With `log.showSignature=true`, Git writes signature verification output before the formatted metadata for signed commits. That output becomes part of the dictionary key, so `fields_by_commit[commit]` raises KeyError during history reconstruction. Pass `--no-show-signature` to the batched command. This behavior is documented in [Git configuration](https://git-scm.com/docs/git-config#Documentation/git-config.txt-logshowSignature) and visible in [Git's log implementation](https://github.com/git/git/blob/master/log-tree.c#L794-L830).\nAdds work: suppress signature output in machine-readable history; F 1 x H 2 = 2; 2 x C 1 = 2",
-        "file": "src/forge/workflows/backfill.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 114,
+        "body": "Using `path.stem` produces `__init__` for a package initializer. When `fixtures/payloads/__init__.py` reads a changed input, a test using `from fixtures.payloads import DATA` contains no `__init__` reference and can be skipped. Resolve initializer readers using their package name, as the module-reference logic in merge.py already does.",
+        "file": "src/forge/workflows/selection.py",
+        "line": 408,
         "priority": "P2",
-        "title": "Follow-up: Disable signature output when batching commit metadata",
-        "work": 1
+        "title": "Package initializer readers leave directly dependent tests unselected"
+      },
+      {
+        "body": "With `log.showSignature=true`, signed commits produce verification text before the formatted hash. The parser incorporates that text into the dictionary key, causing `fields_by_commit[commit]` to raise KeyError during history reconstruction. Pass `--no-show-signature` to the batched command. This follows from [Git's configuration contract](https://git-scm.com/docs/git-config#Documentation/git-config.txt-logshowSignature) and [its output implementation](https://github.com/git/git/blob/master/log-tree.c#L794-L830).",
+        "file": "src/forge/workflows/backfill.py",
+        "line": 114,
+        "priority": "P3",
+        "title": "Suppress Git signature output when batching commit metadata"
       }
     ],
-    "id": "19b5f5bd-b666-4240-9108-73308acac670",
-    "last_finding_number": 6,
+    "id": "92e52542-ec0c-4b46-a25b-62a938936f39",
+    "last_finding_number": 9,
     "review_inputs": {
       "cited": "d4b5895510b6909b27fee29378e5e0d4990817504ac0d6fa08492d5b5348223f",
       "product": "465f424a3d37303ae290bed744f2de80ffd5ed1ddfd956b318e90c452b06768c",
-      "proof": "5865d107ce4433f4fecd1e4b77401ede0bd07dc413bf6bbc9c1ee70af6ede3f8",
+      "proof": "c7325bec3cb1f906a8698477b6ec55610d322b156b4c2d5cc2b9f4b45c7fa626",
       "requirements": "d5b595f0b08ddcaebb3b7ac954c6195ac870d59a5479e73a81a7b9b32ee7b431",
       "review_level": "P1",
       "tests_workflows": "60b5ba3c9d647bd0edcb72ca994849ef666ea30ae2484c0f8c0d5deb20e67537"
@@ -135,7 +175,7 @@
     "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T03:57:19.190685+00:00",
@@ -181,6 +221,10 @@
       "at": "2026-12-20T05:51:35.783333+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:58:28.776567+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
