@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import merge_checks, prcheck, ui_checks
+from forge.workflows import merge_checks, resources, selection, ui_checks
 
 
 def enabled(top: Path, cfg: dict[str, Any], head: str, files: list[str]) -> bool:
@@ -21,10 +21,10 @@ def enabled(top: Path, cfg: dict[str, Any], head: str, files: list[str]) -> bool
     required = merge_checks.required(top, repo.default_branch(top), head)
     if required is not None and "tests" not in required:
         return False
-    workflow = repo.read_blob(top, f"{head}:{prcheck.WORKFLOW_PATH}") or ""
+    workflow = repo.read_blob(top, f"{head}:{selection.WORKFLOW_PATH}") or ""
     _, _, content = workflow.partition("\n")
     marker, _, body = content.partition("\n")
-    return (marker == prcheck.workflow_digest(body) and "      - name: Upload render screenshots\n" in body
+    return (marker == resources.workflow_digest(body) and "      - name: Upload render screenshots\n" in body
             and "          name: forge-screens-" in body)
 
 

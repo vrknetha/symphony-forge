@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/item_status.py\tFix the missing lock lookup when reporting running tests\tFORGE-LAYERS-1/CYCLE-ZERO",
+      "kind": "bug",
+      "path": "src/forge/workflows/item_status.py",
+      "line": 91,
+      "text": "Fix the missing lock lookup when reporting running tests",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_session.py\tPreserve legacy intake offers when restarting an idea\tFORGE-LAYERS-1/CYCLE-ZERO",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_session.py",
+      "line": 91,
+      "text": "Preserve legacy intake offers when restarting an idea",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/runner_questions.py\tPreserve runner question behavior for callers using the original signatures\tFORGE-LAYERS-1/CYCLE-ZERO",
+      "kind": "bug",
+      "path": "src/forge/workflows/runner_questions.py",
+      "line": 102,
+      "text": "Preserve runner question behavior for callers using the original signatures",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_facts.py\tThe lazy import from forge import work_queue goes through a __getattr__ shim, so the import checker does not trace work_queue back into stops.",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_facts.py",
+      "line": 881,
+      "text": "The lazy import from forge import work_queue goes through a __getattr__ shim, so the import checker does not trace work_queue back into stops.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/native_session.py\tPreserve legacy intake offers when restarting an idea",
+      "kind": "edge",
+      "path": "src/forge/workflows/native_session.py",
+      "line": 91,
+      "text": "Preserve legacy intake offers when restarting an idea",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/recovery.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/recovery.py",
+      "line": 557,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/story.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/story.py",
+      "line": 669,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_keeps_work_moving.py\tGate: test_10_runner_questions_preserve_original_signatures fails on Windows",
+      "kind": "edge",
+      "path": "tests/test_runner_keeps_work_moving.py",
+      "line": 745,
+      "text": "Gate: test_10_runner_questions_preserve_original_signatures fails on Windows",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-ZERO",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

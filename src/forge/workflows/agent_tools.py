@@ -15,31 +15,12 @@ from forge.adapters.process_control import GROUP
 from forge.git.item_records import _item_file
 from forge.repo import git, refuse
 from forge.state.run_files import read_record as _json, write_record as _record
-from forge.workflows import antigravity, codex, lane_state as machine, native, roles, round_notes
+from forge.workflows import antigravity, codex, lane_state as machine, roles, round_notes
+from forge.workflows import native_offer as native
 
 HERE = Path(__file__).resolve().parent.parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
-WORKER_REFUSALS = {
-    "merged": ("The pull request for {item} is already merged. Start a new fix for follow-up work.",
-               'forge fix start "<why>" --done "<done when>"'),
-    "no_checkout": ("{item} has no checkout here, so it hasn't been started.", "forge next"),
-    "failed": ("The worker stopped with exit code {status}; its log is {log}.", "forge work {item}"),
-    "claude_buffer": ("A Claude message exceeded the {limit} MiB buffer limit. "
-                      "If the message contains an image, reduce the image size before you retry.",
-                      "forge work {item}"),
-    "no_turn": ("Claude ended without running a turn, so no worker ran; it may be waiting on a "
-                "prompt such as a hooks review. Its log is {log}.",
-                "forge doctor --fix, then forge work {item}"),
-    "sdk": ("{problem}", "forge doctor --fix"),
-    "claude_sdk": ("{problem}", "cd {top} && forge doctor --fix"),
-    "turn": ("The Codex turn didn't complete: {why}; its log is {log}.", "forge work {item}"),
-    "brief": ('"What changes for you" or "Done when" in the story doc of {item}\'s checkout isn\'t '
-              "what story {key} approved, so Forge sends no brief from it.",
-              "git -C {top} checkout {base} -- {doc}, commit it, then forge work {item}"),
-    "empty_note": round_notes.EMPTY_NOTE,
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
-}
+from forge.workflows.refusals import WORKER as WORKER_REFUSALS
 
 CODEX_BUILD = "full-access"
 CODEX_READ = "read-only"
@@ -118,7 +99,7 @@ class AgentTool:
         if self.family == "codex":
             return codex.run(top, item, prompt=prompt, sandbox=CODEX_READ, **options)
         if self.family == "claude":
-            from forge.workflows import story
+            from forge.workflows import sdk_read as story
 
             return story._sdk_read(top, item, prompt=prompt, **options)
         return antigravity.read(top, item, prompt=prompt, **options)
@@ -133,6 +114,95 @@ TOOLS = {
     ("claude", "cli"): AgentTool("claude", "cli", REVIEW),
     ("antigravity", "cli"): AgentTool("antigravity", "cli", READ_WRITE),
 }
+
+
+def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
+               allow_native: bool = True) -> None:
+    """Check the selected builder before changing the item. Starts need the runner's SDK."""
+    from forge.workflows import routing
+
+    config = repo.config(top) if ref == "HEAD" else repo._with_local(repo.default_config(top, ref), top)
+    config = routing.routed(top, config, ref)
+    tools = config["tools"]
+    if family != "antigravity" and tools not in ("both", family):
+        source = repo.LOCAL if "tools" in config.get("local", {}) else "forge.toml"
+        raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
+                           f"run it again with --tool {tools}, or without --tool")
+    if config["boxes"] == "ssh":
+        return
+    is_native = (allow_native and family != "antigravity" and repo.coordinator() == family
+                 and os.environ.get("FORGE_RUNNER") != "1"
+                 and (family != "codex" or config["codex_fast"] != "off"))
+    driver = tool(family, native=is_native)
+    if problem := driver.health():
+        raise repo.Refused(problem, antigravity.INSTALL if driver.route == "cli" else "forge doctor --fix")
+
+
+def read_family(cfg: dict[str, Any], here: str, recorded: str,
+                available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
+    from forge.workflows import roles
+
+    configured = cfg.get("reviews")
+    if configured == here:
+        name = roles.FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
+    if available is not None:
+        selected = configured or cfg["tools"]
+        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
+            family for family in (recorded, "codex", "claude")
+            if family in ("codex", "claude") and (family != here or family == recorded))))
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
+    if configured == "antigravity":
+        return configured, False
+    installed = {family: not tool(family, native=here == family).health()
+                 for family in ("claude", "codex")}
+    gone = recorded in installed and not installed[recorded]
+    other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if here == "antigravity" and not any(installed.values()):
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both",
+                    name=tool(other).private_sdk)
+    return other, gone
+
+
+def _ready(top: Path, config: dict[str, Any], kind: str, family: str,
+           design: bool, native: bool) -> list[str]:
+    from forge.state import refuse
+
+    driver = tool(family, native=native)
+    if problem := driver.health():
+        if driver.route == "cli":
+            refuse((problem, antigravity.INSTALL))
+        if config["tools"] != "both":
+            refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name=driver.private_sdk)
+        refusal = "sdk" if family == "codex" else "claude_sdk"
+        refuse(WORKER_REFUSALS[refusal], problem=problem, top=repo.quote(top))
+    if family == "antigravity":
+        if not design:
+            repo.worker_models(config, kind.lower(), family)
+        return []
+    if family == "claude":
+        # A worker always names its models; a cold read with no entry runs on Claude's own.
+        chosen = (repo.design_models(config, "claude") if design else
+                  (repo.models if kind == "Grill" else repo.worker_models)(config, kind.lower(),
+                                                                          "claude"))
+        return ["--model", chosen["model"], "--effort", chosen["effort"]] if chosen else []
+    if not design:  # a design round's Codex models are design_models', which never refuse
+        codex.settings(config, kind)
+    codex.require_trust(top)  # before the status commit, so a refusal changes nothing
+    return []
 
 
 def tool(family: str, *, native: bool = False, cli: bool = False) -> AgentTool:

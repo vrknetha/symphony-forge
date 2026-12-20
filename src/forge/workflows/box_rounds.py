@@ -107,7 +107,7 @@ def update_wait_state(mine: dict[str, Any], entry: dict[str, Any], *, kind: str,
             mine.pop(key, None)
             entry.pop(key, None)
         return
-    from forge import workqueue
+    from forge.workflows import lane_state as workqueue
 
     remote_host = mine.get("remote_host")
     remote_reason = getattr(remote_wait, "wait_reason", None) if remote_host and remote_wait is not None else None
@@ -142,7 +142,8 @@ def enter_work_slot(holding: contextlib.ExitStack, top: Path, item: str, chosen:
 def adopt_native_hold(holding: contextlib.ExitStack, top: Path, item: str, kind: str,
                       chosen: dict[str, str], admission: dict[str, Any]) -> dict[str, Any]:
     """Hand an already-held work lock and admitted local slot to the native session in place."""
-    from forge import native, round_notes
+    from forge import round_notes
+    from forge.workflows import native_offer as native
 
     owner = native.session()
     owner["process"]["native_run"] = str(uuid.uuid4())
@@ -177,7 +178,7 @@ def fallback_work_slot(holding: contextlib.ExitStack, top: Path, item: str, kind
                        chosen: dict[str, str], admission: dict[str, Any], *, is_native: bool,
                        on_codex: bool, building: str, reacquire: bool) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Preserve an admitted local slot across native handoff, or reacquire one after prepare failure."""
-    from forge import native
+    from forge.workflows import native_offer as native
 
     if reacquire:
         holding.close()
@@ -480,7 +481,6 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
 
 def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, recorded: str,
                    paths: tuple[str, ...], retry: str) -> dict[str, Any] | None:
-    from forge.workflows import review_retry
 
     if pending(top, item):
         with codex.hold(top, item, "Grill"):
@@ -495,7 +495,9 @@ def read_candidate(top: Path, item: str, config: dict[str, Any], here: str, reco
         remote = candidate(top, config, family, "", operation="read", paths=paths, problems=problems)
         return remote is not None
 
-    review_retry.read_family(config, here, recorded, available)
+    from forge.workflows import agent_tools
+
+    agent_tools.read_family(config, here, recorded, available)
     if remote is not None:
         return prepare(top, remote)
     if problems:
@@ -580,7 +582,7 @@ NUDGING = "The worker left changes uncommitted, so Forge asks it once to follow 
 
 
 def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
-    from forge.workflows import run_records, task
+    from forge.workflows import run_records, task_records as task
 
     task._restore_settings(item, top, state)
     return repo.merge_open(top) or bool(run_records._git_status(top, "-uall"))
@@ -588,7 +590,7 @@ def _dirty_after_restore(top: Path, item: str, state: dict[str, Any]) -> bool:
 
 def execute(request: Request, top: Path) -> Result:
     """Run the requested operation with the existing tool driver."""
-    from forge.workflows import agent_tools, antigravity, run_records, task
+    from forge.workflows import agent_tools, antigravity, run_records, task_records as task
 
     if request.operation not in ("work", *TURN_NAMES) or request.tool not in repo.FAMILIES:
         raise ValueError("This Forge installation cannot run the requested operation and tool.")
@@ -658,8 +660,25 @@ def execute(request: Request, top: Path) -> Result:
                   git("status", "--porcelain", "-uall", cwd=top), final, usage=usage)
 
 
+def _planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt: str) -> str:
+    from forge.workflows import agent_tools, roles
+
+    kind = roles.ROLES["planner"][0]
+    driver = agent_tools.tool(family)
+    if family == "claude":
+        models = ["--model", chosen["model"], "--effort", chosen["effort"]]
+        return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
+    if family == "antigravity":
+        return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
+    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}",
+                          usage_activity=None, **chosen)
+    if result["status"] != "completed":
+        raise ValueError(f"The planner's turn ended with status {result['status']}.")
+    return result["text"] or ""
+
+
 def _plan(request: Request, top: Path) -> Result:
-    from forge.workflows import planrun, story
+    from forge.workflows import plan_records as story
 
     item = request.item
     paths = (f"plans/{item}.md", f"plans/{item}.read.md")
@@ -668,8 +687,8 @@ def _plan(request: Request, top: Path) -> Result:
         raise ValueError("Forge received unexpected plan paths.")
     _overlay(top, files)
     with machine.agent_slot(top, "work", item, request.model, request.effort):
-        output = planrun.planner(item, top, request.tool, repo.config(top),
-                                 {"model": request.model, "effort": request.effort}, request.inputs["prompt"])
+        output = _planner(item, top, request.tool, repo.config(top),
+                          {"model": request.model, "effort": request.effort}, request.inputs["prompt"])
     edits = {}
     for name, content in files.items():
         current = _file_bytes(top, name)
@@ -682,12 +701,13 @@ def _plan(request: Request, top: Path) -> Result:
 
 
 def _review(request: Request, top: Path) -> Result:
-    from forge import antigravity, autoreview, review, review_retry
+    from forge import antigravity, autoreview
+    from forge.workflows import review_records as review
 
     item, inputs = request.item, request.inputs
     base, head, files = inputs["snapshot_base"], inputs["snapshot"], inputs["files"]
-    if (not repo.ITEM.fullmatch(item) or review.STANDARDS not in files
-            or any(name != review.STANDARDS and not (
+    if (not repo.ITEM.fullmatch(item) or autoreview.STANDARDS not in files
+            or any(name != autoreview.STANDARDS and not (
                 Path(name).parent.as_posix() == "forge-screens" and Path(name).suffix == ".png"
             ) for name in files)):
         raise ValueError("Forge received unexpected review paths.")
@@ -699,11 +719,11 @@ def _review(request: Request, top: Path) -> Result:
                     or git("rev-list", "--count", head, cwd=top) != "2"):
                 raise ValueError("The review snapshot does not match its requested commits.")
             git("checkout", "-q", "--detach", head, cwd=top)
-            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", review.STANDARDS, cwd=top)
+            git("rm", "-r", "-f", "-q", "--ignore-unmatch", "--", autoreview.STANDARDS, cwd=top)
             _overlay(top, files)
         out = tmp / "review.json"
-        argv, env = review_retry.command(review.helper(), tmp, top, out, base, top, item,
-                                         request.tool, {"model": request.model, "effort": request.effort}, False)
+        argv, env = autoreview.command(review.helper(), tmp, top, out, base, top, item,
+                                       request.tool, {"model": request.model, "effort": request.effort}, False)
         selected: dict[str, str] = {}
         with machine.agent_slot(top, "review", item, request.model, request.effort):
             try:
@@ -713,7 +733,7 @@ def _review(request: Request, top: Path) -> Result:
                 result = {"refused": str(error)}
             else:
                 result = {"code": code, "last": last, "raw": raw, "selected": selected,
-                          "spent": autoreview.spent(tmp / review_retry.SPENT)}
+                          "spent": autoreview.spent(tmp / autoreview.SPENT)}
     return Result("completed", "", git("rev-parse", "HEAD", cwd=top), "", receipt=_receipt(request), review=result)
 
 
@@ -729,7 +749,7 @@ def _overlay(top: Path, files: dict[str, str | None]) -> None:
 
 def _read(request: Request, top: Path) -> Result:
     from forge import antigravity, review_process
-    from forge.workflows import records, story
+    from forge.workflows import codex_records as records, plan_records as story
 
     item, files = request.item, request.inputs["files"]
     doc = next((Path(name) for name in files if not name.endswith(".read.md")), Path())
@@ -775,7 +795,7 @@ def _read(request: Request, top: Path) -> Result:
 
 def _reader_output(request: Request, top: Path) -> str:
     from forge import antigravity
-    from forge.workflows import story
+    from forge.workflows import sdk_read as story
 
     item, prompt = request.item, request.inputs["prompt"]
     chosen = {key: value for key, value in {"model": request.model, "effort": request.effort}.items() if value}

@@ -16,8 +16,11 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, checks, close, repo, review
-from forge.workflows import agent_tools, antigravity, codex, design_skills, init, machine, quicktest, run_records, story, sync, task
+from forge import __version__, checks, repo, review
+from forge.workflows import agent_tools, antigravity, codex, design_skills, init, owner_choices, quicktest, run_records, task
+from forge.workflows import lane_state as machine
+from forge.workflows import sync_output as sync
+from forge.workflows import plan_records
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,
     "help": "Check tools, versions, hooks, adapter drift and the named CI checks", "args": [(('--fix',), {"action": "store_true", "help":
@@ -109,7 +112,7 @@ def _cleanup_prs(gh: str, top: Path, branches: Iterable[str]) -> list[tuple[str,
 def _in_main(top: Path, heads: Iterable[str]) -> set[str]:
     heads = list(dict.fromkeys(heads))
     if not heads: return set()
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "--stdin", "-z", cwd=top,
                      input=f"{landed} {landed}\n" + "".join(f"{landed} {head}\n" for head in heads))
     if trial.returncode or not trial.stdout: return set()
@@ -130,7 +133,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
                 return []
     names = {item.replace("/", "-") for item in requested}
     trees = {}
-    for entry in story.live_worktree_entries(top):
+    for entry in plan_records.live_worktree_entries(top):
         ref = entry.get("branch", "")
         if not ref.startswith("refs/heads/"): continue
         branch = ref.removeprefix("refs/heads/")
@@ -183,7 +186,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             pr_head = pr["headRefOid"]
             if repo.run("git", "merge-base", "--is-ancestor", pr_head, head, cwd=top).returncode:
                 continue
-            if item and story.show(top, pr_head, repo.state_path(item[0])) is None:
+            if item and plan_records.show(top, pr_head, repo.state_path(item[0])) is None:
                 continue
             if any(
                 closed_head != pr_head
@@ -213,7 +216,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             state = "merged"
         elif branch in closed:
             state = "closed"
-        elif (all_prs and branch.startswith("story/") and story.KEY.fullmatch(branch[6:])
+        elif (all_prs and branch.startswith("story/") and plan_records.KEY.fullmatch(branch[6:])
               and (_story_done(top, branch[6:]) or
                    (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
             if not saved_commit(top, head): continue
@@ -232,23 +235,24 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
 
 
 def _story_done(top: Path, name: str) -> bool:
-    landed = story.landed_ref(top)
-    state = story.json_of(story.show(top, landed, repo.state_path(name)))
+    landed = plan_records.landed_ref(top)
+    state = plan_records.json_of(plan_records.show(top, landed, repo.state_path(name)))
     if state.get("status") == "done": return True
     try:
-        tasks = story.parse(story.show(top, landed, f"plans/{name}.md") or "")["tasks"]
+        tasks = plan_records.parse(plan_records.show(top, landed, f"plans/{name}.md") or "")["tasks"]
     except ValueError:
         return False
     paths = [repo.state_path(name + "/" + row["id"]) for row in tasks]
     # Incomplete plans need no history lookup for tasks that have yet to merge.
     return (len(repo.blob_texts(top, [f"{landed}:{path}" for path in paths])) == len(paths)
-            and story.completed(top, name, landed).get("status") == "done")
+            and plan_records.completed(top, name, landed).get("status") == "done")
 
 
 def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool = False, report=None,
                   requested: Iterable[str] = (), all_prs: bool = True) -> int:
     """Remove finished worktrees whose committed changes are already saved."""
-    from forge import land, recovery, time_records, worktree_recovery
+    from forge import recovery, time_records, worktree_recovery
+    from forge.workflows import task_records as land
     from forge.workflows import board_reads as board
     from forge.workflows import event_log
 
@@ -299,7 +303,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
             if item:
                 name, state_record = item
                 if (branch.startswith("task/") and task.part_removed(top, name)
-                        and not task._merged(story.landed_ref(top), name, top)):
+                        and not task._merged(plan_records.landed_ref(top), name, top)):
                     del kept[path]
                     continue
                 if branch.startswith("story/") and state not in ("merged", "done"):
@@ -324,8 +328,8 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                     if not any(row.get("event") == "item finished" for row in events.get(name, [])):
                         repo.record_event(top, name, "item finished", at=pr["mergedAt"],
                                           round=state_record.get("round"))
-                    close._refresh_record(top, name, state_record, pr)
-                receipt = story.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
+                    owner_choices._refresh_record(top, name, state_record, pr)
+                receipt = plan_records.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
                     continue
             if state == "merged":
@@ -414,9 +418,9 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
 
 def _unbuilt(top: Path) -> list[tuple[str, str]]:
     rows = []
-    landed = story.landed_ref(top)
+    landed = plan_records.landed_ref(top)
     now = datetime.fromisoformat(repo.now())
-    for branch, path in story.worktrees(top).items():
+    for branch, path in plan_records.worktrees(top).items():
         if not branch.startswith("fix/"): continue
         item = task.branch_item(branch, path)
         if not item: continue
@@ -528,7 +532,7 @@ def _changes(top: Path, cfg: dict[str, Any], wanted: dict[str, str],
             dirty.remove("AGENTS.md")
             staged.discard("AGENTS.md")
     latest = _history(top, wanted, ref)
-    landed = (set(repo.git("rev-list", story.landed_ref(top), cwd=top).splitlines())
+    landed = (set(repo.git("rev-list", plan_records.landed_ref(top), cwd=top).splitlines())
               if cfg["repo"] != "forge-source" else set())
     owned = {commit for last in latest.values() for commit, _, subject in [last.partition(" ")]
              if commit in landed and subject.startswith(WHY)}
@@ -574,8 +578,8 @@ def _unfinished(name: str, branch: str, path: Path | None) -> tuple[str, str]:
     return (f"Doctor's fix {name} isn't merged yet, so doctor started no new one.",
             f"finish it with forge close {name}, or remove it with {remove}git branch " f"-D {branch}, then {REPAIR}")
 def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tuple[str, str | None]]:
-    ref, default = story.landed_ref(top), repo.default_branch(top)
-    if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, story.worktrees(top).get(branch))]
+    ref, default = plan_records.landed_ref(top), repo.default_branch(top)
+    if branch := _open_files_fix(top): return [_unfinished(branch.removeprefix("fix/"), branch, plan_records.worktrees(top).get(branch))]
     staged, changes = _changes(top, cfg, wanted, ref)
     free, held, _ = _split(top, wanted, staged, changes)
     heads = repo.git("rev-parse", "HEAD", ref, cwd=top).splitlines()
@@ -586,7 +590,7 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
     if not free: return held
     name = "forge-files-" + repo.now()[:16].replace("-", "").replace(":", "").replace("T", "-")
     branch = f"fix/{name}"
-    if (_files_fix_finished(top, branch) or story.show(top, ref, repo.state_path(name)) is not None
+    if (_files_fix_finished(top, branch) or plan_records.show(top, ref, repo.state_path(name)) is not None
             or repo.run("git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}", cwd=top).returncode == 0):
         return [(f"Doctor already used fix {name}, so doctor started no new one.",
                  f"run {REPAIR} again in the next minute"), *_rows(free), *held]
@@ -604,7 +608,7 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
         if free:
             free = sync.write(path, fixed, keep)
             repo.git("add", "-A", "-f", "--", *free, cwd=path)
-            proof = close.generated_fix_proof(DONE,
+            proof = sync.generated_fix_proof(DONE,
                 f"Forge {fixed['version']}'s forge sync brought these files up to date: "
                 + ", ".join(free) + ".", name)
             repo.git("commit", "-q", "-m", WHY, "-m", proof, "--", *free, cwd=path)
@@ -627,7 +631,7 @@ def _files(top: Path, cfg: dict[str, Any], wanted: dict[str, str], fix: bool) ->
         if not fetched.returncode: return _in_fix(top, cfg, wanted)
         failed = [(f"doctor couldn't fetch {default} from origin, so it started no fix for " f"Forge's files: {_last(fetched)}",
                    f"check your network and GitHub access, then {REPAIR}")]
-    staged, changes = _changes(top, cfg, wanted, story.landed_ref(top) if on_default else "HEAD")
+    staged, changes = _changes(top, cfg, wanted, plan_records.landed_ref(top) if on_default else "HEAD")
     free, rows, keep = _split(top, wanted, staged, changes)
     if not fix or not free or failed: return failed + _rows(free) + rows
     try:  # forge sync's own write, so deletions and links behave exactly as there
@@ -964,7 +968,7 @@ def clean_test_output(top: Path, item: str | None = None, *, merged: bool = Fals
     live = set()
     if item is None:
         live = {entry.get("branch", "").removeprefix("refs/heads/")
-                for entry in story.live_worktree_entries(top)}
+                for entry in plan_records.live_worktree_entries(top)}
         live.update((repo.default_branch(top), "HEAD"))
     state_event_log.clean_test_output(folder, item, active, live, logs, results)
 
@@ -1069,7 +1073,7 @@ def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history
                     if name in files:
                         outputs.setdefault(name, set()).add(item)
 
-    landed = repo.run("git", "ls-tree", "-r", "--name-only", story.landed_ref(top), "--", ".factory", cwd=top)
+    landed = repo.run("git", "ls-tree", "-r", "--name-only", plan_records.landed_ref(top), "--", ".factory", cwd=top)
     for rel in landed.stdout.splitlines():
         if (state := event_log.STATE.fullmatch(rel)) and (state["task"] or state["fix"]):
             finished.add(state["fix"] or f"{state['key']}/{state['task']}")
@@ -1082,7 +1086,7 @@ def _maintain(top: Path, folder: Path, only: str | None = None, *, share_history
         if len(items) == 1:
             builds.setdefault(next(iter(items)), set()).add(files[name])
     if files and finished:
-        for entry in story.live_worktree_entries(top):
+        for entry in plan_records.live_worktree_entries(top):
             branch = entry.get("branch", "").removeprefix("refs/heads/")
             if found := task.branch_item(branch, Path(entry["worktree"])):
                 owners.add(found[0])

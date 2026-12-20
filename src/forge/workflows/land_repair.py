@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from forge import (
-    codex, mainred, owner_choices, proof, repo, review, review_skip, story, task,
+    codex, owner_choices, proof, repo, review, review_skip, story,
 )
-from forge.workflows import checks, close_remote, land_outcome, merge_checks
+from forge.workflows import checks, close_remote, land_outcome, merge_checks, refusals, task_records as task
 
 BLOCKED_MERGE = "Your local changes to the following files would be overwritten by merge:"
 
@@ -107,7 +107,7 @@ def prepare_merge(top: Path, item: str, default: str, command: str,
 
 def fix_record(path: str) -> bool:
     """True for Forge bookkeeping paths that never count as a fix's product change."""
-    return path == task.IDEAS or path.startswith((".factory/", "plans/spotted"))
+    return path == refusals.TASK_IDEAS or path.startswith((".factory/", "plans/spotted"))
 
 
 def _scope_text(spec: dict[str, Any] | None, state: dict[str, Any]) -> str:
@@ -488,7 +488,7 @@ def check_failing_checks(top: Path, item: str, state: dict[str, Any],
 def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refused, *,
                  failing: list[tuple[str, str]] = (), default: str = "") -> Repair | None:
     """Classify a refusal inside a background runner land child."""
-    from forge import worker
+    from forge.workflows import agent_tools as worker, stop_records
 
     if error.entry in (close_remote.REFUSALS["conflict"], close_remote.REFUSALS["replay_conflict"]):
         if not authorized(top, item, state):
@@ -501,11 +501,11 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
         return check_failing_checks(top, item, state, [], retest=str(error).split("\nNext: ")[0])
     if error.entry is merge_checks.REFUSALS["dirty_retest"]:
         return check_uncommitted(top, item, state)
-    if error.entry in (close_remote.REFUSALS["empty_branch"], task.REFUSALS["records_only_fix"],
-                       task.REFUSALS["empty_fix_unverified"]):
+    if error.entry in (close_remote.REFUSALS["empty_branch"], refusals.TASK["records_only_fix"],
+                       refusals.TASK["empty_fix_unverified"]):
         return check_empty_branch(top, item, state)
     if error.entry in (review.REFUSALS["bad_doc"], story.REFUSALS["bad_doc"],
-                       task.REFUSALS["no_task"], worker.REFUSALS["brief"]):
+                       refusals.TASK["no_task"], worker.WORKER_REFUSALS["brief"]):
         return check_missing_row(top, item, state)
     if error.entry is close_remote.REFUSALS["tests_failed"] and proof.uncommitted(top):
         return check_uncommitted(top, item, state)
@@ -514,15 +514,15 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
 
 def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repair | None:
     """Shared eligibility check for resuming a parked owner stop after upgrade."""
-    from forge import worker
+    from forge.workflows import agent_tools as worker, stop_records
 
     state = state if state is not None else (repo.read_state(item, top) or {})
     if not state or repo.merge_open(top):
         return None
     if state.get("stop") or codex.record(top, item).get("question"):
         return None
-    fix = state.get(mainred.FIELD)
-    if fix and fix != mainred.RELEASED:
+    fix = state.get("main_red_fix")
+    if fix and fix != "released":
         return None
     saved = state.get("land") or {}
     rounds = (saved.get("rounds", 0)
@@ -559,6 +559,6 @@ def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repai
         if state.get("tests"):
             return check_failing_checks(top, item, state, [], retest=str(state["tests"]))
         if branch := state.get("branch"):
-            if failing := worker._failing(branch):
+            if failing := stop_records._failing(branch):
                 return check_failing_checks(top, item, state, failing)
     return None

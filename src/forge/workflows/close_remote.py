@@ -18,25 +18,13 @@ from forge.workflows.merge_checks import (
     write as write,
 )
 
-REFUSALS = {
-    "publish": ("GitHub refused to update this pull request, so this command stopped.\n{problem}",
-                "{action}, then retry this command"),
-    "conflict": ("Merging {default} into {branch} conflicts in {files}.",
-                 "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
-    "replay_conflict": ("Replaying this fix's own commits onto {default} conflicts in {files}.",
-                        "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
-    "tests_failed": ("`{command}` failed on this machine; the "
-                     "next worker round gets its output.", "forge work {item}"),
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
-    "empty_branch": ("The branch holds no work.{detail}", "forge work {item}"),
-}
+from forge.workflows.refusals import CLOSE_REMOTE as REFUSALS
 
 
 @contextmanager
 def using_worktree(top: Path, item: str):
     """Keep cleanup out from checkout lookup through the last use."""
-    from forge import codex
+    from forge.workflows import codex_records as codex
     from forge.workflows import pins
 
     repo.state_path(item)  # Validate before using the name in a lock path.
@@ -65,70 +53,12 @@ def using_worktree(top: Path, item: str):
         release()
 
 
-@contextmanager
-def worktree_cleanup(top: Path, item: str, *, own_merge: bool = False):
-    """Hold the guard from the check for active users through removal."""
-    from forge import codex
-
-    key = repo.forge_dir(top) / ("worktree-" + item.replace("/", "-").casefold())
-    with codex._one_at_a_time(key):
-        for path in key.parent.glob(f"{key.name}.*.use"):
-            if own_merge and path.name.startswith(f"{key.name}.{os.getpid()}."):
-                continue  # This land command is done with its checkout when merge finishes.
-            if not codex._dropped_if_dead(path):
-                yield False
-                return
-        yield True
+from forge.workflows.task_records import worktree_cleanup as worktree_cleanup
 
 
-def gh(top: Path, *args: str, item: str = "") -> str:
+from forge.workflows import pr_lookup
 
-    action = args[:2]
-    accepted_url = ""
-
-    def observed():
-        nonlocal accepted_url
-        if action == ("pr", "create"):
-            def option(name):
-                return args[args.index(name) + 1]
-
-            result = repo.run("gh", "pr", "list", "--head", option("--head"), "--base",
-                              option("--base"), "--state", "open", "--json", "number,url", cwd=top)
-            if result.returncode:
-                return None
-            rows = json.loads(result.stdout)
-            if not isinstance(rows, list):
-                return None
-            if not rows:
-                return False
-            accepted_url = rows[0].get("url", "")
-            return True if accepted_url else None
-        field = "body" if action == ("pr", "edit") else "isDraft"
-        result = repo.run("gh", "pr", "view", args[2], "--json", field, cwd=top)
-        current = json.loads(result.stdout).get(field) if not result.returncode else None
-        if field == "body":
-            wanted = Path(args[args.index("--body-file") + 1]).read_text(encoding="utf-8")
-            return current.replace("\r\n", "\n") == wanted if isinstance(current, str) else None
-        return current == ("--undo" in args) if isinstance(current, bool) else None
-
-    done = (write(top, args, observed, item, "the pull request update")
-            if item else repo.run("gh", *args, cwd=top))
-    if done is None:
-        return accepted_url
-    if done.returncode:
-        problem = (done.stderr or done.stdout or f"exit code {done.returncode}").strip()
-        if item and re.search(r"HTTP\s+(401|403)|permission|not accessible by integration", problem, re.I):
-            repo.refuse(REFUSALS["publish"], problem=problem,
-                        action="sign in with a GitHub account that can update this pull request")
-        if action == ("pr", "edit") and "--body-file" in args:
-            action_text = ("wait for GitHub's rate limit to reset"
-                           if re.search(r"rate[ -]?limit|HTTP\s+429", problem, re.I)
-                           else "fix the GitHub problem")
-            repo.refuse(close.REFUSALS["publish"], problem=problem, action=action_text)
-        if done.stderr.strip() == repo.REFUSALS["no_github"][0]:
-            repo.refuse(repo.REFUSALS["no_github"])
-        raise subprocess.CalledProcessError(done.returncode, ["gh", *args], done.stdout, done.stderr)
-    return done.stdout
+gh = pr_lookup.gh
 
 
 def save_replay(top: Path, branch: str, original: str, lease: str) -> None:
@@ -220,6 +150,21 @@ def squash_replay(top: Path, baseline: str, original: str, target: str, tree: st
                      input="Replay the part's final changes\n\n" + "\n\n".join(reversed(messages)))
     saved.check_returncode()
     return saved.stdout.strip()
+
+
+def _pull_request(top: Path, branch: str) -> dict | None:
+    """The branch's open pull request, else its merged one, else None."""
+    from forge.workflows import pr_lookup
+
+    return pr_lookup._pull_request(top, branch, gh_fn=gh)
+
+
+def branch_pr(top: Path, state: dict) -> dict | None:
+    """The item's open pull request, found on GitHub by its branch; None without one, without
+    GitHub or when the branch was never pushed."""
+    from forge.workflows import pr_lookup
+
+    return pr_lookup.branch_pr(top, state, gh_fn=gh)
 
 
 def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,

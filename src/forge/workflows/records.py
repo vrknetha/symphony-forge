@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import string
 from datetime import date
@@ -96,7 +97,7 @@ from forge.workflows import story as _story
 SLUG = _story.SLUG
 LANE = re.compile(r"fix/(?P<fix>[a-z0-9][a-z0-9-]*)|story/(?P<key>[A-Z][A-Z0-9-]*)")
 SPEC_SECTIONS = ("Why", "Behaviour", "Acceptance criteria")
-from forge.workflows import sync as _sync
+from forge.workflows import sync_output as _sync
 RULE_ID = _sync.RULE_ID
 DECISION_SECTIONS = ("Context", "Decision", "Consequences")
 from forge.workflows import design as _design
@@ -295,7 +296,8 @@ def decision_accept(args: argparse.Namespace) -> None:
         repo.refuse(REFUSALS["unfilled"], rel=rel, sections=", ".join(unfilled), slug=args.slug,
                     by=by)
     if signed:
-        from forge import fullrun, review, sync
+        from forge import fullrun, review
+        from forge.workflows import sync_output as sync
 
         gaps = []
         sample_data = repo.sample_data(top)
@@ -409,7 +411,8 @@ tested_product = _proof.tested_product
 
 
 def _app_files(top: Path, names: list[str], ref: str | None = None) -> list[str]:
-    from forge import init, sync
+    from forge import init
+    from forge.workflows import sync_output as sync
 
     scaffold = init._scaffold(top, "yes")
     candidates = [name for name in names if name and name not in scaffold and not name.lower().endswith(".md")
@@ -626,15 +629,69 @@ def _working_build(top: Path) -> bool:
 constitution = _proof.constitution
 
 
+MUST_ANSWER_TOPICS = ("Sign-off person", "Demo workflow", "Users and roles",
+                      "Existing systems", "Sign-in", "Personal data", "Production host")
+ANSWER_TOPICS = (*MUST_ANSWER_TOPICS, "Data import", "Email or SMS", "Domain",
+                 "Backups and uptime", "Log retention")
+ANSWER_LINE = re.compile(r"^- [^:]+: (.+) \(([^(),]+), (\d{4}-\d{2}-\d{2})\)$")
+LATER_LINE = re.compile(r"^- [^:]+: later, when (\S.*)$")
+
+
+def parse_answers(top: Path) -> dict[str, list[tuple[str, str] | None]]:
+    """Read topic entries from this checkout's answers section; None marks a malformed entry."""
+    from datetime import date
+
+    page = top / "docs/product/BRIEF.md"
+    text = page.read_text(encoding="utf-8") if page.is_file() else ""
+    found: dict[str, list[tuple[str, str] | None]] = {}
+    in_answers = False
+    for line in text.splitlines():
+        line = line.rstrip()
+        if line == "## Answers":
+            in_answers = True
+            continue
+        if line.startswith("#") and re.match(r"^#{1,6} ", line):
+            in_answers = False
+        if not in_answers:
+            continue
+        topic = next((name for name in ANSWER_TOPICS
+                      if line == f"- {name}" or line.startswith((f"- {name}:", f"- {name} "))), None)
+        if topic is None:
+            continue
+        if line[2:].partition(":")[0] != topic:
+            found.setdefault(topic, []).append(None)
+            continue
+        answer = ANSWER_LINE.fullmatch(line)
+        later = LATER_LINE.fullmatch(line)
+        if later:
+            found.setdefault(topic, []).append(("later", ""))
+        elif answer and answer[1].strip() and answer[2].strip():
+            try:
+                date.fromisoformat(answer[3])
+            except ValueError:
+                found.setdefault(topic, []).append(None)
+            else:
+                found.setdefault(topic, []).append((answer[1], answer[2]))
+        else:
+            found.setdefault(topic, []).append(None)
+    return found
+
+
+def open_must_answer_topics(top: Path) -> list[str]:
+    """Topics that cannot be treated as one settled answer before client sign-off."""
+    answers = parse_answers(top)
+    return [topic for topic in MUST_ANSWER_TOPICS
+            if len(answers.get(topic, [])) != 1 or answers[topic][0] is None
+            or answers[topic][0][0] in ("ask the client", "later")]
+
+
 def sample_data_off(top: Path, item: str) -> dict[str, Any]:
     """Real data needs its personal-data answer before the settings change can close."""
-    from forge import nextstep
-
     cfg = repo.config(top)
     base = repo.git("merge-base", "HEAD", plan_records.landed_ref(top), cwd=top)
     if repo.sample_data(top, ref=base) and not repo.sample_data(top, cfg):
-        answers = nextstep.parse_answers(top).get("Personal data", [])
-        if ("Personal data" in nextstep.open_must_answer_topics(top)
+        answers = parse_answers(top).get("Personal data", [])
+        if ("Personal data" in open_must_answer_topics(top)
                 or len(answers) == 1 and answers[0]
                 and answers[0][0].strip().lower() in ("ask the client", "later", "not known yet")):
             repo.refuse(("Personal data needs a settled answer before sample_data turns off.",
@@ -643,8 +700,6 @@ def sample_data_off(top: Path, item: str) -> dict[str, Any]:
 
 
 def _plan_gaps(top: Path, body: str) -> list[str]:
-    from forge import nextstep
-
     page = top / "docs/product/CONSTITUTION.md"
     missing = [] if page.is_file() else ["docs/product/CONSTITUTION.md is missing"]
     sections = _sections(re.sub(r"<!--.*?-->", "", _text(page), flags=re.S))
@@ -659,7 +714,7 @@ def _plan_gaps(top: Path, body: str) -> list[str]:
     for name in ("Summary", "Users", "Things it keeps track of"):
         if not brief.get(name, "").strip():
             missing.append(f"docs/product/BRIEF.md needs ## {name}")
-    if not repo.is_prototype(top) and not repo.sample_data(top) and "Personal data" in nextstep.open_must_answer_topics(top):
+    if not repo.is_prototype(top) and not repo.sample_data(top) and "Personal data" in open_must_answer_topics(top):
         missing.append("Personal data needs a settled answer in docs/product/BRIEF.md")
     return missing
 
@@ -815,11 +870,7 @@ def _set(text: str, **changes: str | None) -> str:
     return "---\n" + "\n".join(lines) + "\n---\n" + body
 
 
-def _sections(body: str) -> dict[str, str]:
-    """A Markdown body's `## ` sections, by title."""
-    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
-    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
-    return dict(zip(parts[1::2], parts[2::2]))
+from forge.workflows.plan_records import _sections as _sections
 
 
 def _answer_section(body: str) -> str:

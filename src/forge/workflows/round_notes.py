@@ -44,7 +44,7 @@ def live(lock: Path) -> dict[str, Any] | None:
 
 
 def queue(top: Path, item: str, note: str) -> bool:
-    from forge.workflows import board_reads as board
+    from forge.workflows import status_facts
     from forge.adapters import live_note
 
     lock = _item_file(top, item, ".lock", "Build")
@@ -64,7 +64,7 @@ def queue(top: Path, item: str, note: str) -> bool:
         if "closed" in (first.get("note_phase"), current.get("note_phase")):
             repo.refuse(ENDED, item=item)
         if current["note_phase"] == "running" and not current.get("native_run"):
-            runs = [run for run in board.active_runs(top, item)
+            runs = [run for run in status_facts.active_runs(top, item)
                     if run.get("kind") == "work" and run.get("family") == "codex"
                     and run.get("process", {}).get("pid") == current["pid"]]
             if len(runs) == 1:
@@ -183,7 +183,7 @@ def land_lock(top: Path, item: str) -> BinaryIO | None:
 
 
 def route(item: str, note: str, holding: contextlib.ExitStack) -> bool:
-    from forge import land
+    from forge.workflows import pins
 
     match = repo.ITEM.fullmatch(item)
     if not match or not (match["task"] or match["fix"]):
@@ -201,6 +201,6 @@ def route(item: str, note: str, holding: contextlib.ExitStack) -> bool:
         handle = land_lock(top, item)
         if handle is None:
             repo.refuse(LAND, item=item)
-    land._active_lock = handle
-    holding.callback(land._release_lock)
+    pins._active_lock = handle
+    holding.callback(pins._release_lock)
     return queue(top, item, note)

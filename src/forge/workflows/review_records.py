@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,25 @@ from forge.workflows.review_history import (
     _history as _history,
     blocking as blocking,
 )
+
+# The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
+AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
+# Its standard installs: the Codex skills folder, then the Claude one.
+HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autoreview"
+           for host in (".codex", ".claude")]
+_HELPER_REFUSAL = ("The Autoreview helper at {path} is not the pinned version {pin} (found: {found}).",
+                   "forge doctor")
+
+
+def helper() -> Path:
+    """The Autoreview helper ($AUTOREVIEW, else the first standard install), refused unless pinned."""
+    path = Path(os.environ.get("AUTOREVIEW")
+                or next((found for found in HELPERS if found.is_file()), HELPERS[0]))
+    stamp = path.parent.parent / ".upstream-sha"
+    found = stamp.read_text(encoding="utf-8").strip() if path.is_file() and stamp.is_file() else ""
+    if found != AUTOREVIEW_PIN:
+        repo.refuse(_HELPER_REFUSAL, path=path, pin=AUTOREVIEW_PIN, found=found or "nothing")
+    return path
 
 SPOTTED_PATH = "plans/spotted.json"
 _BAD_DOC_REFUSAL = ("plans/{key}.md has no usable Tasks row for {task}.",

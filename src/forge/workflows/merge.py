@@ -25,33 +25,7 @@ from forge.workflows import merge_checks
 
 ENABLE = merge_checks.ENABLE
 
-REFUSALS = {
-    "red_default": merge_checks.REFUSALS["red_default"],
-    "disabled": ("forge merge is disabled by merge = \"human\" in the default branch's forge.toml.",
-                 "the repo owner runs forge merge enable in their own terminal"),
-    "owner_only": ("Only the repo owner switches on agent merges, on {default}, from a terminal outside Claude Code or Codex.", "the repo owner runs forge merge enable on {default} in a terminal outside Claude Code or Codex"),
-    "enabled": ("The default branch's forge.toml already lets the agent merge.", "forge next"),
-    "taken": ("The fix let-the-agent-merge holds other work, so Forge left it alone.", "finish or remove that fix, then forge merge enable"),
-    "owner_merges": ("{item} changes the merge setting in forge.toml, so only the repo owner merges its pull request.", "the repo owner merges its pull request, then forge next"),
-    "not_ready": ("Forge has no clean ready record for {item}.", "forge close {item}"),
-    "docs_stale": ("The mechanical review for {item} is no longer valid: {problem}", "forge close {item}"),
-    "changed": ("The pull request's head changed since Forge recorded {item} ready.", "forge close {item}"),
-    "retest_failed": merge_checks.REFUSALS["retest_failed"],
-    "dirty_retest": merge_checks.REFUSALS["dirty_retest"],
-    "pr": ("Forge needs an open pull request for {item} targeting {default} from {branch}.",
-           "open or correct its pull request, then forge close {item}"),
-    "draft": ("The pull request for {item} is a draft, so GitHub cannot merge it.",
-              "mark the pull request ready for review, then forge merge {item}"),
-    "queue_removed": ("GitHub removed the pull request after its queue checks failed: {url}.",
-                      "open the pull request timeline, fix the failure, then run forge close {item}"),
-    "merge_failed": ("GitHub did not merge the pull request for {item}: {reason}.", "check the pull request, then forge merge {item}"),
-    "pending": merge_checks.REFUSALS["pending"],
-    "stacked": ("{item} builds on {base}, which hasn't merged yet.", "forge merge {base}"),
-    "retarget": ("Forge could not point {other}'s pull request at {default}, so it kept {item}'s branch.",
-                 "check that pull request, then forge merge {item}"),
-    "remote_branch": ("Forge could not delete the remote branch for {item}.",
-                      "check the branch on GitHub, then forge merge {item}"),
-}
+from forge.workflows.refusals import MERGE as REFUSALS
 
 QUEUE_RECORD = re.compile(
     r"\n\n(?:Forge-story-done: [^\n]+\n\n)?Forge-merged: [^\n]+"
@@ -401,11 +375,12 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 if stops.stopped(top, item):
                     raise repo.Refused(f"{item} was stopped; forge land {item} continues it.", f"forge land {item}")
                 if queued_pr or repo.git("rev-parse", f"origin/{default}", cwd=top) == checked_default:
-                    from forge import runner_batch
+                    from forge.workflows import merge_batch as runner_batch
                     if "/" in item:
                         task.require_active(item, top)
                     if not queued_pr:
                         from forge import runner_claim
+                        from forge.workflows import merge_batch as runner_batch
                         runner_batch.require_current(top, item, head, default)
                         runner_claim.require_valid(branch, top)
                         done = repo.run("gh", "pr", "merge", str(pr["number"]), "--squash",
@@ -417,6 +392,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
             from forge import runner_claim
+            from forge.workflows import merge_batch as runner_batch
             runner_batch.require_current(top, item, head, default)
             runner_claim.require_valid(branch, top)
             done = repo.run("gh", "api", "graphql", "-f", f"id={queued_pr['id']}", "-f", f"head={head}",

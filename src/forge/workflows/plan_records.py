@@ -19,6 +19,13 @@ from forge.state import Refused
 from forge.state.item_records import state_path
 from forge.state.item_records import rows as table_rows, sections as record_sections
 
+
+def _sections(body: str) -> dict[str, str]:
+    """A Markdown body's `## ` sections, by title."""
+    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
+    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
 KEY = re.compile(r"[A-Z][A-Z0-9-]*")
 COLUMNS = ("ID", "Name", "What it delivers", "Covers", "Scope", "Tests", "After", "User-facing")
 APPROVED = ("What changes for you", "Done when")  # the sections an approval binds
@@ -600,6 +607,9 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
 
 
 OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
+QUESTION = "### Question for the owner"
+APPROVAL = "The plan is ready for your approval."
+DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
 OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
 
 

@@ -35,66 +35,15 @@ from forge.workflows.plan_records import (
 
 IDEAS = "plans/ideas.md"  # a carried idea is not work
 
-REFUSALS = {
-    "bad_task": ("{item!r} is not a task; a task is named KEY/TASK.", "forge next"),
-    "no_doc": ("Story {key} has no story doc on {default} or on story/{key}.",
-               'forge story new {key} "<title>"'),
-    "no_task": ("The story doc of {key} has no task {task}.", "forge next"),
-    "not_approved": ("Story {key} is not approved yet.", "forge next"),
-    "dropped": ("Story {key} is dropped, so its parts stop.", "forge next"),
-    "changed": ('"What changes for you" or "Done when" of story {key} changed after its approval, '
-                "so it needs a new approval.", "forge next"),
-    "started": ("{item} is already started on {branch}{person}.", "forge {command} {item}"),
-    "waiting": ("{item} waits for {deps} to merge first.", "forge next"),
-    "base_not_started": ("{item} builds on {base}, which hasn't started yet.", "forge task start {base}"),
-    "base_local": ("{item} waits for {base} to publish reviewed changes.", "forge close {base}"),
-    "base_not_built": ("{item} builds on {base}, whose latest changes haven't passed review.", "forge close {base}"),
-    "base_stacked": ("{item} waits for {base}, which builds on {below}, so it starts once {below} merges.", "forge next"),
-    "base_behind": ("{item} waits for {base} to include the merge of {below} from {default}.", "forge close {base}"),
-    "base_older": ("{item} waits for {base}, which runs an older Forge release, so it starts once {base} merges.", "forge next"),
-    "two_bases": ("{item} waits for {deps}, so it starts once all but one of them merge.", "forge next"),
-    "overlap": ("{item} would change {paths}, which {other} is changing and hasn't merged yet.",
-                "forge close {other}"),
-    "fix_lines": ("A fix needs a one-line why and a one-line done-when.",
-                  'forge fix start "<why>" --done "<done when>"'),
-    "fix_placeholder": ("Find the problem to solve does not name a problem to fix. Nothing started.",
-                        'forge start "<the idea you want to explore>"'),
-    "fix_kind": ("A prototype fix needs --kind ui, backend or mechanical.",
-                 'forge fix start "<why>" --done "<done when>" --kind <kind>'),
-    "not_fix": ("{branch} is not a fix, and allow-large works only inside a fix's folder.",
-                'cd <the fix folder> && forge fix allow-large "<reason>"'),
-    "worker_allow": ("A worker cannot record this allowance. Stop and report this refusal "
-                     "to the coordinator.", "forge next"),
-    "no_reason": ("The permission needs a one-line reason.", 'forge fix allow-large "<reason>"'),
-    "bad_slug": ("{slug!r} is not a fix name; a fix name is lowercase words joined by hyphens.",
-                 'forge fix start "<why>" --done "<done when>" --slug <name>'),
-    "amend_lines": ("A new done-when needs one line of text and a one-line reason.",
-                    'forge fix amend {fix} --done "<done when>" --because "<why>"'),
-    "amend_choice": ("Use either --done to replace the Done-when or --append to add to it.",
-                     'forge fix amend {fix} --append "<text>" --because "<why>"'),
-    "settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
-                 "The branch keeps its change.",
-                 'forge fix amend {item} --done "<done when naming forge.toml>" --because "<why>"'),
-    "task_settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
-                      "The branch keeps its change.",
-                      "In this task checkout, name forge.toml in the plan's covered Done-when details "
-                      "and commit the plan, then forge close {item}"),
-    "empty_fix_unverified": ("After merging the default branch, this fix has no change left. "
-                             "Forge could not verify the changes on the default branch.{detail}",
-                             "forge work {item}"),
-    "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
-                         "forge work {item}"),
-}
+from forge.workflows.refusals import TASK as REFUSALS
 
 
 # --- the story doc ---------------------------------------------------------------------
 
 
-def approval_hash(text: str) -> str | None:
-    """The hash an approval binds: "What changes for you" and "Done when", nothing else."""
-    from forge import story
+from forge.workflows import task_records
 
-    return plan_records.approval_hash(text)
+approval_hash = task_records.approval_hash
 
 
 def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
@@ -217,9 +166,7 @@ def check_settings_change(item: str, top: Path, state: dict[str, Any], default: 
     refuse(REFUSALS["task_settings" if repo.ITEM.fullmatch(item)["task"] else "settings"], item=item)
 
 
-def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
-    from forge.workflows import githooks
-    return githooks.settings_allowed(item, top, state)
+settings_allowed = task_records.settings_allowed
 
 
 from forge.workflows.pins import main_ref as main_ref
@@ -234,23 +181,9 @@ def _folder(name: str) -> Path:
 def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
                allow_native: bool = True) -> None:
     """Check the selected builder before changing the item. Starts need the runner's SDK."""
-    from forge import agent_tools, antigravity, routing
+    from forge.workflows import agent_tools
 
-    config = repo.config(top) if ref == "HEAD" else repo._with_local(repo.default_config(top, ref), top)
-    config = routing.routed(top, config, ref)
-    tools = config["tools"]
-    if family != "antigravity" and tools not in ("both", family):
-        source = repo.LOCAL if "tools" in config.get("local", {}) else "forge.toml"
-        raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
-                           f"run it again with --tool {tools}, or without --tool")
-    if config["boxes"] == "ssh":
-        return
-    native = (allow_native and family != "antigravity" and repo.coordinator() == family
-              and os.environ.get("FORGE_RUNNER") != "1"
-              and (family != "codex" or config["codex_fast"] != "off"))
-    driver = agent_tools.tool(family, native=native)
-    if problem := driver.health():
-        raise repo.Refused(problem, antigravity.INSTALL if driver.route == "cli" else "forge doctor --fix")
+    agent_tools.check_tool(top, item, family, ref=ref, allow_native=allow_native)
 
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
@@ -518,126 +451,25 @@ def start(args: argparse.Namespace) -> None:
     print(_task_next(item, path))
 
 
-def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
-    """The shared waiting-part admission rule, returning its base or refusal."""
-    try:
-        key = item.split("/", 1)[0]
-        waiting = [dep for dep in waiting if not _merged(main, dep, top)]
-        blockers = waits_for(item, waiting, scope, started)
-        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
-            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
-                               "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
-        if waiting and not stacked:
-            refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
-        for other, theirs in started.items():
-            if stacked and other == blockers[0]:
-                continue
-            shared = [path for path in scope if any(_overlap(path, their) for their in theirs)]
-            if shared:
-                refuse(REFUSALS["overlap"], item=item, paths=", ".join(shared), other=other)
-        return stacked, None
-    except repo.Refused as error:
-        shared = []
-        for other, theirs in started.items():
-            if other == item:
-                continue
-            for a in scope:
-                for b in theirs:
-                    if _overlap(a, b):
-                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
-                        shared.append(a if not left else b if not right else max((left, right), key=len))
-        if shared:
-            problem, _, next_step = str(error).partition("\nNext: ")
-            error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",
-                                 next_step, error.code, error.entry)
-        return None, error
+from forge.workflows import dependency_time as _dependency_time
+
+can_start = _dependency_time.can_start
+stack_base = _dependency_time.stack_base
 
 
-def _merge_commit(main: str, item: str, top: Path | None = None) -> str:
-    """The default branch commit that brought this item's state, however it was merged."""
-    return git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", main,
-               "--", repo.state_path(item), cwd=top)
-
-
-def forge_merged(main: str, item: str, top: Path | None = None) -> str:
-    """The default branch commit where Forge merged this item, or an empty string."""
-    commit = _merge_commit(main, item, top)
-    if commit and f"Forge-merged: {item}" in git("show", "-s", "--format=%B", commit, cwd=top).splitlines():
-        return commit
-    return ""
-
-
-def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
-    """The single reviewed remote base for a new part; refuse before any start mutation."""
-    from forge import dependency_time
-
-    top = top or repo.root()
-    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
-        return None
-    if len(blockers) != 1:
-        refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
-    base = blockers[0]
-    ref = "origin/task/" + base.replace("/", "-")
-    state = json.loads(show(ref, repo.state_path(base), top) or "{}")
-    if not state or state.get("branch") != ref.removeprefix("origin/"):
-        local = ref.removeprefix("origin/")
-        local_state = json.loads(show(local, repo.state_path(base), top) or "{}")
-        if local_state.get("branch") == local:
-            refuse(REFUSALS["base_local"], item=item, base=base)
-        refuse(REFUSALS["base_not_started"], item=item, base=base)
-    if below := state.get("stacked_on"):
-        # A merge with GitHub's button has no trailer; the base containing that commit is the proof.
-        merged = _merge_commit(main, below, top)
-        if not merged:
-            refuse(REFUSALS["base_stacked"], item=item, base=base, below=below)
-        if run("git", "merge-base", "--is-ancestor", merged, ref, cwd=top).returncode:
-            refuse(REFUSALS["base_behind"], item=item, base=base, below=below,
-                   default=main.removeprefix("origin/"))
-    if repo._pin(show(ref, "forge.toml", top) or "") != repo._pin(show(main, "forge.toml", top) or ""):
-        refuse(REFUSALS["base_older"], item=item, base=base)
-    from forge.workflows import review_records as review
-    from forge.prcheck import _on_branch
-    result = state.get("review") or {}
-    if (result.get("status") != "clean" or not _on_branch(top, str(result.get("commit", "")), ref)
-            or review.blocking(result)
-            or result.get("changed") != review.fingerprint(ref, base, top, state, main)):
-        refuse(REFUSALS["base_not_built"], item=item, base=base)
-    return ref
-
-
-def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
-               top: Path | None = None) -> str:
-    """Branch from the default once it has the story plan or the required work from another story."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")))
-            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
-            or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
-                else show(main, f"plans/{key}.md") is not None)):
-        return main
-    from forge import story
-    return plan_records.plan_ref(top or repo.root(), key, history)
+start_base = task_records.start_base
 
 
 _dropped = plan_records._dropped
 
 
-def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
-    """A current story plan exists and no longer lists this part."""
-    from forge import work_queue
-
-    key, part = item.split("/", 1)
-    plan = work_queue.read_plan(top, key, history)[0]
-    return bool(plan) and part not in rows(sections(plan))
-
-
-def _started(main: str, top: Path | None = None,
-             history: dict[str, Any] | None = None) -> dict[str, list[str]]:
-    """Every story's active, unmerged parts, each with its Scope."""
-    from forge import machine
-
-    return {item: scope for item, scope in machine.started_parts(top or repo.root(), main, history).items()
-            if scope is not None}
+part_removed = task_records.part_removed
+_started = task_records._started
+_merge_commit = task_records._merge_commit
+forge_merged = task_records.forge_merged
+worktree_files = task_records.worktree_files
+_removable = task_records._removable
+_remove_finished = task_records._remove_finished
 
 
 from forge.workflows.plan_scope import waits_for as waits_for
@@ -894,7 +726,8 @@ def amend(args: argparse.Namespace) -> None:
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
                    allow_stopped: bool = False) -> None:
     """Check that the item can resume from its checkout."""
-    from forge import nextstep, owner_choices, story
+    from forge import owner_choices, story
+    from forge.workflows import board_reads as nextstep
 
     location = top or repo.root()
     if "/" in item:
@@ -918,73 +751,7 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
                 raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
 
 
-def worktree_files(path: Path) -> list[str]:
-    """Local files that finished-work cleanup must preserve, including ignored data."""
-    from forge import githooks
-
-    status = run("git", "status", "--porcelain", "-z", "--no-renames", "--ignored=matching",
-                 "--untracked-files=all", cwd=path)
-    status.check_returncode()
-    generated = {file for file, text in githooks.shims(path, repo.config(path)).items()
-                 if not file.is_symlink() and file.is_file() and file.read_text(encoding="utf-8") == text}
-    return [entry[3:] for entry in status.stdout.split("\0") if entry and not (
-        entry[3:] == "uv.lock" and entry[:2] not in ("??", "!!") or
-        entry[:2] == "??" and path / entry[3:] in generated or
-        entry[:2] == "!!" and entry.endswith("/") and Path(entry[3:]).name in repo.CACHES)]
-
-
-def _removable(path: Path, ref: str, head: str) -> bool:
-    return (not (path / ".gitmodules").exists()
-            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
-            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
-            and not worktree_files(path))
-
-
-def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
-                     restore_lock: bool):
-    import contextlib
-    import tempfile
-    from forge.workflows import githooks, run_records
-
-    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
-        return None
-    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
-    moved = scratch / "worktree"
-    try:
-        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
-        if done.returncode: return done
-        if run_records._checkout_in_use(moved) or not _removable(moved, ref, head): return None
-        if restore_lock:
-            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
-                return None  # Tests do not stage their lockfile changes.
-            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
-                repo.git("checkout", "--", "uv.lock", cwd=moved)
-        untracked = {moved / name for name in repo.git(
-            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
-        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
-            if shim in untracked and not shim.is_symlink() and githooks.read(shim) == expected:
-                shim.unlink()
-        if not _removable(moved, ref, head): return None
-        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
-    finally:
-        if moved.exists():
-            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
-            if restored.returncode and report is not None:
-                report(f"Forge kept the worktree at {moved}: {run_records._last(restored)}",
-                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
-        with contextlib.suppress(OSError):
-            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
-
-
-def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:
-    from forge.workflows import run_records
-
-    if run_records._git_status(top, "--", "forge.toml") and not settings_allowed(item, top, state):
-        merging = repo.merge_open(top)
-        source, name = ("MERGE_HEAD", "the incoming merge") if merging else ("HEAD", "this branch")
-        repo.git("restore", f"--source={source}", "--staged", "--worktree", "--", "forge.toml", cwd=top)
-        print(f"Restored uncommitted forge.toml changes from {name}; settings change in their own fix.",
-              flush=True)
+_restore_settings = task_records._restore_settings
 
 
 def fix_drop(args: argparse.Namespace) -> None:

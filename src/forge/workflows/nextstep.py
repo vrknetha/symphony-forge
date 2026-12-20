@@ -19,12 +19,12 @@ from typing import Any
 
 from forge import recovery, repo, work_queue
 from forge.state import agychat, score
-from forge.workflows import (approval, ask_tool, board_reads as board, board_facts, close, codex, contextsize, dependency_time, gaps, ideas, machine, migration_warnings,
-                             intake, journey, land, native, owner_choices, read_notes, records, release_notes, review, routing, spotted, status_facts, stops, story, task, time_records, upgrade)
+from forge.workflows import (approval, ask_tool, board_reads as board, board_facts, contextsize, dependency_time, gaps, ideas, machine, migration_warnings,
+                             intake, journey, native, owner_choices, read_notes, records, refusals, release_notes, review, routing, spotted, status_facts, stop_records, stops, story, task_records as task, time_records, upgrade)
 from forge.workflows.board_facts import queue_listing as _prs
-from forge.workflows.story import read_loop as _read_loop
-from forge.workflows.task import developer, github_login, owner, sections, start_base, unbuilt_fix
-from forge.workflows.task import rows as task_rows
+from forge.workflows.read_notes import read_loop as _read_loop
+from forge.workflows.task_records import developer, github_login, owner, sections, start_base, unbuilt_fix
+from forge.workflows.task_records import rows as task_rows
 from forge.workflows.board_reads import (
     _item_readiness,
     _native_round,
@@ -70,60 +70,16 @@ GROUP_HELP = {
     "hook": "Internal: the one entry point that git hooks, host hooks and CI call",
 }
 
-STATUS = recovery.STATUS
+from forge.workflows.item_status import STATUS as STATUS, _item as _item, resolve_refusal as resolve_refusal
 
-MUST_ANSWER_TOPICS = ("Sign-off person", "Demo workflow", "Users and roles",
-                      "Existing systems", "Sign-in", "Personal data", "Production host")
-ANSWER_TOPICS = (*MUST_ANSWER_TOPICS, "Data import", "Email or SMS", "Domain",
-                 "Backups and uptime", "Log retention")
-ANSWER_LINE = re.compile(r"^- [^:]+: (.+) \(([^(),]+), (\d{4}-\d{2}-\d{2})\)$")
-LATER_LINE = re.compile(r"^- [^:]+: later, when (\S.*)$")
-
-
-def parse_answers(top: Path) -> dict[str, list[tuple[str, str] | None]]:
-    """Read topic entries from this checkout's answers section; None marks a malformed entry."""
-    page = top / "docs/product/BRIEF.md"
-    text = page.read_text(encoding="utf-8") if page.is_file() else ""
-    found: dict[str, list[tuple[str, str] | None]] = {}
-    in_answers = False
-    for line in text.splitlines():
-        line = line.rstrip()
-        if line == "## Answers":
-            in_answers = True
-            continue
-        if line.startswith("#") and re.match(r"^#{1,6} ", line):
-            in_answers = False
-        if not in_answers:
-            continue
-        topic = next((name for name in ANSWER_TOPICS
-                      if line == f"- {name}" or line.startswith((f"- {name}:", f"- {name} "))), None)
-        if topic is None:
-            continue
-        if line[2:].partition(":")[0] != topic:
-            found.setdefault(topic, []).append(None)
-            continue
-        answer = ANSWER_LINE.fullmatch(line)
-        later = LATER_LINE.fullmatch(line)
-        if later:
-            found.setdefault(topic, []).append(("later", ""))
-        elif answer and answer[1].strip() and answer[2].strip():
-            try:
-                date.fromisoformat(answer[3])
-            except ValueError:
-                found.setdefault(topic, []).append(None)
-            else:
-                found.setdefault(topic, []).append((answer[1], answer[2]))
-        else:
-            found.setdefault(topic, []).append(None)
-    return found
-
-
-def open_must_answer_topics(top: Path) -> list[str]:
-    """Topics that cannot be treated as one settled answer before client sign-off."""
-    answers = parse_answers(top)
-    return [topic for topic in MUST_ANSWER_TOPICS
-            if len(answers.get(topic, [])) != 1 or answers[topic][0] is None
-            or answers[topic][0][0] in ("ask the client", "later")]
+from forge.workflows.records import (
+    ANSWER_LINE as ANSWER_LINE,
+    ANSWER_TOPICS as ANSWER_TOPICS,
+    LATER_LINE as LATER_LINE,
+    MUST_ANSWER_TOPICS as MUST_ANSWER_TOPICS,
+    open_must_answer_topics as open_must_answer_topics,
+    parse_answers as parse_answers,
+)
 
 
 def signoff(top: Path, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -423,7 +379,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
              and index and " is ready to merge" in report[index - 1]]
     ready = [(index, item, line) for index, item, line in ready
              if at_ref(top, item, state := item_states.get(item, item_states.get(f"The fix {item}", {})),
-                       prs.get(state.get("branch", ""))).get("status") in land.IN_CLOSE]
+                       prs.get(state.get("branch", ""))).get("status") in stop_records.IN_CLOSE]
     if (len(ready) >= 2 and (pin := _report_config(top, refusals).get("version"))
             and not repo._older(pin.removeprefix("v"), "1.2.43")):
         commands = {line for _, _, line in ready}
@@ -831,22 +787,6 @@ branch_tips = status_facts.branch_tips
 
 
 
-
-
-_item = recovery._item
-
-
-def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool, choice: str | None = None) -> tuple[str, str]:
-    """The refusal of --resolve on an item with no open stop; its next step is the one forge next gives."""
-    stop = state.get("stop")
-    if stop and not stop.get("choice"):
-        if choice == "split" and owner_choices.split_fix(state):
-            return ("This fix already came from a split.",
-                    close.REFUSALS["stuck" if stuck else "hotspot"][1])
-        return (close.REFUSALS["bad_choice"][0], close.REFUSALS["stuck"][1]) if stuck else close.REFUSALS["bad_choice"]
-    lines = _item(item, item, state, top, top, {}, {})
-    step = (lines[-1].removeprefix("Next: ").split("  # ")[0]) if lines else "forge next"
-    return (close.REFUSALS["chosen_already" if stop else "no_stop"][0], step)
 
 
 _builder = recovery._builder

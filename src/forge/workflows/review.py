@@ -28,7 +28,7 @@ from typing import Any
 from forge import merge_review, repo
 from forge.state import score
 from forge.workflows import (
-    ask_tool, autoreview, machine, noise, proof, read_notes, review_records, review_retry, spotted,
+    ask_tool, autoreview, noise, proof, read_notes, review_records, review_retry, spotted,
 )
 from forge.workflows.review_records import (
     commit_paragraph as commit_paragraph,
@@ -44,11 +44,11 @@ from forge.workflows.review_history import (
 from forge.git.item_records import branch_item
 from forge.state.item_records import sections
 
+from forge.workflows import review_records
 # The helper Forge runs: the upstream commit its installer stamps in the skill's .upstream-sha.
 AUTOREVIEW_PIN = "cde3fcb2cbc032eeed269f975979f09ed023d8fe"
 # Its standard installs: the Codex skills folder, then the Claude one.
-HELPERS = [Path.home() / host / "skills" / "autoreview" / "scripts" / "autoreview"
-           for host in (".codex", ".claude")]
+HELPERS = review_records.HELPERS
 # Untracked in the review tree, which branch mode leaves out of the diff.
 STANDARDS = review_retry.STANDARDS
 SERIOUS = ("P0", "P1")
@@ -60,14 +60,9 @@ EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 from forge.workflows.read_notes import PATHLIKE as PATHLIKE, plain as plain
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge.workflows import resources
+from forge.workflows import review_ships
 
-    return {f"{host}/skills/test-audit/{name}":
-            resources._synced_text(f".codex/skills/test-audit/{name}",
-                                   f"skills/test-audit/{name}")
-            for host in (".claude", ".codex")
-            for name in ("NOTICE.md", "SKILL.md")}
+ships = review_ships.ships
 
 REFUSALS = {
     "helper": ("The Autoreview helper at {path} is not the pinned version {pin} (found: {found}).",
@@ -248,7 +243,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                  base: str, previous: dict[str, Any], tested: str, engine: str, prototype: bool = False,
                  screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
-    from forge.workflows import antigravity, plan_records, worker
+    from forge.workflows import antigravity, design as worker, plan_records
     doc_text = ""
     user_facing = state.get("fix_kind") == "ui"
     text = (Path(__file__).parents[1] / "templates" / "review.md").read_text(encoding="utf-8")
@@ -381,15 +376,7 @@ results_path = proof.results_path
 # --- the round -------------------------------------------------------------------------
 
 
-def helper() -> Path:
-    """The Autoreview helper ($AUTOREVIEW, else the first standard install), refused unless pinned."""
-    path = Path(os.environ.get("AUTOREVIEW")
-                or next((found for found in HELPERS if found.is_file()), HELPERS[0]))
-    stamp = path.parent.parent / ".upstream-sha"
-    found = stamp.read_text(encoding="utf-8").strip() if path.is_file() and stamp.is_file() else ""
-    if found != AUTOREVIEW_PIN:
-        repo.refuse(REFUSALS["helper"], path=path, pin=AUTOREVIEW_PIN, found=found or "nothing")
-    return path
+helper = review_records.helper
 
 
 def _sweep() -> None:

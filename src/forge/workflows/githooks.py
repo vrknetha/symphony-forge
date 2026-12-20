@@ -40,6 +40,10 @@ def __getattr__(name: str) -> Any:
         from forge.workflows import resources
 
         return getattr(resources, name)
+    if name == "ships":
+        from forge.workflows import githooks_ships
+
+        return githooks_ships.ships
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -104,91 +108,15 @@ def shims(top: Path, cfg: dict[str, Any]) -> dict[Path, str]:
 
 
 def _antigravity_skills(path: Path) -> str:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        text = None
-    except (OSError, UnicodeError):
-        refuse(REFUSALS["skills_json"])
-    try:
-        data = {} if text is None else json.loads(text)
-    except (ValueError, RecursionError):
-        refuse(REFUSALS["skills_json"])
-    if not isinstance(data, dict) or not isinstance(data.get("entries", []), list):
-        refuse(REFUSALS["skills_json"])
-    entries = data.setdefault("entries", [])
-    skill_path = ".codex/skills"
-    if text is not None and any(isinstance(entry, dict) and entry.get("path") == skill_path
-                                for entry in entries):
-        return text
-    entries.append({"path": skill_path})
-    return json.dumps(data, indent=2) + "\n"
+    from forge.workflows import githooks_ships
+
+    return githooks_ships._antigravity_skills(path)
 
 
 def _antigravity_hooks(top: Path) -> str:
-    from forge.workflows import resources
+    from forge.workflows import githooks_ships
 
-    path = top / resources.ANTIGRAVITY_HOOKS
-    try:
-        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        group = data.setdefault("forge-chat", {})
-
-        def kept(handlers: Any, action: str) -> list[dict]:
-            if not isinstance(handlers, list) or any(not isinstance(h, dict) for h in handlers):
-                raise ValueError("expected a list of hook handlers")
-            owned = (command(action), command(action, antigravity=True))
-            return [h for h in handlers if h.get("command") not in owned]
-
-        def handler(action: str) -> dict[str, str]:
-            return {"type": "command", "command": command(action, antigravity=True)}
-
-        group["SessionStart"] = kept(group.get("SessionStart", []), "context") + [handler("context")]
-        group["PreInvocation"] = kept(group.get("PreInvocation", []), "approval") + [handler("approval")]
-        tools = group.get("PreToolUse", [])
-        if not isinstance(tools, list):
-            raise ValueError("expected a list of tool matchers")
-        preserved = []
-        for entry in tools:
-            match = entry.get("matcher")
-            handlers = kept(entry["hooks"], "deny") if match in ("run_command", "manage_task") else entry["hooks"]
-            if handlers or set(entry) != {"matcher", "hooks"} or match not in ("run_command", "manage_task"):
-                preserved.append({**entry, "hooks": handlers})
-        group["PreToolUse"] = preserved + [
-            {"matcher": tool, "hooks": [handler("deny")]} for tool in ("run_command", "manage_task")
-        ]
-    except (OSError, ValueError, AttributeError, TypeError, KeyError, RecursionError) as exc:
-        refuse(SYNC_REFUSALS["cant_merge"], path=resources.ANTIGRAVITY_HOOKS, problem=exc)
-    return json.dumps(data, indent=2) + "\n"
-
-
-def ships(top: Path, cfg: dict[str, Any], *, husky: str | None = None) -> dict[str, str]:
-    from forge.workflows import resources, sync
-
-    hooks = {resources.ANTIGRAVITY_SKILLS: _antigravity_skills(top / resources.ANTIGRAVITY_SKILLS),
-             resources.ANTIGRAVITY_HOOKS: _antigravity_hooks(top)}
-    # None discovers the folder; an empty string means the caller already found none.
-    folder = husky_folder(top) if husky is None else top / husky if husky else None
-    if folder:
-        if not folder.resolve().is_relative_to(top.resolve()):
-            refuse(SYNC_REFUSALS["outside"], path=folder)
-        for hook in ("pre-commit", "pre-push"):
-            path = folder / hook
-            current = read(path)
-            hook_cmd = (f'. "$(git rev-parse --show-toplevel)/{resources.LAUNCHER}" && '
-                        f'forge_husky "$0" {hook} <start> "$@"; exit $?')
-            owned = {command(hook), *(hook_cmd.replace("<start>", str(start)) for start in (2, 3))}
-            lines = [line for line in current.splitlines(keepends=True) if line.rstrip("\r\n") not in owned]
-            header = lines.pop(0).rstrip("\n") + "\n" if lines and lines[0].startswith("#!") else ""
-            check = hook_cmd.replace("<start>", "3" if header else "2") + "\n"
-            hooks[(folder.resolve().relative_to(top.resolve()) / hook).as_posix()] = header + check + "".join(lines)
-    return {
-        **hooks,
-        "AGENTS.md": sync._agents(top, cfg),
-        **({"CLAUDE.md": ""} if (top / "CLAUDE.md").exists() or (top / "CLAUDE.md").is_symlink()
-           else {}),  # a dangling link counts too
-        **{rel: sync._hooks(top, rel, events, ALLOW.get(rel, [])) for rel, events in resources.HOSTS.items()},
-        ".codex/config.toml": sync._codex_config(top, cfg),
-    }
+    return githooks_ships._antigravity_hooks(top)
 
 REFUSALS = {
     "skills_json": (".agents/skills.json is not valid JSON, so Forge can't add its entry safely.",
@@ -210,22 +138,9 @@ REFUSALS = {
 
 def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
     """Only this item's own Done-when can permit forge.toml edits."""
-    done = state.get("done_when", "")
-    if (match := ITEM.fullmatch(item))["task"]:
-        from forge.state.item_records import rows, sections
-        from forge.workflows import plan_records
+    from forge.workflows import run_records
 
-        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
-        row = rows(sections(text)).get(match["task"], {})
-        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
-        try:
-            parsed = plan_records.parse(text)
-        except ValueError as exc:
-            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
-        done = "\n".join(
-            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
-            for n in parsed["done"] if n in covers)
-    return "forge.toml" in done
+    return run_records.settings_allowed(item, top, state)
 
 
 def pre_commit(args: argparse.Namespace) -> None:
@@ -353,7 +268,7 @@ def _check_suppressions(top: Path, synced: set[str], merging: bool) -> None:
                       if path.startswith((".claude/skills/", ".codex/skills/"))})
     shipped = set()
     if managed:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         shipped = sync.synced(top, config(top), "HEAD", "", managed)
     messages = [f"{path}:{number}: {message}"
@@ -455,7 +370,7 @@ def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, he
     code = [path for path in code if path not in tests.split("\0") and path not in generated]
     output = set()
     if len(code) > LIMIT:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         output = sync.synced(repo.root(), cfg, base, head, code, hashes=hashes)
         code = [path for path in code if path not in output]

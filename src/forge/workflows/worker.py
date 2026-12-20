@@ -16,7 +16,9 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, fasttest, fullrun, merge_timings, repo, review_process, run_usage
-from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, machine, native, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows import native_offer as native
+from forge.workflows import lane_state as machine
 from forge.workflows.agent_tools import (
     CONVENTIONS as CONVENTIONS,
     WORKER_REFUSALS as REFUSALS,
@@ -191,10 +193,11 @@ def _work(args: argparse.Namespace) -> bool:
             return commit_nudge(top, base, incoming)
         return ""
 
-    from forge import close, nextstep, review, time_records  # close imports story, which imports this module
+    from forge import review, time_records
+    from forge.workflows import board_reads as nextstep
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
     asking = note is not None or codex.record(top, item).get("question") or time_records.pending_merge_wait(top, item)
-    pr = close.branch_pr(top, state) if asking else None
+    pr = owner_choices.branch_pr(top, state) if asking else None
     # A question answered on another machine is ended in the pull request's record; the newest open
     # one, here or there, is the one to answer.
     waits = nextstep.wait_records(top, item, (pr or {}).get("body") or "")
@@ -279,9 +282,9 @@ def _work(args: argparse.Namespace) -> bool:
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
     if answered:
-        close.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
+        owner_choices.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
     elif pr and pending_merge:
-        close._refresh_record(top, item, state, pr)
+        owner_choices._refresh_record(top, item, state, pr)
     # Every worker takes the item's lock, so one round at a time reads and updates its record. Codex
     # workers also stop a leftover Codex process and read back a turn it left before the status
     # commit, and leave none running when this ends, whether it succeeds, fails or is interrupted.
@@ -352,7 +355,7 @@ def _work(args: argparse.Namespace) -> bool:
         stop = state.get("stop") or {}
         if note is None and stop.get("by") == "owner" and stop.get("worker_round") == state.get("round"):
             note = f"The owner chose {stop['choice']}: {stop['reason']}. Follow the owner's choice."
-        close.stuck_round(top, item, state, config)
+        owner_choices.stuck_round(top, item, state, config)
         if owner_choices.policy_pending(state):
             note = ((note + "\n") if note else "") + (
                 "The owner's policy authorized this repair round. Continue with the open functional findings.")
@@ -575,9 +578,9 @@ def _work(args: argparse.Namespace) -> bool:
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
-                close.share_wait(top, item, state, question=(asked, identity) if identity else None)
+                owner_choices.share_wait(top, item, state, question=(asked, identity) if identity else None)
             elif pr and (note is not None or pending_merge):
-                close._refresh_record(top, item, state)
+                owner_choices._refresh_record(top, item, state)
             if left := _git_status(top, "-uall").splitlines():
                 print("Warning: the worker ended its round with changes left uncommitted, so the review "
                       f"won't see them: {', '.join(line.split(maxsplit=1)[1] for line in left)}.")
@@ -630,30 +633,7 @@ def ready(top: Path, config: dict[str, Any], kind: str, on_codex: bool,
     return _ready(top, config, kind, "codex" if on_codex else "claude", design, native)
 
 
-def _ready(top: Path, config: dict[str, Any], kind: str, family: str,
-           design: bool, native: bool) -> list[str]:
-    driver = agent_tools.tool(family, native=native)
-    if problem := driver.health():
-        if driver.route == "cli":
-            refuse((problem, antigravity.INSTALL))
-        if config["tools"] != "both":
-            refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name=driver.private_sdk)
-        refusal = "sdk" if family == "codex" else "claude_sdk"
-        refuse(REFUSALS[refusal], problem=problem, top=repo.quote(top))
-    if family == "antigravity":
-        if not design:
-            repo.worker_models(config, kind.lower(), family)
-        return []
-    if family == "claude":
-        # A worker always names its models; a cold read with no entry runs on Claude's own.
-        chosen = (repo.design_models(config, "claude") if design else
-                  (repo.models if kind == "Grill" else repo.worker_models)(config, kind.lower(),
-                                                                          "claude"))
-        return ["--model", chosen["model"], "--effort", chosen["effort"]] if chosen else []
-    if not design:  # a design round's Codex models are design_models', which never refuse
-        codex.settings(config, kind)
-    codex.require_trust(top)  # before the status commit, so a refusal changes nothing
-    return []
+_ready = agent_tools._ready
 
 
 def _approval(key: str, item: str, top: Path) -> str:
@@ -899,55 +879,7 @@ sample_proof = run_records.sample_proof
 commit_nudge = run_records.commit_nudge
 
 
-def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
-                   inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
-    """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
-    from forge import autoreview
-    from forge.workflows import roles, sync
-
-    body = task.sections(text).get("What changes for you", "")
-    named = re.search(r"^Design: (docs/design/[^/\s]+/) \(", body, re.M)
-    folder = owned = named[1] if named else ""
-    if not text and repo.config(top)["stage"] == "prototype":
-        folder = "docs/design/prototype/"
-        owned = folder if repo.is_prototype(top) else ""
-    elif re.search(r"^Design: none \(", body, re.M):
-        folder = "docs/design/prototype/" if (top / "docs/design/prototype").is_dir() else ""
-    parts = ["## Design context"]
-    if folder:
-        parts.append(("Approved design: " if owned else "Design context only: ") + folder)
-        if not owned:
-            parts.append("Use this signed canvas as context only; its listed components and fields add no requirement.")
-        files = sorted(path.relative_to(top).as_posix() for path in (top / folder).rglob("*") if path.is_file())
-        parts.append("Screens, images and design files (open the images when checking screens):\n"
-                     + "\n".join(f"- `{path}`" for path in files))
-    names = ["PRODUCT.md", "DESIGN.md"] if inline_design else []
-    if not inline_design:
-        parts.append("Open `PRODUCT.md` for product goals and `DESIGN.md` for design rules if your work needs them.")
-        if folder:
-            parts.append(f"Open `{folder}SCREENS.md` if your work needs the screen requirements.")
-    elif folder:
-        names.append(folder + "SCREENS.md")
-    generated = autoreview.generated_paths(top, review_base, "HEAD", [
-        name for name in names if (top / name).is_file()]) if review_base else set()
-    for name in names:
-        if changed is not None and name not in changed:
-            parts.append(f"`{name}` (unchanged)")
-            continue
-        path = top / name
-        if path.is_file() and name in generated:
-            size = repo.git("cat-file", "-s", f"HEAD:{name}", cwd=top)
-            content = f"generated: {name} ({size} bytes)"
-        else:
-            content = path.read_text(encoding="utf-8").strip() if path.is_file() else "Missing."
-        parts.append(f"### {name}\n\n" + content)
-    if user_facing:
-        parts += ["### impeccable and emil-design-eng\n\n"
-                  "Follow the design-skill rules in the Frontend section of the standards page.",
-                  "### frontend\n\n" + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip()]
-    audit = sync._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
-    parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
-    return "\n\n".join(parts), owned
+design_context = design.design_context
 
 
 def _existing_tests(top: Path, item: str, scope: list[str]) -> str:

@@ -718,8 +718,13 @@ def signoff_identity(saved: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
+def _split_fix(state: dict[str, Any]) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
 def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    from forge.workflows import owner_choices, plan_records, proof, read_notes
+    from forge.workflows import plan_records, proof, read_notes
 
     try:
         trees = sorted(set(plan_records.worktrees(top).values()) | {top})
@@ -772,7 +777,7 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 "kind": skind,
                 "title": stitle,
                 "identity": "",
-                "can_split": not owner_choices.split_fix(state),
+                "can_split": not _split_fix(state),
                 "stop_tool": _clean_text(stop.get("tool")).lower(),
                 "stop_at": stop.get("at"),
             }

@@ -295,3 +295,23 @@ def leave_folder(folder: Path, destination: Path) -> bool:
         os.chdir(destination)
         return True
     return False
+
+
+def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
+    """Only this item's own Done-when can permit forge.toml edits."""
+    from forge.state.item_records import ITEM, rows, sections
+    from forge.workflows import plan_records
+
+    done = state.get("done_when", "")
+    if (match := ITEM.fullmatch(item))["task"]:
+        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
+        row = rows(sections(text)).get(match["task"], {})
+        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
+        try:
+            parsed = plan_records.parse(text)
+        except ValueError as exc:
+            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
+        done = "\n".join(
+            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
+            for n in parsed["done"] if n in covers)
+    return "forge.toml" in done

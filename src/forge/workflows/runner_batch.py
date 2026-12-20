@@ -10,13 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from forge import repo, workqueue
-from forge.workflows import close, land, merge, merge_batch, prcheck, stops, task
+from forge.workflows import close, land, merge, merge_batch, prcheck, stops
+from forge.workflows import task_records as task
 
-PIN = "_FORGE_BATCH_PIN"
-
-
-class Changed(Exception):
-    """The runner must check a different combination before continuing."""
+from forge.workflows.runner_log import Changed as Changed, PIN as PIN
 
 
 @dataclass
@@ -220,24 +217,4 @@ def select(top: Path, default: str, local: dict, candidates: list[str],
     return None, _limit_ready(reserved)
 
 
-def require_current(top: Path, item: str, head: str, default: str) -> None:
-    """Check the target and all pending heads again after individual check waits."""
-    if not (pin := os.environ.get(PIN)):
-        return
-    target, members = json.loads(pin)
-    if any(stops.stopped(top, name) for name in members):
-        raise Changed
-    branch, original = members[item]
-    expected = {f"refs/heads/{name}": sha for name, sha in members.values()}
-    expected[f"refs/heads/{default}"] = target
-    expected[f"refs/heads/{branch}"] = head
-    refs = repo.git("ls-remote", "--refs", "origin", *expected, cwd=top)
-    if {ref: sha for sha, ref in (line.split() for line in refs.splitlines())} != expected:
-        raise Changed
-    if head == original:
-        return
-    # An individual catch-up can update its review record, but cannot add code.
-    combined = merge_batch.combine(top, target, [original])
-    if not combined or repo.run("git", "diff", "--quiet", combined, head, "--", ".",
-                               f":(exclude){repo.state_path(item)}", cwd=top).returncode:
-        raise Changed
+require_current = merge_batch.require_current

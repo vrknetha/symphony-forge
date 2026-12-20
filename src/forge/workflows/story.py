@@ -110,27 +110,14 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
 
 from forge.workflows import resources
 TEMPLATES = resources.TEMPLATES
-NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+from forge.workflows import codex_records, sdk_read
+
+NAMES = codex_records.NAMES
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge.workflows import resources
+from forge.workflows import story_ships
 
-    return {
-        ".forge/design/support.js": (TEMPLATES / "design/support.js").read_text(encoding="utf-8"),
-        **{f"{host}/skills/forge/standards.md":
-           (TEMPLATES.parent / "standards.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")},
-        **{rel: "" for host in (".claude", ".codex")
-           if (path := top / (rel := f"{host}/skills/forge/migrate-skill.md")).is_file() or path.is_symlink()},
-        **{f"{host}/skills/forge/{name}-reference.md":
-           (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")
-           for name in ("run", "slow-ci", "prototype", "adopt", "settings", "close", "plan")},
-        **{f"{host}/skills/forge/fde.md":
-           resources._synced_text(".codex/skills/forge/fde.md", "fde.md")
-           for host in (".claude", ".codex")},
-    }
+ships = story_ships.ships
 
 
 # --- commands ------------------------------------------------------------------------------
@@ -254,7 +241,7 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, read_notes as review, review_process, roles, worker
+    from forge import antigravity, box_rounds, read_notes as review, review_process, roles
     from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
@@ -360,7 +347,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
     is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
     chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
-    models = None if remote else worker._ready(top, config, "Grill", reader, False, is_native)
+    models = None if remote else agent_tools._ready(top, config, "Grill", reader, False, is_native)
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
@@ -664,38 +651,7 @@ def check_read(target: str, top: Path | None = None) -> None:
     gate(target, rel, _text(notes), repo.git("hash-object", "--", str(doc), cwd=top), _text(doc), top)
 
 
-def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
-    """The story-doc part of forge-pr-check: the problem with the first bad story doc among the
-    pull request's changed paths, or None. Everything is read from head, as data."""
-    # A change to a story's notes alone checks its doc too.
-    docs = [re.sub(r"\.read\.md$", ".md", path) for path in changed]
-    for path in dict.fromkeys(docs):
-        match = re.fullmatch(r"plans/([A-Z][A-Z0-9-]*)\.md", path)
-        text = show(top, head, path) if match else None
-        if text is None:
-            continue
-        try:
-            parse(text, top, head, key=match[1])
-        except ValueError as exc:
-            return f"The story doc {path} is malformed: {exc}."
-        notes = show(top, head, f"plans/{match[1]}.read.md")
-        findings = _record(notes or "")[1]
-        if problem := read_notes.invalid(findings, text):
-            return REFUSALS["bad_must_prove"][0].format(number=problem[0],
-                notes=f"plans/{match[1]}.read.md", reason=problem[1])
-        number = undisposed(findings)
-        if number:
-            return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
-        approval = json_of(show(top, head, repo.state_path(match[1]))).get("approval") or {}
-        if approval.get("hash") != approval_hash(text):
-            return f'The approval of {path} doesn\'t match its "What changes for you" and "Done when".'
-        if rounds(notes, show(top, head, repo.state_path(match[1]))):
-            try:
-                gate(match[1], path, notes or "", repo.git("rev-parse", f"{head}:{path}", cwd=top),
-                     text, top)
-            except repo.Refused as refusal:
-                return str(refusal).partition("\nNext: ")[0]
-    return None
+check_pr_docs = read_notes.check_pr_docs
 
 
 # --- worktrees and the default branch ------------------------------------------------------
@@ -708,12 +664,6 @@ def story_checkout(key: str, top: Path | None = None) -> Path:
         if path is not None and repo.read_state(key, path) is not None:
             return path
     repo.refuse(REFUSALS["no_story"], key=key)
-
-
-def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
-    """Reuse a usable story checkout or create one from its verified source."""
-    from forge import recovery
-    return recovery.pick_up_plan(top, key, source)
 
 
 # --- helpers -------------------------------------------------------------------------------
@@ -784,72 +734,9 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
     return None
 
 
-def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
-              resume: str | None, why: str, round_number: int,
-              on_thread: Callable[[str], None], *,
-              read_result: dict[str, Any] | None = None,
-              on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
-    """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
-    command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
-    log = codex._item_file(top, target, ".sdk.log", "Grill")
-
-    def run(text: str, **session: str) -> subprocess.CompletedProcess[str]:
-        selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
-        request = {"prompt": text, "cwd": str(top), **selection,
-                   "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        from forge import run_usage
-
-        with read_notes.record_run(top, target, kind, read_result, family="claude",
-                                   round=round_number, **selection) as ran, \
-                run_usage.track(top, target, "read" if kind == "read" else None,
-                                family="claude", ran=ran) as tracker:
-            with log.open("a", encoding="utf-8", buffering=1) as output, \
-                    tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
-                                  command,
-                                  cwd=top, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=errors, text=True, encoding="utf-8",
-                                  errors="replace",
-                                  env=machine.worker_env(), **codex.GROUP) as reader, \
-                    machine.agent_process(reader, log):
-                # communicate's writer handles a provider closing stdin, including Windows EINVAL.
-                reader._stdin_write(json.dumps(request))
-                lines, final = [], None
-                for line in reader.stdout:
-                    output.write(line)
-                    try:
-                        event = json.loads(line)
-                    except ValueError:
-                        event = None
-                    if isinstance(event, dict):
-                        line = repo.claude_output(top, target, ran, event, tracker=tracker)
-                        if event.get("type") == "result" and not event.get("parent_tool_use_id"):
-                            final = line + "\n".join(event.get("errors") or [])
-                    lines.append(line)
-                    if line and isinstance(event, dict) and event.get("type") == "assistant":
-                        print(line, end="", flush=True)
-                reader.wait()
-                errors.seek(0)
-                out, err = final if final is not None else "".join(lines), errors.read()
-            ran["outcome"] = "completed" if reader.returncode == 0 else "failed"
-        if reader.returncode == 0 and on_answer and ran.get("chat"):
-            on_answer(ran["chat"])
-        return subprocess.CompletedProcess(reader.args, reader.returncode, out, err)
-
-    if resume:
-        on_thread(resume)
-        done = run(prompt, resume=resume)
-        if not done.returncode or "No conversation found" not in done.stdout + done.stderr:
-            return done
-        why = f"Claude couldn't continue session {resume}"
-    if why:
-        print(f"Starting a new Claude session, because {why}.", flush=True)
-    session = str(uuid.uuid4())
-    codex._record(codex._item_file(top, target, ".json", "Grill"),  # pyright: ignore[reportPrivateUsage] -- shared codex record helper
-                  claude={"id": session, "checkout": str(top)})
-    codex._append(codex._item_file(top, target, ".log", "Grill"),
-                  {"claude": {"id": session}, "status": None})
-    on_thread(session)
-    return run(fresh_prompt, session_id=session)
+_sdk_read = sdk_read._sdk_read
+_parsed = sdk_read._parsed
+_repo_root_paths = sdk_read._repo_root_paths
 
 
 def _diff(old: str, new: str, path: str) -> str:
@@ -858,31 +745,7 @@ def _diff(old: str, new: str, path: str) -> str:
                                           lineterm=""))
 
 
-def _parsed(text: str, rel: str, *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
-    try:
-        return parse(text, repo.root(), key=Path(rel).stem, warn=warn)
-    except ValueError as exc:
-        repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
-
-
-def keep_reader_chat(top: Path, target: str, reader: str, chat: str) -> bool:
-    """Commit a reader identity without accepting its read or changing its findings."""
-    top, _, notes, _ = _paths(target, top)
-    fields, body = _record(_text(notes))
-    identity = {"conversation": chat if reader == "codex" else "",
-                "session": chat if reader == "claude" else ""}
-    if all(fields.get(key, "") == value for key, value in identity.items()):
-        return False
-    _write(notes, _notes({**fields, **identity}, body))
-    return repo.commit_state("Keep the reader conversation", _rel(top, notes), top=top)
-
-
-def _repo_root_paths(said: str, roots: Any) -> str:
-    """Rewrite paths under a checkout, with either separator, to repo-root paths GitHub resolves."""
-    for root in roots:
-        head = r"[\\/]".join(map(re.escape, re.split(r"[\\/]", root)))
-        said = re.sub(head + r"[\\/]([^\s`'\")\]>]*)", lambda m: "/" + m[1].replace("\\", "/"), said)
-    return said
+keep_reader_chat = codex_records.keep_reader_chat
 
 
 def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> str:

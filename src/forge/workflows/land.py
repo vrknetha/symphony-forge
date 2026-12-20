@@ -24,7 +24,7 @@ from forge import __version__, ask_tool, codex, mainred, owner_choices, repo, re
 from forge.workflows import plan_records as story
 from forge.workflows import board_reads as board
 from forge.workflows import lane_state as machine
-from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, nextstep, pins
+from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, pins
 from forge.workflows.pins import _release_lock, checkout_command, release_for_handoff
 
 NEEDS_CHOICE = 3
@@ -60,9 +60,29 @@ from forge.workflows.ci_pools import (
 )
 
 
+def _update_branch(tree: Path, item: str, branch: str, head: str) -> None:
+    """Use close's clean update before selecting the release for this checkout."""
+    default = repo.default_branch(tree)
+    repo.git("fetch", "-q", "origin", default, cwd=tree)
+    pr = close._pull_request(tree, branch) or {}
+    if repo.current_branch(tree) != branch or repo.git("rev-parse", "HEAD", cwd=tree) != head:
+        raise repo.Refused("The work branch changed during recovery.", f"Run forge land {item}")
+    if repo.git("status", "--porcelain", cwd=tree):
+        raise repo.Refused("Uncommitted files block the merge from the default branch.",
+                           f"Commit or hand back the changes, then run forge land {item}")
+    trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "HEAD", f"origin/{default}", cwd=tree)
+    if trial.returncode == 1:
+        raise repo.Refused("Resolve the merge conflicts before Forge can continue.",
+                           f"Merge the default branch, resolve the conflicts, then run forge land {item}")
+    trial.check_returncode()
+    close._merge_default(tree, item, branch, default, {**pr, "mergeStateStatus": "BEHIND"},
+                         repo.config(tree), refreshed=True, publish=False)
+
+
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
-    from forge import runner_batch, runner_claim
+    from forge import runner_claim
+    from forge.workflows import runner_log as runner_batch
 
     if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
         return None  # The runner's release owns the final shared check or claimed recovery.
@@ -72,8 +92,6 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         for branch in branches:
             if (folder := trees.get(branch)) is not None:
                 if os.environ.get("FORGE_RUNNER") and repo.current_branch(folder) == branch and (folder / "forge.toml").is_file():
-                    from forge import runner_recovery
-
                     saved = stops.recovery(top, item)
                     pin = repo._pin((folder / "forge.toml").read_text(encoding="utf-8"))
                     default_pin = repo._pin(story.show(top, story.landed_ref(top), "forge.toml") or "")
@@ -86,7 +104,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
                             close.check_stop(item, state, folder)
                             if not stops.stopped(top, item) and not codex.record(top, item).get("question"):
                                 head = saved.get("head") or repo.git("rev-parse", "HEAD", cwd=folder)
-                                runner_recovery.update_branch(folder, item, branch, head)
+                                _update_branch(folder, item, branch, head)
                 if folder == top:
                     break
                 if command := checkout_command(folder):
@@ -102,7 +120,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
 
 def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
     """Run new work from published Forge source without changing the invoking checkout."""
-    from forge import runner
+    from forge.workflows import runner_env as runner
 
     with tempfile.TemporaryDirectory(prefix="forge-start-") as folder:
         repo.git("worktree", "add", "--detach", "-q", folder, base, cwd=top)
@@ -241,9 +259,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
-        from forge import runner_claim, runner_recovery
+        from forge import runner_claim
         if active_claim := runner_claim.active_for(branch):
-            runner_recovery.update_branch(top, item, branch, active_claim.head)
+            _update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
             default = repo.default_branch(top)
@@ -421,7 +439,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
-            from forge import runner_batch
+            from forge.workflows import runner_log as runner_batch
             if not merged and not os.environ.get(runner_batch.PIN) and stops.in_batch(top, item):
                 if not queued and not os.environ.get("FORGE_RUNNER") and stops.retry_batch(top, item, ready_items(top, "")):
                     say("The runner will check these pull requests together again.")
@@ -713,7 +731,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         item, state = found
         if only and item not in only:
             continue
-        state = nextstep.at_ref(top, item, state, prs.get(branch))
+        state = board.at_ref(top, item, state, prs.get(branch))
         if state.get("status") == "dropped":
             continue
         age = land_order(tree, item)
@@ -750,7 +768,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                                                    f"origin/{default}...HEAD", cwd=tree).split("\0")
                          if path and path != spotted.PATH and not path.startswith(".factory/")}
                 active_pr = prs.get(branch)
-                is_ready = merged or nextstep._item_readiness(item, state, tree, board._checks(
+                is_ready = merged or board._item_readiness(item, state, tree, board._checks(
                     active_pr, repo.config(tree)["checks"])[0], pr=active_pr)[0] == "ready"
                 if hold and is_ready and close.merger(tree, state) == "agent":
                     ready_to_merge.add(item)

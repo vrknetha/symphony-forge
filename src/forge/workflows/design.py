@@ -67,7 +67,7 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
     scaffold = {"forge.toml", "plans/roadmap.json"}
     scaffold.update(path.relative_to(skeleton).as_posix()
                     for path in skeleton.rglob("*") if path.is_file())
-    from forge.workflows import sync
+    from forge.workflows import sync_output as sync
 
     managed = repo.command_fact(("prototype managed paths",), top,
         lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False, ui_paths=())})
@@ -255,3 +255,55 @@ def prototype_tree(top: Path) -> str:
         repo.refuse(("The prototype design needs committed screen images before approval.",
                      "save and commit docs/design/prototype/, then forge decision accept prototype-design --by \"<name>\""))
     return actual
+
+
+def design_context(top: Path, text: str, user_facing: bool, *, review_base: str = "",
+                   inline_design: bool = True, changed: set[str] | None = None) -> tuple[str, str]:
+    """The same design and short skill guidance on both hosts; only an owned canvas sets a gate."""
+    from forge import autoreview
+    from forge.state.item_records import sections
+    from forge.workflows import resources, roles
+
+    body = sections(text).get("What changes for you", "")
+    named = re.search(r"^Design: (docs/design/[^/\s]+/) \(", body, re.M)
+    folder = owned = named[1] if named else ""
+    if not text and repo.config(top)["stage"] == "prototype":
+        folder = "docs/design/prototype/"
+        owned = folder if repo.is_prototype(top) else ""
+    elif re.search(r"^Design: none \(", body, re.M):
+        folder = "docs/design/prototype/" if (top / "docs/design/prototype").is_dir() else ""
+    parts = ["## Design context"]
+    if folder:
+        parts.append(("Approved design: " if owned else "Design context only: ") + folder)
+        if not owned:
+            parts.append("Use this signed canvas as context only; its listed components and fields add no requirement.")
+        files = sorted(path.relative_to(top).as_posix() for path in (top / folder).rglob("*") if path.is_file())
+        parts.append("Screens, images and design files (open the images when checking screens):\n"
+                     + "\n".join(f"- `{path}`" for path in files))
+    names = ["PRODUCT.md", "DESIGN.md"] if inline_design else []
+    if not inline_design:
+        parts.append("Open `PRODUCT.md` for product goals and `DESIGN.md` for design rules if your work needs them.")
+        if folder:
+            parts.append(f"Open `{folder}SCREENS.md` if your work needs the screen requirements.")
+    elif folder:
+        names.append(folder + "SCREENS.md")
+    generated = autoreview.generated_paths(top, review_base, "HEAD", [
+        name for name in names if (top / name).is_file()]) if review_base else set()
+    for name in names:
+        if changed is not None and name not in changed:
+            parts.append(f"`{name}` (unchanged)")
+            continue
+        path = top / name
+        if path.is_file() and name in generated:
+            size = repo.git("cat-file", "-s", f"HEAD:{name}", cwd=top)
+            content = f"generated: {name} ({size} bytes)"
+        else:
+            content = path.read_text(encoding="utf-8").strip() if path.is_file() else "Missing."
+        parts.append(f"### {name}\n\n" + content)
+    if user_facing:
+        parts += ["### impeccable and emil-design-eng\n\n"
+                  "Follow the design-skill rules in the Frontend section of the standards page.",
+                  "### frontend\n\n" + roles.ROLES["frontend"][2].removeprefix(roles.BUILD).strip()]
+    audit = resources._synced_text(".codex/skills/test-audit/SKILL.md", "skills/test-audit/SKILL.md")
+    parts.append("### test-audit\n\n" + audit.split("## Authoring gate\n", 1)[1].split("## Junk patterns", 1)[0].strip())
+    return "\n\n".join(parts), owned

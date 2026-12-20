@@ -153,7 +153,7 @@ def _branch_items(branch: str) -> list[str]:
 
 def published_stop(pr: Item | None) -> Item | None:
     """Read a shared runner stop from an open same-repo Forge pull request."""
-    from forge.workflows import runner_questions
+    from forge.workflows import stop_records as runner_questions
 
     if not pr or pr.get("isCrossRepository") is True or not pr.get("headRefOid"):
         return None
@@ -279,7 +279,7 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
 
 
 def _runner_data(top: Path) -> Item:
-    from forge.workflows import stops
+    from forge.workflows import stop_records as stops
 
     return stops._read(repo._common_path(top) / "forge" / "runner.json")
 
@@ -444,7 +444,7 @@ def _item_stop(item: str, runner_stops: Item, manual_stops: set[str], pr: Item |
 
 def runner_local_started(top: Path) -> list[tuple[str, str, Path | None, Item]]:
     """Started local task/fix items (with a worktree or local-only branch) for the runner."""
-    from forge.workflows import upgrade
+    from forge.workflows import resources
 
     items, _ = unfinished(top)
     found = []
@@ -455,9 +455,9 @@ def runner_local_started(top: Path) -> list[tuple[str, str, Path | None, Item]]:
             continue
         if not entry.state:
             continue
-        if entry.item.startswith(upgrade.PREFIX):
-            release = entry.item.removeprefix(upgrade.PREFIX).replace("-", ".")
-            if upgrade.made(entry.item, entry.state, release):
+        if entry.item.startswith(resources.UPGRADE_PREFIX):
+            release = entry.item.removeprefix(resources.UPGRADE_PREFIX).replace("-", ".")
+            if resources.upgrade_made(entry.item, entry.state, release):
                 continue
         found.append((entry.item, entry.branch, entry.tree, entry.state))
     return found
@@ -501,7 +501,7 @@ def wait_state(top: Path) -> tuple[bool, list[tuple[str, str, str]]]:
 def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
                   history: Item | None = None) -> dict[str, Item]:
     """All visible local, published and remote-checkout stops keyed by item, for the board."""
-    from forge.workflows import runner_questions, stops
+    from forge.workflows import stop_records as runner_questions, stops
 
     data = _runner_data(top)
     local = data.get("runner_stops", {})
@@ -521,7 +521,7 @@ def visible_stops(top: Path, branches: dict[str, str], prs: list[Item], *,
                 "recipient_login": record.get("recipient_login"),
             }
             if record.get("question") and item not in data["stopped"]:
-                entry["question"] = runner_questions.display(record)
+                entry["question"] = runner_questions.display_question(record)
             found[item] = entry
         else:
             found[item] = {

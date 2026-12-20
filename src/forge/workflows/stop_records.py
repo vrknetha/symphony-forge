@@ -20,6 +20,127 @@ from forge.state.run_files import read_record
 from forge.workflows import plan_records
 
 KEY = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-\d+$")
+IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
+_MARKER = re.compile(r"(?m)^<!-- forge:runner-stop (\{[^\n]*\}) -->\n")
+
+
+def display_question(record: dict[str, Any]) -> dict[str, Any]:
+    q = record["question"]
+    return {"text": q["text"], "accepted": q["first_accepted_at"] is not None,
+            "recipient_login": record.get("recipient_login")}
+
+
+def stop_body(body: str, stop: dict[str, Any] | None) -> str:
+    def update(block: re.Match[str]) -> str:
+        current = _MARKER.sub("", block[0])
+        if stop is None:
+            return current
+        encoded = json.dumps(stop, ensure_ascii=True).replace("<", r"\u003c").replace(">", r"\u003e")
+        return current.removesuffix("<!-- forge:end -->") + f"<!-- forge:runner-stop {encoded} -->\n<!-- forge:end -->"
+
+    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
+
+
+def classify(message: str, tree: Path) -> str:
+    from forge.workflows import runner_log
+
+    if (repo.git("ls-files", "-u", cwd=tree) or "conflicts in " in message
+            or "Resolve the merge conflicts" in message):
+        return "conflict"
+    if repo.git("status", "--porcelain", cwd=tree):
+        return "dirty"
+    if runner_log._transient(message) or "Uncommitted files block the merge" in message:
+        return "routine"
+    if ("pins Forge " in message and "the default branch pins Forge " in message
+            or "checks need a new run after merging" in message):
+        return "routine"
+    return "owner"
+
+
+def payload(record: dict[str, Any]) -> dict[str, Any]:
+    out = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
+    if question := record.get("question"):
+        # Delivery times and checkout paths belong only to the sending machine.
+        text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
+                      "[local path]", question["text"])
+        out["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
+    return out
+
+
+def split_fix(state: dict[str, Any]) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
+def review_choices(state: dict[str, Any], *, stuck: bool = False) -> str:
+    if stuck:
+        return "switch|same|narrow" if split_fix(state) else "switch|same|narrow|split"
+    return "more|accept" if split_fix(state) else "more|split|accept"
+
+
+def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | None = None) -> bool:
+    """Whether this item was already told to the owner with the same signature."""
+    data = _read(_path(top))
+    if data.get("runner_stops", {}).get(item, {}).get("kind") == "routine":
+        return False
+    recorded = data["told"].get(item) if signature is None else signature
+    return recorded is not None and recorded == _sig(top, item, tree)
+
+
+@contextlib.contextmanager
+def track_refusal(top: Path, item: str, tree: Path):
+    """Keep the reason from the current command for the owner and builder."""
+    from forge.workflows import refusals as refusals_mod, runner_log as mainred
+
+    path = _path(top)
+    message = ""
+    try:
+        yield
+    except repo.Refused as error:
+        logs = []
+        if error.entry in (refusals_mod.CLOSE["tests_failed"], refusals_mod.CLOSE["stuck"],
+                           refusals_mod.CLOSE["hotspot"]):
+            logs = [(repo.read_state(item, tree) or {}).get("tests", "")]
+        elif error.entry is refusals_mod.CHECKS["red"]:
+            logs = [log for _, log in _failing(repo.current_branch(tree))]
+        elif error.entry is refusals_mod.MERGE["retest_failed"]:
+            logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
+        # Worker questions have their own record so answers on another machine can clear them.
+        if error.entry not in (refusals_mod.CHECKS["wait_ended"], refusals_mod.CHECKS["evidence_pending"],
+                               refusals_mod.CLOSE["question"],
+                               refusals_mod.WORKER["question"]):
+            named = []
+            proof = []
+            for log in logs:
+                lines = mainred.clean_log(log).splitlines()
+                for line, following in zip(lines, lines[1:]):
+                    if line == "Failed tests:" and following.startswith("- "):
+                        named.append(following)
+                proof.extend(line for line in lines if line.startswith("Done-when proof:"))
+            message = str(error)
+            if evidence := named or proof:
+                _, separator, step = message.partition("\nNext: ")
+                message = evidence[0] + separator + step
+            elif error.entry in (refusals_mod.CLOSE["stuck"], refusals_mod.CLOSE["hotspot"]):
+                message = ""
+        raise
+    except subprocess.CalledProcessError as error:
+        from forge import cli
+
+        problem, step = cli.REFUSALS["failed"]
+        command = " ".join(map(str, error.cmd[:2]))
+        detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
+        message = str(repo.Refused(problem.format(command=command, problem=detail), step))
+        raise
+    finally:
+        with contextlib.suppress(OSError), _one_at_a_time(path):
+            data = _read(path)
+            refusals = data.setdefault("refusals", {})
+            if message:
+                refusals[item] = [_sig(top, item, tree), message]
+                _write(path, data)
+            elif refusals.pop(item, None):
+                _write(path, data)
 
 
 def _path(top: Path) -> Path:

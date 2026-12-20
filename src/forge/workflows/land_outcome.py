@@ -77,7 +77,9 @@ def consume(log: Path, item: str) -> Outcome | None:
 def refused(item: str, error: Refused) -> None:
     if not requested(item):
         return
-    from forge import codex, repo, runner, worker
+    from forge import repo
+    from forge.workflows import refusals, runner_log as runner
+    from forge.workflows import codex_records as codex
     from forge.workflows import close_remote, merge_checks
 
     for entry, reason in (
@@ -96,7 +98,7 @@ def refused(item: str, error: Refused) -> None:
             return
     if runner._transient(str(error)):
         publish(item, "wait", "network", message=str(error))
-    elif error.entry in (close_remote.REFUSALS["question"], worker.REFUSALS["question"]):
+    elif error.entry in (close_remote.REFUSALS["question"], refusals.WORKER["question"]):
         saved = codex.record(Path.cwd(), item)
         publish(item, "owner", "question", saved.get("question_id") or "",
                 message=saved.get("question") or str(error))

@@ -9,7 +9,8 @@ import tomllib
 from pathlib import Path
 
 from forge import docskip, repo
-from forge.workflows import fullrun, init, machine, proof, quicktest
+from forge.workflows import fullrun, proof, quicktest
+from forge.workflows import lane_state as machine
 from forge.workflows.fullrun import (
     CASE_REPORT,
     _write_test_tail,
@@ -42,7 +43,7 @@ COMMANDS = [{"words": "test", "run": "test", "changes_state": False,
 def skip_browser(top: Path, command: str) -> str:
     """On Windows a builder's own run leaves out separate browser-test steps and says so once."""
     # FORGE_OS lets a test pick the platform; ponytail: no user-facing setting.
-    if (os.environ.get("FORGE_OS", os.name) != "nt" or command == init.NODE_TEST
+    if (os.environ.get("FORGE_OS", os.name) != "nt" or command == quicktest.NODE_TEST
             or any(match["operator"] != "&&" for match in quicktest._operators(command))):
         return command
     parts = quicktest.test_parts(top, command)
@@ -63,7 +64,7 @@ def close_tests(base: str) -> int:
         command = skip_browser(Path.cwd(), command)
     parts = quicktest.test_parts(Path.cwd(), command)
     package = Path("package.json")
-    if command == init.NODE_TEST:
+    if command == quicktest.NODE_TEST:
         if not package.is_file():
             return 0
         command = " && ".join(part for _, part, _ in parts)
@@ -260,7 +261,7 @@ def run_logged(command: str, environment: dict, entry: dict | None) -> int:
     """Run a command. A run in the lane also writes its output to its log, which the pane's Open output reads."""
     if entry is None:
         return subprocess.run(command, shell=True, env=environment).returncode
-    from forge import codex
+    from forge.workflows import codex_records as codex
 
     with Path(entry["output_path"]).open("w+b") as sink, subprocess.Popen(
             command, shell=True, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

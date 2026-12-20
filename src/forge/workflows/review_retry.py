@@ -17,13 +17,14 @@ from forge import repo, run_usage
 from forge.adapters import autoreview as transport, review_process
 from forge.adapters.autoreview import SPENT, STANDARDS as STANDARDS, _launcher as _launcher
 from forge.state.run_files import write_record
-from forge.workflows import autoreview, machine, roles
+from forge.workflows import autoreview, roles
+from forge.workflows import lane_state as machine
 
 command = partial(transport.command, antigravity_script=Path(review_process.__file__))
 
 
 def signed_in(top: Path, family: str) -> bool | None:
-    from forge.workflows import antigravity, init
+    from forge.workflows import antigravity, resources as init
 
     if family == "antigravity":
         return antigravity.signed_in(top)[0]
@@ -140,39 +141,7 @@ def read_family(cfg: dict[str, Any], here: str, recorded: str,
                 available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
     from forge.workflows import agent_tools
 
-    configured = cfg.get("reviews")
-    if configured == here:
-        name = roles.FAMILY_NAMES[here]
-        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
-                     "set reviews in forge.local.toml to another family"))
-    if available is not None:
-        selected = configured or cfg["tools"]
-        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
-            family for family in (recorded, "codex", "claude")
-            if family in ("codex", "claude") and (family != here or family == recorded))))
-        host_reader = next((family for family in order if available(family)), "")
-        if host_reader or selected != "both" or here != "antigravity":
-            return host_reader, False
-    if configured == "antigravity":
-        return configured, False
-    installed = {family: not agent_tools.tool(family, native=here == family).health()
-                 for family in ("claude", "codex")}
-    gone = recorded in installed and not installed[recorded]
-    other = "claude" if here == "codex" else "codex"
-    if here == "antigravity" and not installed["codex"]:
-        other = "claude"
-    if configured or cfg["tools"] != "both":
-        return configured or cfg["tools"], gone
-    if here == "antigravity" and not any(installed.values()):
-        return ("antigravity" if available is None or available("antigravity") else ""), False
-    if available is not None:
-        return "", False
-    if recorded in installed and not gone:
-        return recorded, gone
-    if not installed[other]:
-        repo.refuse(repo.REFUSALS["tool_missing"], tool="both",
-                    name=agent_tools.tool(other).private_sdk)
-    return other, gone
+    return agent_tools.read_family(cfg, here, recorded, available)
 
 
 def _named_backup(top: Path, cfg: dict, built_by: str | None, item: str,

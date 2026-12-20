@@ -12,24 +12,16 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import close
+from forge.workflows import close, stop_records as _stop_records
 from forge.workflows.runner_questions import _MARKER
 
 
-def classify(message: str, tree: Path) -> str:
-    from forge.workflows import runner_log
+classify = _stop_records.classify
+payload = _stop_records.payload
+def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
+    from forge.workflows import owner_choices
 
-    if (repo.git("ls-files", "-u", cwd=tree) or "conflicts in " in message
-            or "Resolve the merge conflicts" in message):
-        return "conflict"
-    if repo.git("status", "--porcelain", cwd=tree):
-        return "dirty"
-    if runner_log._transient(message) or "Uncommitted files block the merge" in message:
-        return "routine"
-    if ("pins Forge " in message and "the default branch pins Forge " in message
-            or "checks need a new run after merging" in message):
-        return "routine"
-    return "owner"
+    return owner_choices.share_stop(top, item, record, clear=clear)
 
 
 def update_branch(tree: Path, item: str, branch: str, head: str) -> None:
@@ -51,49 +43,20 @@ def update_branch(tree: Path, item: str, branch: str, head: str) -> None:
                          repo.config(tree), refreshed=True, publish=False)
 
 
-def stop_body(body: str, stop: dict[str, Any] | None) -> str:
-    def update(block: re.Match[str]) -> str:
-        current = _MARKER.sub("", block[0])
-        if stop is None:
-            return current
-        encoded = json.dumps(stop, ensure_ascii=True).replace("<", r"\u003c").replace(">", r"\u003e")
-        return current.removesuffix("<!-- forge:end -->") + f"<!-- forge:runner-stop {encoded} -->\n<!-- forge:end -->"
+from forge.workflows import stop_records as _stop_records
 
-    return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
+stop_body = _stop_records.stop_body
 
 
-def payload(record: dict[str, Any]) -> dict[str, Any]:
-    payload = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
-    if question := record.get("question"):
-        # Delivery times and checkout paths belong only to the sending machine.
-        text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
-                      "[local path]", question["text"])
-        payload["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
-    return payload
 
-
-def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
-    """An older local checkout can only clear its own published stop."""
-    pr = close._pull_request(top, record["branch"])
-    if not pr or pr["state"] != "OPEN":
-        return False
-    body = pr.get("body") or ""
-    public = payload(record)
-    if clear:
-        if stop_body(body, public) != body:
-            return False  # Another runner changed the published record.
-    else:
-        if pr.get("headRefOid") != record["head"]:
-            return False
-    updated = close._refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
-    return not clear and bool(_MARKER.search(updated))
 
 
 def _has_candidates(top: Path) -> bool:
     """Whether local Git, origin Forge refs/start tags, cached PRs or cleanup records exist."""
-    from forge.workflows import board_facts, nextstep, recovery, story
+    from forge.workflows import board_facts, board_reads as nextstep, recovery
+    from forge.workflows import plan_records
 
-    if (any(recovery._items(b) for b in story.worktrees(top))
+    if (any(recovery._items(b) for b in plan_records.worktrees(top))
             or board_facts.cached_open_prs(top)
             or recovery.cleanup_record_items(top)):
         return True
@@ -106,10 +69,11 @@ def _has_candidates(top: Path) -> bool:
 
 def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
     """Read the shared recovery inventory for one runner pass."""
-    from forge.workflows import board_facts, recovery, story, workqueue
+    from forge.workflows import board_facts, recovery, workqueue
+    from forge.workflows import plan_records
 
     with repo.command_cache(snapshot=True):
-        landed = story.landed_ref(top)
+        landed = plan_records.landed_ref(top)
         history = (workqueue.eligibility_history(top)
                    if repo.run("git", "rev-parse", "-q", "--verify", f"{landed}^{{commit}}", cwd=top).returncode == 0
                    else None)
@@ -135,13 +99,14 @@ def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
 
 def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
                        login_cache: list[str | None]) -> bool:
-    from forge.workflows import story, task
+    from forge.workflows import task_records as task
+    from forge.workflows import plan_records
 
     key, tid = item.split("/", 1)
     story_entry = entries.get(key)
     plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
     if not plan_text:
-        plan_text = story._plan(top, key) or ""
+        plan_text = plan_records._plan(top, key) or ""
     if not plan_text:
         return False
     row = task.rows(task.sections(plan_text)).get(tid, {})
@@ -166,7 +131,7 @@ def partition(
     set[str],
 ]:
     """Split the shared inventory into runner work items, eligible plans, approved stories and tidy flag."""
-    from forge.workflows import planrun, stops, upgrade, work_queue
+    from forge.workflows import planrun, stop_records as stops, upgrade, work_queue
 
     work_items: list[tuple[str, str, Path | None, dict[str, Any]]] = []
     plans: dict[str, tuple[Path | None, str]] = {}
@@ -217,10 +182,10 @@ def _schedule_pending_retry(
     now: float,
     retry_wait: Callable[[int], float],
 ) -> bool:
-    from forge.workflows import story
+    from forge.workflows import plan_records
 
     key = (top, item)
-    registered = {Path(e["worktree"]).resolve() for e in story.live_worktree_entries(top)}
+    registered = {Path(e["worktree"]).resolve() for e in plan_records.live_worktree_entries(top)}
     paths = {Path(record["original_path"]).resolve(), Path(record["moved_path"]).resolve()}
     if paths & registered:
         count = attempts.get(key, 0)
@@ -244,7 +209,7 @@ def retry_pending_cleanups(
     schedule_only: bool = False,
 ) -> tuple[set[str], list[str]]:
     """Retry pending merged-worktree cleanups, bounding retries to still-registered checkouts."""
-    from forge.workflows import event_log, recovery, stops, worktree_recovery
+    from forge.workflows import event_log, recovery, stop_records as stops, worktree_recovery
 
     pending = recovery.pending_cleanups(top)
     active: set[str] = set()
@@ -305,10 +270,11 @@ def scan_repo(
     bool,
 ]:
     """Collect work items, plans and pending cleanups for one repo pass."""
-    from forge.workflows import planrun, stops, story, work_queue
+    from forge.workflows import planrun, stop_records as stops, work_queue
+    from forge.workflows import plan_records
 
     if not use_recovery:
-        plans = {key: (tree, "") for key, tree in story.stories_here(top).items()
+        plans = {key: (tree, "") for key, tree in plan_records.stories_here(top).items()
                  if (top, key) not in quiet and not stops.stopped(top, key)
                  and not stops.parked(top, key, tree)
                  and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
@@ -334,7 +300,7 @@ def routine_claims(
     now: float,
 ) -> tuple[dict[str, str], set[str]]:
     """Return routine-recovery candidates and active remote claim branches for one repo."""
-    from forge.workflows import runner_claim, stops, work_queue
+    from forge.workflows import runner_claim, stop_records as stops, work_queue
 
     unfinished_items, _ = work_queue.unfinished(top)
     shared_stops = stops._read(stops._path(top)).get("shared_stops", {})
@@ -414,7 +380,8 @@ def publish_owner_stop(top: Path, item: str, branch: str, message: str,
                        recipient_login: str | None, *, originating: bool,
                        remove_worktree: bool = True) -> bool:
     """Publish a newly raised owner decision to the pull request for its recorded owner."""
-    from forge.workflows import codex, runner_questions, stops
+    from forge.workflows import runner_questions, stop_records as stops
+    from forge.workflows import codex_records as codex
 
     pr = close._pull_request(top, branch)
     if not pr or pr.get("state") != "OPEN":

@@ -16,7 +16,7 @@ from typing import Any
 
 from forge import repo, run_usage
 from forge.adapters import live_note
-from forge.workflows import lane_state as machine, read_notes, resources, routing
+from forge.workflows import codex_records, lane_state as machine, read_notes, resources, routing
 from forge.adapters import codex as transport
 from forge.adapters.codex import (
     GOOD as GOOD, OVERRIDES, PROBE as PROBE, QUIET as QUIET, REFUSALS, SDK_PIN as SDK_PIN,
@@ -74,44 +74,7 @@ def settings(cfg: dict[str, Any], kind: str) -> dict[str, str]:
     return {OVERRIDES[key]: value for key, value in chosen.items()}
 
 
-def record(checkout: Path, item: str, kind: str = "Fix") -> dict[str, Any]:
-    """The item's record: its Codex processes, conversation, checkout, approval, the commit its
-    last turn started from, and HEAD when a turn last ended. A cold read's (Grill) is its own."""
-    saved = _json(_item_file(checkout, item, ".json", kind, create=False))
-    if kind == "Grill":
-        from forge.workflows import story
-        _, _, notes, _ = story._paths(item, checkout)
-        fields, _ = read_notes._record(resources.read(notes))
-        if not story.KEY.fullmatch(item) and not (fields.get("conversation") or fields.get("session")):
-            fields, _ = read_notes._record(story.show(checkout, repo.default_branch(checkout),
-                                                notes.relative_to(checkout).as_posix()) or "")
-        chat = {"conversation": fields.get("conversation") or None,
-                "claude": {"id": fields["session"], "checkout": str(checkout)}
-                if fields.get("session") else None}
-    else:
-        chat = (repo.read_state(item, checkout) or {}).get("chat", {})
-        if not chat and saved.get("conversation") and saved.get("claude"):
-            # Earlier releases kept both fallback IDs; the work log records which tool ran last.
-            launches = re.findall(rf"^--- forge work {re.escape(item)} at .*$|"
-                                  r"^Codex app-server: process \d+$",
-                                  resources.read(repo.work_log(checkout, item)), re.M)
-            if launches:
-                saved["claude" if launches[-1].startswith("Codex ") else "conversation"] = None
-    if not (saved.get("native") or saved.get("pending")) and not (
-            saved.get("conversation") or (saved.get("claude") or {}).get("id")) and not (
-            chat.get("conversation") or (chat.get("claude") or {}).get("id")):
-        lines = resources.read(_item_file(checkout, item, ".log", kind, create=False)).splitlines()
-        if lines:
-            logged = json.loads(lines[-1])
-            saved.update({key: logged[key] for key in ("conversation", "claude", "head")
-                         if logged.get(key)})
-            saved["start"] = logged.get("start") or repo.git("rev-parse", "HEAD", cwd=checkout)
-    if (chat.get("conversation") or (chat.get("claude") or {}).get("id")) and (
-            chat.get("conversation"), (chat.get("claude") or {}).get("id")) != (
-            saved.get("conversation"), (saved.get("claude") or {}).get("id")):
-        # Another machine may have committed a replacement since this local record was written.
-        saved.update(chat)
-    return {**chat, **saved}
+record = codex_records.record
 
 
 def remember(checkout: Path, item: str, saved: dict[str, Any] | None = None) -> None:
@@ -141,8 +104,8 @@ def chat_checkout(path: Path) -> bool:
 
 
 def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
-    from forge import land
-    from forge.workflows import run_records, task
+    from forge.workflows import run_records, task_records as land
+    from forge.workflows import task_records as task
 
     if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
             or owner.resolve() == top.resolve() or (admin / "locked").exists()
@@ -210,7 +173,7 @@ def clear_incomplete_chat_checkouts(top: Path) -> None:
 
 def preserve_chats(top: Path) -> None:
     """Move earlier-release local bindings into their owning branches during upgrade's sync."""
-    from forge.workflows import story
+    from forge.workflows import plan_records as story
     threads = repo.forge_dir(top) / "threads"
     paths = sorted({path.with_suffix(".json") for path in threads.rglob("*")
                     if path.suffix in (".json", ".log")})
@@ -306,13 +269,13 @@ def preserve_chats(top: Path) -> None:
                 if folder == "read":
                     if not branch and not (owner / "docs/specs" / f"{item}.md").is_file():
                         return  # A renamed or deleted spec no longer owns this reader record.
-                    checkout, _, notes, _ = story._paths(item, owner)
+                    checkout, _, notes, _ = codex_records._paths(item, owner)
                     rel = notes.relative_to(checkout).as_posix()
                 else:
                     rel = repo.state_path(item)
                 if not (owner / rel).resolve().is_relative_to(owner.resolve()):
-                    from forge.workflows import sync
-                    repo.refuse(sync.REFUSALS["outside"], path=rel)
+                    from forge.workflows import sync_helpers
+                    repo.refuse(sync_helpers.REFUSALS["outside"], path=rel)
                 if folder == "read":
                     fields, _ = read_notes._record(resources.read(notes))
                     if not recovered and (fields.get("conversation") or fields.get("session")):
@@ -334,13 +297,13 @@ def preserve_chats(top: Path) -> None:
                         repo.refuse(REFUSALS["chat_dirty"], path=owner / rel)
                     if folder == "read":
                         reader = fields.get("reader", "").split(" ")[0]
-                        if recovered or reader not in story.NAMES:
+                        if recovered or reader not in codex_records.NAMES:
                             reader = "codex" if saved.get("conversation") else "claude"
                         chat = (saved.get("conversation") if reader == "codex" else
                                 (saved.get("claude") or {}).get("id"))
                         if chat:
                             repo._work_branch(owner)
-                            story.keep_reader_chat(owner, item, reader, chat)
+                            codex_records.keep_reader_chat(owner, item, reader, chat)
                     else:
                         remember(owner, item)
             finally:
@@ -379,13 +342,7 @@ def attach(top: Path, item: str, pr: dict[str, Any]) -> bool:
     return bool(result.get("attached"))
 
 
-def conversation(checkout: Path, item: str, approval: str | None,
-                 kind: str = "Fix") -> tuple[str | None, str]:
-    """The item's conversation to continue and "", or None and why Forge starts a new one."""
-    saved = record(checkout, item, kind)
-    if not saved.get("conversation"):
-        return None, "Forge has no record of its conversation on this machine"
-    return saved["conversation"], ""
+conversation = codex_records.conversation
 
 
 def recover(checkout: Path, item: str) -> None:
@@ -471,7 +428,7 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
         return True
     if "/" not in item:
         return False
-    from forge import nextstep
+    from forge.workflows import board_reads as nextstep
     from forge.state import item_records
     from forge.workflows import plan_records, plan_scope
 
@@ -506,14 +463,7 @@ def fast_needed(top: Path, item: str, kind: str, cfg: dict[str, Any]) -> bool:
     return False
 
 
-def read_name(target: str) -> str:
-    name = f"Read · {target}"
-    if len(name) <= 60:
-        return name
-    prefix = name[:59]
-    return (prefix.rstrip(" -") if name[59] in " -" else
-            prefix.rsplit("-", 1)[0] if "-" in prefix else
-            prefix.rsplit(" ", 1)[0]) + "…"
+read_name = codex_records.read_name
 
 
 def run(checkout: Path, item: str, kind: str, name: str, prompt: str, sandbox: str,
