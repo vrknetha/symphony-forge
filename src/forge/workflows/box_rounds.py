@@ -142,7 +142,8 @@ def enter_work_slot(holding: contextlib.ExitStack, top: Path, item: str, chosen:
 def adopt_native_hold(holding: contextlib.ExitStack, top: Path, item: str, kind: str,
                       chosen: dict[str, str], admission: dict[str, Any]) -> dict[str, Any]:
     """Hand an already-held work lock and admitted local slot to the native session in place."""
-    from forge import native, round_notes
+    from forge import round_notes
+    from forge.workflows import native_offer as native
 
     owner = native.session()
     owner["process"]["native_run"] = str(uuid.uuid4())
@@ -177,7 +178,7 @@ def fallback_work_slot(holding: contextlib.ExitStack, top: Path, item: str, kind
                        chosen: dict[str, str], admission: dict[str, Any], *, is_native: bool,
                        on_codex: bool, building: str, reacquire: bool) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     """Preserve an admitted local slot across native handoff, or reacquire one after prepare failure."""
-    from forge import native
+    from forge.workflows import native_offer as native
 
     if reacquire:
         holding.close()

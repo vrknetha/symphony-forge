@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import __version__, repo
-from forge.workflows import close, doctor, event_log, ideas, land, land_outcome, lane_state as machine, merge, native, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, work_queue, workqueue
+from forge.workflows import close, doctor, event_log, ideas, land, land_outcome, lane_state as machine, merge, nextstep, runner_batch, runner_claim, runner_log, runner_recovery, status_facts, stops, work_queue, workqueue
+from forge.workflows import native_offer as native
 from forge.workflows import task_records as task
 from forge.workflows import codex_records as codex
 from forge.workflows import plan_records as story

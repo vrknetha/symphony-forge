@@ -8,7 +8,8 @@ from typing import Any
 
 from forge import repo, time_records
 from forge.state import score
-from forge.workflows import native, review_skip
+from forge.workflows import review_skip
+from forge.workflows import native_offer as native
 from forge.workflows import review_records as review
 from forge.workflows.event_log import (
     BEGIN as BEGIN, END as END, QUOTED_END as QUOTED_END, SUMMARY as SUMMARY, replace_history as replace_history,

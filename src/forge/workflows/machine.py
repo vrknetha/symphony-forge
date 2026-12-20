@@ -249,7 +249,8 @@ def lanes(args: Any) -> int:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import native, owner_touches
+    from forge import owner_touches
+    from forge.workflows import native_offer as native
     from forge.workflows import runner_env as runner
     from forge.workflows import board_reads as board
     from forge.workflows import box_ssh_rounds, task

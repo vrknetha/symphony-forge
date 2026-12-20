@@ -15,7 +15,8 @@ from forge.adapters.process_control import GROUP
 from forge.git.item_records import _item_file
 from forge.repo import git, refuse
 from forge.state.run_files import read_record as _json, write_record as _record
-from forge.workflows import antigravity, codex, lane_state as machine, native, roles, round_notes
+from forge.workflows import antigravity, codex, lane_state as machine, roles, round_notes
+from forge.workflows import native_offer as native
 
 HERE = Path(__file__).resolve().parent.parent
 CONVENTIONS = (HERE / "templates" / "conventions").resolve()
