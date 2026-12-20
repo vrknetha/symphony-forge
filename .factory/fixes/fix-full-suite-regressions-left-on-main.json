@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T03:57:19.190685+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T03:58:01.463680+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "4aeab32f0a7ad9e9c3027fbd7faf5f8897168e79",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix full-suite regressions left on main after layer cycle refactors"
+  "why": "Fix full-suite regressions left on main after layer cycle refactors",
+  "worker": "antigravity"
 }
