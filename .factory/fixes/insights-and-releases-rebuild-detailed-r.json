@@ -1,0 +1,97 @@
+{
+  "base": "ee02421d1604adc12a753b991d8f10b0e96a1728",
+  "branch": "fix/insights-and-releases-rebuild-detailed-r",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23c12-900c-77d2-8fa2-422c5d6525ad",
+    "head": null,
+    "start": "ae2810596ed7373bac78dd0364f8caab1ae0fd77"
+  },
+  "done_when": "On a repo with about 1,000 finished items, Insights and Releases show their data within five seconds from a cold start and while builders push, with the same counts and release history on new repos and existing repos after upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_board_summaries_stay_fast_as_finished_work_accumulates.page() in tests/test_board_summary_speed.py",
+      "file": "tests/test_board_summary_speed.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 39,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the speed proof times the endpoint alone, not the page's cold path that first waits for the Now board",
+      "work": 2
+    },
+    {
+      "area": "test_1_board_summaries_stay_fast_as_finished_work_accumulates.fix() in tests/test_board_summary_speed.py",
+      "file": "tests/test_board_summary_speed.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 15,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: finished stories and their parts are not in the speed and count proof",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e4b3e67b5474b34a84bd89cddc38b345c358474440659a2198125c46448f9f86",
+    "changed": "c3764941a25ab5d05c1305e3271c4b36e42b5bbbeb638a569e4a8b50eea8a90f",
+    "commit": "9903a05756d0df6e5c35ffcc8de8109e027cc81f",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c3c20dbd-70c7-4b8b-8efe-5b02a55f05e6",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "scope": [
+    "src/forge/board.py",
+    "src/forge/board_server.py",
+    "src/forge/releases.py",
+    "tests/test_board_releases_insights.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T13:22:35.614106+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:22:56.325098+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T14:27:09.364731+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T14:30:23.952281+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T14:33:28.526774+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "ad92c87c-b042-49b0-8eb8-33cb70f51ac3",
+    "head": "a015209093673d6b64ce77e90eba04c1a8a36260",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Insights and Releases rebuild detailed rows for finished work they only need to summarize, leaving readers on \u201cReading the work\u2026\u201d for about 90 seconds.",
+  "worker": "codex"
+}

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/box_ssh_rounds.py\tRemote Codex worktrees have no .codex/hooks.json in the host clone, bypassing Forge's deny hook\tREMOTE-2/ROUND",
+      "kind": "bug",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 117,
+      "text": "Remote Codex worktrees have no .codex/hooks.json in the host clone, bypassing Forge's deny hook",
+      "from": "blocking",
+      "item": "REMOTE-2/ROUND",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/box_ssh_rounds.py\tSSH prepare omits origin/<default> from input.bundle, failing update-ref when default advances\tREMOTE-2/ROUND",
+      "kind": "bug",
+      "path": "src/forge/box_ssh_rounds.py",
+      "line": 115,
+      "text": "SSH prepare omits origin/<default> from input.bundle, failing update-ref when default advances",
+      "from": "blocking",
+      "item": "REMOTE-2/ROUND",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tforge work refuses single-tool Codex repos from a terminal before dispatching to SSH\tREMOTE-2/ROUND",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 222,
+      "text": "forge work refuses single-tool Codex repos from a terminal before dispatching to SSH",
+      "from": "blocking",
+      "item": "REMOTE-2/ROUND",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "branch": "task/FORGE-RELEASEBRANCH-1-RELEASE",
+  "chat": {
+    "approval": "5b1b7051f0fdfe4320853bd598f6a645bf8cac7fd5302660b5f07227a46cb175",
+    "claude": null,
+    "conversation": "01a22d8d-421c-7e22-b9d0-e6d92b3cb9ae",
+    "head": null,
+    "start": "4675480a0dc1881bf1e61a9fd8c4ce75a1cb429e"
+  },
+  "known": [
+    {
+      "area": "test_1_daily_work_follows_the_default_branch_and_the_setting_is_checked() in tests/test_release_branch.py",
+      "file": "tests/test_release_branch.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 182,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "test_1 runs Unix-only test = \"true\" in a @pytest.mark.platform test, failing on Windows",
+      "work": 1
+    },
+    {
+      "area": "test_21_pre_push() in tests/test_githooks.py",
+      "file": "tests/test_githooks.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 137,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_githooks.py::test_21_pre_push",
+      "work": 1
+    },
+    {
+      "area": "run() in src/forge/release.py",
+      "file": "src/forge/release.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 221,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Uncertain push failure in forge release leaves the temporary local tag behind and breaks retry",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2be2acfe6b986167f45c80c5df62a87b738d9d4fa0013127b3231f642104caf0",
+    "changed": "0f24d474119ca05a9c4734bca7f1f6591207f5ee47634afbb628bf90fbafda4a",
+    "commit": "8f606be9b322b123dba548f04d7a19876e73343c",
+    "dismissals": [],
+    "findings": [],
+    "id": "29e65558-719b-47fb-9b1a-7fdb2cbec837",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T17:42:22.473714+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T17:42:40.145700+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:44:49.009672+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T18:45:14.914978+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:50:37.479815+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f7599898-ce59-4bf2-b286-16cc892098f1",
+    "head": "d560220951cf6279109cf0f07d37f9f4d4e4c780",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

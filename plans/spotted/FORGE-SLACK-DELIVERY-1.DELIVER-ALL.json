@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/state/settings.py\tGate: Document the new coordinator delivery setting in the shipped skill or brief\tFORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "kind": "bug",
+      "path": "src/forge/state/settings.py",
+      "line": 360,
+      "text": "Gate: Document the new coordinator delivery setting in the shipped skill or brief",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/run-reference.md\tPlain-notice guidance incorrectly promises silence within the sending project\tFORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "kind": "bug",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 101,
+      "text": "Plain-notice guidance incorrectly promises silence within the sending project",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_delivery_modes.py\tTest: 3. Listed people reach deliver-all projects and default projects keep broadcasts\tFORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "kind": "bug",
+      "path": "tests/test_slack_delivery_modes.py",
+      "line": 488,
+      "text": "Test: 3. Listed people reach deliver-all projects and default projects keep broadcasts",
+      "from": "blocking",
+      "item": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_delivery_modes.py\tFollow-up: Exercise unarmed buffering separately for shared-channel recipients",
+      "kind": "edge",
+      "path": "tests/test_slack_delivery_modes.py",
+      "line": 561,
+      "text": "Follow-up: Exercise unarmed buffering separately for shared-channel recipients",
+      "from": "review",
+      "item": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/box_rounds.py\tFollow-up: a dropped plan turn blocks planning while the host is unreachable, even though its result is thrown away",
+      "kind": "edge",
+      "path": "src/forge/box_rounds.py",
+      "line": 161,
+      "text": "Follow-up: a dropped plan turn blocks planning while the host is unreachable, even though its result is thrown away",
+      "from": "review",
+      "item": "REMOTE-2/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/box_rounds.py\tFollow-up: plan-turn worktrees stay on the host and the turn-off preview lists their plan edits as work that has not come back",
+      "kind": "edge",
+      "path": "src/forge/box_rounds.py",
+      "line": 173,
+      "text": "Follow-up: plan-turn worktrees stay on the host and the turn-off preview lists their plan edits as work that has not come back",
+      "from": "review",
+      "item": "REMOTE-2/PLAN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+{
+  "branch": "task/FORGE-FUNCSEL-1-RECORD",
+  "chat": {
+    "approval": "1d82c7786706f9907183817c6b3e46c7637a59e7dfac7b658b52b5b3cf480ebe",
+    "claude": null,
+    "conversation": "01a231f2-96d4-7381-8a0f-1c2412bb9a89",
+    "head": null,
+    "start": "d0248304e3939e9f8896becb3308a87208fd3451"
+  },
+  "known": [
+    {
+      "area": "Recorder.launch() in src/forge/function_map.py",
+      "file": "src/forge/function_map.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 99,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Recorder.launch marks every test in Forge's suite as mandatory",
+      "work": 1
+    },
+    {
+      "area": "test_1_full_run_records_a_release_map() in tests/test_function_map_release.py",
+      "file": "tests/test_function_map_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 10,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Missing STORY constant breaks test_4_one_test_per_rule",
+      "work": 1
+    },
+    {
+      "area": "Recorder.profile() in src/forge/function_map.py",
+      "file": "src/forge/function_map.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 64,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Recorder.profile records its own hooks for every test, disabling the unreached-test guard",
+      "work": 1
+    },
+    {
+      "area": "tests/test_function_map_release.py",
+      "file": "tests/test_function_map_release.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "229c250f0673fa5116474eef6bb4aec90472216f146c95a62665c9885aa1742b",
+    "changed": "4b059033e658a86055e59fb2ab845fc714f1566686d9dd875305bf8c1270b709",
+    "commit": "fb22dc2bdc83e10f25c73f5fb23c36cb316c7bde",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "813724b7-ee73-4ac2-b930-134946d12d03",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T14:02:15.685435+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T14:11:47.453103+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T14:20:30.443120+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T15:44:36.469666+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T15:44:36.473954+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-01T15:47:16.227473+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-01T16:01:01.491386+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-01T16:16:42.777551+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T16:16:42.778966+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-01T17:54:34.593401+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-01T17:57:27.006286+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-01T17:57:27.007206+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-01T23:30:55.639957+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-02T10:22:37.336760+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T10:33:19.221549+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T13:02:43.783413+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T13:08:17.249916+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-01T17:57:27.007206+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/function_map.py",
+    "reason": "Owner chose one more round (1 Dec 2026); round 3 commit dadd1693d was unpushed when this stop was written, so it was never reviewed",
+    "wait_id": "77678b80-1259-40a7-ab31-04942b94136c",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "9234ace2-af03-4856-a5d9-26c601f17a92",
+    "head": "a9556a3ea3aa148a7b855e445acd48f7eb37cc14",
+    "keys": {},
+    "round": 3
+  },
+  "tool": "claude",
+  "worker": "claude"
+}

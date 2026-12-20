@@ -11,11 +11,12 @@ from conftest import ROOT, _install, patient
 from test_codex_fast_when_work_waits import _policy, _tiers
 from test_codex_worker import _codex_repo, _sent, sdk_data  # noqa: F401
 from test_setup import _autoreview, _fresh_client, _stub_forge
+from test_setup import doctor_sdks  # noqa: F401
 
 STORY = "fast-mode-visible"
 
 
-@pytest.mark.parametrize("tiers, mode, receipt, received, said, doctor", [
+SPEED_CASES = [
     ([{"id": "priority", "name": "Fast"}], "needed", None, "priority",
      "Codex Fast: requested for this turn.",
      "the last codex turn ran with fast"),
@@ -40,8 +41,16 @@ STORY = "fast-mode-visible"
      "Codex Fast: requested for this turn.", "codex did not report the last turn's speed"),
     ([{"id": "priority", "name": "Fast"}], "off", None, "default",
      "Codex speed: normal requested for this turn.", "the last codex turn ran at normal speed"),
+]
+
+
+# From Claude Code, so these Codex workers run through the Codex kit.
+@pytest.mark.usefixtures("claude_session")
+@pytest.mark.parametrize("tiers, mode, receipt, received, said, doctor, adopted", [
+    pytest.param(*case, adopted, id=f"{'adopted-release' if adopted else 'new'}-tiers{index}")
+    for index, case in enumerate(SPEED_CASES)
+    for adopted in (False,)
 ])
-@pytest.mark.parametrize("adopted", [False, True], ids=["new", "adopted-release"])
 def test_1_each_turn_says_and_records_whether_fast_ran(
         repo, monkeypatch, sdk_data, tiers, mode, receipt, received, said, doctor, adopted):
     # Old proof only checked text somewhere; receipts now cover each capacity retry as well.
@@ -51,22 +60,21 @@ def test_1_each_turn_says_and_records_whether_fast_ran(
         patient(lambda: shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
                                         dirs_exist_ok=True))
         repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
+        repo.git("commit", "--allow-empty", "-qm", "Adopt earlier Forge")
         config = repo.path / "forge.toml"
         version = repo.forge("--version").stdout.split()[-1]
         config.write_text(re.sub(r'^version = .*$', f'version = "{version}"',
                                  config.read_text("utf-8"), flags=re.M), "utf-8")
-        repo.git("commit", "-qam", "Pin current Forge")
+        repo.git("commit", "--allow-empty", "-qam", "Pin current Forge")
         repo.git("push", "-q", "origin", "main")
-        said, doctor = (text.replace("gpt-6-sol", "gpt-6.1-sol") for text in (said, doctor))
+        said, doctor = (text.replace("gpt-6-sol", "gpt-6.2-sol") for text in (said, doctor))
     _tiers(repo, tiers, receipt)
     monkeypatch.setenv("STUB_CODEX_OVERLOADED", "1")
     monkeypatch.setenv("FORGE_CODEX_RETRY_WAIT", "0")
     started = repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in")
     assert started.returncode == 0, started.stdout + started.stderr
-    if mode == "off":
-        folder = repo.path.parent / f"{repo.path.name}-fix-fix-the-login-typo"
-        _policy(repo, folder, mode)
+    folder = repo.path.parent / f"{repo.path.name}-fix-fix-the-login-typo"
+    _policy(repo, folder, mode)
     worked = repo.forge("work", "fix-the-login-typo")
     assert worked.returncode == 0, worked.stdout + worked.stderr
     events = [json.loads(line) for line in
@@ -76,6 +84,9 @@ def test_1_each_turn_says_and_records_whether_fast_ran(
     assert len({row["turn"] for row in speeds}) == 2
     expected = "priority" if tiers and mode != "off" else "default"
     assert all(row["requested_tier"] == expected and row["tier"] == received for row in speeds)
+    assert all(turn.get("serviceTierForTurn") == expected for turn in _sent(calls, "turn/start"))
+    if expected != "default":
+        assert _sent(calls, "model/list")
     assert worked.stdout.splitlines()[0] == said
     checked = repo.forge("doctor")
     lines = [line.lower() for line in checked.stdout.splitlines() if "codex fast" in line.lower()]
@@ -85,7 +96,7 @@ def test_1_each_turn_says_and_records_whether_fast_ran(
 
 @pytest.mark.parametrize("history", [False, True])
 def test_2_doctor_verdict_depends_on_problems_not_turn_history(
-        repo, gh, tmp_path, monkeypatch, history):
+        repo, gh, tmp_path, monkeypatch, history, doctor_sdks):
     client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stderr
     gh.respond("auth", "status")

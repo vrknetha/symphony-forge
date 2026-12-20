@@ -1,0 +1,63 @@
+{
+  "branch": "task/FORGE-PRSMOKE-1-SMALL",
+  "chat": {
+    "approval": "716ed9fd5467d6c1ab2864865c59ada3166043e92211b8112ae5e2f9953988db",
+    "claude": null,
+    "conversation": "01a22842-9807-7560-af8b-cbbd5b9c1925",
+    "head": null,
+    "start": "006e618f3c37ae336224cffb6fac77263d6c53c6"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "27eaf016047b644c9a3ece3d708a82a1fac9de07404983d6490b44f712fe1744",
+    "changed": "906ad54792ebcca48a52c1fc594985251c79d90938649a9a2ac42d2ef8d75df9",
+    "commit": "f65dc4d7cee7a93adcfd7ad96be34f102001f2a6",
+    "dismissals": [],
+    "findings": [],
+    "id": "682738b0-00d0-4ad0-ad79-144c669e414e",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T17:02:19.637557+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T17:03:00.477795+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T17:18:46.493189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T17:49:40.413111+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T17:52:35.638776+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T18:42:31.766310+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T18:47:30.093850+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "47de8500-402b-44ec-95e5-114251a87a82",
+    "head": "65934bfbbe496153d2d18cdc24de83bc703701bb",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

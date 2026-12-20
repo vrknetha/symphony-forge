@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/antigravity.py\tRead-only refusal recovery still misses non-execute permission denials and non-shell tool_call_update denials",
+      "kind": "edge",
+      "path": "src/forge/antigravity.py",
+      "line": 408,
+      "text": "Read-only refusal recovery still misses non-execute permission denials and non-shell tool_call_update denials",
+      "from": "review",
+      "item": "when-antigravity-needs-to-read-repositor",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

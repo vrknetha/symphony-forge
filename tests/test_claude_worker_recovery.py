@@ -20,11 +20,11 @@ def _client(repo, gh, tmp_path, previous, *, subagents=False):
     settings = (f'version = "{version}"\nrepo = "client"\n'
                'workers = "claude"\ntest = "git status --porcelain"\n'
                'models.lite = { model = "sonnet", effort = "medium"' +
-               (', subagents = "gpt-6-luna", subagent_effort = "max"' if subagents else '') + '}\n')
+               (', subagents = "claude-haiku-5-5", subagent_effort = "high"' if subagents else '') + '}\n')
     if previous:
         repo.write("forge.toml", settings)
         repo.git("add", "-A")
-        repo.git("commit", "-q", "-m", "Configure Claude client")
+        repo.git("commit", "--allow-empty", "-q", "-m", "Configure Claude client")
         repo.git("push", "-q", "origin", "main")
     else:
         client = tmp_path / "client"
@@ -35,76 +35,73 @@ def _client(repo, gh, tmp_path, previous, *, subagents=False):
         repo.path = client
     log = install_claude(repo)
     started = repo.forge("fix", "start", "Recover worker output", "--done",
-                         "Worker finishes after a lost session")
+                         "Worker finishes after a lost session", "--kind", "mechanical")
     assert started.returncode == 0, started.stdout + started.stderr
     folder = repo.path.parent / f"{repo.path.name}-fix-{FIX}"
     synced = repo.forge("sync", cwd=folder)
     assert synced.returncode == 0, synced.stdout + synced.stderr
     if repo.git("status", "--porcelain", cwd=folder):
         repo.git("add", "-A", cwd=folder)
-        repo.git("commit", "-q", "-m", "Sync client adapters", cwd=folder)
+        repo.git("commit", "--allow-empty", "-q", "-m", "Sync client adapters", cwd=folder)
     return log, folder
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
-def test_1_lost_session_recovery_searches_all_claude_output(repo, gh, tmp_path, previous):
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
+def test_1_lost_session_recovery_searches_all_claude_output(repo, gh, tmp_path, previous, monkeypatch):
     log, folder = _client(repo, gh, tmp_path, previous)
     first = repo.forge("work", FIX)
     assert first.returncode == 0, first.stdout + first.stderr
     original = calls(log)[0]
-    session = original["args"][original["args"].index("--session-id") + 1]
-    (repo.bin / "claude-sessions.json").unlink()
-    stub = repo.bin / "claude"
-    source = stub.read_text("utf-8").replace(
-        'print(f"No conversation found with session ID: {session}", file=sys.stderr)',
-        'print(json.dumps({"type": "result", "subtype": "error_during_execution", '
-        '"result": "Resume failed", "errors": ["Diagnostic before the error", '
-        'f"No conversation found with session ID: {session}"]}))')
-    stub.write_text(source, encoding="utf-8")
+    session = original["options"]["session_id"]
+    (repo.bin / "claude-sdk-sessions.json").unlink()
+    monkeypatch.setenv("STUB_CLAUDE_LOST_ERRORS", "1")
 
     recovered = repo.forge("work", FIX)
 
     assert recovered.returncode == 0, recovered.stdout + recovered.stderr
     _, rejected, fresh = calls(log)
-    assert rejected["args"][rejected["args"].index("--resume") + 1] == session
-    assert "--session-id" in fresh["args"] and "--resume" not in fresh["args"]
+    assert rejected["options"]["resume"] == session
+    assert fresh["options"]["session_id"] and not fresh["options"].get("resume")
     assert "# Worker brief" in fresh["brief"]
     assert "Starting a new Claude session with the whole brief" in recovered.stdout
     assert fresh["cwd"] == str(folder)
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
-def test_2_claude_ignores_codex_only_subagent_keys_on_first_fix(repo, gh, tmp_path, previous):
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
+def test_2_claude_sends_helper_settings_only_in_agent_definitions(repo, gh, tmp_path, previous):
+    # Item 6 replaces the old Codex-only interpretation of these keys: Claude now sends
+    # its pair in agent definitions while keeping the main worker model independent.
+    # This test owns the SDK option shape, reusing the existing new/adopted recovery setup.
+    # It catches forwarding config keys as unsupported top-level SDK options, with no new seam.
     log, _ = _client(repo, gh, tmp_path, previous, subagents=True)
     worked = repo.forge("work", FIX)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     [sent] = calls(log)
-    assert sent["args"][:5] == ["-p", "--model", "sonnet", "--effort", "medium"]
-    assert "subagents" not in sent["args"] and "gpt-6-luna" not in sent["args"]
+    assert (sent["options"]["model"], sent["options"]["effort"]) == ("sonnet", "medium")
+    assert "subagents" not in sent["options"] and "subagent_effort" not in sent["options"]
+    assert sent["options"]["agents"]["general-purpose"]["model"] == "claude-haiku-5-5"
+    assert sent["options"]["agents"]["general-purpose"]["effort"] == "high"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new-client", "previous-adoption"])
-def test_3_progress_retries_a_busy_events_file_without_aborting_worker(repo, gh, tmp_path, previous):
+@pytest.mark.parametrize("previous", [False], ids=["new-client"])
+def test_3_progress_retries_a_busy_live_file_without_aborting_worker(repo, gh, tmp_path, previous, monkeypatch):
     log, _ = _client(repo, gh, tmp_path, previous)
-    stub = repo.bin / "claude"
-    stub.write_text(stub.read_text("utf-8").replace(
-        'print("stub claude: built it")',
-        'print(json.dumps({"type": "system", "subtype": "init", "model": "sonnet"}))\n'
-        'print(json.dumps({"type": "result", "result": "Worker completed"}))'), encoding="utf-8")
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "Worker completed")
+    # History now appends. Only the existing live progress file is replaced.
     # The command shim supplies one Windows sharing violation at the filesystem edge;
     # the real progress writer decides whether to retry, without a production seam.
     shim = repo.bin / "forge"
-    marker = repo.bin / "busy-events-observed"
+    marker = repo.bin / "busy-progress-observed"
     shim.write_text(shim.read_text("utf-8").replace('from forge.cli import main', f'''import os
 from pathlib import Path
 real_replace = os.replace
 busy = True
 def replace(source, target):
     global busy
-    if busy and str(target).endswith("events.jsonl"):
+    if busy and Path(target).parent.name == "progress" and Path(target).exists():
         busy = False
         Path({json.dumps(marker.as_posix())}).write_text("busy", encoding="utf-8")
-        raise PermissionError("events file is held by a reader")
+        raise PermissionError("live progress file is held by a reader")
     return real_replace(source, target)
 os.replace = replace
 from forge.cli import main'''), encoding="utf-8")

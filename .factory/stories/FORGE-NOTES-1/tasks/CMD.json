@@ -1,0 +1,91 @@
+{
+  "branch": "task/FORGE-NOTES-1-CMD",
+  "chat": {
+    "approval": "2609e6dacb11bb3dbe39c450a0aa5e4980f7bf82c40b515197fb48f1cd8b690d",
+    "claude": null,
+    "conversation": "01a27090-035c-7bd2-9dee-3cdca456da59",
+    "head": null,
+    "start": "66112d447d3e4da8c5520faef2ae9d9821406772"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1ac16db4b355d0445976bf86700eb1dc549f8de3f02dddd610cc4ba24c5bd4da",
+    "changed": "161a5dadfcaad714d3f0f3b1457820a7eb88b621cb058439613acf4211efeabb",
+    "commit": "ec6cf481173d0f0c122212aeb6c3c79c04febf68",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0cfce47a-3706-47c9-bf58-32e0a18649c3",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T17:23:00.741268+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:00:12.307848+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:40:23.565614+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T19:21:36.658035+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T19:34:34.508884+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T21:08:43.676628+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T21:19:48.571081+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T22:17:18.947733+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T22:24:47.581945+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T22:57:49.402458+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T23:11:45.378364+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T00:42:52.759985+00:00",
+      "round": 6,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "7a5afd75-f247-4653-9605-cdd0e29606ac",
+    "head": "547faa0a1a4f00a179bcd9833295ccb759d39c39",
+    "keys": {},
+    "round": 5
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

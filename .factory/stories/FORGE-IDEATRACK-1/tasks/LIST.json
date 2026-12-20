@@ -1,0 +1,78 @@
+{
+  "branch": "task/FORGE-IDEATRACK-1-LIST",
+  "chat": {
+    "approval": "5ade496fd9d5c5057b30b1ad0813d2e03c9d2ef895dfb263c2bb7c0707cf56e5",
+    "claude": null,
+    "conversation": "01a228f9-4d42-7b02-803f-9eea012824e7",
+    "head": null,
+    "start": "257a86460558b66849a9cfbf78b7297ef751d5f0"
+  },
+  "known": [
+    {
+      "area": "_merges() in src/forge/ideas.py",
+      "file": "src/forge/ideas.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 55,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge shows an idea as merged when its work is on the default branch and as shipped when a release tag contains all of it.",
+      "work": 1
+    }
+  ],
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4fe42f47a70b6d6d0b0e2837d5f1925ca782556dd71262a7a300c523b16761af",
+    "changed": "1ba65269a8766ee0dde634ec8643494ccff6f6a800a465ab1b38738a0be07dc2",
+    "commit": "f6c58860c7020a036085b86e2755089358a2fb14",
+    "dismissals": [],
+    "findings": [],
+    "id": "07407533-396d-4000-818e-40b38f0a6c35",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T20:22:14.632569+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T20:22:34.025688+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T20:59:03.732954+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T21:30:32.323597+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T02:48:37.218535+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T03:26:14.255960+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T03:30:37.082579+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d66412a1-a636-48ce-b36b-07d9f3c5c6ba",
+    "head": "87827b189b6fcf8bf1f7179d79327c734fe607f1",
+    "keys": {},
+    "round": 2
+  },
+  "worker": "codex"
+}

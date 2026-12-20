@@ -1,0 +1,99 @@
+{
+  "branch": "task/FORGE-GUIDECUT-2-BRIEFOPEN",
+  "chat": {
+    "approval": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "claude": null,
+    "conversation": "01a24571-a69a-7243-b5f1-0316a5e63a44",
+    "head": null,
+    "start": "f55ede44814e1f7cfd55cf67a7835306eb6351a2"
+  },
+  "known": [
+    {
+      "area": "src/forge/templates/settings-reference.md",
+      "file": "src/forge/templates/settings-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 202,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: duplicated review and helper rules in settings-reference \u2192 link the existing homes",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 420,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: moved owner-decision merge and Windows CI rules sit under the unrelated 'Steering a Codex worker' section",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c9d3643ba546433e708644b3fb476a1f7f012c20a98cbc6c6698cc3451a6825b",
+    "changed": "7e9e40306990872a1688030819af7dab01d53e98e9a9104bae243d6dc44127a5",
+    "commit": "ecc4b78c17203620d6f5460f3b2af7c33668cce8",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nThe new `### Review routing and retries` section copies rules that already have a home in another reference. As a result, the coordinator reads them twice, and later edits must keep two copies the same (principle 2, one home per fact).\n- The severity line, the `After merge:` line and the migration Harm floor lines at settings-reference.md:202-207 repeat plan-reference.md:258-263 (`## Cold read findings`) word for word.\n- The settled-findings paragraph at settings-reference.md:210-217 repeats plan-reference.md:265-272.\n- The retry lines at :226-229 repeat close-reference.md:392.\n- In the same change, the moved helper paragraph at run-reference.md:398-402 repeats settings-reference.md:310-319 (Worker models and routing).\n- The dropped-fix lines at run-reference.md:409-417 repeat skill.md:832-845.\nSimpler option: replace each repeated block with a link to the place that already holds it, such as `plan-reference.md#cold-read-findings`, and keep only the sentences that are new. The MOVED rows in tests/test_short_guide.py can then point to those existing files.",
+        "file": "src/forge/templates/settings-reference.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 202,
+        "priority": "P2",
+        "title": "Simpler: duplicated review and helper rules in settings-reference \u2192 link the existing homes",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nSeveral moved rules went into run-reference.md under `## Steering a Codex worker` (lines 385-427), although they are not about steering a worker:\n- merging only an owner decision (record path, `outcome`/`hold`/`drop`, `plans/ideas.md`), at :420-422\n- the Windows CI PowerShell wrapper, at :424-427\n- the discovery placeholder refusal, at :410-412\nThe guide links this section only \"when a worker asks a question, needs a note, or cannot start or resume\" (skill.md:801). It mentions owner-decision merges and Windows CI nowhere else (a grep of skill.md for `outcome`, `story.json`, `pwsh` and `windows-` finds nothing). So a coordinator who needs these rules has no pointer where that topic comes up.\nThe rules are still reachable in a linked reference file, and coordinators could not read them in the brief before either. This is a placement gap, not a lost rule. Put them under a matching heading, such as a short `### Owner-decision merges` beside the close or merge recipes, or link them from the matching guide line.",
+        "file": "src/forge/templates/run-reference.md",
+        "gain": 2,
+        "harm": 1,
+        "line": 420,
+        "priority": "P2",
+        "title": "Follow-up: moved owner-decision merge and Windows CI rules sit under the unrelated 'Steering a Codex worker' section",
+        "work": 1
+      }
+    ],
+    "id": "b20cd67b-b0c0-4acf-83d9-5f188d9e71a5",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-05T09:02:47.529149+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-05T09:03:23.915128+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-05T09:21:04.809064+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "4630edb70e1e39906f6b68ef2761c6300c28ff9e",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

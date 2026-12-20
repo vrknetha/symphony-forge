@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/close_remote.py\tPreserve the recovered checkout when a guarded replay push fails\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/close_remote.py",
+      "line": 205,
+      "text": "Preserve the recovered checkout when a guarded replay push fails",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner.py\tNot done: 5. Owner decisions stay with the original owner.\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner.py",
+      "line": 646,
+      "text": "Not done: 5. Owner decisions stay with the original owner.",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_claim.py\tAvoid inspecting every remote work branch individually on every runner pass\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner_claim.py",
+      "line": 322,
+      "text": "Avoid inspecting every remote work branch individually on every runner pass",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_claim.py\tDistinguish failed claim publication from legitimate contention\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner_claim.py",
+      "line": 175,
+      "text": "Distinguish failed claim publication from legitimate contention",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_claim.py\tNot done: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner_claim.py",
+      "line": 320,
+      "text": "Not done: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_claim.py\tVerify ownership of the remote claim before merging or enqueueing\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "src/forge/runner_claim.py",
+      "line": 244,
+      "text": "Verify ownership of the remote claim before merging or enqueueing",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_teammate_recovery.py\tGate: test_5_teammate_recovery uses a destructive Windows process probe\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "tests/test_runner_teammate_recovery.py",
+      "line": 120,
+      "text": "Gate: test_5_teammate_recovery uses a destructive Windows process probe",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_teammate_recovery.py\tTest: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "tests/test_runner_teammate_recovery.py",
+      "line": 327,
+      "text": "Test: 5. Only the runner that wins an expiring claim against the exact branch tip recovers it",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_teammate_recovery.py\tTest: 5. Owner decisions stay with the original owner.\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "tests/test_runner_teammate_recovery.py",
+      "line": 483,
+      "text": "Test: 5. Owner decisions stay with the original owner.",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_teammate_recovery.py\tTest: 5. The dependent part resumes after merge under the existing merge policy\tFORGE-NOMISS-1/TEAM",
+      "kind": "bug",
+      "path": "tests/test_runner_teammate_recovery.py",
+      "line": 279,
+      "text": "Test: 5. The dependent part resumes after merge under the existing merge policy",
+      "from": "blocking",
+      "item": "FORGE-NOMISS-1/TEAM",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

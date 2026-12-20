@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_codex_runs_skip_host_context.py\tNot done: live comparison on a signed-in Codex subscription shows fewer input tokens\tcodex-build-rounds-send-the-host-s-memor",
+      "kind": "bug",
+      "path": "tests/test_codex_runs_skip_host_context.py",
+      "line": 23,
+      "text": "Not done: live comparison on a signed-in Codex subscription shows fewer input tokens",
+      "from": "blocking",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\t.github/workflows/codex-smoke.yml\tGate: codex-smoke workflow drops real Codex SDK smoke tests",
+      "kind": "edge",
+      "path": ".github/workflows/codex-smoke.yml",
+      "line": 24,
+      "text": "Gate: codex-smoke workflow drops real Codex SDK smoke tests",
+      "from": "review",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_codex_runs_skip_host_context.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_codex_runs_skip_host_context.py",
+      "line": 23,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/codex.py\tSimpler: missing Approach before code commit \u2192 record the three approach lines",
+      "kind": "simplify",
+      "path": "src/forge/codex.py",
+      "line": 64,
+      "text": "Simpler: missing Approach before code commit \u2192 record the three approach lines",
+      "from": "review",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\ttests/test_proto_signoff.py\tSimpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "kind": "simplify",
+      "path": "tests/test_proto_signoff.py",
+      "line": 72,
+      "text": "Simpler: unrelated --version branch in test_proto_signoff.py \u2192 revert",
+      "from": "review",
+      "item": "codex-build-rounds-send-the-host-s-memor",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

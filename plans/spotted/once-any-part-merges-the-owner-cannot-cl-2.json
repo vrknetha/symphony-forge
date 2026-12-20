@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/intake.py\tNot done: forge story drop drops a partly merged story so it no longer shows as held or needing the owner\tonce-any-part-merges-the-owner-cannot-cl-2",
+      "kind": "bug",
+      "path": "src/forge/intake.py",
+      "line": 345,
+      "text": "Not done: forge story drop drops a partly merged story so it no longer shows as held or needing the owner",
+      "from": "blocking",
+      "item": "once-any-part-merges-the-owner-cannot-cl-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_drop_partly_merged_story.py\tTest: dropped partly merged story no longer shows as held or needing the owner",
+      "kind": "edge",
+      "path": "tests/test_drop_partly_merged_story.py",
+      "line": 47,
+      "text": "Test: dropped partly merged story no longer shows as held or needing the owner",
+      "from": "review",
+      "item": "once-any-part-merges-the-owner-cannot-cl-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/intake.py\tSimpler: record the three Approach before code lines before code edits",
+      "kind": "simplify",
+      "path": "src/forge/intake.py",
+      "line": 315,
+      "text": "Simpler: record the three Approach before code lines before code edits",
+      "from": "review",
+      "item": "once-any-part-merges-the-owner-cannot-cl-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

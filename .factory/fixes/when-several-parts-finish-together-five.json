@@ -1,0 +1,124 @@
+{
+  "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
+  "branch": "fix/when-several-parts-finish-together-five",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f5e-79e8-7812-9d42-bb0981cd89b4",
+    "head": null,
+    "start": "d4966f765df1f5bc8f24190fe91eb2be739dab28"
+  },
+  "done_when": "An authorized merge completes in one invocation after more than five clean default-branch updates, reusing passing checks when they still apply and requiring fresh checks when they do not.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_merge_finishes_after_six_clean_default_updates() in tests/test_merge_finishes_after_many_default_updates.py",
+      "file": "tests/test_merge_finishes_after_many_default_updates.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 9,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Done when: tests/test_merge_finishes_after_many_default_updates.py::test_1_merge_finishes_after_six_clean_default_updates",
+      "work": 2
+    },
+    {
+      "area": "merge() in src/forge/merge.py",
+      "file": "src/forge/merge.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 374,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Shipped merge guide still says forge merge stops after five moves",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4cbeeaa81f9f674074ead57ea808b76c699a09a6ecd0fdd18329ac2db0b014fb",
+    "changed": "20ae28fde83733326b8cd02ae94669a62272f93a45d41d54daf3c461ff07e034",
+    "commit": "1ad037934f1b1ffacf6cdb1bd410b6705ab325de",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8028e369-ae32-4a67-a36b-4905b0ba5a67",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 5,
+  "scope": [
+    "src/forge/merge.py",
+    "tests/test_merge_rechecks_new_default_commits.py",
+    "tests/test_merge_skips_ci_without_overlap.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T09:50:34.645281+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T09:52:33.422867+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:03:53.291931+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T10:35:59.605695+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:39:55.535713+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:44:06.164628+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:54:32.114613+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T17:10:49.009329+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T17:18:54.547574+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T18:57:05.684825+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T19:00:37.617302+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "11cafa12-00ae-4a24-9ce7-aab45315a022",
+    "head": "743832f85833843e82099802539bc7315ed36b81",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "why": "When several parts finish together, five default-branch updates can force someone to rerun a merge even though every catch-up so far has been clean.",
+  "worker": "codex"
+}

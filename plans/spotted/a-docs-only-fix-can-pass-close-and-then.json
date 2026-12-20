@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_python_feature_service_source.py\tThe feature command timed out and left Ruff running in CI.",
+      "kind": "edge",
+      "path": "tests/test_python_feature_service_source.py",
+      "line": 42,
+      "text": "The feature command timed out and left Ruff running in CI.",
+      "from": "worker",
+      "item": "a-docs-only-fix-can-pass-close-and-then",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

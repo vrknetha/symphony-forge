@@ -1,0 +1,61 @@
+{
+  "base": "702c65916cf32a1f45e7248efffbf58a38b7fe58",
+  "branch": "fix/a-leftover-claude-round-record-can-make",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25931-f2b2-7083-bb2a-636d2a8cf721",
+    "head": null,
+    "start": "84cf662a19783a9b6939220002707c4180872dea"
+  },
+  "done_when": "After Claude hands back a round, forge work starts the next round on Codex even if an earlier Forge release left a pending Claude record.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a0877fe131f2fb461de3d21595e8e5e23568310006b068d32f6f56c12a94feeb",
+    "changed": "3c362580dae8e62c6c75ec3fe533da910a5978a385442d480a1350f4534ca4c4",
+    "commit": "7ea2c6dff0a7251de245673a492eb1f33ff6f68b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "095c79e0-8174-4ea7-8da9-be74bf27413e",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/codex.py",
+    "src/forge/native.py",
+    "tests/test_which_worker_builds.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T05:04:21.099778+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-09T05:05:55.331314+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T05:39:05.468215+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c3fd1c1f1c0eb5f18f49e0e29b48b6fce6cf2872",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "A leftover Claude round record can make Codex recovery crash when a repo switches workers between rounds, blocking both forge work and forge land.",
+  "worker": "codex"
+}

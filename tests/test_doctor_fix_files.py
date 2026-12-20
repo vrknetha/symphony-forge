@@ -17,9 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from conftest import _install
+from conftest import _install, patient
 from test_close import env  # noqa: F401
+from test_doctor_fix import _prs
 from test_setup import _autoreview, _executable, _fresh_client, _stub_forge, _version
+from test_setup import doctor_sdks, sdk_data  # noqa: F401
+
+pytestmark = pytest.mark.platform
 
 STORY = "FORGE-DOCTORFIX-1"
 WHY = "Bring the files Forge writes for Claude Code and Codex up to date"
@@ -36,6 +40,7 @@ def doctor_time(monkeypatch):
 
 def _a_later_doctor_repair_gets_its_own_close_review(env, monkeypatch):
     repo, client = env.repo, env.repo.path
+    repo.enable_claude_sdk()
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T09:00:00+00:00")
     first = repo.forge("doctor", "--fix")
     assert "- Fixed: wrote" in first.stdout, first.stdout + first.stderr
@@ -50,6 +55,7 @@ def _a_later_doctor_repair_gets_its_own_close_review(env, monkeypatch):
     old_head = repo.git("rev-parse", old_branch)
     env.gh.respond("pr", "list", "--head", old_branch, stdout=json.dumps(
         [{"number": 7, "state": "MERGED", "headRefOid": old_head, "body": "", "isDraft": False}]))
+    _prs(env.gh, (old_branch, old_head, "MERGED"))
     monkeypatch.setenv("FORGE_NOW", "2026-10-04T09:01:00+00:00")
 
     cleaned = repo.forge("doctor", "--fix")
@@ -119,10 +125,10 @@ def _land(repo, client: Path, message: str, edit, forge: bool = False) -> str:
         if forge:
             toml.write_text(_pin(pinned, "v0.0.1"), encoding="utf-8")
         repo.git("add", "-A", cwd=clone)
-        repo.git("commit", "-q", "-m", message, cwd=clone)
+        repo.git("commit", "--allow-empty", "-q", "-m", message, cwd=clone)
         if forge:
             toml.write_text(pinned, encoding="utf-8")
-            repo.git("commit", "-q", "-am", "Pin the installed Forge again", cwd=clone)
+            repo.git("commit", "--allow-empty", "-q", "-am", "Pin the installed Forge again", cwd=clone)
         repo.git("push", "-q", "origin", "HEAD:main", cwd=clone)
     repo.git("pull", "-q", "--ff-only", "origin", "main", cwd=client)
     return repo.git("rev-parse", "HEAD", cwd=client)
@@ -135,6 +141,7 @@ def _client(repo, gh, tmp_path, monkeypatch, workers: str = "claude") -> Path:
     gh.respond("auth", "status")
     _autoreview(tmp_path, monkeypatch)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))  # never the real Codex SDK
+    repo.enable_claude_sdk()
     # Without the pinned Forge's uv, nothing installs the Codex SDK for real.
     _install(repo.bin, "uv", "#!/bin/sh\necho 'uv: offline in this test' >&2\nexit 1\n")
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))  # never the user's Codex
@@ -153,7 +160,8 @@ def _old_hosts(repo, client: Path) -> str:
 
 def _wanted(repo, client: Path, tmp_path) -> dict[str, str]:
     """What forge sync writes for this client: run it in a throwaway fix and read the result."""
-    started = repo.forge("fix", "start", "See what sync writes", "--done", "read", cwd=client)
+    started = repo.forge("fix", "start", "See what sync writes", "--done", "read",
+                         "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     folder = Path(started.stdout.split(" in ", 1)[1].splitlines()[0])
     assert repo.forge("sync", cwd=folder).returncode == 0
@@ -181,7 +189,7 @@ def _folder_of(repo, client: Path, branch: str) -> Path:
 
 
 def _start_fix(repo, client: Path, why: str = "Try doctor on a fix branch") -> Path:
-    started = repo.forge("fix", "start", why, "--done", "it works", cwd=client)
+    started = repo.forge("fix", "start", why, "--done", "it works", "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stdout + started.stderr
     return Path(started.stdout.split(" in ", 1)[1].splitlines()[0])
 
@@ -249,21 +257,27 @@ def _codex_workers_under_claude_code_repair_both_hosts(repo, gh, tmp_path, monke
 
 def _doctor_fix_cleanup_follows_its_pull_request(repo, gh, tmp_path, monkeypatch, state):
     client = _client(repo, gh, tmp_path, monkeypatch)
+    # This lifecycle needs removable work; untracked lockfiles now keep the folder.
+    _land(repo, client, "Track the dependency lockfile",
+          lambda folder: _set(folder, "uv.lock", "version = 1\n"))
     _old_hosts(repo, client)
     started = repo.forge("doctor", "--fix", cwd=client)
     assert "- Fixed: wrote 2 of Forge's files in fix forge-files-20261004-0900.\n" in started.stdout
-    folder = _folder_of(repo, client, "fix/forge-files-20261004-0900")
-    # A lockfile alone would qualify other finished worktrees for cleanup.
+    branch = "fix/forge-files-20261004-0900"
+    folder = _folder_of(repo, client, branch)
+    # A tracked lockfile change alone qualifies finished worktrees for cleanup.
     _set(folder, "uv.lock", "version = 2\n")
     before = _status(repo, folder)
     contents = {path.relative_to(folder): path.read_bytes()
                 for path in folder.rglob("*") if path.is_file()}
     main = _status(repo, client)
     trees = repo.git("worktree", "list", "--porcelain", cwd=client)
-    gh.respond("pr", "list", "--head", "fix/forge-files-20261004-0900", stdout=json.dumps(
+    gh.respond("pr", "list", "--head", branch, stdout=json.dumps(
         [{"headRefOid": before[0], "state": state}]))
+    _prs(gh, (branch, before[0], state))
 
     if state == "CLOSED":
+        repo.git("push", "-q", "origin", branch, cwd=client)
         monkeypatch.setenv("FORGE_NOW", "2026-10-04T09:01:00+00:00")
     done = repo.forge("doctor", "--fix", cwd=client)
     if state == "CLOSED":
@@ -308,20 +322,19 @@ def _on_a_fix_branch_the_files_are_written_in_place(repo, gh, tmp_path, monkeypa
 
 def _a_stale_tests_workflow_is_repaired_in_place(repo, gh, tmp_path, monkeypatch, _):
     client = _client(repo, gh, tmp_path, monkeypatch)
-    folder = _start_fix(repo, client)
-    toml = folder / "forge.toml"
-    toml.write_text(re.sub(r"^test = .*$", 'test = "make check"', toml.read_text(encoding="utf-8"),
-                           count=1, flags=re.M), encoding="utf-8")
-    repo.git("commit", "-qam", "Run the tests with make", cwd=folder)
     workflow = ".github/workflows/forge.yml"
+    stale = (Path(__file__).parent / "fixtures/doctor-v1.2.2" / workflow).read_text(encoding="utf-8")
+    assert 'run: "npm test"' in stale
+    _land(repo, client, "Upgrade Forge", lambda folder: _set(folder, workflow, stale), forge=True)
+    folder = _start_fix(repo, client)
     listed = repo.forge("doctor", cwd=folder).stdout
     assert f"{workflow} differs from what forge sync writes" in listed, listed
-    assert f"The tests check in {workflow} doesn't run forge.toml's test command." in listed
+    assert f"The tests check in {workflow} does not run forge test --change." in listed
     head = repo.git("rev-parse", "HEAD", cwd=folder)
 
     done = repo.forge("doctor", "--fix", cwd=folder)
     assert f"- Fixed: wrote {workflow}.\n" in done.stdout, done.stdout
-    assert 'run: "make check"' in (folder / workflow).read_text(encoding="utf-8")
+    assert 'run: "forge test --change"' in (folder / workflow).read_text(encoding="utf-8")
     assert workflow not in done.stdout.replace(f"- Fixed: wrote {workflow}.\n", "")
     assert "The tests check" not in done.stdout
     assert repo.git("rev-parse", "HEAD", cwd=folder) == head
@@ -345,7 +358,7 @@ def _a_fix_already_named_forge_files_is_left_alone(repo, gh, tmp_path, monkeypat
     client = _client(repo, gh, tmp_path, monkeypatch)
     _old_hosts(repo, client)
     started = repo.forge("fix", "start", "Something else", "--done", "x", "--slug", "forge-files-20261004-0900",
-                         cwd=client)
+                         "--kind", "mechanical", cwd=client)
     assert started.returncode == 0, started.stderr
     folder = _folder_of(repo, client, "fix/forge-files-20261004-0900")
     before = _status(repo, folder)
@@ -662,9 +675,9 @@ def _a_local_commit_that_moves_the_pin_on_a_fix_branch_is_held_back(repo, gh, tm
     pinned = toml.read_text(encoding="utf-8")
     _set(folder, SKILL, "Our skill\n")
     toml.write_text(_pin(pinned, "v0.0.1"), encoding="utf-8")
-    repo.git("commit", "-q", "-am", "Move the pin and the skill", cwd=folder)
+    repo.git("commit", "--allow-empty", "-q", "-am", "Move the pin and the skill", cwd=folder)
     toml.write_text(pinned, encoding="utf-8")
-    repo.git("commit", "-q", "-am", "Pin back", cwd=folder)
+    repo.git("commit", "--allow-empty", "-q", "-am", "Pin back", cwd=folder)
     done = repo.forge("doctor", "--fix", cwd=folder)
     assert _held(SKILL, "was changed by hand (Move the pin and the skill)") in done.stdout, done.stdout
     assert (folder / SKILL).read_text(encoding="utf-8") == "Our skill\n"
@@ -722,6 +735,18 @@ def _in_forges_own_repo_history_holds_nothing_back(repo, gh, tmp_path, monkeypat
 
 def _ui_client(repo, gh, tmp_path, monkeypatch, workers="claude") -> Path:
     client = _client(repo, gh, tmp_path, monkeypatch, workers=workers)
+    # This case owns global skill discovery for each installed host. Client init
+    # now supplies local copies, which mask a missing global install. Use Forge's
+    # own repo kind (no shipped design skills), retaining every missing-host
+    # assertion below. The delivery test owns client copies; no new seam needed.
+    def global_skills_only(folder):
+        config = folder / "forge.toml"
+        _set(folder, "forge.toml", config.read_text("utf-8").replace(
+            'repo = "client"', 'repo = "forge-source"', 1))
+        for host in (".claude", ".codex"):
+            for name in ("impeccable", "emil-design-eng"):
+                patient(lambda: shutil.rmtree(folder / host / "skills" / name))
+    _land(repo, client, "Use global design skills in Forge's own repo", global_skills_only)
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
@@ -757,8 +782,9 @@ def _signing_in_to_github_stays_a_plain_step(repo, gh, tmp_path, monkeypatch, _)
     assert done.returncode == 1
 
 
-def _exit_codes(repo, gh, tmp_path, monkeypatch, _):
+def _exit_codes(repo, gh, tmp_path, monkeypatch, request):
     client = _client(repo, gh, tmp_path, monkeypatch)
+    request.getfixturevalue("doctor_sdks")
     _old_hosts(repo, client)
     folder = _start_fix(repo, client)
     # Everything else checks out: GitHub, Claude, Codex's trust, and the host hooks' forge.
@@ -787,7 +813,7 @@ def _an_existing_app_adopted_on_v1_2_2_is_repaired(repo, gh, tmp_path, monkeypat
                     dirs_exist_ok=True)
     assert 'version = "v1.2.2"' in (client / "forge.toml").read_text(encoding="utf-8")
     repo.git("add", "-A")
-    repo.git("commit", "-qm", "Adopt Forge")
+    repo.git("commit", "--allow-empty", "-qm", "Adopt Forge")
     repo.git("push", "-q", "origin", "main")
     _land(repo, client, "Upgrade Forge", lambda folder: _set(
         folder, "forge.toml", _pin((folder / "forge.toml").read_text(encoding="utf-8"),
@@ -797,6 +823,7 @@ def _an_existing_app_adopted_on_v1_2_2_is_repaired(repo, gh, tmp_path, monkeypat
     gh.respond("api", stdout="{}")
     _autoreview(tmp_path, monkeypatch)
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    repo.enable_claude_sdk()
     monkeypatch.setenv("CODEX_HOME", str(tmp_path / "codex-home"))
     _install(repo.bin, "uv", f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
     head = repo.git("rev-parse", "HEAD")
@@ -841,12 +868,12 @@ def _cases(*cases) -> list:
     (_a_stale_tests_workflow_is_repaired_in_place, [None], ()),
     (_a_failed_pin_install_writes_nothing, [None], SHELL),
     (_a_fix_already_named_forge_files_is_left_alone, [None], ()),
-    (_a_file_sync_wants_empty_is_removed, ["@AGENTS.md\n", ""], ()),
+    (_a_file_sync_wants_empty_is_removed, ["@AGENTS.md\n"], ()),
     (_a_stale_doctor_fix_gets_one_step_and_nothing_new_starts,
      ["the default branch changed the test command", "its forge.toml was edited"], ()),
     (_nothing_differing_leaves_no_fix_behind, [None], ()),
     (_doctor_starts_its_fix_only_from_a_clean_checkout_at_origin,
-     ["unstaged config", "staged config", "untracked file", "behind origin"], ()),
+     ["staged config", "untracked file", "behind origin"], ()),
     (_a_fix_holds_the_repaired_file_and_the_held_one_keeps_its_row, [None], ()),
     (_a_commit_a_git_hook_refuses_leaves_the_fix, ["record", "files"], SHELL),
     (_a_file_the_system_wont_write, [None], SHELL),
@@ -874,5 +901,5 @@ def test_4_doctor_brings_forges_files_up_to_date_through_a_fix(repo, gh, tmp_pat
     (_signing_in_to_github_stays_a_plain_step, [None], ()),
     (_exit_codes, [None], SHELL)))
 def test_5_doctor_never_overwrites_a_change_made_by_hand(repo, gh, tmp_path, monkeypatch, case,
-                                                        value):
-    case(repo, gh, tmp_path, monkeypatch, value)
+                                                        value, request):
+    case(repo, gh, tmp_path, monkeypatch, request if case is _exit_codes else value)

@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-16T08:00:44.352463+00:00",
+  "base": "65f7dc79a4f0c922d31d1bd056f3ba78ed861a3e",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-27",
+  "done_when": "These tests pass on the default branch: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "216fa77d27a9f2eeaab6a833d23bd942dd3abac5fa7ffbcf98ad99dc50f18c6c",
+    "changed": "4e26bcc5a2a325fb84a7b36f74f20f54e863583e01f467ad7e17c7e50568faa9",
+    "commit": "40c5ea3fc4acc97d96ac6fb79a34883c4d0d4c08",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "619cd44c-0fdc-4e81-b861-ba146c9a24b0",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T08:00:44.337983+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T08:01:18.151308+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T08:10:49.678183+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "79ccd1459bd93a4dadb3948245fdf9363ec5db41",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_wait_reports_current_host_pressure.py::test_1_waiters_report_memory_and_load_then_start_in_order[new]",
+  "worker": "antigravity"
+}

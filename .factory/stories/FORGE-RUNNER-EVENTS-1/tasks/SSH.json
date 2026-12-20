@@ -1,0 +1,198 @@
+{
+  "accounting_since": "2026-12-15T18:33:27.107304+00:00",
+  "branch": "task/FORGE-RUNNER-EVENTS-1-SSH",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "_wait() in src/forge/machine.py",
+      "file": "src/forge/machine.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 375,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "One remote opening admits every eligible waiter",
+      "work": 3
+    },
+    {
+      "area": "src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 137,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge listens for free remote capacity only while eligible work waits, without repeatedly asking for the list of runs",
+      "work": 2
+    },
+    {
+      "area": "_work.switch_local() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 310,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Native fallback releases the local slot that just won admission",
+      "work": 2
+    },
+    {
+      "area": "test_3_remote_slot_and_round_wake_waiters.count_calls() in tests/test_ssh_capacity.py",
+      "file": "tests/test_ssh_capacity.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 165,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Forge listens for free remote capacity without repeatedly asking for the list of runs",
+      "work": 2
+    },
+    {
+      "area": "_relay_exercise() in tests/test_ssh_capacity.py",
+      "file": "tests/test_ssh_capacity.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 67,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 2
+    },
+    {
+      "area": "_wait_until() in tests/test_ssh_capacity.py",
+      "file": "tests/test_ssh_capacity.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 46,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests build their own data and never sleep",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e176efe893657f49a5c55fc0775fca2bc8b5e26421762954429d0f9e2e9d349e",
+    "changed": "3cc6a06e2e843663862323d782a4c2343d2993e5983ea40b7377a0dfe9b48aab",
+    "commit": "310637ba0dc29c95f037c3af4bbca2eba6ccc841",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - another build arrives while a queued build is preparing its remote checkout.\nThe revised `try_admit` accounts for outstanding reservations among queued waiters, but `join` still marks immediately selected remote work as admitted before acquiring the queue lock. While the first build is transferring `input.bundle`, the remote host still reports its slot as free. A newly arriving build can therefore take the same opening without checking the first reservation, leaving both builds committed to the remote host even if the laptop becomes available. Apply the reservation accounting to immediate remote admission as well. The revised test starts all three contenders before either opening, so it misses this path.",
+        "file": "src/forge/machine.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 312,
+        "priority": "P1",
+        "title": "One remote opening admits every eligible waiter",
+        "work": 2
+      }
+    ],
+    "id": "3f0b1780-19f1-496d-95c0-ec230e97c922",
+    "last_finding_number": 6,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T01:30:30.321871+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "ended_at": "2026-12-15T17:45:02.980895+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7c3749d0-b0b3-4f95-bfd1-8f77bea98a08"
+    },
+    {
+      "at": "2026-12-15T07:05:49.893220+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "83e0a4b7-1141-47b8-98aa-d6d2f7645401"
+    },
+    {
+      "at": "2026-12-15T18:33:27.094063+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T18:34:29.513410+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T19:11:50.660646+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T19:19:23.716219+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T19:42:14.066958+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T19:42:14.077668+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T19:42:40.275195+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T19:43:24.235035+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T20:01:59.631347+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T19:42:14.077668+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/machine.py",
+    "reason": "Continue with recommended: fix #1 (keep outstanding remote slot reservations accounted for across queue file updates until reflected remotely or cancelled), #4 (verify watcher initial read before asserting quietness), and the idle relay boundary assertion.",
+    "wait_id": "3110a8d5-9b38-4b30-af7e-3e7d277ebd7b",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "5282fa29-6bce-4c77-9d72-857e62c15d02",
+    "head": "5ce471899b6255a8335ef04efc5d3a852519dccd",
+    "keys": {
+      "the open P0 one remote opening admits every eligible waiter in src/forge/machine.py": 2
+    },
+    "round": 2
+  },
+  "touch_ids": [
+    "f88af75ca8a1cb0a5a94e42a"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/run-reference.md\tFollow-up: moved owner-decision merge and Windows CI rules sit under the unrelated 'Steering a Codex worker' section",
+      "kind": "edge",
+      "path": "src/forge/templates/run-reference.md",
+      "line": 420,
+      "text": "Follow-up: moved owner-decision merge and Windows CI rules sit under the unrelated 'Steering a Codex worker' section",
+      "from": "review",
+      "item": "FORGE-GUIDECUT-2/BRIEFOPEN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/templates/settings-reference.md\tSimpler: duplicated review and helper rules in settings-reference \u2192 link the existing homes",
+      "kind": "simplify",
+      "path": "src/forge/templates/settings-reference.md",
+      "line": 202,
+      "text": "Simpler: duplicated review and helper rules in settings-reference \u2192 link the existing homes",
+      "from": "review",
+      "item": "FORGE-GUIDECUT-2/BRIEFOPEN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

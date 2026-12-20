@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/antigravity.py\tAntigravity code reviews fail git diff because clean_git env leaks across review_process.py\tFORGE-AGY-READONLY-1/ACCESS",
+      "kind": "bug",
+      "path": "src/forge/antigravity.py",
+      "line": 428,
+      "text": "Antigravity code reviews fail git diff because clean_git env leaks across review_process.py",
+      "from": "blocking",
+      "item": "FORGE-AGY-READONLY-1/ACCESS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_antigravity_review_refusal.py\tGate: weakened test in tests/test_antigravity_review_refusal.py drops validate_report refusal coverage\tFORGE-AGY-READONLY-1/ACCESS",
+      "kind": "bug",
+      "path": "tests/test_antigravity_review_refusal.py",
+      "line": 40,
+      "text": "Gate: weakened test in tests/test_antigravity_review_refusal.py drops validate_report refusal coverage",
+      "from": "blocking",
+      "item": "FORGE-AGY-READONLY-1/ACCESS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

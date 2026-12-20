@@ -1,0 +1,59 @@
+{
+  "branch": "task/FORGE-HEAVYMERGES-1-PANEL",
+  "chat": {
+    "approval": "5b77beb21927831925cae19e8fe36756ba0b845f4659e4cf01c46dbc750545a2",
+    "claude": null,
+    "conversation": "01a26615-4d33-70a3-8aad-d0da0004915a",
+    "head": null,
+    "start": "1e842d7552c917c40d2f6523e7ae83d561cb1322"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2b8af5a8a067aacfb603b6a4bf3dd820295e7d3c9f5216b043577669c9a216ec",
+    "changed": "626819273e34a72cd4d069eccd13f9cf6d4aae329be047894c9bc4cd1620cf7f",
+    "commit": "036e70c1b8f1e467ddc05fae34e3c11b123577c0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ccf60b22-3539-419f-a776-9e8b335e17c9",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T17:07:04.158997+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T17:09:56.498050+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T17:29:27.446871+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:01:50.250715+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T18:23:11.717801+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "bde6792f-c622-41ba-9184-fedeed167e3b",
+    "head": "6fb4c1684594646a2618942d50b7fe284019a418",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

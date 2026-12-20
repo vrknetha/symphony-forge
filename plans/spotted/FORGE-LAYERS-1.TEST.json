@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/test_selection.py\tChanges to moved implementations miss tests importing their compatibility paths\tFORGE-LAYERS-1/TEST",
+      "kind": "bug",
+      "path": "src/forge/workflows/test_selection.py",
+      "line": 284,
+      "text": "Changes to moved implementations miss tests importing their compatibility paths",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/test_selection.py\tProduction test_selection.py is classified as a test and excluded from source selection\tFORGE-LAYERS-1/TEST",
+      "kind": "bug",
+      "path": "src/forge/workflows/test_selection.py",
+      "line": 232,
+      "text": "Production test_selection.py is classified as a test and excluded from source selection",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/merge.py\tMerge's incoming-file reference check uses module_parts directly and does not resolve compatibility shims for moved modules.",
+      "kind": "edge",
+      "path": "src/forge/merge.py",
+      "line": 197,
+      "text": "Merge's incoming-file reference check uses module_parts directly and does not resolve compatibility shims for moved modules.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/pr_database.py\tPreserve the executable entry point for forge.pr_database",
+      "kind": "edge",
+      "path": "src/forge/pr_database.py",
+      "line": 6,
+      "text": "Preserve the executable entry point for forge.pr_database",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/workflows/roundtest.py\tKeep the legacy roundtest.run(base) calling convention",
+      "kind": "improve",
+      "path": "src/forge/workflows/roundtest.py",
+      "line": 171,
+      "text": "Keep the legacy roundtest.run(base) calling convention",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/TEST",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

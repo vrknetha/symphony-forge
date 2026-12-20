@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/task.py\tFollow-up: Fast-forward merge fails when origin updated the fix record while a local rewrite is unstaged",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 1048,
+      "text": "Follow-up: Fast-forward merge fails when origin updated the fix record while a local rewrite is unstaged",
+      "from": "review",
+      "item": "forge-treats-its-own-rewrite-of-an-older",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/task.py\tGate: Change does not say what new and existing client repos each get",
+      "kind": "edge",
+      "path": "src/forge/task.py",
+      "line": 1046,
+      "text": "Gate: Change does not say what new and existing client repos each get",
+      "from": "review",
+      "item": "forge-treats-its-own-rewrite-of-an-older",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

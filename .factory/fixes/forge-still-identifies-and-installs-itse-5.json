@@ -1,0 +1,131 @@
+{
+  "allow_large": "Owner allowed 10 Dec: release v1.2.60 updates the version line in 6 files",
+  "base": "42f5c2d142370e13bda48bd14fc08c46855e366b",
+  "branch": "fix/forge-still-identifies-and-installs-itse-5",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f91-23bd-7402-930c-6185dff0bcb5",
+    "head": null,
+    "start": "e1c9e59c6eafcc2c7694cbe53caa27263319f874"
+  },
+  "done_when": "The release commit passes .github/release-notes-check.py for v1.2.60, all current release references agree, and src/forge/release-notes/v1.2.60.md gives agents an action for each client-visible change through origin/main, records known issues with bold titles, symptoms and workarounds, and repeats resolved titles verbatim under Fixed known issues.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.60.md",
+      "file": "src/forge/release-notes/v1.2.60.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 16,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: v1.2.60 forge ask note names [models.lite] as the default that --model/--effort override, but [models.ask] comes first",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b8b65e7c21bc01e8fca0e728e4bb68504c321cd9f3f0b63adff6e7226bd9b510",
+    "changed": "00477789e61a76b39d017bbfc9a74a46b20522ae0be9f1f76024e34f079631c6",
+    "commit": "c12690fc2b91db636e17c67bf8ded8bf3ea9c837",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cc979b52-16b3-4be0-919f-cc2c6de612a5",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 6,
+  "scope": [
+    ".claude-plugin/marketplace.json",
+    "forge.toml",
+    "scripts/install-mac.sh",
+    "scripts/install-windows.ps1",
+    "src/forge/__init__.py",
+    "src/forge/mod/.claude-plugin/plugin.json",
+    "tests/test_fix_clients_pin_forge_v1_0_2_but_main_has_28.py",
+    "tests/test_fix_clients_pin_forge_v1_1_0_but_main_has_th.py",
+    "tests/test_release_version.py",
+    "tests/test_sales_install.py",
+    "tests/test_split_page.py",
+    "tests/test_switch.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T10:22:41.091193+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T10:47:54.462125+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:50:07.896006+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:06:21.829063+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T11:21:42.594326+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:24:44.701003+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T11:45:03.390018+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T11:48:05.356829+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T14:07:19.726103+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T14:12:10.941716+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:19:36.549796+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:23:00.634267+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6ede5751-fc64-40a1-867b-61606643fb1d",
+    "head": "5affb91d136cfb812753bc155c6daf06e7415609",
+    "keys": {},
+    "round": 5
+  },
+  "touch_ids": [
+    "acbea2010a8916f36ce554bc",
+    "e9a25fbb42f90da67cd6761e"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Forge still identifies and installs itself as v1.2.59, and agents need upgrade guidance for the client-visible changes merged since that tag.",
+  "worker": "codex"
+}

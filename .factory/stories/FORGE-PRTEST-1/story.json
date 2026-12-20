@@ -1,0 +1,42 @@
+{
+  "approval": {
+    "at": "2026-12-06T19:19:29.138646+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01P31xco7aL9E3v2A914Qahp",
+    "hash": "2bec5c7aa9771b7d33f5d9eda1eba4e5025d458fda6b24b347e83e7db2e96fed",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c75-3e39-7c82-a20b-4181cf8bcd10",
+    "head": null,
+    "start": "85a99024920b5c222f38e7750038e073229c87b1"
+  },
+  "doc": "plans/FORGE-PRTEST-1.md",
+  "human_touches": 0,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-06T15:32:04.560698+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T17:35:59.942919+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T18:08:32.979334+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T19:19:29.138891+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Catch more test failures before they reach main",
+  "touch_tracking": true,
+  "touches": 1
+}

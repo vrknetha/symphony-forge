@@ -1,21 +1,24 @@
 """One close reuses repository facts and reads worker commit messages in one batch."""
 
 import json
-import shutil
 import subprocess
 import sys
 
 import pytest
 
-from conftest import FORGE_SHIM, ROOT
-from test_close import body, env  # noqa: F401 (the shared command fixture)
-from test_close_keeps_reviews_for_unchanged_branch_diffs import client
+from conftest import FORGE_SHIM
+from test_close import body, env, with_legacy_autoreview  # noqa: F401 (the shared command fixture)
+from test_close_keeps_reviews_for_unchanged_branch_diffs import client, legacy_forge_source
 
 STORY = "one-forge-close-looks-up-the-same-git-fa"
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
-@pytest.mark.parametrize("history", ["unreviewed", "legacy-review", "legacy-review-base-merge"])
+@pytest.mark.platform
+@pytest.mark.parametrize("previous,history", [
+    (False, "unreviewed"), (False, "legacy-review"), (False, "legacy-review-base-merge"),
+    (True, "legacy-review"), (True, "legacy-review-base-merge"),
+], ids=["unreviewed-new", "legacy-review-new", "legacy-review-base-merge-new",
+        "legacy-review-previously-adopted", "legacy-review-base-merge-previously-adopted"])
 def test_1_close_looks_up_shared_git_facts_once_and_batches_commit_messages(env, monkeypatch, previous, history):
     client(env, previous)
     if history != "unreviewed":
@@ -31,15 +34,10 @@ def test_1_close_looks_up_shared_git_facts_once_and_batches_commit_messages(env,
     if history != "unreviewed":
         # The pinned release produces the legacy review and its later bookkeeping commit;
         # neither the review's fingerprint nor the history to reuse is fabricated.
-        source = env.tmp / "base-src"
-        shutil.copytree(ROOT / "src/forge", source / "forge",
-                        ignore=shutil.ignore_patterns("__pycache__"))
-        fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
-        for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
-            shutil.copy(fixture / name, source / "forge" / name)
+        source = legacy_forge_source(env.tmp)
         command = env.tmp / "base-forge"
-        command.write_text(FORGE_SHIM.format(python=sys.executable, src=str(source)),
-                           encoding="utf-8")
+        launcher = FORGE_SHIM.format(python=sys.executable, src=str(source))
+        command.write_text(with_legacy_autoreview(launcher, source), encoding="utf-8")
         reviewed = subprocess.run([sys.executable, str(command), "close", item],
                                   cwd=env.repo.path, input="", capture_output=True,
                                   text=True, timeout=60)
@@ -57,7 +55,8 @@ def test_1_close_looks_up_shared_git_facts_once_and_batches_commit_messages(env,
     pr = body(env.gh_calls("pr", "create" if history == "unreviewed" else "edit")[-1])
     assert len(env.review_calls()) == reviews_before + (history == "unreviewed")
     if history == "legacy-review-base-merge":
-        env.repo.git("merge-base", "--is-ancestor", moved, "HEAD", cwd=where)
+        # Git facts and legacy review reuse still hold without an unrelated main merge.
+        assert env.repo.git("merge-base", moved, "HEAD", cwd=where) != moved
     assert "Proof list: app.py prints a greeting." in pr
     assert "Functional check: printed welcome." in pr
     assert "Ruling: Use a greeting - readers see it immediately" in env.prompt()

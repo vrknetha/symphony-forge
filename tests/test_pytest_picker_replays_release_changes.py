@@ -4,11 +4,14 @@ import shutil
 import sys
 from pathlib import Path
 
+import pytest
+
 from conftest import ROOT
 
 STORY = "FIX-PICKER-TWO-RULES"
 
 
+@pytest.mark.timeout(300)  # Allow the four-minute Forge call plus time for replay setup.
 def test_5_release_1_2_6_changes_select_fewer_than_71_test_files(repo):
     # Frozen v1.2.6 parent/tag paths, Python content and shared inputs need no tags
     # in shallow CI clones. Other non-Python content uses markers: only its path
@@ -18,6 +21,8 @@ def test_5_release_1_2_6_changes_select_fewer_than_71_test_files(repo):
     (repo.path / "tests").mkdir()
     for path in (ROOT / "tests").glob("*.py"):
         shutil.copy2(path, repo.path / "tests" / path.name)
+    # Text readers now include board tests that load this fixture at collection.
+    repo.write("tests/fixtures/board.json", (ROOT / "tests/fixtures/board.json").read_text("utf-8"))
     for phase in ("before", "after"):
         for name, snapshot in changes.items():
             if snapshot[phase] is not None:
@@ -34,7 +39,7 @@ def test_5_release_1_2_6_changes_select_fewer_than_71_test_files(repo):
         repo.git("commit", "-qm", "Replay release " + phase)
         if phase == "before":
             base = repo.git("rev-parse", "HEAD")
-    result = repo.forge("test", "--pytest", base)
+    result = repo.forge("test", "--pytest", base, timeout=240)
     related = next(line for line in result.stdout.splitlines() if line.startswith("Related tests: "))
     selected = related.removeprefix("Related tests: ").split(", ")
     assert 0 < len(selected) < 71, related

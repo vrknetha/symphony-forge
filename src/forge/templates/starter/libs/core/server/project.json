@@ -1,0 +1,19 @@
+{
+  "name": "@app/core-server",
+  "projectType": "library",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": { "command": "oxlint libs/core/server" }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": { "command": "vitest run --config apps/web/vitest.config.ts libs/core/server/src" }
+    }
+  },
+  "sourceRoot": "libs/core/server/src",
+  "tags": [
+    "type:server",
+    "scope:core"
+  ]
+}

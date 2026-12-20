@@ -43,6 +43,8 @@ def _isolated_home(isolated_codex_home):
                     reason=f"calls a real Codex model: runs only with FORGE_LIVE_CODEX=1 and the Codex SDK {PIN} "
                            f"installed in {ENV} (forge doctor --fix installs it)")
 def test_1_forge_command_leaves_real_codex_threads_unchanged(repo, tmp_path, claude_session):
+    repo.enable_codex_sdk(ENV)
+    (repo.bin / "codex-app-server").unlink()
     real_home = REAL_CODEX_HOME
     test_home = Path(os.environ["CODEX_HOME"])
     assert test_home != real_home and test_home.is_dir()

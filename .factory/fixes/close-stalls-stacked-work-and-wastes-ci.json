@@ -1,0 +1,64 @@
+{
+  "accounting_since": "2026-12-18T16:28:21.921219+00:00",
+  "base": "0a743bc8e7697c13252ff1b8451b65ea953c1852",
+  "branch": "fix/close-stalls-stacked-work-and-wastes-ci",
+  "done_when": "Close declares a clean pull request with green required checks ready without merging main and restarting CI, and pushes the clean review record immediately after review finishes so stacked downstream tasks can start without waiting for CI.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "51e0121079a706a47cf3df9ec73767d861de092e53516d7f389486b55aef88a7",
+    "changed": "383800cdeedf60c7885e5e0b7f096147691661fc28308d67c5cd3b367db8cecd",
+    "commit": "b37726a6b81f489687001b2795d8a1ff254beca5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "22ab685c-6a25-4d5e-bb59-efb5176d1474",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6bdbd9595e127672243f7437dd6d105ed0524f1ea494904bfb9bd1e07fbb0dc3",
+      "proof": "2eb0fdf2e23fcc41d6c4b24213f9d6f56e68dd620c63c9be82d28746c7171538",
+      "requirements": "4979dedf7ee92149c39dd9918585934b0ae3e25eb0de8869eaf5d0189fe0510b",
+      "review_level": "P1",
+      "tests_workflows": "db35625b839bda4de8fd5c209439b4f77fd8d7ab4d40cf45f121899bfa83d5b6"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/checks.py",
+    "src/forge/close.py",
+    "tests/test_close_prefers_clean_default_merge.py",
+    "tests/test_close_pushes_record_after_code_ci.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T16:28:21.908189+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T16:28:59.803595+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T16:41:05.366819+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "3f5c875dca33ceb8d792458b3df27d8b41f25c44",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Close stalls stacked work and wastes CI by auto-merging main when GitHub already reports a clean mergeable pull request with green checks, and by waiting for in-flight code CI before pushing the clean review record that downstream stacked tasks need to start.",
+  "worker": "antigravity"
+}

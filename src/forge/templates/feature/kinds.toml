@@ -1,0 +1,140 @@
+[table]
+list_index = 'CREATE INDEX "idx_{table}_list" ON "{schema}"."{table}" ("{org}", "{updated}" DESC, "id" DESC) WHERE "{deleted}" IS NULL;'
+filter_index = 'CREATE INDEX "idx_{table}_{column}" ON "{schema}"."{table}" ("{org}", "{column}", "{updated}" DESC, "id" DESC) WHERE "{deleted}" IS NULL;'
+search_index = 'CREATE INDEX "idx_{table}_{column}_search" ON "{schema}"."{table}" USING gin ("{org}", "{column}" gin_trgm_ops) WHERE "{deleted}" IS NULL;'
+index = 'CREATE INDEX "idx_{table}_{column}_fk" ON "{schema}"."{table}" ("{column}");'
+updated_at_trigger = 'CREATE TRIGGER "{table}_set_updated_at" BEFORE UPDATE ON "{table}" FOR EACH ROW EXECUTE FUNCTION set_updated_at();'
+soft_delete_trigger = 'CREATE TRIGGER soft_delete_only BEFORE DELETE ON "{table}" FOR EACH ROW EXECUTE FUNCTION soft_delete_only();'
+
+[kinds.text]
+column = true
+sql = "text"
+prisma = "String"
+sqlalchemy = "Text"
+pydantic = "str"
+check = 'CONSTRAINT "{table}_{column}_length" CHECK (char_length("{column}") BETWEEN 1 AND 200)'
+sample = "Example"
+changed = "Changed"
+bad = ""
+filter_index = false
+search_index = true
+index = false
+
+[kinds.long-text]
+column = false
+sql = "text"
+prisma = "String"
+sqlalchemy = "Text"
+pydantic = "str"
+check = 'CONSTRAINT "{table}_{column}_length" CHECK (char_length("{column}") <= 10000)'
+sample = "Example description"
+changed = "Updated description"
+bad = 123
+filter_index = false
+search_index = false
+index = false
+
+[kinds.number]
+column = false
+sql = "numeric(19,4)"
+prisma = "Decimal @db.Decimal(19, 4)"
+sqlalchemy = "Numeric(19, 4)"
+pydantic = "str"
+zod = 'z.string().regex(/^-?\d{1,15}(?:\.\d{1,4})?$/)'
+check = ""
+sample = "-42.5000"
+changed = "96.2500"
+bad = "not-a-number"
+filter_index = false
+search_index = false
+index = false
+
+[kinds.money]
+column = true
+sql = "numeric(19,4)"
+prisma = "Decimal @db.Decimal(19, 4)"
+sqlalchemy = "Numeric(19, 4)"
+pydantic = "str"
+zod = 'z.string().regex(/^-?\d{1,15}(?:\.\d{1,4})?$/)'
+check = ""
+currency_sql = "text"
+currency_prisma = "String"
+currency_sqlalchemy = "Text"
+currency_check = "CONSTRAINT \"{table}_{currency}_code\" CHECK (\"{currency}\" ~ '^[A-Z]{3}$')"
+csv = 'formatMoney(row.{name}, row.{name}Currency)'
+sample = "1250.0000"
+changed = "1800.0000"
+bad = "not-money"
+filter_index = false
+search_index = false
+index = false
+
+[kinds.date]
+column = true
+sql = "date"
+prisma = "DateTime @db.Date"
+sqlalchemy = "Date"
+pydantic = "date"
+check = ""
+sample = "2026-10-02"
+changed = "2026-10-24"
+bad = "2026-02-30"
+filter_index = false
+search_index = false
+index = false
+
+[kinds.yes-no]
+column = false
+sql = "boolean DEFAULT false"
+prisma = "Boolean @default(false)"
+sqlalchemy = "Boolean, server_default=false()"
+pydantic = "bool"
+check = ""
+sample = true
+changed = false
+bad = "maybe"
+filter_index = true
+search_index = false
+index = false
+
+[kinds.email]
+column = false
+sql = "text"
+prisma = "String"
+sqlalchemy = "Text"
+pydantic = "str"
+check = "CONSTRAINT \"{table}_{column}_format\" CHECK (char_length(\"{column}\") <= 254 AND \"{column}\" ~ '^[^@[:space:]]+@[^@[:space:]]+$')"
+sample = "ada@example.com"
+changed = "grace@example.com"
+bad = "not-an-email"
+filter_index = false
+search_index = true
+index = false
+
+[kinds.status]
+column = true
+sql = "text DEFAULT '{first}'"
+prisma = 'String @default("{first}")'
+sqlalchemy = 'Text, server_default="{first}"'
+pydantic = "str"
+check = 'CONSTRAINT "{table}_{column}_allowed" CHECK ("{column}" IN ({options}))'
+sample = "planned"
+changed = "active"
+bad = "unknown"
+filter_index = true
+search_index = false
+index = false
+
+[kinds.link]
+column = true
+sql = "uuid"
+prisma = "String @db.Uuid"
+sqlalchemy = "Uuid"
+pydantic = "UUID"
+check = ""
+sample = "0189f01c-0000-7000-8000-000000000001"
+changed = "0189f01c-0000-7000-8000-000000000002"
+bad = "not-a-uuid"
+filter_index = true
+search_index = false
+index = true

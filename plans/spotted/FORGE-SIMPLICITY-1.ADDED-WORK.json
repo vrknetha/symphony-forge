@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/state/score.py\tPreserve carried owner decisions when rare findings regain their floor\tFORGE-SIMPLICITY-1/ADDED-WORK",
+      "kind": "bug",
+      "path": "src/forge/state/score.py",
+      "line": 176,
+      "text": "Preserve carried owner decisions when rare findings regain their floor",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/ADDED-WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/score.py\tRecheck carried owner splits when a finding escalates to P0\tFORGE-SIMPLICITY-1/ADDED-WORK",
+      "kind": "bug",
+      "path": "src/forge/state/score.py",
+      "line": 176,
+      "text": "Recheck carried owner splits when a finding escalates to P0",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/ADDED-WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/score.py\tRefresh Known issues when a previously rare finding becomes blocking\tFORGE-SIMPLICITY-1/ADDED-WORK",
+      "kind": "bug",
+      "path": "src/forge/state/score.py",
+      "line": 301,
+      "text": "Refresh Known issues when a previously rare finding becomes blocking",
+      "from": "blocking",
+      "item": "FORGE-SIMPLICITY-1/ADDED-WORK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

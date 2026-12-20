@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_lanes_view.py\tCI cannot confirm stopping the second Codex worker in the machine split test; the failure remains unresolved.",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 183,
+      "text": "CI cannot confirm stopping the second Codex worker in the machine split test; the failure remains unresolved.",
+      "from": "worker",
+      "item": "old-branch-pin",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tGate: update remaining assertions for the process-budget contract\tFORGE-BUDGET-1/SHARE",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 150,
+      "text": "Gate: update remaining assertions for the process-budget contract",
+      "from": "blocking",
+      "item": "FORGE-BUDGET-1/SHARE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tNot done: Both lane-stop regression tests pass on every CI platform\tlane-stop-race",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 187,
+      "text": "Not done: Both lane-stop regression tests pass on every CI platform",
+      "from": "blocking",
+      "item": "lane-stop-race",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tNot done: a process whose pid was reused is not terminated\tFORGE-LANES-1/AGENTS",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 154,
+      "text": "Not done: a process whose pid was reused is not terminated",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/AGENTS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tNot done: machine load and memory come from the OS\tFORGE-LANES-1/AGENTS",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 30,
+      "text": "Not done: machine load and memory come from the OS",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/AGENTS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tThe lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 192,
+      "text": "The lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-18"
+    }
+  ]
+}

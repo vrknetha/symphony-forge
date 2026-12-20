@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tdocs/commands.md\tNot done: guide's land row and paragraph\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "docs/commands.md",
+      "line": 27,
+      "text": "Not done: guide's land row and paragraph",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "done",
+      "closed_by": "forge-exempts-the-hand-maintained-docs-g"
+    },
+    {
+      "key": "bug\tdocs/commands.md\tNot done: update the existing guide with the ask syntax\tforge-ask",
+      "kind": "bug",
+      "path": "docs/commands.md",
+      "line": 8,
+      "text": "Not done: update the existing guide with the ask syntax",
+      "from": "blocking",
+      "item": "forge-ask",
+      "status": "done",
+      "closed_by": "forge-exempts-the-hand-maintained-docs-g"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tGate: change does not say what new and existing client repos each get\tforge-exempts-the-hand-maintained-docs-g",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1919,
+      "text": "Gate: change does not say what new and existing client repos each get",
+      "from": "blocking",
+      "item": "forge-exempts-the-hand-maintained-docs-g",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_coordinator_guides_allow_parallel_parts.py\tGate: weakened guide-overlap test drops the three coordinator guide paths\tforge-exempts-the-hand-maintained-docs-g",
+      "kind": "bug",
+      "path": "tests/test_coordinator_guides_allow_parallel_parts.py",
+      "line": 18,
+      "text": "Gate: weakened guide-overlap test drops the three coordinator guide paths",
+      "from": "blocking",
+      "item": "forge-exempts-the-hand-maintained-docs-g",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/testlint.py\tThe commit hook treats the earlier close fixture helper as a pytest test and warns that it has no assertion.",
+      "kind": "bug",
+      "path": "src/forge/testlint.py",
+      "line": 93,
+      "text": "The commit hook treats the earlier close fixture helper as a pytest test and warns that it has no assertion.",
+      "from": "worker",
+      "item": "FORGE-MODULES-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

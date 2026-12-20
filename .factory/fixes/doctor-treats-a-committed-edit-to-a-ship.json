@@ -1,0 +1,83 @@
+{
+  "base": "322187271716465f7b5f927e711261ed0e9aab91",
+  "branch": "fix/doctor-treats-a-committed-edit-to-a-ship",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a260cf-97f3-7b33-a3bc-a4c253b4e7be",
+    "head": null,
+    "start": "ffe12fb26f95ef02be41aadd24785fc8a39b63ef"
+  },
+  "done_when": "When a committed browser skill edit is the only difference, doctor reports it as a warning, explains that doctor can install Git hooks while preserving the edit and that sync can overwrite it, and exits successfully.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 1,
+      "line": 444,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adding the doctor note pushes skill.md over its 63,000-byte test limit",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b7e92f6b4318c6184025d99599280dfd41672dd32ba2cfbfd28ef69873c05182",
+    "changed": "e43cd721f32689209215d25d595dcf201024c48e8516d3b31db80eeb8053b08b",
+    "commit": "15844d1db62563bbf9d9d7790c47925cd4696e4b",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3cb72ce0-6a65-45f2-ae9a-4d70a630a737",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/doctor.py",
+    "tests/test_doctor_fix_files.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T16:33:16.932020+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T16:35:42.555330+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T16:48:12.153681+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T18:35:08.961085+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T18:40:32.799987+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "d2477efc-f6eb-49a8-b261-497e9037e551",
+    "head": "56ffaf34e0ac911a8ca58528516135695278af6f",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Doctor treats a committed edit to a shipped browser skill as a setup failure and tells the team to move the edit even when Forge provides no supported place for it.",
+  "worker": "codex"
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/stops.py\tNot done: When land or close stops on a git/gh error, notice, forge next and brief miss the refusal text\ta-stopped-item-can-show-an-empty-heading",
+      "kind": "bug",
+      "path": "src/forge/stops.py",
+      "line": 90,
+      "text": "Not done: When land or close stops on a git/gh error, notice, forge next and brief miss the refusal text",
+      "from": "blocking",
+      "item": "a-stopped-item-can-show-an-empty-heading",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/stops.py\tfull_report shows stale refusals for finished or dropped items and never prunes runner.json",
+      "kind": "edge",
+      "path": "src/forge/stops.py",
+      "line": 271,
+      "text": "full_report shows stale refusals for finished or dropped items and never prunes runner.json",
+      "from": "review",
+      "item": "a-stopped-item-can-show-an-empty-heading",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "accounting_since": "2026-12-14T11:24:10.447061+00:00",
+  "branch": "task/FORGE-PROVIDER-1-FOUNDATION-FOLLOWUP-2",
+  "chat": {
+    "approval": "2d8d21f39da4ed97b08250a0f40d102cddfd1119bd5e80d750bcaab9496abbbf",
+    "claude": null,
+    "conversation": "01a28299-52e2-7931-822b-2fa9ff1d5b9e",
+    "head": null,
+    "start": "71c88c08490b15a89c52451cf6970efc071c4d5c"
+  },
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "22b556cd483e21ce2332eb1b3d2401a53cb080835bb7a01120d31706156690b2",
+    "changed": "feff0d994f7b463787bb6ec35f11b2398bf9355805686b44fce123f3c197ad78",
+    "commit": "8d1f1537de30874001705ff59f74bac0c9a8bb62",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8d44c80a-d415-4a4c-b77f-b9d3cbade39d",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c23d030f9a2994595c2c4373cff0f53e5058278a0eccdf5f38fe1627d2c6915a",
+      "proof": "cdfba90579e2fe65d7b66789a60472cc6e9c398aba92adf09fafc694b6644744",
+      "requirements": "e1102c1a99ab46c8d09f02a45b8885eaefb38059914654220b0e85274328b958",
+      "review_level": "P1",
+      "tests_workflows": "ced49e1f9e85fb168addb8fcf4aa5b1933ba6d501bc158789fb7142d95bc63eb"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T11:24:10.433364+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T06:03:31.061925+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T06:10:10.392961+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T07:02:51.949606+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-28",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-17T08:26:48.494331+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-28",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-17T08:48:54.551917+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T08:54:14.365144+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "93d65bf9-0114-4493-b012-546b46457f19",
+    "head": "6c7a63cb66f4de29c839f5177be21e9cfcd71208",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/proof.py\tProof replay requires every changed pytest test named in a mixed code-and-test fix's Proof list to fail on pre-fix code even when that test was updated only to match already-landed behavior.",
+      "kind": "bug",
+      "path": "src/forge/proof.py",
+      "line": 542,
+      "text": "Proof replay requires every changed pytest test named in a mixed code-and-test fix's Proof list to fail on pre-fix code even when that test was updated only to match already-landed behavior.",
+      "from": "worker",
+      "item": "the-manual-forge-forge-yml-run-fails-on",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

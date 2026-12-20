@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/codex.py\tCleanup refers to subprocess without an import when a temporary checkout is missing.",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 202,
+      "text": "Cleanup refers to subprocess without an import when a temporary checkout is missing.",
+      "from": "worker",
+      "item": "FORGE-PRTESTS-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tUpdate to src/forge/templates/skill.md exceeds the 63,000-byte prompt template limit\tFORGE-PRTESTS-1/RELEASE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 350,
+      "text": "Update to src/forge/templates/skill.md exceeds the 63,000-byte prompt template limit",
+      "from": "blocking",
+      "item": "FORGE-PRTESTS-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/prepare_release_map.py\tBare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+      "kind": "edge",
+      "path": "scripts/prepare_release_map.py",
+      "line": 14,
+      "text": "Bare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+      "from": "review",
+      "item": "FORGE-PRTESTS-1/RELEASE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

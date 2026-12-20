@@ -1,0 +1,84 @@
+{
+  "base": "e69a2d3ce53d4d98f03c6d6f37f86479119abef2",
+  "branch": "fix/an-unreadable-antigravity-review-can-sto",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a255ac-9db4-7853-810b-d8f54ae9017c",
+    "head": null,
+    "start": "7cd11f3bae696febfaaa0f1ef9a4cf1d27b4b1dd"
+  },
+  "done_when": "When closing a mechanical fix that only moves test helpers and updates imports, Forge names the saved raw reply for each parse failure, tries an allowed, signed-in reviewer that built no round after two unreadable replies even when the primary is named and no backup is configured, and emits no worker kind warning.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bb348bb71c6cd1fe9a22f348a7428e804738b710f1b41aa79416fe2cb2913b6e",
+    "changed": "6ee11988962f81466e80c7d230568cee6990c8f35c58f5b1d8c308f7e7793247",
+    "commit": "41a22fad9f7ab2d06239d176fd4c03ccb7848502",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ff290706-7331-44e3-963f-ea7f8e393122",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "src/forge/task.py",
+    "tests/test_antigravity_review.py",
+    "tests/test_close_backup_reviewer.py",
+    "tests/test_fix_routing.py",
+    "tests/test_land_recovers_routine_stops.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T12:38:13.598120+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T12:41:22.381872+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T13:00:00.414584+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T13:53:11.066478+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:03:44.440092+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T15:25:11.898951+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T15:45:07.169049+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "607d94cf-7fb0-4389-8e92-b4d249e9c0d1",
+    "head": "b0191adec06823511ebfeca11a2cdc37c06e5ece",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "An unreadable Antigravity review can stop a client fix without leaving the rejected reply for diagnosis, and moving test helpers can trigger a misleading worker kind warning.",
+  "worker": "codex"
+}

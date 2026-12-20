@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tplans/REMOTE-1.md\tThe provider replan changed this approved text without updating the approval, which blocks the pull request check on the stacked fix.",
+      "kind": "bug",
+      "path": "plans/REMOTE-1.md",
+      "line": 13,
+      "text": "The provider replan changed this approved text without updating the approval, which blocks the pull request check on the stacked fix.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-provide-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tThe guide size check in test group 1 fails at the same assertion as the full suite on main.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "The guide size check in test group 1 fails at the same assertion as the full suite on main.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-provide-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tThe guide still exceeds its size limit by seven characters with the changes from the parent branch.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "The guide still exceeds its size limit by seven characters with the changes from the parent branch.",
+      "from": "worker",
+      "item": "review-findings-split-from-forge-provide-2",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/aws_fakes.py\tTest: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "kind": "edge",
+      "path": "tests/aws_fakes.py",
+      "line": 231,
+      "text": "Test: spend-stop removal succeeds in the fake while IT's role still uses the policy",
+      "from": "review",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "done",
+      "closed_by": "review-findings-split-from-forge-provide-2"
+    }
+  ]
+}

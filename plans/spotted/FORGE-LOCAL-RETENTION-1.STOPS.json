@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_local_retention.py\tFollow-up: unguarded multi-write seeding can race the active runner in test_2",
+      "kind": "edge",
+      "path": "tests/test_local_retention.py",
+      "line": 156,
+      "text": "Follow-up: unguarded multi-write seeding can race the active runner in test_2",
+      "from": "review",
+      "item": "FORGE-LOCAL-RETENTION-1/STOPS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

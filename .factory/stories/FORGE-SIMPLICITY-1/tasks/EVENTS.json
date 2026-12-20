@@ -1,0 +1,109 @@
+{
+  "accounting_since": "2026-12-17T00:06:50.151592+00:00",
+  "branch": "task/FORGE-SIMPLICITY-1-EVENTS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "run() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1088,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve failed review events for normal closes",
+      "work": 2
+    },
+    {
+      "area": "test_6_review_events_record_scores_and_final_dispositions_and_read_legacy() in tests/test_simplicity_enforcement.py",
+      "file": "tests/test_simplicity_enforcement.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 355,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Review events record each finding's scores and final disposition after declines",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgrade_to_installed_release_continues_during_runs() in tests/test_upgrade_to_installed_release.py",
+      "file": "tests/test_upgrade_to_installed_release.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 872,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: New client repositories get the updated review rules, coordinator and builder guides, and event recording at setup/adoption",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9b1f2686c594190491adcb7051b275ce2992c7dae627ffeaed4e9e06e939e168",
+    "changed": "ccb0f2b0094d71a633f6c21b21bee154b3fcf6eb127e754bb97b65fd256b26bf",
+    "commit": "02863caee220204f7a2b2e70a8dcd5ecde63ff4c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ab1f4424-f0ce-453d-bd14-633a51f6e13e",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "fb4060131e32ec59251911408864acc5f4f0568f7a0c32653ffe480c2f5a95ec",
+      "proof": "832d55cc8192db6d147d420706733b8b167c69f09d5d05a1ca3cade4445cda6a",
+      "requirements": "e7df41bcfad71680927d27c2dae37c04883b45a8b680bd92c67c179ddb60d201",
+      "review_level": "P1",
+      "tests_workflows": "e7bb97441c819c98746fe53bbb53cb2018e433783014b191f1ff0f2aa557b4e4"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T17:58:08.750853+00:00",
+      "dependency": "FORGE-SIMPLICITY-1/ADDED-WORK",
+      "ended_at": "2026-12-16T23:58:17.280979+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3e7bb278-032b-4c07-bbb9-1db72a4e9672"
+    },
+    {
+      "at": "2026-12-17T00:06:50.137480+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T00:07:13.254317+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T00:29:17.307832+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T00:29:22.330420+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T00:38:51.760531+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "cda0e6d1-f512-46cf-af14-da04c2bca6c4",
+    "head": "7d162f071d2edbc04d062d6c1a2ce471473af3d8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

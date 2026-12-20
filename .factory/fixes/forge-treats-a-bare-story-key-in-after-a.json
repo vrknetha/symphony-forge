@@ -1,0 +1,99 @@
+{
+  "allow_large": "Owner approved: every reader of the After list must share the new whole-story meaning, so the change spans 8 files",
+  "base": "682311fcc5024b3cf96c16d69a3533a9a221d88e",
+  "branch": "fix/forge-treats-a-bare-story-key-in-after-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f52-6b0f-7e91-9a1b-f04e3068578f",
+    "head": null,
+    "start": "f0e777b074026f532d06e158baee842969c23269"
+  },
+  "done_when": "A plan with a bare key for another story passes dependency validation and its part waits for every part of that story to merge, as documented in the plan format guide.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5c0f8a5a740445124988c25404eb98f2c5484fe9c8e1309a47af20ff14476f2a",
+    "changed": "3990a0f5aa6093a7d8aabd2f51dd72986ac4f7e1a80334a442b74f928d6ba3e6",
+    "commit": "5333d23c9d4d35a8ce6b324053c44c5edba15701",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2cadda99-cdda-46db-84ee-b56d0f3efcc6",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/board.py",
+    "src/forge/codex.py",
+    "src/forge/ideas.py",
+    "src/forge/machine.py",
+    "src/forge/runner.py",
+    "src/forge/story.py",
+    "src/forge/task.py",
+    "src/forge/workqueue.py",
+    "tests/test_after_another_story_task.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T08:18:28.963365+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T09:39:14.050544+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:29:20.299541+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:32:48.094166+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:40:58.656951+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T20:24:56.616148+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T20:30:21.666920+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T00:38:28.162759+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T00:42:14.878488+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "2777621b-a299-4ba8-b1c7-ab00fa578513",
+    "head": "baa18812e0eaa5bd76921f38c8a9b0f98d90ae4e",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "262f12f6d33764611ba91bb2"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Forge treats a bare story key in After as a local part ID, so the plan fails to parse and cold reads of plans that depend on it can fail too.",
+  "worker": "codex"
+}

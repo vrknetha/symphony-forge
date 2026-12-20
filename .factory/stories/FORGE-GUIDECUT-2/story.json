@@ -1,0 +1,33 @@
+{
+  "approval": {
+    "at": "2026-12-05T02:10:13.497440+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01CYBum3XdRz89AQ8QirCwiA",
+    "hash": "69371c1268f3826eee161cb08d43a440888fb56076de338ab70d6b142738604a",
+    "round": 2,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "doc": "plans/FORGE-GUIDECUT-2.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-04T16:44:50.130297+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T16:59:45.708874+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-04T17:01:58.050843+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-05T02:10:13.497714+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Agents read short, opinionated guides",
+  "touches": 1
+}

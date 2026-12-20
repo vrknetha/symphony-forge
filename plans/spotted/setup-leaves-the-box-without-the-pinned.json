@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/ssh_host.py\tStandard: Isolate host-side configuration",
+      "kind": "edge",
+      "path": "tests/ssh_host.py",
+      "line": 18,
+      "text": "Standard: Isolate host-side configuration",
+      "from": "review",
+      "item": "setup-leaves-the-box-without-the-pinned",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

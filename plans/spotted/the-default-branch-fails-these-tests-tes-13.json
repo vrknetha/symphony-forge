@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_gencommit_guide.py\tGate: test_4_an_earlier_python_app_keeps_its_committed_files\tFORGE-GENCOMMIT-1/GUIDE",
+      "kind": "bug",
+      "path": "tests/test_gencommit_guide.py",
+      "line": 100,
+      "text": "Gate: test_4_an_earlier_python_app_keeps_its_committed_files",
+      "from": "blocking",
+      "item": "FORGE-GENCOMMIT-1/GUIDE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-13"
+    },
+    {
+      "key": "bug\ttests/test_gencommit_guide.py\tGate: test_5_the_guide_and_the_brief_give_the_move_over_steps\tFORGE-GENCOMMIT-1/GUIDE",
+      "kind": "bug",
+      "path": "tests/test_gencommit_guide.py",
+      "line": 105,
+      "text": "Gate: test_5_the_guide_and_the_brief_give_the_move_over_steps",
+      "from": "blocking",
+      "item": "FORGE-GENCOMMIT-1/GUIDE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-13"
+    },
+    {
+      "key": "edge\tsrc/forge/codex.py\tForge sync stalled while preserving chats after it wrote the generated files.",
+      "kind": "edge",
+      "path": "src/forge/codex.py",
+      "line": 333,
+      "text": "Forge sync stalled while preserving chats after it wrote the generated files.",
+      "from": "worker",
+      "item": "the-default-branch-fails-these-tests-tes-13",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
