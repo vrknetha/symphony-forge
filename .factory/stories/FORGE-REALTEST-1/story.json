@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-20T11:25:43.899081+00:00",
+  "doc": "plans/FORGE-REALTEST-1.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-20T11:25:43.883782+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "Strengthen real-world testing from story planning to ship",
+  "touch_tracking": true,
+  "touches": 0
+}
