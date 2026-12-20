@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tscripts/check_forge_imports.py\tAttribute provider dispatch to the module that loads providers",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 355,
+      "text": "Attribute provider dispatch to the module that loads providers",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tscripts/check_forge_imports.py\tDetect literal imports made with Python's built-in __import__",
       "kind": "edge",
       "path": "scripts/check_forge_imports.py",
@@ -61,6 +72,17 @@
       "path": "scripts/check_forge_imports.py",
       "line": 122,
       "text": "Enforce the layer boundary for imports of forge.cli",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tInclude package initializers when checking import cycles",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 486,
+      "text": "Include package initializers when checking import cycles",
       "from": "review",
       "item": "FORGE-LAYERS-1/CHECK",
       "status": "open",
@@ -89,11 +111,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tscripts/check_forge_imports.py\tPrevent new top-level packages from bypassing the layer order",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 520,
+      "text": "Prevent new top-level packages from bypassing the layer order",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tscripts/check_forge_imports.py\tReject missing or empty package roots before reporting zero cycles",
       "kind": "edge",
       "path": "scripts/check_forge_imports.py",
       "line": 366,
       "text": "Reject missing or empty package roots before reporting zero cycles",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tResolve exported owners for wildcard imports from mixed wrappers",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 482,
+      "text": "Resolve exported owners for wildcard imports from mixed wrappers",
       "from": "review",
       "item": "FORGE-LAYERS-1/CHECK",
       "status": "open",
@@ -116,6 +160,17 @@
       "path": "scripts/check_forge_imports.py",
       "line": 185,
       "text": "Resolve module aliases re-exported by mixed compatibility wrappers",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tRespect function scope when resolving compatibility-wrapper aliases",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 469,
+      "text": "Respect function scope when resolving compatibility-wrapper aliases",
       "from": "review",
       "item": "FORGE-LAYERS-1/CHECK",
       "status": "open",

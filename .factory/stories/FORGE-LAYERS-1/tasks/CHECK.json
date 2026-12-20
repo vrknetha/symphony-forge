@@ -159,78 +159,130 @@
       "security": false,
       "title": "Resolve literal runpy paths relative to the Forge package",
       "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 486,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Include package initializers when checking import cycles",
+      "work": null
+    },
+    {
+      "area": "_collect_table_edges() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 355,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Attribute provider dispatch to the module that loads providers",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 469,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Respect function scope when resolving compatibility-wrapper aliases",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 482,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Resolve exported owners for wildcard imports from mixed wrappers",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 520,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Prevent new top-level packages from bypassing the layer order",
+      "work": null
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "958db2ff1d2d5553c6e6236ad6df6a31df6a93466eff6dca22c80eb50b9c62aa",
-    "changed": "6c962a03085293f9dfd4fe1809270e2a4e9f7c04af27b5ca8b27229bcc35710a",
-    "commit": "e5a10b660761921463e7915089b9563c24680668",
+    "branch_diff": "b0575f08dfbb8960759cca810ea88ae96bb5e8d502dda0f1ec6d9220b776f0f5",
+    "changed": "42d907c37ad2619340e0c44d2e11696663961c857811a7a295a0a3c1549b3ab8",
+    "commit": "749554a6611d22051724080a16fab5c8e9b3dc15",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7,
-      "2": 8,
-      "3": 9,
-      "4": 10,
-      "5": 11,
-      "6": 12
+      "1": 13,
+      "2": 14,
+      "3": 15,
+      "4": 16,
+      "5": 17
     },
     "findings": [
       {
-        "body": "chunk 3/3:\n\nThe command line belongs to the highest layer, but `_layer_of` returns None for `forge.cli`. Consequently, a function in `forge.state.core` can use `from forge import cli` without producing an upward violation. If the CLI has no path back to that module, cycle detection also passes. Assign the CLI its agreed layer when checking dependencies and add an acyclic fixture for this case.",
+        "body": "chunk 3/3:\n\nThe checker records only the imported submodule when it finds a matching candidate. For example, if workflows/a.py imports forge.workflows.tools.b before defining VALUE, and workflows/tools/__init__.py imports VALUE from a, Python executes the initializer and encounters a circular import. The checker records a \u2192 tools.b and tools \u2192 a, reports zero cycles, and passes the broken tree. Include dependencies on package initializers executed when importing from outside their package.",
         "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 122,
+        "follow_up": "Named follow-up at the round limit",
+        "line": 486,
         "priority": "P1",
-        "title": "Enforce the layer boundary for imports of forge.cli"
+        "title": "Include package initializers when checking import cycles"
       },
       {
-        "body": "chunk 3/3:\n\nWhen `forge.workflows.flow` imports its old `forge.old_flow` path and that shim forwards to `forge.workflows.flow`, both endpoints collapse to the same canonical module. The checker discards both edges and reports zero cycles, even though importing the shim first can encounter a partially initialized module. Detect return edges through forwarding shims before collapsing them, or use the already collected raw graph for cycle detection.",
+        "body": "chunk 3/3:\n\nWhen both the mixed compatibility wrapper forge.box and forge.adapters.box exist, the checker always assigns provider dispatch to forge.box. That wrapper has no layer, so an adapter dispatching to a workflow escapes the upward-import check. It also misses a cycle when a provider imports forge.adapters.box back. Record the dispatch edge from the canonical loader and retain the wrapper's own forwarding edges.",
         "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 457,
+        "line": 355,
         "priority": "P2",
-        "title": "Preserve cycles through a module's own forwarding shim"
+        "title": "Attribute provider dispatch to the module that loads providers"
       },
       {
-        "body": "chunk 3/3:\n\nThe `ast.Import` branch records aliases in `imported_vars` but never in `name_owners`. For example, a mixed `forge.repo` wrapper exposing `import forge.git.transport as transport` allows state code to use `from forge.repo import transport` or `forge.repo.transport.git()` without an upward violation. Record the canonical owner of explicitly aliased module exports as well as `from` imports.",
+        "body": "chunk 3/3:\n\nThe checker builds one wrapper_aliases dictionary for the entire file before inspecting attribute accesses. If two functions import different wrappers under the same local alias, the later binding replaces the earlier one. For example, a state function importing repo as api and calling api.git() can escape detection when another function imports github as api. Resolve aliases in the scope containing each access so local imports cannot hide or misattribute another function's dependencies.",
         "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 185,
+        "line": 469,
         "priority": "P2",
-        "title": "Resolve module aliases re-exported by mixed compatibility wrappers"
+        "title": "Respect function scope when resolving compatibility-wrapper aliases"
       },
       {
-        "body": "chunk 3/3:\n\nThe table reader accepts only `ast.Assign`. Changing the CLI cycle fixture to declare `ROUTES: dict[str, str] = {\"flow\": \"flow\"}` leaves dispatch behavior unchanged but silently removes the CLI-to-workflow edge, so the cycle passes. The same omission affects annotated GROUP_OWNERS, PROVIDERS and MODULES tables. Handle literal `ast.AnnAssign` values alongside ordinary assignments.",
+        "body": "chunk 3/3:\n\nFor `from forge.repo import *`, the checker records only an edge to the unlayered wrapper and skips its exported owners. A state module can therefore import and call the Git transport's public git function through that wrapper without triggering an upward violation, even though the equivalent explicit import is rejected. Resolve the wrapper's public exports or reject wildcard imports whose ownership cannot be established.",
         "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 140,
+        "line": 482,
         "priority": "P2",
-        "title": "Keep dispatch edges when literal tables have type annotations"
+        "title": "Resolve exported owners for wildcard imports from mixed wrappers"
       },
       {
-        "body": "chunk 3/3:\n\nThe dynamic import collector recognizes importlib and runpy calls only. A state helper using `__import__('forge.workflows.flow', fromlist=['run'])` creates a direct runtime dependency on the workflow that the checker never records. Recognize literal built-in imports so they participate in both layer and cycle checks.",
+        "body": "chunk 3/3:\n\nThe unexpected-implementation check examines only Python files directly under the package root. A new helpers/__init__.py and helpers/service.py are scanned but receive no layer, so a state module can import helpers.service, which imports workflows, and the check reports zero upward violations and zero unexpected implementations. Validate runtime packages outside the four agreed layers as well as standalone root files.",
         "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 281,
+        "line": 520,
         "priority": "P2",
-        "title": "Detect literal imports made with Python's built-in __import__"
-      },
-      {
-        "body": "chunk 3/3:\n\nFor `runpy.run_path('src/forge/workflows/flow.py')` executed from the repository root, `_path_literals` returns the entire path as one string. The resulting lookup is `forge.src/forge/workflows/flow`, which cannot match `forge.workflows.flow`. This silently drops an explicitly supported runtime dependency. Normalize literal path components relative to the package root before looking up the target.",
-        "file": "scripts/check_forge_imports.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "line": 311,
-        "priority": "P2",
-        "title": "Resolve literal runpy paths relative to the Forge package"
+        "title": "Prevent new top-level packages from bypassing the layer order"
       }
     ],
-    "id": "89649288-7940-492a-aa62-565ee17e35f7",
-    "last_finding_number": 12,
+    "id": "e59346a7-ebdb-4e3c-b93b-98561ddf97e7",
+    "last_finding_number": 17,
     "review_inputs": {
       "cited": "9e16632e36ed1da8b539e98a58fd79eb29f9c328c22fd98c7d3a2ae3abff4506",
-      "product": "67d71d9a9666cc62d16a603ce1a074035ada1981164d5e8f433e74f5a561f589",
+      "product": "25886bcb1982ebc36b1d5d1f0a706a0198554729209ab61929fddb873f6f71f7",
       "proof": "b4c8985a6a5247d668895f07faa6454e4e8beb3bf7aeed9a3998ecca869afbb2",
       "requirements": "0f7671e1291cadb00d4484928344642bfc39a07f2668f5e765b1bc702b55397c",
       "review_level": "P1",
@@ -240,7 +292,7 @@
   },
   "round": 6,
   "stacked_on": "FORGE-LAYERS-1/SLACK",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -299,6 +351,10 @@
       "at": "2026-12-20T06:12:40.283234+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T06:16:21.608198+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
