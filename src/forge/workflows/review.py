@@ -243,7 +243,7 @@ def instructions(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any
                  base: str, previous: dict[str, Any], tested: str, engine: str, prototype: bool = False,
                  screenshots: tuple[Path, ...] = ()) -> str:
     """The plain review instructions for this task or fix, from templates/review.md."""
-    from forge.workflows import antigravity, plan_records, worker
+    from forge.workflows import antigravity, design as worker, plan_records
     doc_text = ""
     user_facing = state.get("fix_kind") == "ui"
     text = (Path(__file__).parents[1] / "templates" / "review.md").read_text(encoding="utf-8")

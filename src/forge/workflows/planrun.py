@@ -72,19 +72,7 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
         return planner(key, folder, family, cfg, chosen, prompt)
 
 
-def planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt: str) -> str:
-    kind = roles.ROLES["planner"][0]
-    driver = agent_tools.tool(family)
-    if family == "claude":
-        models = ["--model", chosen["model"], "--effort", chosen["effort"]]
-        return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
-    if family == "antigravity":
-        return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
-    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}",
-                          usage_activity=None, **chosen)
-    if result["status"] != "completed":
-        raise ValueError(f"The planner's turn ended with status {result['status']}.")
-    return result["text"] or ""
+planner = box_rounds._planner
 
 
 def _mark(lock: BinaryIO, value: str) -> None:

@@ -135,6 +135,45 @@ TOOLS = {
 }
 
 
+def read_family(cfg: dict[str, Any], here: str, recorded: str,
+                available: Callable[[str], bool] | None = None) -> tuple[str, bool]:
+    from forge.workflows import roles
+
+    configured = cfg.get("reviews")
+    if configured == here:
+        name = roles.FAMILY_NAMES[here]
+        repo.refuse((f"{name} wrote this plan, so Forge will not let {name} read it.",
+                     "set reviews in forge.local.toml to another family"))
+    if available is not None:
+        selected = configured or cfg["tools"]
+        order = ((selected,) if selected != "both" else tuple(dict.fromkeys(
+            family for family in (recorded, "codex", "claude")
+            if family in ("codex", "claude") and (family != here or family == recorded))))
+        host_reader = next((family for family in order if available(family)), "")
+        if host_reader or selected != "both" or here != "antigravity":
+            return host_reader, False
+    if configured == "antigravity":
+        return configured, False
+    installed = {family: not tool(family, native=here == family).health()
+                 for family in ("claude", "codex")}
+    gone = recorded in installed and not installed[recorded]
+    other = "claude" if here == "codex" else "codex"
+    if here == "antigravity" and not installed["codex"]:
+        other = "claude"
+    if configured or cfg["tools"] != "both":
+        return configured or cfg["tools"], gone
+    if here == "antigravity" and not any(installed.values()):
+        return ("antigravity" if available is None or available("antigravity") else ""), False
+    if available is not None:
+        return "", False
+    if recorded in installed and not gone:
+        return recorded, gone
+    if not installed[other]:
+        repo.refuse(repo.REFUSALS["tool_missing"], tool="both",
+                    name=tool(other).private_sdk)
+    return other, gone
+
+
 def _ready(top: Path, config: dict[str, Any], kind: str, family: str,
            design: bool, native: bool) -> list[str]:
     from forge.state import refuse
