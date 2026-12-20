@@ -1,0 +1,79 @@
+{
+  "base": "59cd0dfa29c3f139e70e285532d130723393827f",
+  "branch": "fix/review-finding-left-open-by-forge-board-2",
+  "done_when": "A review no longer finds: Not done: forge next omits ready fixes without a worktree",
+  "kind": "fix",
+  "known": [],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f0ecd8e4cc38ccdfc5653211afcbbfa45974308c857d9eeeaf774bc18583ae68",
+    "changed": "7bdf856e677c0a0f463f39a1f75e94a5f662ae970e8d89df6e6310a5ded2f87c",
+    "commit": "500ca52343cfdf80b4fdcdf6c5ed750f80cbe14a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ebf88513-0cdf-4af4-8450-68cf7231af56",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c9ffa22acbcdccb10487486dc13b3fe5c16b95a7fe62a9cafd3de89d3edf5448",
+      "proof": "d1abb9739260e0667954c2f1f5d56a5badf71f73f5262960d06f3237e0c5d380",
+      "requirements": "80984b364629606e03bcea22263ce294e70d2e3ef420a2689f50181dae052a15",
+      "review_level": "P1",
+      "tests_workflows": "ae8ae70fae0b4d7a4d16d4122a4fd7d19448252ee27e45e0bf428d232aaa6688"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "stacked_on": "FORGE-BOARD-2/COUNTS",
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-10-12T18:08:19.748180+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T19:14:48.616479+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:47:29.527026+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:52:59.207912+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T20:31:15.423686+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-35",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-20T20:33:15.886289+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-35",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-20T20:33:27.774643+00:00",
+      "round": 3,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "51cff234-1c89-443d-8818-1aa940c29fca",
+    "head": "f87b0102052435a0b25ca8b777b2ecba1cfebb76",
+    "keys": {},
+    "round": 2
+  },
+  "why": "Review finding left open by FORGE-BOARD-2/COUNTS: Not done: forge next omits ready fixes without a worktree (src/forge/nextstep.py:725): Raise: Functional. The new no-worktree advice handles a ready fix when `_item` is called, but `forge next` reaches fixes only by iterating local worktrees (`nextstep.py:206\u2013217`). On a second clone with the fix's fetched branch and shared clean record but no fix worktree, `forge board --json` shows it ready while `forge next` never names it or its starter.",
+  "worker": "antigravity"
+}
