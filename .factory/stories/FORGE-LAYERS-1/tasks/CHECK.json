@@ -3,9 +3,178 @@
   "base": "dedb8310fd9be2c4de2acc638e93d6de037a0870",
   "branch": "task/FORGE-LAYERS-1-CHECK",
   "human_touches": 1,
+  "known": [
+    {
+      "area": "_check_tree.record_edge() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 384,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Include bootstrap and compatibility modules in cycle detection",
+      "work": 3
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 422,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Resolve fully qualified accesses through compatibility wrappers",
+      "work": 2
+    },
+    {
+      "area": "_collect_literal_dynamic_imports() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 222,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Detect aliased and relative literal runtime imports",
+      "work": 2
+    },
+    {
+      "area": "test_2_nested_upward_import_fails() in tests/test_forge_import_layers.py",
+      "file": "tests/test_forge_import_layers.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 63,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Make violation path assertions portable to Windows",
+      "work": 1
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 366,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reject missing or empty package roots before reporting zero cycles",
+      "work": 1
+    },
+    {
+      "area": "test_1_legal_lower_layer_edge_passes() in tests/test_forge_import_layers.py",
+      "file": "tests/test_forge_import_layers.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 44,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Make the template exclusion fixture detect accidental scanning",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "77dcd83eb9302e3b870dbd9ba18e206349bd4b2021ed02d220ac678751506008",
+    "changed": "84a70893e4033afa6178c0f5115e8afbfed6fb9f4e04ee5a661d8b302b270f2b",
+    "commit": "b90a71f65a946ee018a682a1a0e79bb11422d7e0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "chunk 3/3:\n\nGain 5, Work 3, Harm 3\nRaise: Functional\nCase: normal use - a workflow imports the CLI that dispatches to it.\nThe checker records raw edges but never uses them for cycle detection. Line 384 excludes every edge with an endpoint outside the four layer packages, and line 459 checks only the remaining graph. Consequently, a CLI ROUTES entry targeting a workflow that imports forge.cli produces zero reported cycles. The same omission affects mixed compatibility wrappers such as forge.repo and forge.github. Check cycles across the complete runtime graph while preserving canonical ownership for layer checks.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 384,
+        "priority": "P1",
+        "title": "Include bootstrap and compatibility modules in cycle detection",
+        "work": 3
+      },
+      {
+        "body": "chunk 3/3:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - state code imports forge.repo and calls forge.repo.git().\nFor an unaliased `import forge.repo`, the checker stores `forge.repo` as the alias key at line 401. The attribute walker accepts only an immediate ast.Name receiver, so it cannot resolve `forge.repo.git`, whose receiver is an ast.Attribute. The original import targets an unlayered wrapper and therefore produces no violation either. This lets a state-to-Git dependency pass through an existing compatibility path. Resolve dotted attribute chains and add a fixture using this import spelling.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 422,
+        "priority": "P1",
+        "title": "Resolve fully qualified accesses through compatibility wrappers",
+        "work": 2
+      },
+      {
+        "body": "chunk 3/3:\n\nGain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a function lazily loads a workflow from a lower layer.\nThe dynamic import collector recognizes only calls named `import_module` and compares the literal argument directly with fully qualified module names. Both `from importlib import import_module as load` followed by `load('forge.workflows.flow')` and `importlib.import_module('..workflows.flow', __package__)` inside forge.state.core escape detection. Both are valid literal runtime imports that can introduce upward dependencies or cycles. Resolve imported aliases and relative literal names before recording their edges.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 222,
+        "priority": "P1",
+        "title": "Detect aliased and relative literal runtime imports",
+        "work": 2
+      },
+      {
+        "body": "chunk 3/3:\n\nGain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - running the new always-run checks on Windows.\nThe checker prints a native Path at scripts/check_forge_imports.py:484. Windows therefore emits `state\\core.py:3`, while this assertion requires `state/core.py:3`. The same mismatch occurs at line 100 in the explicitly platform-marked compatibility test. Both tests fail even when the expected violation is correctly detected. Emit relative paths with as_posix() or construct the expected native paths in the tests.",
+        "file": "tests/test_forge_import_layers.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 63,
+        "priority": "P1",
+        "title": "Make violation path assertions portable to Windows",
+        "work": 1
+      },
+      {
+        "body": "chunk 3/3:\n\nGain 3, Work 1, Harm 2\nRaise: Functional\nCase: normal use - invoking the checker from the wrong working directory or with a mistyped --root.\nPath.rglob yields no files for a missing directory. The resulting empty graph has no violations and check() prints its success message and exits zero. The real-tree test also accepts this result because it asserts only zero violation counts. Reject a missing package root or a scan containing no runtime modules, and cover that failure through the command.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 366,
+        "priority": "P2",
+        "title": "Reject missing or empty package roots before reporting zero cycles",
+        "work": 1
+      },
+      {
+        "body": "chunk 3/3:\n\nGain 2, Work 1, Harm 2\nRaise: Test\nCase: normal use - the scanner accidentally starts including bundled client templates.\nThe fixture places an upward-looking import in templates/starter/app.py, but that file has no recognized layer. Even if the template exclusion at scripts/check_forge_imports.py:368 is removed, the import produces no layer violation or cycle and this test still passes. Assert the expected runtime file count for this controlled fixture or use template content that would fail if parsed.",
+        "file": "tests/test_forge_import_layers.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 44,
+        "priority": "P2",
+        "title": "Make the template exclusion fixture detect accidental scanning",
+        "work": 1
+      }
+    ],
+    "id": "f6039d1b-2597-4ba5-8a0c-a7f9a9665881",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "2a01645a72b1c7db3d3c5e3c987c83b997408ed4a9ef6695b461dae8385ceb57",
+      "product": "0d3db972b504934f1f9e03cfa11bfe188470c4fcca6cea64a0d02d7f9a428163",
+      "proof": "8f54e662c0ece9f33048549b71d5c65d82b936c719c825b886f9f28da6bf40f6",
+      "requirements": "b8326ccf5039784b235bd4966e08155340391e7dbba88e522ce24ede61ca52c0",
+      "review_level": "P1",
+      "tests_workflows": "3c8877e01aae17f300e0f110fab68611cd5f1ab87ebdcfd12323932cb308a898"
+    },
+    "status": "blocked"
+  },
   "round": 2,
   "stacked_on": "FORGE-LAYERS-1/SLACK",
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -36,6 +205,10 @@
       "at": "2026-12-20T01:37:05.633128+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T01:46:49.768196+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tDetect aliased and relative literal runtime imports\tFORGE-LAYERS-1/CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 222,
+      "text": "Detect aliased and relative literal runtime imports",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tInclude bootstrap and compatibility modules in cycle detection\tFORGE-LAYERS-1/CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 384,
+      "text": "Include bootstrap and compatibility modules in cycle detection",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tResolve fully qualified accesses through compatibility wrappers\tFORGE-LAYERS-1/CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 422,
+      "text": "Resolve fully qualified accesses through compatibility wrappers",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_forge_import_layers.py\tMake violation path assertions portable to Windows\tFORGE-LAYERS-1/CHECK",
+      "kind": "bug",
+      "path": "tests/test_forge_import_layers.py",
+      "line": 63,
+      "text": "Make violation path assertions portable to Windows",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tReject missing or empty package roots before reporting zero cycles",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 366,
+      "text": "Reject missing or empty package roots before reporting zero cycles",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_forge_import_layers.py\tMake the template exclusion fixture detect accidental scanning",
+      "kind": "edge",
+      "path": "tests/test_forge_import_layers.py",
+      "line": 44,
+      "text": "Make the template exclusion fixture detect accidental scanning",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
