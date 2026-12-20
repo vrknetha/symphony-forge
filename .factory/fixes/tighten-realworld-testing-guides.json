@@ -1,0 +1,111 @@
+{
+  "accounting_since": "2026-12-20T21:54:58.201072+00:00",
+  "base": "9b6cbe2c535273575531fdb9cfee2b33893cd06a",
+  "branch": "fix/tighten-realworld-testing-guides",
+  "done_when": "In src/forge/templates/story.md, plan-reference.md, and cold-read.md (plus synced .claude/.codex copies), the built-artifact/production-build smoke check requirement applies whenever packaging, build, or app-shell files change (outside the runtime-items condition); story.md, plan-reference.md, cold-read.md, .codex/skills/test-audit/SKILL.md (with updated .claude copy and tests/test_trim_skills.py hash), and tests/test_realworld_testing_rules.py require proving both persisted and visible state rather than 'persisted or visible'; and src/forge/standards.md (<=320 lines, synced to .claude/.codex) tightens actual prose without line-joining.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/standards.md",
+      "file": "src/forge/standards.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 271,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Preserve execution of the installed CLI in the wheel smoke check",
+      "work": 1
+    },
+    {
+      "area": ".codex/skills/test-audit/SKILL.md",
+      "file": ".codex/skills/test-audit/SKILL.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 55,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Retain state verification when a change affects only persisted or only visible data",
+      "work": 2
+    },
+    {
+      "area": "test_3_new_client_receives_realworld_testing_rules_and_story_template() in tests/test_realworld_testing_rules.py",
+      "file": "tests/test_realworld_testing_rules.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 130,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: prove the smoke requirement is independent of the runtime-items condition",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3411d637dcbc67028fe223d8cb0422e71149e4fc2e4a6ea50203a4fe51138180",
+    "changed": "090b7b20bb183305a59f02901e240481882d52862911e0658bcd400c613580bb",
+    "commit": "e843f358be3646d9384e5936cc924dec098dd0e6",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "51024ef7-33f3-4f7c-9b33-793c96f913b7",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "66fda9100dc5c232d9fc3be1b62bec6c78816eced5416aa6527f6d0c9e02f06f",
+      "proof": "adf5bc37496bc4094096b9905b06484ca03442f360b5ae6d7c2311fe85ecac07",
+      "requirements": "84d080b88eb97cec4d8ddc72f03906288a611de36ce5046d8cc2523ea3f74c32",
+      "review_level": "P1",
+      "tests_workflows": "229728be55e4be6373ed82f1264e57ace7cce86f18c99479659c855ec8157b8f"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T21:54:58.188100+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T21:55:40.436245+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T22:01:50.004965+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T22:01:57.360368+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T22:05:13.419509+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0031928e-14d1-4229-a271-138e681c8b51",
+    "head": "4f9d0fe77a1def4bf40f45bfe632659064812f03",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Tighten real-world testing guides: apply smoke checks to packaging/build-only changes, require both persisted and visible assertions, and tighten standards.md prose",
+  "worker": "antigravity"
+}
