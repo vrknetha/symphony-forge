@@ -29,6 +29,9 @@ def _cli_tables() -> tuple[dict[str, str], dict[str, str]]:
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id in ("ROUTES", "GROUP_OWNERS"):
                     values[target.id] = ast.literal_eval(node.value)
+                elif (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
+                      and target.value.id in values):
+                    values[target.value.id][ast.literal_eval(target.slice)] = ast.literal_eval(node.value)
     return values["ROUTES"], values["GROUP_OWNERS"]
 
 

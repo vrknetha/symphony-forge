@@ -182,7 +182,9 @@ def _blob_bytes(top: Path, ref: str, path: str) -> bytes:
 
 def _verified_bookkeeping(top: Path, item: str, state: dict[str, Any], head: str,
                           path: str, new_mode: str) -> bool:
-    if path in review_history.owner_records(state):
+    from forge.workflows import plan_records
+
+    if path in plan_records.owner_records(state):
         return False
     if path == repo.state_path(item):
         if new_mode != "100644":
@@ -322,10 +324,10 @@ def _has_owner_decision(top: Path, baseline: str, head_sha: str, files: list[str
                         state: dict[str, Any]) -> bool:
     from forge.workflows import plan_records as story
 
-    named = review_history.owner_records(state).intersection(files)
+    named = story.owner_records(state).intersection(files)
     if "plans/ideas.md" in named:
         return True
-    intent = review_history.OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
+    intent = story.OWNER_RECORD_MENTION.sub(" ", str(state.get("done_when", "")))
     words = set(re.findall(r"\b\w+\b", intent.lower()))
     for path in named:
         old = story.json_of(repo.read_blob(top, f"{baseline}:{path}"))

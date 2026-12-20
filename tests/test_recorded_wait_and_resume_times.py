@@ -29,10 +29,10 @@ def shared_clock(env) -> Path:
     original = shim.read_text("utf-8")
     shim.write_text(original.replace(
         "from forge.cli import main",
-        "from forge import repo\nfrom pathlib import Path\n"
-        f"repo.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
-        "from forge.state import event_log, item_records\n"
-        "event_log.now = item_records.now = repo.now\n"
+        "from forge.state import event_log as _sel, item_records as _ir\n"
+        "from forge.workflows import event_log as _wel, repo_runtime as _rr, time_records as _tr\n"
+        "from pathlib import Path\n"
+        f"_ir.now = _sel.now = _wel.now = _rr.now = _tr.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
         "from forge.cli import main"), "utf-8")
     return clock
 
@@ -77,8 +77,10 @@ def test_1_hold_decision_and_resume_keep_their_times_and_gaps_stay_unmeasured(en
     shim = env.repo.bin / "forge"
     original = shim.read_text("utf-8")
     shim.write_text(original.replace("from forge.cli import main",
-        "from forge import repo\nfrom pathlib import Path\n"
-        f"repo.now = lambda: Path({clock.as_posix()!r}).read_text('utf-8')\n"
+        "from forge.state import event_log as _sel, item_records as _ir\n"
+        "from forge.workflows import event_log as _wel, repo_runtime as _rr, time_records as _tr\n"
+        "from pathlib import Path\n"
+        f"_ir.now = _sel.now = _wel.now = _rr.now = _tr.now = lambda: Path({clock.as_posix()!r}).read_text('utf-8')\n"
         "from forge.cli import main"), "utf-8")
     sdk = env.repo.bin / "claude_agent_sdk/__init__.py"
     sdk.write_text(sdk.read_text("utf-8").replace(

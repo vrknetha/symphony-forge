@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from forge.git import transport
 from forge.workflows import repo_runtime as repo
 
 _ESCAPES_CACHE_LOCK = threading.Lock()
@@ -257,7 +258,7 @@ def _landed_oid(top: Path, landed: str, history: dict[str, Any] | None) -> str:
 
 def collect(top: Path, history: dict[str, Any] | None = None) -> dict[str, Any]:
     """Collect confirmed escape metrics across the default branch's full first-parent history."""
-    landed = (history.get("landed") if isinstance(history, dict) else None) or repo.landed_ref(top)
+    landed = (history.get("landed") if isinstance(history, dict) else None) or transport.landed_ref(top)
     landed_oid = _landed_oid(top, landed, history)
     if not landed_oid:
         return {

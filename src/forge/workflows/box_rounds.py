@@ -702,8 +702,9 @@ def _plan(request: Request, top: Path) -> Result:
 
 
 def _review(request: Request, top: Path) -> Result:
-    from forge import antigravity, autoreview
-    from forge.workflows import review_records as review
+    from forge import antigravity
+    from forge.adapters import autoreview
+    from forge.workflows import autoreview as autoreview_usage, review_records as review
 
     item, inputs = request.item, request.inputs
     base, head, files = inputs["snapshot_base"], inputs["snapshot"], inputs["files"]
@@ -724,17 +725,18 @@ def _review(request: Request, top: Path) -> Result:
             _overlay(top, files)
         out = tmp / "review.json"
         argv, env = autoreview.command(review.helper(), tmp, top, out, base, top, item,
-                                       request.tool, {"model": request.model, "effort": request.effort}, False)
+                                       request.tool, {"model": request.model, "effort": request.effort}, False,
+                                       antigravity_script=Path(__file__).resolve().parents[1] / "review_process.py")
         selected: dict[str, str] = {}
         with machine.agent_slot(top, "review", item, request.model, request.effort):
             try:
-                code, last, raw = autoreview.capture(argv, top, out, selected, top, item,
-                                                     env={**os.environ, **env} if env else None)
+                code, last, raw = autoreview_usage.capture(argv, top, out, selected, top, item,
+                                                           env={**os.environ, **env} if env else None)
             except repo.Refused as error:
                 result = {"refused": str(error)}
             else:
                 result = {"code": code, "last": last, "raw": raw, "selected": selected,
-                          "spent": autoreview.spent(tmp / autoreview.SPENT)}
+                          "spent": autoreview_usage.spent(tmp / autoreview.SPENT)}
     return Result("completed", "", git("rev-parse", "HEAD", cwd=top), "", receipt=_receipt(request), review=result)
 
 

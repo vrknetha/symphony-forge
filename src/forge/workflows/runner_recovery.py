@@ -53,14 +53,14 @@ stop_body = _stop_records.stop_body
 
 def _has_candidates(top: Path) -> bool:
     """Whether local Git, origin Forge refs/start tags, cached PRs or cleanup records exist."""
-    from forge.workflows import board_facts, board_reads as nextstep, recovery
+    from forge.workflows import board_facts, recovery, status_facts
     from forge.workflows import plan_records
 
     if (any(recovery._items(b) for b in plan_records.worktrees(top))
             or board_facts.cached_open_prs(top)
             or recovery.cleanup_record_items(top)):
         return True
-    for ref in nextstep.branch_tips(top):
+    for ref in status_facts.branch_tips(top):
         for prefix in ("refs/heads/", "refs/remotes/origin/"):
             if ref.startswith(prefix) and recovery._items(ref.removeprefix(prefix)):
                 return True

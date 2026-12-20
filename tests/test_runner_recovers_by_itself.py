@@ -475,7 +475,7 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
             code += f"""
 if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
     import errno as _errno
-    from forge import repo as _repo
+    from forge.workflows import repo_runtime as _repo
     p = _p.Path({attempts_path.as_posix()!r})
     seen = p.read_text('utf-8').splitlines() if p.exists() else []
     with p.open('a', encoding='utf-8') as out:
@@ -680,7 +680,7 @@ if any('forge.runner' in arg for arg in _s.orig_argv):
         code = gate_sleep + f"""
 if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
     import errno as _errno
-    from forge import repo as _repo
+    from forge.workflows import repo_runtime as _repo
     marker = _p.Path({failed.as_posix()!r})
     if not marker.exists():
         marker.write_text('1', 'utf-8')

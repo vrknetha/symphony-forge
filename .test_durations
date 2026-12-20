@@ -1009,7 +1009,6 @@
     "tests/test_fast_test_ignores_own_package_version.py::test_2_a_local_dependency_is_not_the_repos_own_package[poetry.lock]": 0.34447029100010695,
     "tests/test_fast_test_ignores_own_package_version.py::test_2_a_local_dependency_is_not_the_repos_own_package[uv.lock]": 0.34699858400017547,
     "tests/test_fast_test_ignores_own_package_version.py::test_3_new_clients_get_version_only_lock_selection": 0.959684751000168,
-    "tests/test_fast_test_selects_explicit_module_references.py::test_1_review_change_runs_only_changed_tests_and_explicit_references": 0.46169520798139274,
     "tests/test_fast_test_selects_explicit_module_references.py::test_2_review_change_selects_fewer_than_a_third_of_forges_test_files": 20.29796749993693,
     "tests/test_feature_access.py::test_3_each_feature_checks_its_permissions[feature-python]": 4.815405459143221,
     "tests/test_feature_access.py::test_3_each_feature_checks_its_permissions[feature-typescript]": 2.4296679170802236,

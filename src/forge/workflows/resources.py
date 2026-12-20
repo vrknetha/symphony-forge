@@ -140,12 +140,13 @@ def read(path: Path) -> str:
 def latest_default(top: Path) -> str:
     """Refresh the default branch once before a full run or a gate reads its commit."""
     from forge.git import transport as repo
+    from forge.state import Refused
     default = repo.default_branch(top)
     fetched = repo.run("git", "fetch", "--quiet", "origin",
                        f"refs/heads/{default}:refs/remotes/origin/{default}", cwd=top)
     if fetched.returncode:
-        raise repo.Refused(f"Forge cannot fetch the latest commit on {default}.",
-                           "git fetch origin, then try again")
+        raise Refused(f"Forge cannot fetch the latest commit on {default}.",
+                      "git fetch origin, then try again")
     return repo.git("rev-parse", f"origin/{default}", cwd=top)
 
 
