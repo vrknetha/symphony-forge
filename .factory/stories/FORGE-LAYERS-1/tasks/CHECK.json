@@ -3,7 +3,7 @@
   "base": "dedb8310fd9be2c4de2acc638e93d6de037a0870",
   "branch": "task/FORGE-LAYERS-1-CHECK",
   "human_touches": 1,
-  "round": 1,
+  "round": 2,
   "stacked_on": "FORGE-LAYERS-1/SLACK",
   "status": "working",
   "steps": [
@@ -30,6 +30,11 @@
     {
       "at": "2026-12-19T18:47:50.211191+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T01:37:05.633128+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
