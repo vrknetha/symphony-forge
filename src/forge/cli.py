@@ -259,6 +259,10 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         refuse(REFUSALS["not_built"], command=args.words)
     wake_runner = not waiting and args.words not in ("test", "release", "task withdraw", "note") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
+    runner_mod = None
+    if wake_runner and args.words in ("land", "merge"):
+        # Preload before merge removes the item checkout this process may be running from.
+        from forge import runner as runner_mod
     try:
         with contextlib.ExitStack() as command:
             if args.words == "work" and not os.environ.get("FORGE_RUNNER"):
@@ -284,8 +288,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
 
             machine.remember(Path.cwd())
         if result == 0 and wake_runner:
-            from forge import runner
-            runner.wake(Path.cwd())
+            if runner_mod is None:
+                from forge import runner as runner_mod
+            runner_mod.wake(Path.cwd())
         return result
     except Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.

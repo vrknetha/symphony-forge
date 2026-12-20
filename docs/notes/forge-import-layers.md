@@ -115,3 +115,27 @@ Names below are relative to `forge`.
   `time_records`, `ui_checks`, `upgrade`, `worker`.
 - 2 modules — `feature_api`, `feature_tests`.
 - 3 modules — `feature_python`, `feature_python_contracts`, `feature_python_tests`.
+
+## Combined-tree check
+
+Run from the repository root:
+
+```sh
+python3 scripts/check_forge_imports.py --check
+```
+
+After the upward-import and cycle-clearing merges (`LAYER-UPWARD` through `CYCLE-ZERO`
+and `CYCLE-BOOTSTRAP`), the check scans all 350 runtime Python files (208 canonical
+nodes: 198 in the four layer packages `state`, `git`, `adapters`, and `workflows`, plus
+10 root, bootstrap, and mixed compatibility files; and 142 simple forwarding shims),
+excluding `src/forge/templates`. It checks cycles across the complete canonical runtime
+graph (collapsing simple forwards while preserving canonical ownership for layer checks)
+and exits 0:
+
+- **Canonical mutual import pairs:** 0
+- **Upward layer violations:** 0
+- **Cycle groups:** 0
+- **Unexpected root implementations:** 0
+
+`tests/test_forge_import_layers.py` runs the check against both fixture graphs and the real
+`src/forge` tree through `.forge/always-tests.txt`.
