@@ -40,7 +40,7 @@
       "gain": 3,
       "harm": 3,
       "line": 130,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,64 +54,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "38261eb605438191835a7a0011c41bfe634432b66a900553772ea1850574128a",
-    "changed": "4c7347eaf525ef02b8459751ea9ce286956484f7d312522c92b7adb8d7d686ef",
-    "commit": "f716573626fa965c4c569b02186191c94fda0c78",
+    "branch_diff": "3411d637dcbc67028fe223d8cb0422e71149e4fc2e4a6ea50203a4fe51138180",
+    "changed": "090b7b20bb183305a59f02901e240481882d52862911e0658bcd400c613580bb",
+    "commit": "e843f358be3646d9384e5936cc924dec098dd0e6",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a packaging change installs successfully but leaves the CLI entry point broken.\nThe previous standard required installing and running the CLI from a built wheel outside the checkout. The replacement names only wheel installation. Installation can succeed with a missing entry-point module, so workers following this example can record a successful smoke check for an unusable CLI. Restore the execution requirement in the source and both synced standards copies.",
-        "file": "src/forge/standards.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 271,
-        "priority": "P1",
-        "title": "Preserve execution of the installed CLI in the wheel smoke check",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a headless API changes stored data without changing a screen.\nThe new wording conditions state verification on a change touching both kinds of data. The previous rule still required an observable state check for a persistence-only change. An API test can now assert the returned object without re-querying whether it was saved and escape the revised hollow-outcome rule at lines 93\u201395. Require verification of each affected kind of state, explicitly requiring both when both are affected. Apply this consistently to both audit skills, story.md, plan-reference.md and its synced copies, and cold-read.md.",
-        "file": ".codex/skills/test-audit/SKILL.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 55,
-        "priority": "P1",
-        "title": "Retain state verification when a change affects only persisted or only visible data",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a packaging-only change has no runtime Done-when item.\nThe new plan-reference and scaffold assertions check for the words `packaging/build-only changes` and reject the list marker `and (c)`. A guide that puts the smoke command back under `For runtime items` as an unnumbered continuation or a `(c)` clause without `and` still passes those checks while losing the required independent scope. Check that the packaging condition starts a separate instruction outside the runtime list in both generated guides, as the cold-read assertion already checks for an instruction applying to any story plan.",
-        "file": "tests/test_realworld_testing_rules.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 130,
-        "priority": "P1",
-        "title": "Test: prove the smoke requirement is independent of the runtime-items condition",
-        "work": 2
-      }
-    ],
-    "id": "d8162bc9-f37a-40a5-86e1-cd8063754de2",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "51024ef7-33f3-4f7c-9b33-793c96f913b7",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "82640e271abc9b668bee9b8a962287813305c5ea03fd41d3f3e4636d0def51ef",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "66fda9100dc5c232d9fc3be1b62bec6c78816eced5416aa6527f6d0c9e02f06f",
-      "proof": "a22c2146aeca5bb409a3966da34e796e44f1912467dbab6f42be39aeef276c7c",
+      "proof": "adf5bc37496bc4094096b9905b06484ca03442f360b5ae6d7c2311fe85ecac07",
       "requirements": "84d080b88eb97cec4d8ddc72f03906288a611de36ce5046d8cc2523ea3f74c32",
       "review_level": "P1",
-      "tests_workflows": "49b987ee15f35142c90df0274edec275e49f1f9b7354f9679c4d6572cad5d963"
+      "tests_workflows": "229728be55e4be6373ed82f1264e57ace7cce86f18c99479659c855ec8157b8f"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T21:54:58.188100+00:00",
@@ -130,6 +93,10 @@
       "at": "2026-12-20T22:01:57.360368+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T22:05:13.419509+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
