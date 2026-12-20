@@ -3,7 +3,11 @@
   "branch": "fix/review-finding-left-open-by-forge-board-3",
   "done_when": "A review no longer finds: Not done: proof list",
   "kind": "fix",
-  "round": 1,
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 2,
   "stacked_on": "FORGE-BOARD-2/COUNTS",
   "status": "working",
   "steps": [
@@ -14,6 +18,11 @@
     {
       "at": "2026-12-20T19:14:51.061246+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T20:03:00.007925+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
