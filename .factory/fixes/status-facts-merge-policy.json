@@ -1,0 +1,62 @@
+{
+  "accounting_since": "2026-12-20T21:42:56.090176+00:00",
+  "base": "a5cb0e13c6ecfee83ce6a7458d2fcc7f84a073a7",
+  "branch": "fix/status-facts-merge-policy",
+  "done_when": "In src/forge/workflows/status_facts.py, person_waits reads the effective default-branch merge policy via repo.merge_setting(top) (matching the main forge next report) instead of only local forge.toml, and tests/test_next_reports_ready_fix_without_worktree.py keeps the second clone fetched without fast-forwarding local main through the human-merge assertions proving both the main report and queue agree.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "89be942367809f13bd2fffb4df18b735f0a1209c01a9a0eb6affc4f9c4478eae",
+    "changed": "e94200e5342e378f0b7f13342c4a9702f5798a09404411d6d021c2b596c13a54",
+    "commit": "19bdc26e493e97904dbf466cbaffe7ada52fd4ac",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c392cd58-04de-4d47-bb65-6ca4aac43fb3",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "38d4a47b6f5697acf83061e87bb6c36c824f2319a702430973b2fd958500100e",
+      "proof": "5c8dffffe9f4bdea4587a5c6af7500231abc35f73c30ebd77259de59df4a8db5",
+      "requirements": "d31fed27db57ba9fa139dba36d1a36196b3dd076cca17cfd843003c8eb82eb35",
+      "review_level": "P1",
+      "tests_workflows": "ef62b44035d22829d2ff66b9d486a869ebde9742036841c83b0ef0028c1d1442"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T21:42:56.074892+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T21:43:30.800837+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T21:46:31.678760+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "61973c50e5ff09b08a0164bbb0e7ffe07a118b1e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Use effective default-branch merge policy in status_facts.person_waits so fetch-only clones show consistent human-merge queue status",
+  "worker": "antigravity"
+}

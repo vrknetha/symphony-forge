@@ -36,7 +36,7 @@ PRE_TRIM_SHA256 = {
     # The approved proof-choice wording and the old-code run sentence extend this skill; test_done_when_tests owns its text.
     # The validation section now includes the committed handback checks for both test locations.
     # Real-world scenario, assertion, no-internal-monkeypatching, and smoke-check rules extend this skill.
-    ".codex/skills/test-audit/SKILL.md": "807fc1c0068a42238b7d57e94e42517124200819ce4925974ed6ed3f2f13fd98",
+    ".codex/skills/test-audit/SKILL.md": "4019b9979734e5d9f6b28e976b3069158df897755ede5a908abd4d329bb97197",
     ".codex/skills/test-audit/NOTICE.md": "05713febd8aeaca480afdc78074c66544635517e1868d3a59d7fe1cb54d70149",
     ".claude/skills/remote-approval/SKILL.md": "f3d334b989b73b65f6255d874592c052db96089df476dd1f0c9efa1d95ce8e01",
 }
