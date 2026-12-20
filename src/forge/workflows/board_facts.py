@@ -12,7 +12,6 @@ import os
 import re
 import shutil
 import shlex
-import subprocess
 from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import ExitStack
@@ -20,10 +19,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state.item_records import rows as _task_rows, sections as _task_sections
-from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records
+from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records, work_queue
 from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
+from forge.workflows.work_queue import (
+    merge_dates as merge_dates,
+    task_outcomes as task_outcomes,
+    worktree_changed_files as worktree_changed_files,
+)
 
 _VERSION_RE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z][0-9A-Za-z.+-]*)?")
 
@@ -38,21 +42,6 @@ def landed_fixes(top: Path, landed: str) -> set[str]:
         "ls-tree", "-r", "--name-only", landed, "--", FIX_PATH, cwd=top).splitlines()))
 
 
-def merge_dates(top: Path, landed: str) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
-    """Keep the newest addition for the queue's age and the first for release membership."""
-    log = repo.git("log", "--first-parent", "--diff-filter=A", "--no-renames",
-                   "--format=%x00%H %cI%x00", "--name-only", landed, "--", *STATE_PATHS,
-                   cwd=top).split("\0")[1:]
-    newest, first = {}, {}
-    for header, paths in zip(log[::2], log[1::2]):
-        commit, date = header.split()
-        for path in paths.splitlines():
-            if path.endswith(".json"):
-                newest.setdefault(path, (commit, date))
-                first[path] = (commit, date)
-    return newest, first
-
-
 def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]],
                        tagged: str | None = None, previous_tag: str | None = None) -> set[str]:
     tags = [previous_tag] if previous_tag else []
@@ -62,29 +51,6 @@ def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]
     return (set(repo.git("rev-list", "--first-parent", landed,
                          *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
             if tags else {commit for commit, _ in merges.values()})
-
-
-def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) -> dict[str, str]:
-    """Retain only outcome lines; older commits put them before the final Git trailer block."""
-    tasks = {path: commit for path, (commit, _) in newest.items() if "/tasks/" in path}
-    if not tasks:
-        return {}
-    outcomes: dict[str, list[str]] = {commit: [] for commit in tasks.values()}
-    command = [shutil.which("git") or "git", "log", "--first-parent", "--diff-filter=A",
-               "--no-renames", "--grep=^Forge-story-done: ", "--format=%x00%H%n%B",
-               landed, "--", STATE_PATHS[0]]
-    with subprocess.Popen(command, cwd=top, stdout=subprocess.PIPE, text=True,
-                          encoding="utf-8", errors="replace") as result:
-        assert result.stdout is not None
-        lines = None
-        for line in result.stdout:
-            if line.startswith("\0"):
-                lines = outcomes.get(line[1:].strip())
-            elif lines is not None and line.startswith("Forge-story-done: "):
-                lines.append(line)
-        if result.wait():
-            raise subprocess.CalledProcessError(result.returncode, command)
-    return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
 
 
 def queue_history(top: Path, landed: str, newest: dict[str, tuple[str, str]],
@@ -118,9 +84,9 @@ def machine_next(lines: list[str]) -> dict[str, str | None]:
                 and not any(token in ("then", "or") for token in syntax)
                 and not re.search(r"<[^>]*>|\$\(|`|[\r\n]", command))
     if runnable:
-        from forge.cli import _parser
+        from forge.workflows import commands
         try:
-            _parser().parse_args(words[1:])
+            commands.parser().parse_args(words[1:])
         except repo.Refused:
             runnable = False
     # A trailing shell comment explains the worker; it is not part of the command.
@@ -859,7 +825,8 @@ def busy(check: Item) -> bool:
 
 def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_waits: dict[str, list[Item]],
               best: dict[str, Any], github: Item | None, now: datetime, runs: list[Item],
-              maps: list[Item] | None = None, history: Item | None = None) -> list[Item]:
+              maps: list[Item] | None = None, history: Item | None = None,
+              visible_stops_fn: Any = None) -> list[Item]:
     """Every item waiting on a person, oldest first, as `status_facts.person_waits` decides it: the
     waits each part's and fix's row worked out, failed checks idle a day or more, each story's plan approval or blocking problem,
     and the failed full test run."""
@@ -878,8 +845,6 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                 waits.append({"reason": "checks failed", "since": row["idle_since"],
                               "detail": f"Checks failed, no activity for {time_records.plain(row['idle_seconds'])}"})
         found += [_entry(row, wait["reason"], wait["detail"], wait["since"], now) for wait in waits]
-    from forge import work_queue
-
     rows_by_id = {row["id"]: row for row in rows}
     branches = {}
     for row in rows:
@@ -888,7 +853,7 @@ def needs_you(top: Path, rows: list[Item], readiness: dict[str, Item], person_wa
                                          else f"{row['kind']}/{row['id']}")
         branches[branch] = row["id"]
     open_prs = github.get("open", []) if github is not None else cached_open_prs(top)
-    visible = work_queue.visible_stops(top, branches, open_prs, history=history)
+    visible = (visible_stops_fn or work_queue.visible_stops)(top, branches, open_prs, history=history)
     entries_by_id = {entry["id"]: entry for entry in found if entry.get("id") in rows_by_id}
     part_titles = {part["id"]: part.get("title") or part["id"]
                    for entry in (maps or []) for part in entry.get("parts", [])}
@@ -1016,7 +981,8 @@ def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, h
 
 def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], best: dict[str, Any],
          completed: dict[str, Item], github: Item | None, readiness: dict[str, Item],
-         person_waits: dict[str, list[Item]], names: dict | None = None) -> Item:
+         person_waits: dict[str, list[Item]], names: dict | None = None,
+         visible_stops_fn: Any = None) -> Item:
     """Give every row its `state` and return the board's `team` facts."""
     stories = "\0".join(rel for rel in best if rel.startswith(".factory/stories/"))
     approvals: dict[str, list[Any]] = {}
@@ -1113,7 +1079,8 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     rows = [row for parent in items.values() for row in (parent, *parent["children"])]
     waiting = needs_you(top, rows, readiness, person_waits, best, github, now,
-                        failed_runs(top, items, best, now), maps, history)
+                        failed_runs(top, items, best, now), maps, history,
+                        visible_stops_fn=visible_stops_fn)
     slow = blocked(top, rows, best, maps, now)
     work = [counts[kind][state] for state in ("in progress", "ready to merge") for kind in ("parts", "fixes")]
     building = counts["stories"]["building"]
@@ -1127,16 +1094,3 @@ def team(top: Path, history: Item, items: dict[str, Item], maps: list[Item], bes
                             for row in items.values() if row.get("state") in IN_PROGRESS_STATES
                             and row["id"] not in {entry["id"] for entry in [*waiting, *slow]}], "blocked": slow,
             **later}
-
-
-def worktree_changed_files(path: Path) -> set[str] | None:
-    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
-    try:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
-    except (FileNotFoundError, NotADirectoryError):
-        return None
-    except (subprocess.CalledProcessError, repo.Refused):
-        if not (path / ".git").exists():
-            return None
-        raise

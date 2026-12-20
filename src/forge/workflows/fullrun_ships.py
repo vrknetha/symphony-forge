@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import resources
 
 FALLBACK_PATH = resources.FALLBACK_PATH

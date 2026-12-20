@@ -8,7 +8,7 @@ import sys
 import tokenize
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 JS_SUFFIXES = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.MULTILINE)

@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 CLAUDE_USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
                 "output_tokens")

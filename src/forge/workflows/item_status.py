@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
     ask_tool, board_reads as board, codex_records as codex, event_log, journey,

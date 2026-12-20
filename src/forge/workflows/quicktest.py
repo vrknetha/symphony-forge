@@ -10,7 +10,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import docskip, repo
+from forge import docskip
+from forge.workflows import repo_runtime as repo
 
 NODE_TEST = "[ ! -f package.json ] || (npm ci && npm test)"
 

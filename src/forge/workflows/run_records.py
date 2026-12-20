@@ -7,8 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge.git import github, transport
-from forge.state import refuse
+from forge.git import github, settings, transport
+from forge.state import Refused, refuse
 from forge.state.agychat import coordinator_app
 from forge.state.settings import REFUSALS
 
@@ -25,10 +25,8 @@ def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
 
 def saved_commit(top: Path, head: str) -> bool:
     """A matching tree alone cannot prove that a local commit was pushed."""
-    from forge import repo
-
-    return bool(repo.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
-                         "refs/remotes/origin", cwd=top)) or repo.run(
+    return bool(transport.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
+                              "refs/remotes/origin", cwd=top)) or run(
         "git", "merge-base", "--is-ancestor", head, transport.landed_ref(top), cwd=top).returncode == 0
 
 
@@ -128,22 +126,18 @@ def questions(*answers: str) -> str:
 
 
 def _git_status(top: Path, *args: str) -> str:
-    from forge import repo
-
     # The owner can commit a stop while the worker checks its checkout.
-    return repo.git("status", "--porcelain", *args, cwd=top, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+    return transport.git("status", "--porcelain", *args, cwd=top, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
 
 
 def _test_place(top: Path) -> str:
-    from forge import repo
-
-    default = repo.default_branch(top)
+    default = transport.default_branch(top)
     try:
-        return repo.default_config(top, at=f"origin/{default}")["test_place"]
-    except repo.Refused as exc:
-        if exc.entry != repo.REFUSALS["no_config"]:
+        return settings.default_config(top, at=f"origin/{default}")["test_place"]
+    except Refused as exc:
+        if exc.entry != REFUSALS["no_config"]:
             raise
-        return repo.config(top)["test_place"]
+        return settings.config(top)["test_place"]
 
 
 def sample_proof() -> str:
@@ -155,12 +149,11 @@ def sample_proof() -> str:
 def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
     """Ask the worker to finish the round using its repo's selected test place."""
     from string import Template
-    from forge import repo
     from forge.workflows import roles
 
-    merging = repo.merge_open(top)
-    cfg = repo.config(top, ref="HEAD" if merging else None)
-    sample = repo.sample_data(top, cfg)
+    merging = transport.merge_open(top)
+    cfg = settings.config(top, ref="HEAD" if merging else None)
+    sample = settings.sample_data(top, cfg)
     lead = ("Git has a merge open. Resolve the merge conflicts and stage the files. "
             "Keep the incoming forge.toml unless this change allows settings edits. "
             "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"

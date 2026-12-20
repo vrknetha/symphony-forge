@@ -10,7 +10,7 @@ import math
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 REFUSALS = {
     "missing": ("A payback needs {missing}.", "forge spec payback --help"),

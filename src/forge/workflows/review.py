@@ -25,7 +25,8 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from forge import merge_review, repo
+from forge import merge_review
+from forge.workflows import repo_runtime as repo
 from forge.state import score
 from forge.workflows import (
     ask_tool, autoreview, noise, proof, read_notes, review_records, review_retry, spotted,

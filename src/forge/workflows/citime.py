@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import merge_checks
 
 CHECKS = """checkSuites(first:20) { nodes { workflowRun { databaseId }

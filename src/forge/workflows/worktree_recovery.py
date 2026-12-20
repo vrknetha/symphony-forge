@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import close_remote, githooks, recovery
 from forge.workflows import lane_state as machine
 from forge.workflows import plan_records

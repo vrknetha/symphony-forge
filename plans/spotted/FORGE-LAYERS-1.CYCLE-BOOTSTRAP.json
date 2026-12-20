@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/sync_output.py\tGuide checks cannot load Forge source checkouts predating repo_runtime\tFORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "kind": "bug",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 580,
+      "text": "Guide checks cannot load Forge source checkouts predating repo_runtime",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/work_queue.py\tExisting queue and board callers silently lose unresolved stops\tFORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "kind": "bug",
+      "path": "src/forge/workflows/work_queue.py",
+      "line": 521,
+      "text": "Existing queue and board callers silently lose unresolved stops",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/runner_claim.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/runner_claim.py",
+      "line": 430,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

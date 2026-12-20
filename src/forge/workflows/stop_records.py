@@ -13,11 +13,13 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import _item_file
 from forge.state.locks import _one_at_a_time
 from forge.state.run_files import read_record
-from forge.workflows import plan_records
+from forge.workflows import event_log, plan_records
+
+_notify = event_log._notify
 
 KEY = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-\d+$")
 IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
@@ -125,9 +127,7 @@ def track_refusal(top: Path, item: str, tree: Path):
                 message = ""
         raise
     except subprocess.CalledProcessError as error:
-        from forge import cli
-
-        problem, step = cli.REFUSALS["failed"]
+        problem, step = refusals_mod.CLI["failed"]
         command = " ".join(map(str, error.cmd[:2]))
         detail = (error.stderr or error.stdout or f"exit code {error.returncode}").strip()
         message = str(repo.Refused(problem.format(command=command, problem=detail), step))
@@ -305,29 +305,6 @@ def clear_failure(top: Path, source: str, *, remove_matching: str = "") -> None:
             _write(path, data)
 
 
-def _notify(title: str, body: str) -> bool | None:
-    if os.name == "nt":
-        return None
-    if sys.platform == "darwin":
-        cmd = [
-            "osascript",
-            "-e", "on run argv",
-            "-e", "display notification (item 2 of argv) with title (item 1 of argv)",
-            "-e", "end run",
-            title,
-            body,
-        ]
-    else:
-        cmd = ["notify-send", title, body]
-    try:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, timeout=15).returncode == 0
-    except FileNotFoundError:
-        return None
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 def shown_count(directory: Path, session_id: object, count: int) -> int:
     """Read and update the per-session stop count file without importing full stop reporting."""
     previous = 0
@@ -379,3 +356,120 @@ def _failing(branch: str) -> list[tuple[str, str]]:
                              if CASE_REPORT in line or "Done-when proof:" in line})
             failing.append((check.get("name", "a check"), "\n".join(lines[n] for n in picked)))
     return failing
+
+
+def _still_waiting(top: Path, item: str, landed: str) -> bool:
+    from forge.workflows import design, task_records
+
+    tree = _worktree(top, item)
+    if plan_records.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
+        return design.waiting_digest(item, tree) is not None
+    if task_records._merged(landed, item, top):
+        return False
+    if "/" in item and (task_records._dropped(item.split("/", 1)[0], top, None) or task_records.part_removed(top, item)):
+        return False
+    state = repo.read_state(item, tree)
+    if state:
+        return state.get("status") != "dropped"
+    if "/" in item:
+        key, part = item.split("/", 1)
+        plan = plan_records._plan(top, key)
+        return bool(plan and part in task_records.rows(task_records.sections(plan)))
+    return False
+
+
+def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
+    from forge import runner_log
+
+    with contextlib.suppress(OSError):
+        return runner_log.messages(path.parent, data)
+    return {}
+
+
+def _notice_step(top: Path, item: str, lines: list[str]) -> str:
+    from forge.workflows import codex_records as codex
+
+    for line in reversed(lines):
+        if line.startswith("Next: "):
+            return line
+    if codex.record(top, item).get("question"):
+        return f'Next: forge work {item} --note "<answer>"'
+    return "Next: forge next"
+
+
+def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
+    from forge.workflows import ask_tool, codex_records as codex, review_records as review
+
+    if code and (message := stop_reason(top, item)):
+        return message
+    if plan_records.KEY.fullmatch(item):
+        marker = f"The plan for {item} needs you."
+        for index in range(len(lines) - 1, -1, -1):
+            if lines[index] == marker:
+                return "\n".join(lines[index + 1:]).strip() or marker
+    question = codex.record(top, item).get("question")
+    if isinstance(question, str) and question.strip():
+        return ask_tool.format_worker_question(question.strip(), target=item)
+    tree = _worktree(top, item)
+    state = repo.read_state(item, tree) or {}
+    stop = state.get("stop") or {}
+    if stop and not stop.get("choice"):
+        if isinstance(stop.get("question"), str) and stop["question"].strip():
+            return (stop["question"].strip() if stop.get("predicted_files")
+                    else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
+                                                        tool=stop.get("tool") or state.get("tool") or "",
+                                                        can_split=not split_fix(state)))
+        if reason := review.stop_question(tree, item, state).strip():
+            return reason
+    tail = lines
+    for i in range(len(lines) - 1, -1, -1):
+        if lines[i].strip().startswith(("Stopped:", "Stopped after ")):
+            tail = lines[i + 1:]
+            break
+    next_line = ""
+    refusal = ""
+    for raw in tail:
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("Next: "):
+            next_line = line
+            continue
+        if not refusal:
+            refusal = line
+    if not refusal:
+        refusal = next((raw.strip() for raw in lines if raw.strip()), f"{item} needs you.")
+    if next_line and next_line not in refusal:
+        return f"{refusal}\n{next_line}"
+    return refusal
+
+
+def _stop_message(top: Path, item: str, signature: str | None, log: dict[str, str]) -> str:
+    if signature is None:
+        return f"You stopped this item.\nNext: forge land {item}"
+    if item in log:
+        return log[item]
+    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, [])}"
+
+
+def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
+    """Read the runner's open owner stops and their next steps."""
+    path = repo._common_path(top) / "forge" / "runner.json"
+    if data is None:
+        data = _read(path)
+    stopped, told = data["stopped"], data["told"]
+    if not (stopped or told):
+        return []
+    landed = repo.transport.landed_ref(top)
+    log = _stop_log(path, data)
+    rows = []
+    for item in dict.fromkeys([*told, *stopped]):
+        if (repo.ITEM.fullmatch(item)
+                and (item in stopped or parked(top, item, signature=told[item]))
+                and _still_waiting(top, item, landed)):
+            message = _stop_message(top, item, None if item in stopped else told[item], log)
+            lines = message.splitlines()
+            reason = "\n".join(line for line in lines if not line.startswith("Next: ")).strip()
+            step = next((line for line in reversed(lines) if line.startswith("Next: ")), "Next: forge next")
+            rows.append((item, reason or f"{item} needs you.", step))
+    return rows

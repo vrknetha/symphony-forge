@@ -4,7 +4,8 @@ import re
 import shlex
 from pathlib import Path
 
-from forge import repo, score, time_records
+from forge import score, time_records
+from forge.workflows import repo_runtime as repo
 
 
 def policy_pending(state: dict, result: dict | None = None) -> bool:

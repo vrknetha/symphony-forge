@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import tomllib
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import resources
 from forge.workflows.sync_output import (
     annotations as annotations,

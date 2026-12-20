@@ -11,7 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from forge import agychat, repo
+from forge import agychat
+from forge.workflows import repo_runtime as repo
 
 from forge.workflows.read_notes import (
     ANTIGRAVITY_TOOL as ANTIGRAVITY_TOOL,

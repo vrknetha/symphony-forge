@@ -177,9 +177,9 @@ def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: 
         if start_pin is not None and _starts_work(words, item, top) and start_pin(top):
             return
     except subprocess.CalledProcessError as exc:
-        from forge.cli import REFUSALS as CLI_REFUSALS
+        from forge.workflows import refusals as refusals_mod
 
-        refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
+        refuse(refusals_mod.CLI["failed"], command=" ".join(map(str, exc.cmd[:2])),
                problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
     if checkout_pin is not None and (words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file())):
         if (status := checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:

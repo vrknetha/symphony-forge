@@ -8,7 +8,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from forge import docskip, repo
+from forge import docskip
+from forge.workflows import repo_runtime as repo
 from forge.workflows import event_log, plan_records, proof, review_history, review_records
 from forge.workflows.review_records import (
     before_coding as before_coding,

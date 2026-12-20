@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.state.item_records import date_transitions as date_transitions, now as now
 from forge.workflows import event_log, owner_touches
 from forge.workflows.event_log import (

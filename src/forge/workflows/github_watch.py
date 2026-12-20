@@ -415,7 +415,8 @@ class Subscription:
 
     def open_pulls(self, *, remote_branches: tuple[str, ...] = ()) -> list[dict]:
         """Read open pull requests with ETag support, track remote PR identities, and confirm merges."""
-        from forge import repo, work_queue
+        from forge.workflows import repo_runtime as repo
+        from forge.workflows import work_queue
         from forge.workflows import board_facts, release
 
         production = release.setting(self.top)
@@ -682,7 +683,7 @@ def _normalize_rest_pr(pr: dict) -> dict:
 
 
 def _watch_file(top: Path) -> Path:
-    from forge import repo
+    from forge.workflows import repo_runtime as repo
 
     return repo._common_path(top) / "forge" / "github-watch.json"
 

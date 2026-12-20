@@ -1,6 +1,11 @@
 """Shared refusal tables imported across workflow layers (acyclic leaf)."""
 from __future__ import annotations
 
+CLI = {
+    "usage": ("{problem}.", "{prog} --help"),
+    "failed": ("{command} failed: {problem}", "forge doctor"),
+}
+
 MERGE_CHECKS = {
     "mixed_removal": ("Removed checks: {names}. Close refuses check removal with other changes.",
                       "land the removal in its own fix. Change only the checks list and test_place, "

@@ -4,7 +4,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.git.item_records import merged as _merged
 from forge.git.transport import landed_ref
 from forge.state.item_records import rows as table_rows, sections as record_sections

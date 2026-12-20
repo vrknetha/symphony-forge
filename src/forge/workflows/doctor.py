@@ -16,7 +16,8 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, checks, repo, review
+from forge import __version__, checks, review
+from forge.workflows import repo_runtime as repo
 from forge.workflows import agent_tools, antigravity, codex, design_skills, init, owner_choices, quicktest, run_records, task
 from forge.workflows import lane_state as machine
 from forge.workflows import sync_output as sync

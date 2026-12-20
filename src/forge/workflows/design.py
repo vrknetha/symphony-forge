@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records, read_notes, resources, ui_checks
 
 IMAGES = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
@@ -192,6 +192,24 @@ def check(top: Path, text: str, ref: str | None = None, *, required: bool = True
             repo.refuse(("The design folder fails the design checks:\n" + "\n".join(problems),
                          "fix the named files, or add the shown waiver with a reason, then run forge read <KEY>"))
     return folder
+
+
+def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
+    """The story doc's section hash when the story waits for a first or renewed approval."""
+    state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
+    if state is None or not doc.is_file():
+        return None
+    text = doc.read_text(encoding="utf-8")
+    digest = plan_records.approval_hash(text)
+    if state.get("status") == "dropped":
+        return digest if include_dropped else None
+    if (state.get("approval") or {}).get("hash") == digest:
+        try:
+            check(top, text, required=False)
+        except (repo.Refused, ValueError):
+            return digest
+        return None
+    return digest
 
 
 def snapshot(top: Path, folder: str, ref: str | None = None) -> tuple[str, list[str]]:

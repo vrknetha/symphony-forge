@@ -13,7 +13,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters import codex
 from forge.git import transport
 from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, mainred, owner_choices, plan_scope, status_facts, stops, task_records as task, work_queue

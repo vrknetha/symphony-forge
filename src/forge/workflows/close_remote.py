@@ -7,7 +7,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.workflows import merge_checks
 from forge.workflows.merge_checks import (
     blocked_in_ci as blocked_in_ci,
