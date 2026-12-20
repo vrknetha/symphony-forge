@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-20T12:00:37.695571+00:00",
+  "branch": "task/FORGE-REALTEST-1-SCENARIOS-AND-ASSERTIONS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T12:00:37.679194+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
