@@ -7,12 +7,183 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_finish_prepared() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 448,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Remove remote plan and review artifacts only after verified collection or discard",
+      "work": 2
+    },
+    {
+      "area": "_sweep_and_check_disk() in src/forge/workflows/box_ssh_rounds.py",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 374,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The disk guard silently permits remote dispatch when the sweep or disk check fails",
+      "work": 2
+    },
+    {
+      "area": "test_6_discarded_and_finished_read_plan_review_rounds_clean_up_remote_runs() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 453,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Completed or discarded remote SSH box rounds remove their remote artifacts",
+      "work": 3
+    },
+    {
+      "area": "test_2_dirty_build_preserves_remote_worktree_for_recovery() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 118,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Preserving builds that left uncommitted changes and cleaning failed preparation",
+      "work": 2
+    },
+    {
+      "area": "test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 375,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+      "work": 2
+    },
+    {
+      "area": "test_1_build_tests_logs_and_commits_follow_the_selected_tool() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 286,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Preserve SSH build commit and usage provenance assertions during cleanup",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0d0b196fd9d93f9f8e933a0f6e5e9aab717228f91d1d9d02ff0e8883b851649d",
+    "changed": "d3867bf09447d087c71794b5a4c08a9c7d72bbd1e2951c781237e5f3d60edbb1",
+    "commit": "d0d30adb99ceef01daa3b7d9e57c1197b21a82c9",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A remote plan finishes but its result cannot be applied locally.\n_finish_prepared clears the round record and deletes the remote worktree before checking the receipt, associating the result with the request, or applying the returned files. A failed application therefore loses the remote recovery copy. review_attempt also deletes the run at line 538 before validating its receipt and snapshot. Defer cleanup until verification and successful application, or an explicit discard, and preserve recoverable artifacts on failure.",
+        "file": "src/forge/workflows/box_rounds.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 448,
+        "priority": "P1",
+        "title": "Not done: Remove remote plan and review artifacts only after verified collection or discard",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Readiness encounters an unreadable directory or the SSH sweep fails on a box with accumulated artifacts.\nThe combined sweep and disk command returns without enforcing the floor on SSH errors, nonzero exit, malformed output, or a null free_bytes value. A sweep failure can therefore bypass the disk check entirely and allow another remote checkout on an already full box. Keep cleanup best-effort, but obtain a valid disk measurement independently or raise a readiness error explaining why Forge is falling back locally.",
+        "file": "src/forge/workflows/box_ssh_rounds.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 374,
+        "priority": "P1",
+        "title": "The disk guard silently permits remote dispatch when the sweep or disk check fails",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - A review finishes, a read completes, or a coordinator cancels a remote round.\nTest 6 calls cleanup directly for the standalone review, so deleting the cleanup call from review_attempt would leave this test green. It also invokes _finish_prepared directly with an empty plan result and covers only a discarded read. No listed test exercises completed read collection or cancellation through Forge. Exercise these lifecycle paths through their owning commands and verify the remote directories, worktree registrations and branches after completion or safe discard. Include a failed plan application to verify recovery remains possible.",
+        "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 453,
+        "priority": "P1",
+        "title": "Test: Completed or discarded remote SSH box rounds remove their remote artifacts",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A worker leaves uncommitted files or preparation fails after creating a worktree.\nTest 2 writes its own result.json with uncommitted already populated and calls recover directly. It cannot catch a real worker reporting a dirty checkout as clean and triggering deletion. Test 3 makes git worktree add fail before Git creates the worktree or branch, so its empty-branch assertion cannot establish removal of partial Git artifacts. Drive a dirty worker through Forge and inject a preparation failure after Git has created the artifacts, then verify the actual filesystem and Git state.",
+        "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 118,
+        "priority": "P1",
+        "title": "Test: Preserving builds that left uncommitted changes and cleaning failed preparation",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Reclaiming stale checkouts brings a box back above the disk floor.\nTest 5 performs the sweep with the host's ordinary free space, then installs a constant 2 GiB disk response after the artifacts are gone. Checking disk before sweeping would still pass both phases. The low-space phase also stops at candidate returning None without observing local execution. Make the reported free space depend on whether the stale artifacts remain, and exercise a Forge command that visibly runs locally when space remains below the floor.",
+        "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 375,
+        "priority": "P1",
+        "title": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A collected build returns a different commit or loses the guest attempt identity.\nThe existing SSH build tests lose the comparisons between remote and local HEAD, the check that guest usage excludes starter, and the comparison between guest and collected Codex attempt IDs. Checking that a receipt has some attempt ID or belongs to Codex allows incorrect attribution to pass. Capture the guest result and commit at the SSH test boundary before deletion, then retain those assertions alongside the new cleanup checks, including the repeated Antigravity and incremental bundle cases.",
+        "file": "tests/test_ssh_build_round.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 286,
+        "priority": "P1",
+        "title": "Gate: Preserve SSH build commit and usage provenance assertions during cleanup",
+        "work": 2
+      }
+    ],
+    "id": "d6bcf25e-63e5-495e-a308-dc2f1c38471f",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "5f3f469194255cea1c325079f423d3a4b247d216c72c54dfdbff7c27b419e35f",
+      "product": "f3ede3a7c2b2104d6bcbf24d8d9c85a64947acf0e5731667be33b95ca7fb0e72",
+      "proof": "3cd59bdedc4d1611c9816eb7c4dc0fd4c3d04eca477a3906e3acefee1d865ab7",
+      "requirements": "c7580446b083f0d6fa0e35600b41ef2fdb1ef3d85f690a2ebdc07d21fb6ffbec",
+      "review_level": "P1",
+      "tests_workflows": "f331ec1521c2bbedebf20d11cfdf5477371120983bee5d907aaf777c0d8f785a"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T17:22:45.559689+00:00",
@@ -22,6 +193,10 @@
       "at": "2026-12-20T17:27:44.445412+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T17:40:43.326842+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
