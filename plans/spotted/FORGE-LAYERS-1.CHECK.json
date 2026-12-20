@@ -45,11 +45,77 @@
       "closed_by": null
     },
     {
+      "key": "edge\tscripts/check_forge_imports.py\tDetect literal imports made with Python's built-in __import__",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 281,
+      "text": "Detect literal imports made with Python's built-in __import__",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tEnforce the layer boundary for imports of forge.cli",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 122,
+      "text": "Enforce the layer boundary for imports of forge.cli",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tKeep dispatch edges when literal tables have type annotations",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 140,
+      "text": "Keep dispatch edges when literal tables have type annotations",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tPreserve cycles through a module's own forwarding shim",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 457,
+      "text": "Preserve cycles through a module's own forwarding shim",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tscripts/check_forge_imports.py\tReject missing or empty package roots before reporting zero cycles",
       "kind": "edge",
       "path": "scripts/check_forge_imports.py",
       "line": 366,
       "text": "Reject missing or empty package roots before reporting zero cycles",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tResolve literal runpy paths relative to the Forge package",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 311,
+      "text": "Resolve literal runpy paths relative to the Forge package",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tResolve module aliases re-exported by mixed compatibility wrappers",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 185,
+      "text": "Resolve module aliases re-exported by mixed compatibility wrappers",
       "from": "review",
       "item": "FORGE-LAYERS-1/CHECK",
       "status": "open",
