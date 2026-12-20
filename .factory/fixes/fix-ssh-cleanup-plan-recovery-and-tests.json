@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T20:13:12.124383+00:00",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/fix-ssh-cleanup-plan-recovery-and-tests",
+  "done_when": "When a local plan, notes, or story branch changes during a remote Linux plan turn, _finish_prepared clears box_round and cleans up the obsolete remote run before refusing so the runner immediately retries with the owner's edit (passing tests/test_ssh_plan_round.py::test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit while keeping failed receipt/validation preservation in tests/test_ssh_box_cleanup_and_disk_guard.py::test_7_failed_plan_and_review_collection_preserves_remote_artifacts); and tests/test_ssh_capacity.py::test_3_remote_slot_and_round_wake_waiters, tests/test_antigravity_review.py (test_3 and test_9), and tests/test_ssh_round_recovery.py::test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off[land] all pass on main.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T20:13:12.109607+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Clear obsolete remote plan rounds when local plan files change during a Linux turn and update SSH/Antigravity cleanup-affected tests on main"
+}
