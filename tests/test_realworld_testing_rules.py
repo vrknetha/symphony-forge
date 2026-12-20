@@ -61,6 +61,7 @@ def _assert_realworld_rules(text: str, label: str, *, edge_phrase: str, failure_
         "built-artifact",
     ):
         assert phrase.lower() in text.lower(), f"{label} missing {phrase!r}"
+    assert "persisted or visible" not in text.lower(), f"{label} still says 'persisted or visible'"
     _assert_smoke_rule(text, label)
 
 
@@ -114,6 +115,7 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
         assert "module.sys" in audit
         assert "hollow-outcome assertions" in audit
         assert "scenario/assertion completeness" in audit
+        assert "both persisted and visible product state" in audit
 
         plan_ref = _flat(client / host / "skills/forge/plan-reference.md")
         _assert_realworld_rules(
@@ -123,6 +125,9 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
             failure_phrase="refusal reason and unchanged state on failure",
             monkeypatch_phrase="no internal-module monkeypatching",
         )
+        assert "both persisted and visible state" in plan_ref
+        assert "packaging/build-only changes" in plan_ref
+        assert "and (c)" not in plan_ref.split("### Done-when details", 1)[1].split("Workers and reviewers", 1)[0]
 
     scaffolded = _flat(story_tree / "plans/REALTEST.md")
     _assert_realworld_rules(
@@ -132,6 +137,9 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
         failure_phrase="refusal reason and unchanged state on failure",
         monkeypatch_phrase="no internal-module monkeypatching",
     )
+    assert "both persisted and visible state" in scaffolded
+    assert "packaging/build-only changes" in scaffolded
+    assert "and (c)" not in scaffolded.split("### Done-when details", 1)[1].split("Workers and reviewers", 1)[0]
 
     testing_conv = _flat(ROOT / "src/forge/templates/conventions/testing.md")
     _assert_realworld_rules(
@@ -156,15 +164,17 @@ def test_3_new_client_receives_realworld_testing_rules_and_story_template(repo, 
     for phrase in (
         "Plan gap",
         "primary end-to-end journey plus 1–2 realistic mid-flow transition or failure cases",
-        "persisted or visible state after reload or re-query",
+        "both persisted and visible state after reload or re-query",
         "refusal reason plus unchanged state on failure",
         "bypass real entry points with internal service fakes",
         "internal-module monkeypatching",
         "third-party edge-only fakes",
+        "Flag any story plan (including packaging/build-only changes) as `Plan gap`",
         "built-artifact smoke check",
         "F x H >= 2 x C",
     ):
         assert phrase in cold_read, f"templates/cold-read.md missing {phrase!r}"
+    assert "persisted or visible" not in cold_read.lower()
 
 
 def test_2_smoke_check_recording_never_replaces_runtime_proof_with_check_line(env):  # noqa: F811 -- pytest fixture from test_close
