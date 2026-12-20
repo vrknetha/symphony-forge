@@ -172,7 +172,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "stacked_on": "FORGE-LAYERS-1/SLACK",
   "status": "fixing",
   "steps": [
@@ -209,13 +209,20 @@
     {
       "at": "2026-12-20T01:46:49.768196+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T01:46:57.495007+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "b494469f37ae278934e582860bf52b65a871ffe7",
-    "keys": {},
-    "round": null
+    "close": "011b6b49-bdaa-43e6-b334-5bfaffc6f9bd",
+    "head": "fca13776dbe3ac1aa7cf9f760c6815a8ca3e6d72",
+    "keys": {
+      "the open P0 include bootstrap and compatibility modules in cycle detection in scripts/check_forge_imports.py": 1
+    },
+    "round": 2
   },
   "touch_ids": [
     "6086d8a38c6f7191f9ec7c82"
