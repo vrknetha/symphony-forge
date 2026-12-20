@@ -7,7 +7,7 @@ from typing import Any
 
 from forge import repo
 from forge.workflows import run_records as doctor
-from forge.adapters import claude_sdk
+from forge.adapters import claude_sdk, codex
 from forge.git.item_records import _item_file
 from forge.state.locks import _one_at_a_time, _try_lock, _unlock
 from forge.state.run_files import read_record, write_record

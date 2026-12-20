@@ -244,6 +244,7 @@ def test_11_story_idle_time_tracks_its_parts(
         assert parent["waits_on"]
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("client,run_round", [
     ("new", 1), ("new", 2),
 ], ids=["new-older round", "new-current round"],

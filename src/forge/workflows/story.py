@@ -651,7 +651,7 @@ def check_read(target: str, top: Path | None = None) -> None:
     gate(target, rel, _text(notes), repo.git("hash-object", "--", str(doc), cwd=top), _text(doc), top)
 
 
-check_pr_docs = plan_records.check_pr_docs
+check_pr_docs = read_notes.check_pr_docs
 
 
 # --- worktrees and the default branch ------------------------------------------------------

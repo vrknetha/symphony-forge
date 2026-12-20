@@ -652,39 +652,6 @@ def github_login(top: Path, *, warn: bool = True) -> str | None:
     return command_fact("GitHub login", top, read)
 
 
-def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
-    """The story-doc part of forge-pr-check: the problem with the first bad story doc among the
-    pull request's changed paths, or None. Everything is read from head, as data."""
-    docs = [re.sub(r"\.read\.md$", ".md", path) for path in changed]
-    for path in dict.fromkeys(docs):
-        match = re.fullmatch(r"plans/([A-Z][A-Z0-9-]*)\.md", path)
-        text = show(top, head, path) if match else None
-        if text is None:
-            continue
-        try:
-            parse(text, top, head, key=match[1])
-        except ValueError as exc:
-            return f"The story doc {path} is malformed: {exc}."
-        notes = show(top, head, f"plans/{match[1]}.read.md")
-        findings = read_notes._record(notes or "")[1]
-        if problem := read_notes.invalid(findings, text):
-            return STORY_REFUSALS["bad_must_prove"][0].format(number=problem[0],
-                notes=f"plans/{match[1]}.read.md", reason=problem[1])
-        number = read_notes.undisposed(findings)
-        if number:
-            return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
-        approval = json_of(show(top, head, repo.state_path(match[1]))).get("approval") or {}
-        if approval.get("hash") != approval_hash(text):
-            return f'The approval of {path} doesn\'t match its "What changes for you" and "Done when".'
-        if read_notes.rounds(notes, show(top, head, repo.state_path(match[1]))):
-            try:
-                read_notes.gate(match[1], path, notes or "", repo.git("rev-parse", f"{head}:{path}", cwd=top),
-                                text, top)
-            except repo.Refused as refusal:
-                return str(refusal).partition("\nNext: ")[0]
-    return None
-
-
 def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
     """A dropped story's unmerged parts hold no files."""
     from forge.git.transport import root

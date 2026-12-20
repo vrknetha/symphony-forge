@@ -674,6 +674,7 @@ def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claud
     assert log().count(f"[{item}] Building {item}.") == 1, log()
 
 
+@pytest.mark.platform
 def test_10_runner_questions_preserve_original_signatures(tmp_path):
     """Direct callers of runner_questions.visible and deliver work without callback kwargs."""
     src = str(ROOT / "src")

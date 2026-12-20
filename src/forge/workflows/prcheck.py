@@ -99,9 +99,9 @@ def pr_check(args: argparse.Namespace) -> int:
             own, cfg["interfaces"], top, fix_base, head)
         if problem:
             repo.refuse(REFUSALS["promote"], branch=branch, problem=problem, fix=item)
-    from forge.workflows import plan_records as story
+    from forge.workflows import plan_records as story, read_notes
 
-    doc_problem = story.check_pr_docs(top, head, changed)
+    doc_problem = read_notes.check_pr_docs(top, head, changed)
     if doc_problem:
         repo.refuse(REFUSALS["story_doc"], problem=doc_problem)
     _check_specs(top, head, changed)
@@ -115,7 +115,7 @@ def pr_check(args: argparse.Namespace) -> int:
         if not passed:
             return 1
         if "tests" in cfg.get("checks", []):
-            head_cfg = repo._config_text(plan_records.show(top, head, "forge.toml") or "")
+            head_cfg = repo._config_text(story.show(top, head, "forge.toml") or "")
             if (docskip.only_docs(top, base, review.DOC_EXCLUDES,
                                   allow_settings=not head_cfg["always_test"], head=head)
                     and not docskip.names_plan_test(review.commit_paragraph(

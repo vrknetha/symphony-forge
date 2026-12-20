@@ -473,7 +473,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge.workflows import board_reads, refusals, review_records as review, status_facts
+    from forge.workflows import board_reads, refusals, review_records as review
     from forge.workflows import ask_tool, stop_records as owner_choices
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
@@ -483,7 +483,7 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
     def on_owner(cmd: str) -> str:
         return f"on the owning checkout, run {cmd}" if remote_checkout else cmd
 
-    for wait in status_facts.person_waits(top, item, readiness_state, stage or "started", pr):
+    for wait in board_reads.person_waits(top, item, readiness_state, stage or "started", pr):
         reason = wait["detail"]
         if wait["reason"] == "review loop":
             stop = readiness_state.get("stop") or {}
