@@ -37,18 +37,17 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a9c9e94aa8a18cf4c0ec6eea21364069b2147f4bd44b48879dc0947e5661813f",
-    "changed": "7d2adf446a1a88a587fab7e952333f5c3bd3e0f00524af093f2c63a4f10fac9a",
-    "commit": "e7eeed025b10cce86fcf36b214df1bceb0d278ad",
+    "branch_diff": "5923ec3428dcefaca2e031be9db06828ef41459b417f12c0154c293cc3a577ef",
+    "changed": "20f18c29c8b791fdaf05267dfc2f535595f60a3beed1bba2e60abbe665c75f4d",
+    "commit": "6817676048749fac8dc809d0847dc5953bfc53a8",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 1
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A Codex developer sets a local build, lite or design model override.\nThe new guide claims the printed model overrides the role's model, but [Codex's documented precedence](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents) gives the custom agent file priority over an explicit spawn request. The branch deliberately retains the shared model in all three role files. Consequently, even a coordinator following this instruction runs the worker, fixer or frontend agent on the shared model while Forge reports the local model. Change the native launch path so the effective role configuration honors the local selection without dirtying committed files.",
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A coordinator runs forge work from the main checkout for an item in a separate worktree.\nThe repair writes the local role into the item's checkout, but native_offer.py:283\u2013286 instructs the existing coordinator session to spawn it. [Codex discovers roles from its configuration layers](https://github.com/openai/codex/blob/main/codex-rs/agent-roles/src/loader.rs#L71-L79), and [Claude Code discovers project roles from the current working directory upwards](https://code.claude.com/docs/en/sub-agents#choose-the-subagent-scope). Neither discovers a sibling worktree's role merely because the delegation names that checkout. The suggested restart changes the coordinating session after Forge has already handed out the round. The test's `_effective_launch` reads the item checkout directly, bypassing discovery. Make the effective role available to the coordinating host before handing out the round, while keeping committed roles clean.",
         "file": "src/forge/templates/skill.md",
         "gain": 5,
         "harm": 3,
@@ -56,33 +55,23 @@
         "priority": "P1",
         "title": "Not done: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
         "work": 3
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - A native role runs on its shared model despite a local override.\nThe test checks the guide wording, handout, lanes and requested-model events, then explicitly verifies that the role still specifies the shared model. It never verifies the effective model selected by the host. All these assertions can pass with the Codex precedence defect intact. The Claude fixtures also use invented model names that the [Claude Agent tool](https://code.claude.com/docs/en/sub-agents#choose-a-model) cannot accept as invocation aliases. Exercise the effective launch configuration through the command using realistic model choices and a host boundary that respects each provider's precedence rules.",
-        "file": "tests/test_native_local_model_overrides.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 138,
-        "priority": "P1",
-        "title": "Test: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
-        "work": 3
       }
     ],
-    "id": "6658531f-e6dc-4efa-87cd-245709d17a57",
+    "id": "f73d2955-0c64-448a-9d1c-9cc592ea1d1a",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "8d406243fb01d0c7506a57c831b482711f1b71db1b24bcd84bcd407d6b2a21ee",
-      "product": "fc8328a1a3e2070b6d545d32d4a657869474d078b3a9d97f8005f1d8d9407c21",
-      "proof": "360941ac9bedeb52bcc65d490935d57d57011620ef10f0d3ffffc3a90f0d6b6c",
+      "cited": "0dce030f2b52deef935540119ce6a0c95147b817b84c01d87e5422091e9eef6d",
+      "product": "431040a6e56d3d0da4172845d835bcd5a28334135da838c73e9c538729cb85d8",
+      "proof": "4a736568942caa18ef7fe0ae8274a00365e07206a56504e6ead1f25182a6da27",
       "requirements": "407749710093843f12808df2e8078e5ceb423ca5a6dfe9c6404194625f839e71",
       "review_level": "P1",
-      "tests_workflows": "3861f2c482bbbbac8e13498925c070ce92dddd768100349838fd9d8f448bcf22"
+      "tests_workflows": "de5b48e5ccfd8ff3cfba55d9dee71a2a8640238275bff7bf29d5208fe94266d1"
     },
     "status": "blocked"
   },
   "round": 4,
   "stacked_on": "FORGE-TOOLS-1/WORK",
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-10-12T18:01:17.269820+00:00",
@@ -111,8 +100,22 @@
       "at": "2026-12-20T19:34:57.260168+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:46:59.972181+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:46:59.991010+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-20T19:46:59.991010+00:00",
+    "file": "src/forge/templates/skill.md",
+    "wait_id": "dc0138d1-497e-46ee-b4e0-8673b0ca899d"
+  },
   "stuck": {
     "close": "705df70f-3e03-4f06-bbaf-36a2b56f64f1",
     "head": "be0d9c97c9838f6eba05e09216b00232bd3261de",
