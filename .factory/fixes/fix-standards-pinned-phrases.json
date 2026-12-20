@@ -1,0 +1,62 @@
+{
+  "accounting_since": "2026-12-20T23:34:04.490770+00:00",
+  "base": "64ec97fe04288ac2c90fe33382a3536c8f1641b8",
+  "branch": "fix/fix-standards-pinned-phrases",
+  "done_when": "src/forge/standards.md (<=320 lines, synced to .claude/skills/forge/standards.md and .codex/skills/forge/standards.md) preserves all pinned client testing phrases ('Tests own and clean up every process they start, even after a crash', 'Each user-facing Done-when item gets one Playwright browser test', 'Client tests use a fresh database per run', 'with no backfill'), removes Forge-specific 'Forge CLI' wording from client standards, preserves all real-world scenario/assertion and smoke-check rules, and passes tests/test_standards.py, tests/test_client_rules_apply_to_every_repo.py, tests/test_fix_forge_says_end_to_end_tests_come_first_b.py, tests/test_outside_scope_and_runtime_tests.py, and tests/test_realworld_testing_rules.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dd1bfeda7a4888162f3ef732e2020ee028e8aaec35266fa0589723405adc2eab",
+    "changed": "a0f452b60d353d31e2efa1912cf51de19cab02e17c139e5230ac80d15d06808a",
+    "commit": "cb462447725377cbb70f5da0dae389de798a04af",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e01a755b-cfa9-47f3-b385-a41e0e526d2e",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d3bde61cbf36315c9f217ae0eac5aa621e27c6bd655a376e02198634ef953aed",
+      "proof": "08044be154f8ec0cfde8eb8e20ad6dd282b3281fcd752aa54a3b34ff0e06f5f2",
+      "requirements": "d1146a06cf09ba4deeca05bafa295d14a4b7846a70e4b379ffb31fa6adcdaf3d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T23:34:04.476536+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T23:34:48.024435+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T23:38:45.974868+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "5039c68aac0dc90e6f7d400055a1186e3f8b0a3b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Restore pinned standards.md testing phrases and remove Forge-specific CLI wording broken by PR #749",
+  "worker": "antigravity"
+}

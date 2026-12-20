@@ -13,11 +13,9 @@ run in the cold reads, the review's Simpler rule, the functional check and the c
 2. **Smallest slice.** Build the thinnest end-to-end path that moves the success measure, deployed
    where the client can use it. Everything else waits for evidence; no story is only setup.
 3. **Only what is needed.** Every task, screen, field, endpoint, tool, setting, role and
-   integration traces to a Done-when item and is needed: a source asks for it (a client note, a
-   brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of the app, or the
-   owner's own request), or an item that has a source cannot work without it. An idea that
-   nothing needs goes as one line to `plans/ideas.md`, and nothing is built for it. Anything else
-   is cut, or goes under the spec's Out of scope.
+   integration traces to a Done-when item with a source (client note, brief answer, decision,
+   Build-now screen, fixed rule, or owner request) or is required for one to work. Unneeded ideas
+   go as one line to `plans/ideas.md`; anything else is cut or listed under Out of scope.
 4. **Fewest moving parts.** Climb the ladder below on every change. A new dependency, service,
    datastore, queue, background job or abstraction layer comes last, and only when the story's
    `New moving parts` line names it, because the client pays for it as long as the app runs. The
@@ -117,14 +115,11 @@ access below keep their roles; do not wrap them in extra layers.
 
 The starter's modules are `libs/auth`, `libs/projects`, `libs/organisations` and `libs/history`.
 
-A new client app uses the smallest stack that runs its first story: a pnpm workspace with NestJS,
-Prisma and Postgres behind a React app built with Vite and React
-Router. Nx builds `apps/web` and `apps/api`; each module has a `contracts` library for its schemas
-and types and a `server` library for its Nest code. `libs/core/server` holds shared Nest code, and
-`libs/shared/util` holds general helpers. Forge's `tests` check runs the test command. An existing
-app keeps its package manager, lockfile, Dockerfile, test command and folder layout. Anything else
-arrives only when a story's `New moving parts` line names it, and that includes Redis and job queues,
-Terraform, OIDC sign-in and a monitoring stack.
+A new client app uses a pnpm workspace with NestJS, Prisma and Postgres behind React, Vite and
+React Router. Nx builds `apps/web` and `apps/api`; each module has `contracts` (schemas, types)
+and `server` (Nest) libraries. `libs/core/server` holds shared Nest code; `libs/shared/util` holds
+helpers. Existing apps keep their tooling and layout. Add anything else (Redis, job queues,
+Terraform, OIDC, monitoring) only when a story's `New moving parts` line names it.
 
 Forge's package ships a short how-to per concern for this stack in `forge/templates/conventions/`:
 `stack.md`, `backend.md`, `api.md`, `database.md`, `frontend.md`, `testing.md` and `security.md`,
@@ -254,10 +249,10 @@ Windows checklist:
 - File operations in tests use the repo's lock-safe helpers where it has them.
 
 - Docs-only changes need no new behaviour test; check claims, commands and links.
-- Each runtime Done-when item needs an end-to-end test via its real entry point (Forge CLI, or
-  running API + real DB + Playwright). Settings, docs, deletions and test-only items use the check
-  they name. Bug fixes add a test that fails without the fix. Fake only third-party services at
-  their edge.
+- Every Done-when item needs an end-to-end test via its real entry point when it changes runtime
+  behaviour (CLI, or running API, real database, and Playwright). Settings, docs, deletions and
+  test-only items use the check they name. Bug fixes add a test that fails without the fix. Fake
+  only third-party services at their edge.
 - **Scenarios & assertions:** name the primary end-to-end scenario, 1–2 realistic mid-flow
   transition or failure cases (setting/role/provider switch, reload, retry, unauthorized, upgrade),
   and exact observable assertions.
@@ -265,21 +260,25 @@ Windows checklist:
   codes, non-empty checks or mock calls. Failure tests assert the reason and that no partial state
   leaked or changed. Prefer multi-step journeys across screens, API and DB.
 - **No internal monkeypatching:** never monkeypatch internal module attributes (`module.sys`,
-  `module.os`, private helpers). Fake only third-party services at their edge; test-only routes
-  only for what no real API can do (like moving the clock).
+  `module.os`, private helpers). Fake only third-party services at their edge.
 - **Smoke check:** when packaging, build config, entry points or app shell/routing change and
-  `fast_test` omits it, name one built-artifact smoke check (wheel install outside checkout; or
-  `pnpm run build` + Playwright/`node scripts/test.mjs`). Record it in a separate `Smoke check:`
-  paragraph before `Proof list:` in the commit body and in the handoff; never add a `check:` line
-  inside `Proof list:` for a runtime item (neither replacing nor alongside its runtime test).
-- User-facing runtime items get one Playwright test; headless items get an HTTP test against the
-  running app and real DB. Unit tests cover pure logic only—never an item's only proof (P1
-  `Not done`).
-- Tests clean up every process they start, isolate `HOME`/`XDG_CONFIG_HOME`/repos list to a temp
-  dir, own their factory-built data, never sleep, and explain skips. Only setup/cleanup file ops
-  retry on Windows locks; never retry assertions or whole tests.
-- Client tests use a fresh DB per run (one direct base seed per worker; other setup via real APIs).
-  Playwright retries are zero. Add browser tests for new/changed flows now, no backfill.
+  `fast_test` omits it, name one built-artifact smoke check (install and run the CLI from a built
+  wheel outside the checkout; or `pnpm run build` + Playwright/`node scripts/test.mjs`). Record it
+  in a separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff;
+  never add a `check:` line inside `Proof list:` for a runtime item (neither replacing nor
+  alongside its runtime test).
+- Each user-facing Done-when item gets one Playwright browser test when it changes runtime
+  behaviour; items without a UI get an HTTP test against the running app and a real database.
+  Unit tests cover pure logic only—never an item's only proof (P1 `Not done`).
+- Tests own and clean up every process they start, even after a crash. Isolate host-side
+  configuration (`HOME`, `XDG_CONFIG_HOME`, repos list) to a temp dir. Only setup and cleanup file
+  operations retry briefly on Windows file locks; persistent failures still fail; never retry
+  assertions or whole tests. Own factory-built data, never sleep, and explain skips.
+- Client tests use a fresh database per run. Direct database inserts are allowed only for one
+  initial base seed per worker. All other test setup goes through the app's real APIs. Use a
+  test-only route only for what no real API can do (such as moving the clock).
+- Playwright retries are zero; wait for real app state instead of sleeping. New and changed flows
+  get browser tests now, with no backfill.
 - Check user-boundary behaviour, never internals or markup; no coverage target. `forge.toml`'s
   `test` runs everything CI needs (install, lint, typecheck, all tests).
 
