@@ -54,6 +54,28 @@
       "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/plan-reference.md\tThe planning and audit guides allow visible state to substitute for persisted state",
+      "kind": "edge",
+      "path": "src/forge/templates/plan-reference.md",
+      "line": 125,
+      "text": "The planning and audit guides allow visible state to substitute for persisted state",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/story.md\tNot done: 2. A built-artifact or production-build smoke check recorded when packaging, build, or app-shell files change",
+      "kind": "edge",
+      "path": "src/forge/templates/story.md",
+      "line": 57,
+      "text": "Not done: 2. A built-artifact or production-build smoke check recorded when packaging, build, or app-shell files change",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
