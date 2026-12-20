@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T18:48:13.842101+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T18:49:45.505290+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c9f19b37b7aaf76908ed67ba8303f4c20b1c9126",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides"
+  "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides",
+  "worker": "antigravity"
 }
