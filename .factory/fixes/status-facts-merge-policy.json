@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T21:42:56.090176+00:00",
+  "base": "a5cb0e13c6ecfee83ce6a7458d2fcc7f84a073a7",
+  "branch": "fix/status-facts-merge-policy",
+  "done_when": "In src/forge/workflows/status_facts.py, person_waits reads the effective default-branch merge policy via repo.merge_setting(top) (matching the main forge next report) instead of only local forge.toml, and tests/test_next_reports_ready_fix_without_worktree.py keeps the second clone fetched without fast-forwarding local main through the human-merge assertions proving both the main report and queue agree.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T21:42:56.074892+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Use effective default-branch merge policy in status_facts.person_waits so fetch-only clones show consistent human-merge queue status"
+}
