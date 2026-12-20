@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-20T12:00:24.054703+00:00",
+  "branch": "task/FORGE-REALTEST-1-STATIC-CHECK",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T12:00:24.039908+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
