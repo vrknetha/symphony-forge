@@ -7,7 +7,11 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "round": 1,
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 2,
   "status": "working",
   "steps": [
     {
@@ -17,6 +21,11 @@
     {
       "at": "2026-12-20T18:49:45.505290+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:51:23.300161+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
