@@ -8,7 +8,7 @@ from typing import Any
 from forge import repo
 from forge.git.item_records import _item_file
 from forge.state.run_files import read_record
-from forge.workflows import design, records, status_facts, time_records
+from forge.workflows import design, status_facts, time_records
 from forge.workflows import lane_state as machine
 from forge.workflows import plan_records as story
 from forge.workflows import review_records as review
@@ -36,7 +36,7 @@ def step_line(top: Path, cfg: dict[str, Any], history: dict[str, Any] | None = N
     """Name the first journey step whose landed facts still need work."""
     ref = story.landed_ref(top)
     brief = story.show(top, ref, "docs/product/BRIEF.md") or ""
-    sections = records._sections(re.sub(r"<!--.*?-->", "", brief, flags=re.S))
+    sections = story._sections(re.sub(r"<!--.*?-->", "", brief, flags=re.S))
     step_name: str | None = None
     if cfg["repo"] == "forge-source":
         number = 5

@@ -18,6 +18,15 @@ from forge import repo, runner_log
 from forge.workflows import agent_tools, stop_records, story
 from forge.workflows import task_records as task
 from forge.workflows import codex_records as codex
+from forge.workflows.runner_questions import (
+    _notice_body as _notice_body,
+    _notice_step as _notice_step,
+    _still_waiting as _still_waiting,
+    _stop_log as _stop_log,
+    _stop_message as _stop_message,
+    notify_stop as notify_stop,
+    open_list as open_list,
+)
 from forge.workflows.stop_records import (
     _notify as _notify,
     _path as _path,
@@ -210,9 +219,7 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     for item, record in list(records.items()):
         if not record.get("question"):
             continue
-        updated = runner_questions.deliver(
-            top, item, record, now, wake=wake,
-            stop_log_fn=_stop_log, stop_message_fn=_stop_message, notify_stop_fn=notify_stop)
+        updated = runner_questions.deliver(top, item, record, now, wake=wake)
         if updated != record:
             with codex._one_at_a_time(path):
                 latest = _read(path)
@@ -265,49 +272,6 @@ def work_resumes(tree: Path, item: str) -> Iterator[None]:
         current = (story.json_of(story.show(tree, "HEAD", path)) or {}).get("round", 0)
         if current > previous:
             lift(tree, item, keep_stop=True, notice=notice)
-
-
-def _still_waiting(top: Path, item: str, landed: str) -> bool:
-    tree = _worktree(top, item)
-    if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
-        from forge.workflows import approval
-
-        return approval.waiting_digest(item, tree) is not None
-    if task._merged(landed, item, top):
-        return False
-    if "/" in item and (task._dropped(item.split("/", 1)[0], top, None) or task.part_removed(top, item)):
-        return False
-    state = repo.read_state(item, tree)
-    if state:
-        return state.get("status") != "dropped"
-    if "/" in item:
-        key, part = item.split("/", 1)
-        plan = story._plan(top, key)
-        return bool(plan and part in task.rows(task.sections(plan)))
-    return False
-
-
-def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, str, str]]:
-    """Read the runner's open owner stops and their next steps."""
-    path = repo._common_path(top) / "forge" / "runner.json"
-    if data is None:
-        data = _read(path)
-    stopped, told = data["stopped"], data["told"]
-    if not (stopped or told):
-        return []
-    landed = story.landed_ref(top)
-    log = _stop_log(path, data)
-    rows = []
-    for item in dict.fromkeys([*told, *stopped]):
-        if (repo.ITEM.fullmatch(item)
-                and (item in stopped or parked(top, item, signature=told[item]))
-                and _still_waiting(top, item, landed)):
-            message = _stop_message(top, item, None if item in stopped else told[item], log)
-            lines = message.splitlines()
-            reason = "\n".join(line for line in lines if not line.startswith("Next: ")).strip()
-            step = next((line for line in reversed(lines) if line.startswith("Next: ")), "Next: forge next")
-            rows.append((item, reason or f"{item} needs you.", step))
-    return rows
 
 
 def offline_report(top: Path) -> int:
@@ -710,78 +674,6 @@ def wait_for_stop(top: Path) -> int:
                 watcher.close()
 
 
-def _stop_log(path: Path, data: dict[str, Any]) -> dict[str, str]:
-    with contextlib.suppress(OSError):
-        return runner_log.messages(path.parent, data)
-    return {}
-
-
-def _stop_message(top: Path, item: str, signature: str | None, log: dict[str, str]) -> str:
-    if signature is None:
-        return f"You stopped this item.\nNext: forge land {item}"
-    if item in log:
-        return log[item]
-    return f"{_notice_body(top, item, 1, [])}\n{_notice_step(top, item, [])}"
-
-
-def _notice_step(top: Path, item: str, lines: list[str]) -> str:
-    for line in reversed(lines):
-        if line.startswith("Next: "):
-            return line
-    if codex.record(top, item).get("question"):
-        return f'Next: forge work {item} --note "<answer>"'
-    return "Next: forge next"
-
-
-def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
-    if code and (message := stop_reason(top, item)):
-        return message
-    if story.KEY.fullmatch(item):
-        marker = f"The plan for {item} needs you."
-        for index in range(len(lines) - 1, -1, -1):
-            if lines[index] == marker:
-                return "\n".join(lines[index + 1:]).strip() or marker
-    from forge.workflows import ask_tool, stop_records as owner_choices
-
-    question = codex.record(top, item).get("question")
-    if isinstance(question, str) and question.strip():
-        return ask_tool.format_worker_question(question.strip(), target=item)
-    tree = _worktree(top, item)
-    state = repo.read_state(item, tree) or {}
-    stop = state.get("stop") or {}
-    if stop and not stop.get("choice"):
-        if isinstance(stop.get("question"), str) and stop["question"].strip():
-            return (stop["question"].strip() if stop.get("predicted_files")
-                    else ask_tool.format_stuck_question(stop["question"].strip(), item=item,
-                                                        tool=stop.get("tool") or state.get("tool") or "",
-                                                        can_split=not owner_choices.split_fix(state)))
-        from forge.workflows import review_records as review
-
-        if reason := review.stop_question(tree, item, state).strip():
-            return reason
-    tail = lines
-    for i in range(len(lines) - 1, -1, -1):
-        if lines[i].strip().startswith(("Stopped:", "Stopped after ")):
-            tail = lines[i + 1:]
-            break
-    next_line = ""
-    refusal = ""
-    for raw in tail:
-        line = raw.strip()
-        if not line:
-            continue
-        if line.startswith("Next: "):
-            next_line = line
-            continue
-        if not refusal:
-            refusal = line
-    if not refusal:
-        refusal = next((raw.strip() for raw in lines if raw.strip()), f"{item} needs you.")
-    if next_line and next_line not in refusal:
-        return f"{refusal}\n{next_line}"
-    return refusal
-
-
 def try_answer(top: Path, item: str, question_id: str) -> tuple[subprocess.Popen[bytes], Path] | None:
     """Start checking a builder question without holding up the runner."""
     from forge.workflows import runner_env as runner
@@ -902,31 +794,6 @@ def ended(top: Path, item: str, code: int, lines: list[str], *, exhausted: bool 
     if not runner_questions.source(top, item, tree, chat, sig):
         if not recipient_login or (task.github_login(top, warn=False) or "").casefold() == recipient_login.lstrip("@").casefold():
             notify_stop(top, item, tree, body, chat)
-
-
-def notify_stop(top: Path, item: str, tree: Path, body: str, chat: str, *, first: bool = True) -> bool | None:
-    title = item
-    if story.KEY.fullmatch(item) and repo.current_branch(tree) == f"story/{item}":
-        title = (repo.read_state(item, tree) or {}).get("title") or item
-    with contextlib.suppress(Exception):
-        others = sum(other != item for other, _, _ in open_list(top))
-        if others:
-            body += f"\n+ {others} more {'needs' if others == 1 else 'need'} you"
-    title = f"{top.name}: {title}"
-    if os.name == "nt":
-        if not first:
-            return None
-        # The balloon can truncate its body, so lead with the step recorded for the chat.
-        step = next(line for line in reversed(chat.splitlines()) if line.startswith("Next: "))
-        body = "\n".join([step, *(line for line in body.splitlines() if line != step)])
-        helper = Path(__file__).resolve().parents[1] / "windows_notice.py"
-        with contextlib.suppress(OSError):
-            subprocess.Popen([sys.executable, str(helper), title, body],
-                             creationflags=subprocess.CREATE_NO_WINDOW,
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
-        return None
-    return _notify(title, body)
 
 
 def summary(top: Path, merged: list[str]) -> None:

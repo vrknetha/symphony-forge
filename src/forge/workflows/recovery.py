@@ -554,27 +554,4 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
     return _checkout_branch(top, key, branch, path, selected, local_head, remote_head, is_story=True)
 
 
-def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
-    """Show the model source for an explicit Claude frontend choice or local settings."""
-    cfg = board_reads._report_config(folder, refusals)
-    tool = state.get("tool")
-    if "local" not in cfg and tool != "claude":
-        return ""
-    # Keep in step with forge work's choice of design and kind in worker.work.
-    key, _, name = item.partition("/")
-    design = (repo.user_facing(cfg, task.rows(task.sections((folder / "plans" / f"{key}.md").read_text(
-        encoding="utf-8"))).get(name, {})) if name else
-        state.get("fix_kind") == "ui")
-    claude_frontend = design and tool == "claude"
-    if not claude_frontend and "local" not in cfg:
-        return ""
-    later = (design or repo.worker(cfg, "build", design, tool)[0] == "codex") and bool(
-        codex.record(folder, item).get("start") or state.get("status", "started") != "started")
-    if claude_frontend:
-        _, _, reason = repo.worker(cfg, "fix" if later else "build", design, tool)
-        return f"  # Claude builds it ({reason})"
-    kind = "fix" if later else "build" if name else "lite"
-    if not name and state.get("fix_kind"):
-        kind = "build" if state["fix_kind"] == "backend" else "lite"
-    sources = repo.setting_sources(cfg, kind, design)
-    return f"  # {repo.worker(cfg, kind, design, tool)[0].title()} builds it ({sources})"
+from forge.workflows.item_status import _builder as _builder, _item as _item

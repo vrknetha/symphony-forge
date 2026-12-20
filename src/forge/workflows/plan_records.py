@@ -19,6 +19,13 @@ from forge.state import Refused
 from forge.state.item_records import state_path
 from forge.state.item_records import rows as table_rows, sections as record_sections
 
+
+def _sections(body: str) -> dict[str, str]:
+    """A Markdown body's `## ` sections, by title."""
+    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
+    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
 KEY = re.compile(r"[A-Z][A-Z0-9-]*")
 COLUMNS = ("ID", "Name", "What it delivers", "Covers", "Scope", "Tests", "After", "User-facing")
 APPROVED = ("What changes for you", "Done when")  # the sections an approval binds

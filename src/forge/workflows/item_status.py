@@ -8,8 +8,8 @@ from typing import Any
 from forge import repo
 from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
-    ask_tool, board_reads as board, journey, native_session, owner_choices, recovery,
-    refusals, review_records, status_facts,
+    ask_tool, board_reads as board, codex_records as codex, event_log, journey,
+    owner_choices, refusals, review_records, status_facts, task_records as task,
 )
 from forge.workflows.plan_records import unbuilt_fix
 
@@ -88,7 +88,7 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         sentence, step = "{label}'s worker has stopped.", resume
     if (status not in ("merged", "done") and any(run.get("kind") == "test" for run in runs)
             and not any(run.get("kind") in ("work", "worker", "review") for run in runs)
-            and native_session.lock_alive(lock) is False):
+            and event_log.lock_alive(lock) is False):
         sentence, step = "Tests are running for {label}.", "wait for them to finish, then forge next"
     switch = (state.get("why"), state.get("done_when")) == (
         owner_choices.MERGE_SWITCH_WHY, 'The default branch\'s forge.toml sets merge = "agent".')
@@ -121,13 +121,39 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
     built = ""
     if step in ("forge work {item}", "forge land {item}"):
-        built = recovery._builder(item, state, path or top, refusals_by_path)
+        built = _builder(item, state, path or top, refusals_by_path)
         if not built and state.get("tool"):
             built = f"  # {state['tool'].title()} builds it"
     wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
                              pr, checks, "build")
     return answered + [sentence.format(**values), *([wait] if wait else []),
                        f"Next: {step.format(**values)}{built}"]
+
+
+def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
+    """Show the model source for an explicit Claude frontend choice or local settings."""
+    cfg = board._report_config(folder, refusals)
+    tool = state.get("tool")
+    if "local" not in cfg and tool != "claude":
+        return ""
+    # Keep in step with forge work's choice of design and kind in worker.work.
+    key, _, name = item.partition("/")
+    design = (repo.user_facing(cfg, task.rows(task.sections((folder / "plans" / f"{key}.md").read_text(
+        encoding="utf-8"))).get(name, {})) if name else
+        state.get("fix_kind") == "ui")
+    claude_frontend = design and tool == "claude"
+    if not claude_frontend and "local" not in cfg:
+        return ""
+    later = (design or repo.worker(cfg, "build", design, tool)[0] == "codex") and bool(
+        codex.record(folder, item).get("start") or state.get("status", "started") != "started")
+    if claude_frontend:
+        _, _, reason = repo.worker(cfg, "fix" if later else "build", design, tool)
+        return f"  # Claude builds it ({reason})"
+    kind = "fix" if later else "build" if name else "lite"
+    if not name and state.get("fix_kind"):
+        kind = "build" if state["fix_kind"] == "backend" else "lite"
+    sources = repo.setting_sources(cfg, kind, design)
+    return f"  # {repo.worker(cfg, kind, design, tool)[0].title()} builds it ({sources})"
 
 
 def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool, choice: str | None = None) -> tuple[str, str]:

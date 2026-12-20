@@ -869,11 +869,7 @@ def _set(text: str, **changes: str | None) -> str:
     return "---\n" + "\n".join(lines) + "\n---\n" + body
 
 
-def _sections(body: str) -> dict[str, str]:
-    """A Markdown body's `## ` sections, by title."""
-    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
-    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
-    return dict(zip(parts[1::2], parts[2::2]))
+from forge.workflows.plan_records import _sections as _sections
 
 
 def _answer_section(body: str) -> str:

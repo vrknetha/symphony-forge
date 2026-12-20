@@ -672,3 +672,85 @@ def _merge_after_exhausted_retries_carries_on(land, tmp_path, monkeypatch, claud
                       "head_branch": "main", "created_at": "2026-12-01T03:00:00Z"}, failed, passed)
     _wait_for(lambda: (land.repo.bin / f"merged-task-{STORY}-ONE").exists(), timeout=60, detail=log)
     assert log().count(f"[{item}] Building {item}.") == 1, log()
+
+
+def test_10_runner_questions_preserve_original_signatures(tmp_path):
+    """Direct callers of runner_questions.visible and deliver work without callback kwargs."""
+    src = str(ROOT / "src")
+    script = f"""
+import json, os, subprocess, sys, time
+from pathlib import Path
+from forge.git.item_records import _item_file
+from forge.workflows import codex_records, runner_questions as rq, stop_records
+
+tmp = Path({json.dumps(tmp_path.as_posix())})
+repo = tmp / "repo"
+repo.mkdir()
+subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo, check=True)
+subprocess.run(["git", "config", "user.email", "t@e.com"], cwd=repo, check=True)
+subprocess.run(["git", "config", "user.name", "T"], cwd=repo, check=True)
+(repo / "forge.toml").write_text('merge = "human"\\n', encoding="utf-8")
+subprocess.run(["git", "add", "."], cwd=repo, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+subprocess.run(["git", "checkout", "-q", "-b", "fix/sample"], cwd=repo, check=True)
+(repo / ".factory" / "fixes").mkdir(parents=True)
+(repo / ".factory" / "fixes" / "sample.json").write_text(
+    json.dumps({{"why": "w", "done_when": "d", "status": "working"}}), encoding="utf-8")
+subprocess.run(["git", "add", "."], cwd=repo, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "fix"], cwd=repo, check=True)
+
+codex_records._record(_item_file(repo, "sample", ".json", "Fix"),
+                      question="Which option?", question_id="q1")
+sig = stop_records._sig(repo, "sample", repo)
+now = time.time()
+rec = {{
+    "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
+    "branch": "fix/sample",
+    "kind": "owner",
+    "reason": "Which option?",
+    "next_step": 'forge work sample --note "<answer>"',
+    "recipient_login": None,
+    "question": {{
+        "id": "q1",
+        "text": "Which option?",
+        "first_accepted_at": None,
+        "next_attempt_at": now,
+        "failed_attempts": 0,
+        "retry_until": now + 86400,
+    }},
+}}
+stop_records._write(stop_records._path(repo),
+                    {{"stopped": [], "told": {{"sample": sig}}, "runner_stops": {{"sample": rec}}}})
+
+vis = rq.visible(repo, {{"fix/sample": "sample"}}, [])
+assert vis == {{"sample": {{"text": "Which option?", "accepted": False, "recipient_login": None}}}}, vis
+
+bin_dir = tmp / "bin"
+bin_dir.mkdir()
+notice_log = tmp / "notices.txt"
+for tool in ("osascript", "notify-send"):
+    stub = bin_dir / tool
+    stub.write_text(
+        f"#!{{sys.executable}}\\nimport pathlib, sys\\n"
+        f"pathlib.Path({{json.dumps(notice_log.as_posix())}}).write_text(repr(sys.argv[1:]))\\n",
+        encoding="utf-8",
+    )
+    stub.chmod(0o755)
+old_path = os.environ.get("PATH", "")
+os.environ["PATH"] = str(bin_dir) + os.pathsep + old_path
+try:
+    updated = rq.deliver(repo, "sample", rec, now, wake=True)
+finally:
+    os.environ["PATH"] = old_path
+assert updated is not None and updated["question"]["first_accepted_at"] == now, updated
+assert updated["question"]["next_attempt_at"] == now + 86400, updated
+if os.name != "nt":
+    assert notice_log.exists() and "Which option?" in notice_log.read_text(encoding="utf-8")
+"""
+    env = {**os.environ, "PYTHONPATH": src, "HOME": str(tmp_path / "home"),
+           "XDG_CONFIG_HOME": str(tmp_path / "cfg")}
+    (tmp_path / "home").mkdir(exist_ok=True)
+    (tmp_path / "cfg").mkdir(exist_ok=True)
+    checked = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env,
+                             capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
