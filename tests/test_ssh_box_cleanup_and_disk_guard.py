@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import time
@@ -63,19 +64,83 @@ def _run_py(code: str, cwd: Path, extra_env: dict[str, str] | None = None) -> su
 
 
 def test_1_completed_clean_build_removes_remote_run_worktree_and_branch(repo, monkeypatch, sdk_data):
-    host, clone, task, _ = _task(repo, monkeypatch, sdk_data)
+    host, clone, task, local_log = _task(repo, monkeypatch, sdk_data)
     monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
     monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
+    gate = host.home / "release-clean-build"
+    monkeypatch.setenv("STUB_CODEX_WAIT_FOR", str(gate))
 
-    built = repo.forge("work", "BOARD/PAGE")
-    assert built.returncode == 0, built.stdout + built.stderr
+    command = [sys.executable, str(repo.bin / "forge"), "work", "BOARD/PAGE"]
+    process = subprocess.Popen(
+        command,
+        cwd=repo.path,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        start_new_session=True,
+    )
+    work_log = repo.path / ".git/forge/work-BOARD-PAGE.log"
+    live_run_dir = None
+    live_worktree_seen = False
+    live_branch_seen = False
+    output = ""
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and process.poll() is None:
+            if work_log.exists() and "$ forge test (completed)" in work_log.read_text(encoding="utf-8"):
+                lanes = json.loads(repo.forge("lanes", "--json").stdout)
+                entry = next((run for run in lanes["agents"]["entries"] if run["item"] == "BOARD/PAGE"), None)
+                if entry and entry.get("provider") == "ssh" and entry.get("round_id"):
+                    assert entry["host"] == "devbox"
+                    live_run_dir = clone.parent / "runs" / entry["round_id"]
+                    live_worktree_seen = (
+                        live_run_dir.is_dir()
+                        and (live_run_dir / "worktree").is_dir()
+                        and live_run_dir.name in _remote_worktrees(host, clone)
+                    )
+                    live_branch_seen = any(
+                        b.startswith(f"forge-round/{live_run_dir.name}/")
+                        for b in _remote_round_branches(host, clone)
+                    )
+                break
+            time.sleep(0.05)
+    finally:
+        gate.touch()
+        try:
+            output = process.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGTERM)
+            try:
+                output = process.communicate(timeout=5)[0]
+            except subprocess.TimeoutExpired:
+                process.kill()
+                output = process.communicate(timeout=5)[0]
+            pytest.fail("the SSH build did not finish after releasing the stub: " + output)
 
+    assert process.returncode == 0, output
+    assert "Building BOARD/PAGE with Codex" in output and "on devbox" in output, output
+    assert "Forge will build on this laptop" not in output, output
+    assert not local_log.exists(), f"Expected no local Codex run, found {local_log}"
+    assert live_run_dir is not None, "Did not observe live SSH round_id during the build"
+    assert live_worktree_seen, f"Expected live remote worktree in {live_run_dir}"
+    assert live_branch_seen, f"Expected live remote temp branch for {live_run_dir.name}"
+
+    proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
+    run_worktree = Path(proof["cwd"])
+    assert proof["worker"] == "1"
+    assert run_worktree == live_run_dir / "worktree"
+    assert run_worktree.is_relative_to(clone.parent / "runs")
+
+    assert not live_run_dir.exists(), f"Expected clean build run dir to be removed: {live_run_dir}"
     runs_dir = clone.parent / "runs"
     remaining = list(runs_dir.iterdir()) if runs_dir.exists() else []
     assert remaining == [], f"Expected clean build run to be removed, found {remaining}"
-    assert "runs/" not in _remote_worktrees(host, clone)
-    assert _remote_round_branches(host, clone) == []
-    assert (task / "remote-proof.json").is_file()
+    worktrees = _remote_worktrees(host, clone)
+    assert live_run_dir.name not in worktrees and "runs/" not in worktrees
+    branches = _remote_round_branches(host, clone)
+    assert not any(b.startswith(f"forge-round/{live_run_dir.name}/") for b in branches)
+    assert branches == []
 
 
 def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch, sdk_data):
@@ -91,6 +156,8 @@ def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch,
 
     built = repo.forge("work", "BOARD/PAGE")
     output = built.stdout + built.stderr
+    assert "Building BOARD/PAGE with Codex" in output and "on devbox" in output, output
+    assert "Forge will build on this laptop" not in output, output
     assert "The build left uncommitted changes on devbox" in output, output
     assert "left-uncommitted.txt" in output, output
 
@@ -126,12 +193,26 @@ def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch,
     monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
     monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
     clean_built = repo.forge("work", "BOARD/PAGE")
-    assert clean_built.returncode == 0, clean_built.stdout + clean_built.stderr
+    clean_output = clean_built.stdout + clean_built.stderr
+    assert clean_built.returncode == 0, clean_output
+    assert "Building BOARD/PAGE with Codex" in clean_output and "on devbox" in clean_output, clean_output
+    assert "Forge will build on this laptop" not in clean_output, clean_output
+    clean_proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
+    clean_worktree = Path(clean_proof["cwd"])
+    assert clean_proof["worker"] == "1"
+    assert clean_worktree.is_relative_to(clone.parent / "runs") and clean_worktree.name == "worktree"
+    clean_run_dir = clean_worktree.parent
+    assert clean_run_dir != dirty_run_dir
+    assert not clean_run_dir.exists()
     after_clean = sorted(p for p in runs_dir.iterdir() if p.is_dir()) if runs_dir.exists() else []
     assert after_clean == [dirty_run_dir], f"Expected only dirty run dir to remain, found {after_clean}"
     assert repo.git("rev-parse", "HEAD", cwd=task) != remote_head
-    assert _remote_round_branches(host, clone) == branches
-    assert dirty_run_dir.name in _remote_worktrees(host, clone)
+    remaining_branches = _remote_round_branches(host, clone)
+    assert not any(b.startswith(f"forge-round/{clean_run_dir.name}/") for b in remaining_branches)
+    assert remaining_branches == branches
+    worktrees = _remote_worktrees(host, clone)
+    assert clean_run_dir.name not in worktrees
+    assert dirty_run_dir.name in worktrees
 
 
 def test_3_failed_remote_preparation_cleans_partial_remote_artifacts(repo, monkeypatch, sdk_data):
@@ -278,12 +359,15 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     source = repo.git("rev-parse", "HEAD", cwd=task)
     branch = repo.git("rev-parse", "--abbrev-ref", "HEAD", cwd=task)
 
-    # (a) Completed review run -> swept
+    old_time = time.time() - 900
+
+    # (a) Stale completed review run (.done older than 10 minutes) -> swept
     done_review = runs_dir / "done-review"
     _write_json(done_review / "request.json", {"operation": "review", "item": "BOARD/PAGE"})
     (done_review / ".done").write_text("0", encoding="utf-8")
+    os.utime(done_review / ".done", (old_time, old_time))
 
-    # (b) Completed read run with linked worktree & temp branch -> swept
+    # (b) Stale completed read run with linked worktree & temp branch -> swept
     read_id = "done-read"
     prep_read = _run_py(
         "from pathlib import Path\n"
@@ -299,11 +383,21 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     done_read = runs_dir / read_id
     _write_json(done_read / "request.json", {"operation": "read", "item": "BOARD"})
     (done_read / ".done").write_text("0", encoding="utf-8")
+    os.utime(done_read / ".done", (old_time, old_time))
+
+    # (b2) Freshly completed review and read runs (.done newer than 10 minutes) -> preserved
+    fresh_review = runs_dir / "fresh-review"
+    _write_json(fresh_review / "request.json", {"operation": "review", "item": "BOARD/PAGE"})
+    (fresh_review / ".done").write_text("0", encoding="utf-8")
+
+    fresh_read = runs_dir / "fresh-read"
+    (fresh_read / "worktree").mkdir(parents=True)
+    _write_json(fresh_read / "request.json", {"operation": "read", "item": "BOARD"})
+    (fresh_read / ".done").write_text("0", encoding="utf-8")
 
     # (c) Abandoned pre-launch dir older than 10 minutes -> swept
     abandoned_old = runs_dir / "abandoned-old"
     abandoned_old.mkdir()
-    old_time = time.time() - 900
     os.utime(abandoned_old, (old_time, old_time))
 
     # (d) Fresh pre-launch dir (< 10 minutes old) -> preserved
@@ -325,17 +419,24 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     (active_review / "worktree").mkdir(parents=True)
     _write_json(active_review / "request.json", {"operation": "review", "item": "BOARD/PAGE"})
     (active_review / ".done").write_text("0", encoding="utf-8")
+    os.utime(active_review / ".done", (old_time, old_time))
 
-    # (h) Orphaned Antigravity review dir -> swept (sibling profile preserved)
+    # (h) Stale orphaned Antigravity review dir -> swept (sibling profile preserved)
     agy_root = host.home / ".local/share/forge/antigravity"
     orphan_home = agy_root / "deadbeef0000"
     (orphan_home / "review" / "OLD-1" / "1").mkdir(parents=True)
     (orphan_home / "profile.json").write_text("{}", encoding="utf-8")
+    os.utime(orphan_home / "review", (old_time, old_time))
+
+    # (h2) Fresh orphaned Antigravity review dir (< 10 minutes old) -> preserved
+    fresh_orphan_home = agy_root / "cafebabe0000"
+    (fresh_orphan_home / "review" / "FRESH-1" / "1").mkdir(parents=True)
 
     # (i) Active Antigravity review dir matching active checkout_root -> preserved
     active_key = hashlib.sha256(os.fsencode((active_review / "worktree").resolve())).hexdigest()[:12]
     active_home = agy_root / active_key
     (active_home / "review" / "BOARD-PAGE" / "1").mkdir(parents=True)
+    os.utime(active_home / "review", (old_time, old_time))
 
     real_forge = host.home / ".local/bin/forge"
     orig_forge = host.home / ".local/bin/forge-orig"
@@ -358,25 +459,35 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
         f'exec {shlex.quote(str(orig_forge))} "$@"',
     )
 
-    # Reported free space depends on whether the stale artifacts are still present:
-    # 3.0 GiB while any stale artifact exists (below the 5 GiB floor), 6.0 GiB after sweeping,
-    # and 2.0 GiB when forced low to verify real local execution fallback.
+    # Reported free space checks the exact filesystem path hosting saved['clone'] and depends on
+    # whether stale artifacts still exist: 3.0 GiB while stale artifacts exist (below 5 GiB),
+    # exactly 5.0 GiB (5 * 1024**3 bytes) after sweeping (must admit remote work), and
+    # 5 GiB - 1 byte when forced low (must fall back locally with 4.9 GiB reason).
+    # Any query for a different path returns 100 GiB so checking the wrong volume cannot pass.
     low_flag = host.home / ".force-low-disk"
+    disk_paths_log = host.home / ".disk-usage-paths.jsonl"
     site_file = next((host.tool_dir / "symphony-forge").rglob("sitecustomize.py"))
     site_file.write_text(
         site_file.read_text(encoding="utf-8")
-        + "\nimport shutil\nfrom collections import namedtuple\n"
+        + "\nimport json, shutil\nfrom collections import namedtuple\n"
         "_DU = namedtuple('usage', 'total used free')\n"
+        f"_CLONE_PATH = Path({str(clone)!r}).resolve()\n"
         f"_RUNS_DIR = Path({str(runs_dir)!r})\n"
         f"_ORPHAN_REVIEW = Path({str(orphan_home / 'review')!r})\n"
         f"_LOW_FLAG = Path({str(low_flag)!r})\n"
-        "def _dynamic_disk_usage(_p):\n"
+        f"_DISK_LOG = Path({str(disk_paths_log)!r})\n"
+        "def _dynamic_disk_usage(p):\n"
+        "    resolved = Path(p).resolve()\n"
+        "    with _DISK_LOG.open('a', encoding='utf-8') as fh:\n"
+        "        fh.write(json.dumps(str(resolved)) + '\\n')\n"
+        "    if resolved != _CLONE_PATH:\n"
+        "        return _DU(100 * 1024**3, 0, 100 * 1024**3)\n"
         "    if _LOW_FLAG.exists():\n"
-        "        return _DU(10 * 1024**3, 8 * 1024**3, 2 * 1024**3)\n"
+        "        return _DU(10 * 1024**3, 5 * 1024**3 + 1, 5 * 1024**3 - 1)\n"
         "    stale = any((_RUNS_DIR / n).exists() for n in ('done-review', 'done-read', 'abandoned-old'))\n"
         "    if stale or _ORPHAN_REVIEW.exists():\n"
         "        return _DU(10 * 1024**3, 7 * 1024**3, 3 * 1024**3)\n"
-        "    return _DU(10 * 1024**3, 4 * 1024**3, 6 * 1024**3)\n"
+        "    return _DU(10 * 1024**3, 5 * 1024**3, 5 * 1024**3)\n"
         "shutil.disk_usage = _dynamic_disk_usage\n",
         encoding="utf-8",
     )
@@ -394,11 +505,16 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     )
     assert ready_ok.returncode == 0, ready_ok.stderr
     assert json.loads(ready_ok.stdout)["remote_size"] == 2
+    queried_paths = [Path(json.loads(line)) for line in disk_paths_log.read_text(encoding="utf-8").splitlines()]
+    assert queried_paths == [clone.resolve()]
     assert not done_review.exists()
     assert not done_read.exists()
     assert not abandoned_old.exists()
     assert not (orphan_home / "review").exists()
     assert (orphan_home / "profile.json").is_file()
+    assert fresh_review.is_dir()
+    assert fresh_read.is_dir() and (fresh_read / "worktree").is_dir()
+    assert (fresh_orphan_home / "review").is_dir()
     assert abandoned_fresh.is_dir()
     assert uncollected_work.is_dir()
     assert uncollected_plan.is_dir()
@@ -406,7 +522,7 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     assert (active_home / "review").is_dir()
     assert _remote_round_branches(host, clone) == []
 
-    # When free space stays below 5 GiB after sweeping, forge work visibly runs on this laptop.
+    # When free space on the clone volume is 1 byte below 5 GiB, forge work visibly runs on this laptop.
     low_flag.touch()
     before_runs = {p.name for p in runs_dir.iterdir()}
     monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
@@ -414,12 +530,17 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     built = repo.forge("work", "BOARD/PAGE")
     output = built.stdout + built.stderr
     assert built.returncode == 0, output
-    assert "Forge will build on this laptop because devbox has only 2.0 GiB free disk space (minimum 5 GiB required)." in output
+    assert "Forge will build on this laptop because devbox has only 4.9 GiB free disk space (minimum 5 GiB required)." in output
+    queried_paths = [Path(json.loads(line)) for line in disk_paths_log.read_text(encoding="utf-8").splitlines()]
+    assert len(queried_paths) == 2 and all(p == clone.resolve() for p in queried_paths)
     proof = json.loads((task / "remote-proof.json").read_text(encoding="utf-8"))
     assert Path(proof["cwd"]).resolve() == task.resolve()
     assert local_log.is_file() and "turn_started" in local_log.read_text(encoding="utf-8")
     assert {p.name for p in runs_dir.iterdir()} == before_runs
     assert active_review.is_dir()
+    assert fresh_review.is_dir()
+    assert fresh_read.is_dir()
+    assert (fresh_orphan_home / "review").is_dir()
 
 
 def test_6_discarded_and_finished_read_plan_review_rounds_clean_up_remote_runs(repo, monkeypatch, sdk_data):
@@ -592,6 +713,12 @@ def test_7_failed_plan_and_review_collection_preserves_remote_artifacts(repo, mo
         "assert pending and pending.get('operation') == 'review'\n"
         "r_dir = clone.parent / 'runs' / pending['round_id']\n"
         "assert r_dir.is_dir() and (r_dir / 'worktree').is_dir()\n"
+        # Another item checking SSH readiness during the grace window must not delete the pending review.
+        "from forge import __version__\n"
+        "from forge.workflows import box_ssh_rounds\n"
+        "box_ssh_rounds.ready(box.record(task), __version__, 'codex', 'work')\n"
+        "assert r_dir.is_dir() and (r_dir / 'worktree').is_dir()\n"
+        "assert box_rounds.pending(task, 'BOARD/PAGE') == pending\n"
         "box_rounds.clear_prepared(task, 'BOARD/PAGE', 'review', 'retry')\n"
         "assert box_rounds.pending(task, 'BOARD/PAGE') is None\n"
         "assert not r_dir.exists()\n",

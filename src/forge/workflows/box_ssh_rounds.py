@@ -265,8 +265,9 @@ if runs_dir.is_dir() and not runs_dir.is_symlink():
             if done_file.is_file() and req_file.is_file():
                 req = json.loads(req_file.read_text(encoding='utf-8'))
                 if isinstance(req, dict) and req.get('operation') in ('review', 'read'):
-                    _remove_run(run_dir)
-                    swept += 1
+                    if now - done_file.stat().st_mtime > max_age:
+                        _remove_run(run_dir)
+                        swept += 1
             elif not req_file.exists() and not done_file.exists():
                 if now - run_dir.stat().st_mtime > max_age:
                     _remove_run(run_dir)
@@ -314,12 +315,16 @@ for agy_root in data_roots:
             continue
         review_dir = hashed / 'review'
         if review_dir.is_dir() and not review_dir.is_symlink():
-            shutil.rmtree(review_dir, ignore_errors=True)
-            swept += 1
             try:
-                hashed.rmdir()
+                if now - review_dir.stat().st_mtime > max_age:
+                    shutil.rmtree(review_dir, ignore_errors=True)
+                    swept += 1
+                    try:
+                        hashed.rmdir()
+                    except OSError:
+                        pass
             except OSError:
-                pass
+                continue
 
 target = clone if clone.exists() else clone.parent
 try:
@@ -379,7 +384,7 @@ def _sweep_and_check_disk(host: str, clone: str, active: list[str], active_roots
     except (ValueError, TypeError, AttributeError):
         return
     if isinstance(free_bytes, (int, float)) and free_bytes < MIN_FREE_BYTES:
-        free_gib = free_bytes / (1024**3)
+        free_gib = ((int(free_bytes) * 10) // (1024**3)) / 10
         raise box.ProviderError(
             "readiness",
             f"{host} has only {free_gib:.1f} GiB free disk space (minimum 5 GiB required)",
