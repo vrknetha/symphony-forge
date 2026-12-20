@@ -3,7 +3,11 @@
   "branch": "fix/review-finding-left-open-by-forge-board-2",
   "done_when": "A review no longer finds: Not done: forge next omits ready fixes without a worktree",
   "kind": "fix",
-  "round": 1,
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 2,
   "stacked_on": "FORGE-BOARD-2/COUNTS",
   "status": "working",
   "steps": [
@@ -14,6 +18,11 @@
     {
       "at": "2026-12-20T19:14:48.616479+00:00",
       "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:47:29.527026+00:00",
+      "round": 2,
       "step": "resume"
     }
   ],
