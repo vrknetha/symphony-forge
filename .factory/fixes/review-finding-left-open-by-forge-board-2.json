@@ -30,9 +30,9 @@
     },
     "status": "clean"
   },
-  "round": 2,
+  "round": 3,
   "stacked_on": "FORGE-BOARD-2/COUNTS",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-10-12T18:08:19.748180+00:00",
@@ -61,13 +61,18 @@
       "at": "2026-12-20T20:33:15.886289+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-35",
       "step": "default branch release"
+    },
+    {
+      "at": "2026-12-20T20:33:27.774643+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "bba87c285109ec7146bdaecad617941b167d9af6",
+    "close": "51cff234-1c89-443d-8818-1aa940c29fca",
+    "head": "f87b0102052435a0b25ca8b777b2ecba1cfebb76",
     "keys": {},
-    "round": null
+    "round": 2
   },
   "why": "Review finding left open by FORGE-BOARD-2/COUNTS: Not done: forge next omits ready fixes without a worktree (src/forge/nextstep.py:725): Raise: Functional. The new no-worktree advice handles a ready fix when `_item` is called, but `forge next` reaches fixes only by iterating local worktrees (`nextstep.py:206\u2013217`). On a second clone with the fix's fetched branch and shared clean record but no fix worktree, `forge board --json` shows it ready while `forge next` never names it or its starter.",
   "worker": "antigravity"
