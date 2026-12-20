@@ -276,14 +276,22 @@ def test_13_missing_from_import_fails(tmp_path):
         "git/__init__.py": "",
         "adapters/__init__.py": "",
         "workflows/__init__.py": "",
-        "workflows/caller.py": "from forge.state.a import missing_fn\n",
+        "workflows/caller.py": (
+            "from forge.state.a import missing_fn\n"
+            "from forge.state.deleted import load\n"
+            "import forge.state.gone\n"
+        ),
     })
     result = _run_check(pkg)
     assert result.returncode != 0
-    assert "Missing symbol references: 1" in result.stdout
+    assert "Missing symbol references: 3" in result.stdout
     assert "workflows/caller.py:1" in result.stdout
     assert "forge.workflows.caller" in result.stdout
     assert "missing_fn" in result.stdout
+    assert "workflows/caller.py:2" in result.stdout
+    assert "forge.state.deleted" in result.stdout
+    assert "workflows/caller.py:3" in result.stdout
+    assert "forge.state.gone" in result.stdout
 
 
 def test_14_missing_module_attribute_fails(tmp_path):
@@ -295,28 +303,51 @@ def test_14_missing_module_attribute_fails(tmp_path):
         "workflows/__init__.py": "",
         "workflows/resources.py": "LIMITED = True\n",
         "workflows/autoreview.py": "RULES = ()\n",
+        "workflows/reexports.py": "from forge.workflows import resources\n",
         "old_resources.py": "import sys\nfrom forge.workflows import resources\nsys.modules[__name__] = resources\n",
         "workflows/caller.py": (
             "from forge.workflows import resources as sync\n"
             "from forge import old_resources\n"
+            "from forge.workflows import reexports\n"
+            "from forge.workflows.reexports import resources as re_sync\n"
             "\n"
             "FLAG = sync.FULL_ACCESS\n"
             "OTHER = old_resources.NO_SUCH_FLAG\n"
+            "RE_FLAG = re_sync.FULL_ACCESS\n"
+            "CHAIN_FLAG = reexports.resources.FULL_ACCESS\n"
+            "LAMBDA_DEF = lambda x=sync.MISSING_DEFAULT: x\n"
             "\n"
-            "def run():\n"
-            "    from forge.workflows import autoreview\n"
-            "    return autoreview.STANDARDS\n"
+            "def typed(x: sync.MISSING_ARG) -> sync.MISSING_RET:\n"
+            "    try:\n"
+            "        from forge.workflows import autoreview\n"
+            "        return autoreview.STANDARDS\n"
+            "    except sync.MISSING_ERR:\n"
+            "        return None\n"
+            "\n"
+            "def rebound():\n"
+            "    from forge.workflows import resources\n"
+            "    resources = resources.load_missing()\n"
+            "    return resources.not_a_module_attr\n"
         ),
     })
     result = _run_check(pkg)
     assert result.returncode != 0
-    assert "Missing symbol references: 3" in result.stdout
-    assert "workflows/caller.py:4" in result.stdout
-    assert "FULL_ACCESS" in result.stdout
-    assert "workflows/caller.py:5" in result.stdout
-    assert "NO_SUCH_FLAG" in result.stdout
-    assert "workflows/caller.py:9" in result.stdout
-    assert "STANDARDS" in result.stdout
+    assert "Missing symbol references: 10" in result.stdout
+    for line, token in (
+        (6, "FULL_ACCESS"),
+        (7, "NO_SUCH_FLAG"),
+        (8, "re_sync.FULL_ACCESS"),
+        (9, "reexports.resources.FULL_ACCESS"),
+        (10, "MISSING_DEFAULT"),
+        (12, "MISSING_ARG"),
+        (12, "MISSING_RET"),
+        (15, "STANDARDS"),
+        (16, "MISSING_ERR"),
+        (21, "load_missing"),
+    ):
+        assert f"workflows/caller.py:{line}" in result.stdout, result.stdout
+        assert token in result.stdout, result.stdout
+    assert "not_a_module_attr" not in result.stdout
 
 
 @pytest.mark.platform
@@ -329,15 +360,22 @@ def test_15_dynamic_hooks_and_shadowing_precision(tmp_path):
         "adapters/__init__.py": "",
         "workflows/__init__.py": "",
         "workflows/resources.py": "VALUE = 1\n",
-        "workflows/reexports.py": "from forge.workflows.resources import VALUE\n",
+        "workflows/reexports.py": (
+            "from typing import TYPE_CHECKING\n"
+            "from forge.workflows.resources import VALUE\n"
+            "ANNOTATED_ONLY: int\n"
+            "if TYPE_CHECKING:\n"
+            "    from forge.workflows.resources import VALUE as TYPE_ONLY\n"
+        ),
         "workflows/repo_runtime.py": (
             "_DYNAMIC = frozenset({'_command_cache'})\n"
             "def __getattr__(name):\n"
             "    if name == 'resume_pin':\n"
             "        return 1\n"
-            "    if name in _DYNAMIC:\n"
+            "    elif name in _DYNAMIC:\n"
             "        return {}\n"
-            "    raise AttributeError(name)\n"
+            "    else:\n"
+            "        raise AttributeError(name)\n"
         ),
         "workflows/machine.py": (
             "import sys, types\n"
@@ -369,6 +407,8 @@ def test_15_dynamic_hooks_and_shadowing_precision(tmp_path):
             "BAD_REPO = repo.confg\n"
             "BAD_MACHINE = machine.MISSING\n"
             "BAD_GITHUB = github.MISSING_API\n"
+            "BAD_ANN = reexports.ANNOTATED_ONLY\n"
+            "BAD_TYPE = reexports.TYPE_ONLY\n"
             "\n"
             "def shadowed():\n"
             "    sync = object()\n"
@@ -377,13 +417,16 @@ def test_15_dynamic_hooks_and_shadowing_precision(tmp_path):
     })
     result = _run_check(pkg)
     assert result.returncode != 0
-    assert "Missing symbol references: 3" in result.stdout
-    assert "workflows/caller.py:10" in result.stdout
-    assert "confg" in result.stdout
-    assert "workflows/caller.py:11" in result.stdout
-    assert "MISSING" in result.stdout
-    assert "workflows/caller.py:12" in result.stdout
-    assert "MISSING_API" in result.stdout
+    assert "Missing symbol references: 5" in result.stdout
+    for line, token in (
+        (10, "confg"),
+        (11, "MISSING"),
+        (12, "MISSING_API"),
+        (13, "ANNOTATED_ONLY"),
+        (14, "TYPE_ONLY"),
+    ):
+        assert f"workflows/caller.py:{line}" in result.stdout, result.stdout
+        assert token in result.stdout, result.stdout
     assert "FULL_ACCESS" not in result.stdout
     assert "resume_pin" not in result.stdout
     assert "_command_cache" not in result.stdout

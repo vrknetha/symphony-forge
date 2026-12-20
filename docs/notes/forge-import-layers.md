@@ -144,19 +144,23 @@ and exits 0:
 references across all runtime Python files under `src/forge/` (excluding `templates/` and
 `__pycache__/`), using only the Python standard library (`ast`):
 
-- **`from` imports:** Every `from forge.<mod> import <name>` (including relative imports inside
-  `src/forge/`) must resolve `<name>` against `<mod>`'s top-level definitions, assignments,
-  re-exports, child submodules, simple-forward targets (`sys.modules[__name__] = target`), or
-  extracted dynamic exports.
-- **Module attribute reads:** Every `<alias>.<attr>` load where `<alias>` is bound to a
-  `forge.*` module (at module scope or inside a function) must resolve `<attr>` against that
-  module's exports. Local assignments, parameters, and other bindings that shadow a module's
-  name are respected so they do not trigger false positives.
+- **Imports:** Every `import forge.<mod>` and `from forge.<mod> import <name>` (including relative
+  imports inside `src/forge/`) fails if `<mod>` does not exist, and must resolve `<name>` against
+  `<mod>`'s runtime definitions, value-bearing assignments/annotated assignments, re-exports, child
+  submodules, simple-forward targets (`sys.modules[__name__] = target`), or extracted dynamic
+  exports. Bare annotations (`NAME: Type`) and `if TYPE_CHECKING:` blocks are excluded from runtime
+  exports.
+- **Module attribute reads:** Every `<alias>.<attr>` load (including exception handler types,
+  function parameter/return annotations, lambda defaults, and qualified chains through re-exported
+  modules such as `reexports.resources.ATTR`) where the receiver resolves to a `forge.*` module
+  must resolve `<attr>` against that module's exports. Rebinding and shadowing are tracked in
+  evaluation order, so `resources = resources.load_missing()` still checks the right-hand side
+  before shadowing later reads.
 - **Dynamic attribute hooks:**
   - A module-level `def __getattr__(name)` that branches only on literal string comparisons
-    (`name == "..."`, `name in (...)`, or a module-level literal string set/tuple/list/frozenset)
-    and raises `AttributeError` otherwise exports those literal names explicitly while still
-    checking all other attribute reads.
+    (`name == "..."`, `name in (...)`, or a module-level literal string set/tuple/list/frozenset,
+    including `elif` chains) and raises `AttributeError` otherwise exports those literal names
+    explicitly while still checking all other attribute reads.
   - A module that assigns a `ModuleType` subclass to `sys.modules[__name__].__class__` stays
     fully checked when the subclass does not override `__getattr__` (for example,
     `src/forge/workflows/machine.py` overrides only `__setattr__`). When its `__getattr__`
