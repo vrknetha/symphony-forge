@@ -31,7 +31,7 @@ def waits_for(part: str, after: list[str], scope: list[str] | None = None,
 
 def code_files(top: Path, files: list[str]) -> list[str]:
     """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
-    from forge.workflows import sync
+    from forge.workflows import sync_output as sync
 
     if not files:
         return []

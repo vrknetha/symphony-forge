@@ -28,8 +28,7 @@ from typing import Any
 
 from threading import RLock
 from forge import __version__, repo
-from forge.workflows import approval, board_facts, board_graph, item_time, lane_state as machine, native, plan_scope, review_cause, routing, status_facts, time_records
-from forge.workflows import plan_records, read_notes
+from forge.workflows import board_facts, board_graph, event_log, item_time, lane_state as machine, plan_records, read_notes, routing, status_facts, time_records
 from forge.workflows import codex_records as codex
 from forge.workflows import review_records as review
 
@@ -697,7 +696,7 @@ def _native_round(top: Path, item: str, label: str, kind: str) -> list[str]:
 def stopped_worker(top: Path, item: str, state: Item, runs: list[Item]) -> str | None:
     """The next command when a saved build round has no running worker."""
     lock = codex._item_file(top, item, ".lock", "Build")
-    if native.lock_alive(lock) is not False or any(run.get("kind") in ("work", "worker") for run in runs):
+    if event_log.lock_alive(lock) is not False or any(run.get("kind") in ("work", "worker") for run in runs):
         return None
     activity = _event_history(top)[1].get(item, [])
     ended = {event.get("run_id") for event in activity if event.get("event") == "run end"}

@@ -9,7 +9,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
+from forge import agent_tools, antigravity, approval, box_rounds, codex, design, nextstep, repo, roles, routing, runner, story, task, worker
+
+from forge.workflows import lane_state as machine
 
 QUESTION = "### Question for the owner"
 APPROVAL = "The plan is ready for your approval."

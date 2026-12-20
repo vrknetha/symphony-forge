@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import githooks, land, machine, recovery
+from forge.workflows import githooks, land, recovery
+from forge.workflows import lane_state as machine
 from forge.workflows import plan_records
 
 GIT_IDENTITY = {

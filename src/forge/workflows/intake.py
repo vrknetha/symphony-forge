@@ -11,7 +11,9 @@ from contextlib import chdir, contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-from forge import agent_tools, codex, machine, native, repo
+from forge import agent_tools, codex, native, repo
+
+from forge.workflows import lane_state as machine
 
 COMMANDS = [{"words": "start", "run": "start", "changes_state": True, "position": 9,
              "help": "Choose how an idea starts",

@@ -67,7 +67,7 @@ def has_app_code(top: Path, ref: str, base: str = "") -> bool:
     scaffold = {"forge.toml", "plans/roadmap.json"}
     scaffold.update(path.relative_to(skeleton).as_posix()
                     for path in skeleton.rglob("*") if path.is_file())
-    from forge.workflows import sync
+    from forge.workflows import sync_output as sync
 
     managed = repo.command_fact(("prototype managed paths",), top,
         lambda: {*scaffold, *sync.files(top, repo.config(top), check_syntax=False, ui_paths=())})

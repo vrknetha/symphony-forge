@@ -15,7 +15,7 @@ from forge.adapters.autoreview import (
     UNREADABLE_ANTIGRAVITY_REPLY, interruption as interruption,
 )
 from forge.state import score
-from forge.workflows import machine, read_notes
+from forge.workflows import lane_state as machine, resources, read_notes
 
 PRIORITIES = ("P0", "P1", "P2", "P3")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens")
@@ -83,14 +83,14 @@ def hide_generated(tree: Path, start: str, head: str, *, source: Path | None = N
               if len(row := record.split("\t", 2)) == 3}
     installed: set[str] = set()
     if adoption:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         before, cfg = adoption
         # Pre-existing paths may contain team rules or settings even when sync writes them.
         existing = set(repo.git("ls-tree", "-r", "-z", "--name-only", before, cwd=tree).split("\0"))
         candidates = [path for path, mode in modes.items()
                       if path not in existing and path not in {"forge.toml", "AGENTS.md"}
-                      and (mode == "100644" or mode == "100755" and path in sync.EXECUTABLE)]
+                      and (mode == "100644" or mode == "100755" and path in resources.EXECUTABLE)]
         installed = sync.synced(source or tree, cfg, before, source_head or head, candidates)
     active = [path for path in counts if path not in deleted and path not in installed]
     # Ordinary reviews read original commits through the command's existing reader.

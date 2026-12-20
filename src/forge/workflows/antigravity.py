@@ -90,7 +90,6 @@ def clean_finished_data(top: Path, item: str, *, merged: bool) -> None:
 
 def clean_old_data(top: Path) -> None:
     """Clear old item data when a repo moves to a newer release."""
-    from forge.workflows import records
     from forge.workflows import plan_records
     from forge.git import item_records as task
 
@@ -148,7 +147,7 @@ def clean_old_data(top: Path) -> None:
                 if branches.intersection(names) or is_story and plan_records.show(top, landed, f"plans/{item}.md"):
                     continue
                 with suppress(repo.Refused):
-                    records.read_path(top, item)  # A spec or decision can also have a read copy.
+                    codex.read_path(top, item)  # A spec or decision can also have a read copy.
                     continue
             clean_item(top, item)
             finished.update(names)
@@ -421,7 +420,7 @@ def read(top: Path, target: str, models: dict, prompt: str, fresh: str, *,
          exact_effort: bool = False, ask_key: str | None = None, resume: str | None = None,
          on_answer: Callable[[str], None] | None = None) -> subprocess.CompletedProcess[str]:
     """Run a read-only turn against a filtered copy of the checkout."""
-    from forge import review
+    from forge.workflows import review_records as review
     from forge.workflows import plan_records
     from forge.adapters import review_process
     helper = Path(review_process.__file__)

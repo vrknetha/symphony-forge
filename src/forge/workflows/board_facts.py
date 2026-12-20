@@ -21,8 +21,11 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import board_trends, fullrun, plan_records as story, read_notes, releases, status_facts, task, time_records
+from forge.state.item_records import rows as _task_rows, sections as _task_sections
+from forge.workflows import board_trends, fullrun_ships, plan_records as story, read_notes, status_facts, time_records
 from forge.workflows.board_trends import full_weeks, item_key, person, through_forge
+
+_VERSION_RE = re.compile(r"v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z][0-9A-Za-z.+-]*)?")
 
 Item = dict[str, Any]
 
@@ -55,7 +58,7 @@ def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]
     tags = [previous_tag] if previous_tag else []
     if tagged is None:
         tags = [tag for tag in repo.git("tag", "--merged", landed, cwd=top).splitlines()
-                if releases.VERSION.fullmatch(tag)]
+                if _VERSION_RE.fullmatch(tag)]
     return (set(repo.git("rev-list", "--first-parent", landed,
                          *(f"^refs/tags/{tag}" for tag in tags), cwd=top).splitlines())
             if tags else {commit for commit, _ in merges.values()})
@@ -537,7 +540,7 @@ def full_workflow(cfg: Item) -> str | None:
 def nightly_full_run(top: Path, now: datetime) -> Item | None:
     """Show the current overdue nightly run and only trust GitHub's first-attempt receipt."""
     cfg = _config(top)
-    if not fullrun.fallback_eligible(top, cfg):
+    if not fullrun_ships.fallback_eligible(top, cfg):
         return None
     now = now.astimezone(timezone.utc)
     slot = (now - timedelta(hours=3)).replace(hour=3, minute=0, second=0, microsecond=0)
@@ -547,7 +550,7 @@ def nightly_full_run(top: Path, now: datetime) -> Item | None:
     branch = repo.default_branch(top)
     workflow = "forge.yml"
     period = f"{slot:%Y-%m-%dT%H:%M:%SZ}..{end:%Y-%m-%dT%H:%M:%SZ}"
-    fallback = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
+    fallback = fullrun_ships.FALLBACK_PATH.rsplit("/", 1)[-1]
     recovery = "Check GitHub Actions. If no full test run appears, start the full test workflow there."
 
     def read_runs(name: str, event: str) -> list[tuple[datetime, int, Item]] | None:
@@ -735,7 +738,7 @@ def failed_schedules(top: Path, *, refresh_outdated: bool = False) -> list[Item]
     workflow = cfg.get("full_suite_workflow") or "forge.yml"
     full = full_workflow(cfg)
     ways = ("schedule", "workflow_dispatch")
-    fallback_file = fullrun.FALLBACK_PATH.rsplit("/", 1)[-1]
+    fallback_file = fullrun_ships.FALLBACK_PATH.rsplit("/", 1)[-1]
     fetched = False
 
     def file_of(run: Item) -> str:
@@ -969,7 +972,7 @@ def blocked(top: Path, rows: list[Item], best: dict[str, Any], maps: list[Item],
 
 
 def _parts(text: str) -> dict[str, dict[str, str]]:
-    return {name.strip("` "): spec for name, spec in task.rows(task.sections(text)).items()}
+    return {name.strip("` "): spec for name, spec in _task_rows(_task_sections(text)).items()}
 
 
 def read_history(notes: str, past_notes: dict[str, str]) -> list[Item]:
@@ -997,7 +1000,8 @@ def part_identity(top: Path, key: str, tid: str, plan: str, where: Path | str, h
         path = f"plans/{key}.md"
         state_path = repo.state_path(f"{key}/{tid}")
         if state_path in history["dates"]:
-            commit = task._merge_commit(history["landed"], f"{key}/{tid}", top)
+            commit = repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%H",
+                              history["landed"], "--", repo.state_path(f"{key}/{tid}"), cwd=top)
             parts = _parts(story.show(top, commit, path) or "") if commit else {}
         if tid not in parts and where != history["landed"]:
             saved = where / path if isinstance(where, Path) else None

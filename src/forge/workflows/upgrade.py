@@ -19,8 +19,11 @@ from typing import Any
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-from forge import __version__, event_log, land, machine, native, repo, runner, task
-from forge.workflows import plan_records, resources, sync
+from forge import __version__, event_log, land, native, repo, runner, task
+
+from forge.workflows import lane_state as machine
+from forge.workflows import plan_records, resources
+from forge.workflows import sync_output as sync
 from forge.adapters import process_control
 from forge.state import locks
 from forge.workflows import pins, quicktest

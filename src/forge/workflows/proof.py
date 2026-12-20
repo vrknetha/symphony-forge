@@ -422,7 +422,7 @@ def _result_for(name: str, outcomes: dict[str, str], files: set[str]) -> list[tu
 
 
 def _generated_only(top: Path, base: str, head: str) -> bool:
-    from forge.workflows import sync
+    from forge.workflows import sync_output as sync
 
     changed = {path for path in repo.git("diff", "--name-only", "--no-renames",
                                          f"{base}...{head}", cwd=top).splitlines()
@@ -567,7 +567,8 @@ OLD_CODE_SECONDS = float(os.environ.get("FORGE_OLD_CODE_SECONDS", 300))
 def _old_code_run(top: Path, item: str, base: str, head: str, tests: list[str], gone: list[str]) -> str:
     """Run close's test command on the code before the fix, in a temporary copy. Returns the run's
     per-test results, then a `# error` line with the first error line of its output."""
-    from forge.workflows import machine, selection
+    from forge.workflows import selection
+    from forge.workflows import lane_state as machine
     from forge.workflows import codex_records as codex
 
     temp = Path(tempfile.mkdtemp(prefix="forge-before-")).resolve()

@@ -16,7 +16,8 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, fasttest, fullrun, merge_timings, repo, review_process, run_usage
-from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, machine, native, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, native, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows import lane_state as machine
 from forge.workflows.agent_tools import (
     CONVENTIONS as CONVENTIONS,
     WORKER_REFUSALS as REFUSALS,

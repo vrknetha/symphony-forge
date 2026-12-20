@@ -10,7 +10,8 @@ from pathlib import Path
 
 from forge import repo
 from forge.adapters import process_control
-from forge.workflows import machine, proof, quicktest, selection
+from forge.workflows import proof, quicktest, selection
+from forge.workflows import lane_state as machine
 
 LIMIT_SECONDS = 120
 DEFER = "The regular checks will cover these tests."

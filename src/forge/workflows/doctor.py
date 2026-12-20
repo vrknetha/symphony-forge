@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from forge import __version__, checks, close, repo, review
-from forge.workflows import agent_tools, antigravity, codex, design_skills, init, machine, quicktest, run_records, sync, task
+from forge.workflows import agent_tools, antigravity, codex, design_skills, init, quicktest, run_records, task
+from forge.workflows import lane_state as machine
+from forge.workflows import sync_output as sync
 from forge.workflows import plan_records
 
 COMMANDS = [{"words": "doctor", "run": "doctor", "changes_state": False,

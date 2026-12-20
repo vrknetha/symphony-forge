@@ -206,7 +206,8 @@ def promote_problem(changed: list[str], interfaces: list[str], top: Path, base: 
         # "/" + path lets "**/routes/**" match a top-level routes/ folder too.
         if any(fnmatch(path, pattern) or fnmatch("/" + path, pattern) for pattern in interfaces):
             return f"changes the interface path {path}"
-    from forge.workflows import plan_records, sync, worker
+    from forge.workflows import plan_records, worker
+    from forge.workflows import sync_output as sync
 
     tests = repo.git("diff", "--name-only", "--no-renames", base, head, "--", *worker.TEST_PATHS, cwd=top)
     generated = repo.generated_files(top, code, head)

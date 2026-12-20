@@ -138,7 +138,8 @@ def _ask(top: Path, item: str, field: str, endpoint: str, *options: str,
 
 def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
     """A check removal travels alone, apart from its records and synced check guidance."""
-    from forge import fullrun, prcheck, sync
+    from forge.workflows import fullrun_ships as fullrun, prcheck_ships as prcheck, selection
+    from forge.workflows import sync_output as sync
     from forge.workflows import plan_records as story
 
     after = story.show(top, head, "forge.toml")
@@ -154,7 +155,7 @@ def required(top: Path, default: str, head: str = "HEAD") -> list[str] | None:
         return None
     files = repo.git("diff", "--name-only", "--no-renames", "-z",
                      base, head, cwd=top).split("\0")
-    workflows = (prcheck.WORKFLOW_PATH, prcheck.REVIEW_WORKFLOW_PATH, fullrun.FALLBACK_PATH)
+    workflows = (selection.WORKFLOW_PATH, selection.REVIEW_WORKFLOW_PATH, fullrun.FALLBACK_PATH)
     others = [path for path in files if path and path not in ("forge.toml", *workflows)
               and not path.startswith(event_log.BOOKKEEPING)]
     affected_workflows = [workflow for workflow in workflows if workflow in files]

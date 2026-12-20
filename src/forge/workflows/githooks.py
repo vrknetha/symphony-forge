@@ -281,7 +281,7 @@ def _check_suppressions(top: Path, synced: set[str], merging: bool) -> None:
                       if path.startswith((".claude/skills/", ".codex/skills/"))})
     shipped = set()
     if managed:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         shipped = sync.synced(top, config(top), "HEAD", "", managed)
     messages = [f"{path}:{number}: {message}"
@@ -383,7 +383,7 @@ def _promote(fix: str, state: dict[str, Any], cfg: dict[str, Any], base: str, he
     code = [path for path in code if path not in tests.split("\0") and path not in generated]
     output = set()
     if len(code) > LIMIT:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         output = sync.synced(repo.root(), cfg, base, head, code, hashes=hashes)
         code = [path for path in code if path not in output]

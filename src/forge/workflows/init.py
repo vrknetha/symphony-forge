@@ -15,7 +15,8 @@ from urllib.parse import quote
 
 from forge import __version__, owner_touches, pr_database, repo
 from forge.adapters import antigravity
-from forge.workflows import githooks, plan_records, quicktest, sync, upgrade
+from forge.workflows import githooks, plan_records, quicktest, upgrade
+from forge.workflows import sync_output as sync
 from forge.workflows.quicktest import NODE_TEST
 
 COMMANDS = [{

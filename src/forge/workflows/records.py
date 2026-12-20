@@ -96,7 +96,7 @@ from forge.workflows import story as _story
 SLUG = _story.SLUG
 LANE = re.compile(r"fix/(?P<fix>[a-z0-9][a-z0-9-]*)|story/(?P<key>[A-Z][A-Z0-9-]*)")
 SPEC_SECTIONS = ("Why", "Behaviour", "Acceptance criteria")
-from forge.workflows import sync as _sync
+from forge.workflows import sync_output as _sync
 RULE_ID = _sync.RULE_ID
 DECISION_SECTIONS = ("Context", "Decision", "Consequences")
 from forge.workflows import design as _design
@@ -295,7 +295,8 @@ def decision_accept(args: argparse.Namespace) -> None:
         repo.refuse(REFUSALS["unfilled"], rel=rel, sections=", ".join(unfilled), slug=args.slug,
                     by=by)
     if signed:
-        from forge import fullrun, review, sync
+        from forge import fullrun, review
+        from forge.workflows import sync_output as sync
 
         gaps = []
         sample_data = repo.sample_data(top)
@@ -409,7 +410,8 @@ tested_product = _proof.tested_product
 
 
 def _app_files(top: Path, names: list[str], ref: str | None = None) -> list[str]:
-    from forge import init, sync
+    from forge import init
+    from forge.workflows import sync_output as sync
 
     scaffold = init._scaffold(top, "yes")
     candidates = [name for name in names if name and name not in scaffold and not name.lower().endswith(".md")

@@ -9,7 +9,8 @@ import tomllib
 from pathlib import Path
 
 from forge import docskip, repo
-from forge.workflows import fullrun, init, machine, proof, quicktest
+from forge.workflows import fullrun, init, proof, quicktest
+from forge.workflows import lane_state as machine
 from forge.workflows.fullrun import (
     CASE_REPORT,
     _write_test_tail,

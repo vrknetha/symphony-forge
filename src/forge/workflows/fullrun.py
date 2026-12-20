@@ -19,8 +19,8 @@ from datetime import datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
 
-from forge import repo, review
-from forge.workflows import fullrun_ships, plan_records, resources
+from forge import repo
+from forge.workflows import event_log, fullrun_ships, plan_records, proof, resources
 from forge.workflows.selection import (
     INVOCATION_HEADER,
     RESULTS,
@@ -107,11 +107,11 @@ def green(top: Path, *, reuse: bool = False, exact: str | None = None) -> str:
     companion_required = exact is not None and needs_companion_proof(top, sha)
 
     def forge_only(base: str, target: str) -> bool:
-        from forge.workflows import sync
+        from forge.workflows import sync_output as sync
 
         paths = repo.git("diff", "--name-only", "--no-renames", base, target, cwd=top).splitlines()
         product = [path for path in paths
-                   if not path.startswith((*review.BOOKKEEPING, "docs/decisions/"))]
+                   if not path.startswith((*event_log.BOOKKEEPING, "docs/decisions/"))]
         if "forge.toml" in product:
             before = plan_records.show(top, base, "forge.toml") or ""
             after = plan_records.show(top, target, "forge.toml") or ""
@@ -466,7 +466,7 @@ def _write_test_tail(sink, text):
 
 def _run_test_process(top, item, command, env, entry, ran, log):
     """Stream one attempt's progress and stop its process group on interruption."""
-    from forge.workflows import machine
+    from forge.workflows import lane_state as machine
     from forge.workflows import codex_records as codex
 
     with log.open("r+b" if log.exists() else "w+b") as sink, subprocess.Popen(
@@ -528,7 +528,8 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
              closing: bool = True, case_capture: bool = False, timing_item: str | None = None) -> tuple[int, str]:
     """Run or skip tests; report a bounded tail, failed tests and the log path."""
     from forge.git.item_records import branch_item as _branch_item
-    from forge.workflows import machine, proof, review_retry
+    from forge.workflows import proof
+    from forge.workflows import lane_state as machine
 
     _DOCS_ONLY = ("This change touches only forge.toml, docs, assets, plans, Markdown or Forge's records, so close "
                   "did not run `{command}` (docs only: tests skipped).")
@@ -757,7 +758,7 @@ def run(top: Path) -> int:
     with release_trace(top, sha) as trace:
         status, report = test_run(top, command, sha, always=True)
     print(report)
-    results = review.results_path(top)
+    results = proof.results_path(top)
     evidence = results.read_text("utf-8") if results.is_file() else ""
 
     empty_group = (int(os.environ.get("FORGE_GROUPS", "1")) > 1
@@ -785,7 +786,7 @@ def run(top: Path) -> int:
     posted = repo.run("gh", "api", "--method", "POST",
                       f"repos/{{owner}}/{{repo}}/statuses/{sha}", *fields, cwd=top)
     if status and repo.test_place(repo.config(top)) == "local":
-        results = review.results_path(top)
+        results = proof.results_path(top)
         evidence = results.read_text("utf-8") if results.is_file() else ""
         failed = sorted(set(re.findall(r"^(?:failed|error) (.+)$", evidence, re.M)))
         why = "The full test run on main failed" + (": " + ", ".join(failed) if failed else "")
