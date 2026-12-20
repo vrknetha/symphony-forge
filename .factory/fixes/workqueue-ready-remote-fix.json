@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T21:27:34.991690+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T21:28:14.695569+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "472228b87432b1eb756c9cb238b39c12568d7b09",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Show ready fixes without a local worktree as Ready in forge next queue preview instead of Waiting"
+  "why": "Show ready fixes without a local worktree as Ready in forge next queue preview instead of Waiting",
+  "worker": "antigravity"
 }
