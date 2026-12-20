@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import githooks, land, recovery
+from forge.workflows import close_remote, githooks, recovery
 from forge.workflows import lane_state as machine
 from forge.workflows import plan_records
 
@@ -979,7 +979,7 @@ def cleanup_merged_worktree(
         return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} because it has no item record.")
 
     lock_key = item or branch.partition("/")[2]
-    guard = nullcontext(True) if locked else land.worktree_cleanup(main, lock_key, own_merge=own_merge)
+    guard = nullcontext(True) if locked else close_remote.worktree_cleanup(main, lock_key, own_merge=own_merge)
     with guard as allowed:
         if not allowed:
             return CleanupResult(removed=False, message=f"Forge kept {resolved_worktree} while another command uses it.")
@@ -1117,7 +1117,7 @@ def finish_pending(top: Path, record: dict[str, Any], *, report=None) -> bool:
     saved_note = f" Saved local work is at {copy_dir}." if copy_dir is not None else ""
     protected = {main.resolve(), top.resolve()}
 
-    with land.worktree_cleanup(main, item) as allowed:
+    with close_remote.worktree_cleanup(main, item) as allowed:
         if not allowed:
             return False
         if original.resolve() in protected or moved.resolve() in protected:

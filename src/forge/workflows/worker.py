@@ -16,7 +16,7 @@ from string import Template
 from typing import Any
 
 from forge import claude_sdk, fasttest, fullrun, merge_timings, repo, review_process, run_usage
-from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, doctor, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
+from forge.workflows import agent_tools, antigravity, ask_tool, box_rounds, codex, design, owner_choices, read_notes, roles, round_notes, routing, run_records, stop_records, story, task
 from forge.workflows import native_offer as native
 from forge.workflows import lane_state as machine
 from forge.workflows.agent_tools import (
@@ -193,11 +193,11 @@ def _work(args: argparse.Namespace) -> bool:
             return commit_nudge(top, base, incoming)
         return ""
 
-    from forge import close, review, time_records  # close imports story, which imports this module
-    from forge.workflows import status_facts as nextstep
+    from forge import review, time_records
+    from forge.workflows import board_reads as nextstep
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
     asking = note is not None or codex.record(top, item).get("question") or time_records.pending_merge_wait(top, item)
-    pr = close.branch_pr(top, state) if asking else None
+    pr = owner_choices.branch_pr(top, state) if asking else None
     # A question answered on another machine is ended in the pull request's record; the newest open
     # one, here or there, is the one to answer.
     waits = nextstep.wait_records(top, item, (pr or {}).get("body") or "")
@@ -282,9 +282,9 @@ def _work(args: argparse.Namespace) -> bool:
     if pending_merge:
         repo.record_event(top, item, "owner wait end", wait_id=pending_merge["id"])
     if answered:
-        close.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
+        owner_choices.share_wait(top, item, state, push=cleared_branch, clear_question=answered)
     elif pr and pending_merge:
-        close._refresh_record(top, item, state, pr)
+        owner_choices._refresh_record(top, item, state, pr)
     # Every worker takes the item's lock, so one round at a time reads and updates its record. Codex
     # workers also stop a leftover Codex process and read back a turn it left before the status
     # commit, and leave none running when this ends, whether it succeeds, fails or is interrupted.
@@ -355,7 +355,7 @@ def _work(args: argparse.Namespace) -> bool:
         stop = state.get("stop") or {}
         if note is None and stop.get("by") == "owner" and stop.get("worker_round") == state.get("round"):
             note = f"The owner chose {stop['choice']}: {stop['reason']}. Follow the owner's choice."
-        close.stuck_round(top, item, state, config)
+        owner_choices.stuck_round(top, item, state, config)
         if owner_choices.policy_pending(state):
             note = ((note + "\n") if note else "") + (
                 "The owner's policy authorized this repair round. Continue with the open functional findings.")
@@ -578,9 +578,9 @@ def _work(args: argparse.Namespace) -> bool:
             repo.record_timing(top, item, "worker round", start, clock, outcome, chosen)
             repo.require_finished_merge(top, item)
             if asked:
-                close.share_wait(top, item, state, question=(asked, identity) if identity else None)
+                owner_choices.share_wait(top, item, state, question=(asked, identity) if identity else None)
             elif pr and (note is not None or pending_merge):
-                close._refresh_record(top, item, state)
+                owner_choices._refresh_record(top, item, state)
             if left := _git_status(top, "-uall").splitlines():
                 print("Warning: the worker ended its round with changes left uncommitted, so the review "
                       f"won't see them: {', '.join(line.split(maxsplit=1)[1] for line in left)}.")

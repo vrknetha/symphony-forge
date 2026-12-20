@@ -92,8 +92,8 @@ def ready_items(top: Path, current: str) -> set[str]:
 
 
 def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> int:
-    from forge import backfill, nextstep
-    from forge.workflows import records, review_retry, review_screens, routing
+    from forge import backfill
+    from forge.workflows import item_status, records, review_retry, review_screens, routing
     ENABLE = merge_checks.ENABLE
 
     item = args.item
@@ -127,7 +127,7 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                                           and state["stop"].get("by") != "default") or
                 args.dismiss or args.because or choice == "split" and owner_choices.split_fix(state) or
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
-            repo.refuse(nextstep.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
+            repo.refuse(item_status.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
         if not continued:
             resolve_token = ask_tool.verify_resolve(top, item, choice, kind="stuck" if stuck else "review", stop_at=state["stop"].get("at"), can_split=not owner_choices.split_fix(state), stop_tool=state["stop"].get("tool", ""), tool=getattr(args, "tool", "") or "", title=_title(top, item, state)[0])
             plan_updated, follow_up_task = False, ""
@@ -706,54 +706,10 @@ def check_stop(item: str, state: dict[str, Any], top: Path | None = None) -> Non
                        **state["stop"]}, choices=owner_choices.review_choices(state))
 
 
-def stuck_round(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any]) -> None:
-    """Stop after two rounds leave the same test failure or P0; a choice buys one more round."""
-    check_stop(item, state, top)
-    stop = state.get("stop") or {}
-    keys = ["close's tests failing"] if state.get("tests") else []
-    for _, finding in review.blocking(state.get("review") or {}):
-        if score.holds(finding, "P0"):
-            file, title = score.identity(finding["file"], finding["title"])
-            keys.append(f"the open P0 {title} in {file}")
-    # Each failure counts the rounds in a row that left it; a cleared one drops out. It counts only
-    # with both a new close and a worker round since the last count, so reruns count once.
-    # ponytail: close events live on this machine; a round on another machine counts once more.
-    stuck = state.get("stuck") or {}
-    closed = next((e["id"] for e in reversed(time_records.read(top, "events"))
-                   if e.get("item") == item and e.get("event") == "close result"), None)
-    if stuck and (stuck.get("close") == closed or stuck.get("round") == state.get("round")):
-        if "question" in stop:
-            state.pop("stop")
-        return
-    before = stuck.get("keys") or {}
-    counts = {key: before.get(key, 0) + 1 for key in keys}
-    same = [key for key, count in counts.items() if count >= 2]
-    if "question" in stop:
-        state.pop("stop")
-    elif same and not (stop.get("choice") == "more" and stop.get("worker_round") == state.get("round")):
-        stuck_stop(top, item, state, cfg, "\n".join(f"Two rounds in a row left {key}." for key in same))
-    state["stuck"] = {"keys": counts, "head": repo.git("rev-parse", "HEAD", cwd=top), "close": closed,
-                      "round": state.get("round")}
+stuck_round = owner_choices.stuck_round
 
 
-def stuck_stop(top: Path, item: str, state: dict[str, Any], cfg: dict[str, Any], what: str) -> None:
-    """Stop the item and refuse with a question the coordinator can ask the owner as it is."""
-    title, _, delivers = _title(top, item, state)
-    tool = state.get("tool") or state.get("worker") or repo.worker(cfg, "build", False)[0]
-    since = (state.get("stuck") or {}).get("head") or f"origin/{repo.default_branch(top)}"
-    tried = repo.git("log", "--first-parent", "--no-merges", "--format=%s", f"{since}..HEAD",
-                     "--", ".", ":(exclude).factory", cwd=top).splitlines()
-    other = SWITCH_WORKER.get(tool, "claude")
-    choices = [f"switch this item to {other.title()}", f"keep {tool.title()} for one more round",
-               "or narrow it" if owner_choices.split_fix(state) else "or narrow or split it"]
-    question = (f"{title} is stuck. It should deliver: {delivers}\n{what}\n"
-                f"The worker tried: {'; '.join(dict.fromkeys(tried)) or 'no new commits'}.\n"
-                f"Choose one: {'; '.join(choices)}.")
-    state.update(stop={"question": question, "tool": tool, "at": repo.now()}, status="hotspot")
-    state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
-    _save(top, item, state, f"{item} is stuck; Forge asks the owner")
-    share_wait(top, item, state, push=True)
-    repo.refuse(REFUSALS["stuck"], item=item, question=ask_tool.format_stuck_question(question, item=item, tool=tool, can_split=not owner_choices.split_fix(state)), choices=owner_choices.review_choices(state, stuck=True))
+stuck_stop = owner_choices.stuck_stop
 
 
 branch_pr = owner_choices.branch_pr
@@ -762,9 +718,7 @@ branch_pr = owner_choices.branch_pr
 share_wait = owner_choices.share_wait
 
 
-def merger(top: Path, state: dict[str, Any]) -> str:
-    """"human" for adoption and the merge switch's fix, else the repo's merge setting."""
-    return "human" if state.get("kind") == "adopt" or state.get("why") == WHY else repo.merge_setting(top)
+merger = owner_choices.merger
 
 
 def _worktree(item: str, *, tool: str | None = None) -> Path:

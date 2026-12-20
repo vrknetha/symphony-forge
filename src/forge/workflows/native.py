@@ -246,8 +246,8 @@ def _work_result(path: Path, item: str, pending: dict[str, Any], said: str, owne
     receipt = f"Accepted the report for {item}, round {pending['result']['round']}."
     if asked:
         print(f"{ask_tool.format_worker_question(asked, target=item)}\n{receipt} Next: forge work {item} --note \"<answer>\"")
-        from forge import close
-        close.share_wait(top, item, state)
+        from forge.workflows import owner_choices
+        owner_choices.share_wait(top, item, state)
     else:
         step = f"forge close {item}"
         print(f"{receipt} Next: " + (f"commit the remaining changes, then run {step}" if left else step))

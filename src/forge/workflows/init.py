@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 from forge import __version__, owner_touches, pr_database, repo
 from forge.adapters import antigravity
-from forge.workflows import githooks, plan_records, quicktest, upgrade
+from forge.workflows import githooks, pins, plan_records, quicktest
 from forge.workflows import sync_output as sync
 from forge.workflows.quicktest import NODE_TEST
 
@@ -424,7 +424,7 @@ def init(args: argparse.Namespace) -> None:
         repo.refuse(repo.REFUSALS["missing_tool"], tool="gh")
     if history:
         return _adopt(top, args)
-    upgrade.check_pin(top)
+    pins.check_pin(top)
     branch = repo.current_branch(top)
     _protection_endpoint(top, branch)
     sources = _starter_files(args.starter) if args.starter else {}

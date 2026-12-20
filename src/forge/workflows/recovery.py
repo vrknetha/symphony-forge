@@ -12,10 +12,9 @@ from typing import Any
 from forge import repo
 from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
-    agent_tools, board_facts, board_reads, codex, journey, native, status_facts, stops, task_records as task,
+    agent_tools, board_facts, board_reads, codex, status_facts, stops, task_records as task,
 )
 from forge.workflows import plan_records as story
-from forge.workflows.plan_records import unbuilt_fix
 
 OID = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 START = "refs/tags/forge-start/"
@@ -553,126 +552,6 @@ def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
     main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
     path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
     return _checkout_branch(top, key, branch, path, selected, local_head, remote_head, is_story=True)
-
-
-# A task's or fix's status, as WORK and CLOSE write it: what it means and what to run next.
-STATUS = {
-    "started": ("{label} is started; its worker hasn't run yet.", "forge land {item}"),
-    "working": ("A worker is building {label}.", "wait for it to finish, then forge close {item}"),
-    "reviewing": ("{label} is being reviewed.", "wait for the review, then forge close {item}"),
-    "fixing": ("Close stopped on {label}: {reason}.", "forge work {item}"),
-    "waiting for checks": ("{label} is waiting for its checks.", "forge close {item}"),
-    "checks failed": ("{label}'s checks failed.", "forge work {item}"),
-    "conflict": ("{label} has a merge conflict.", "forge work {item}"),
-    "ready": ("{label} is ready to merge.",
-              "merge its pull request, then forge next"),
-}
-
-
-def _item(item: str, label: str, state: dict[str, Any], top: Path,
-          path: Path | None, prs: dict[str, dict[str, Any]] | None,
-          refusals: dict[Path, str], statuses: dict[str, str] | None = None, *, resolved: bool = False) -> list[str]:
-    from forge.workflows import ask_tool, close, owner_choices
-    from forge.workflows import review_records as review
-
-    if held := board_reads._native_round(top, item, label, "Build"):
-        wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
-                                 {}, "unknown", "build")
-        return held[:1] + ([wait] if wait else []) + held[1:]
-    pr = (prs or {}).get(state.get("branch", "")) or {}
-    if not resolved:
-        state = board_reads.at_ref(top, item, state, pr)
-    if state.get("status") == "dropped":
-        return []
-    checks = board_reads._checks(pr, board_reads._report_config(path or top, refusals)["checks"])[0] if pr else "unknown"
-    status, receipt = board_reads._item_readiness(item, state, top, checks, pr=pr)
-    status = status or "started"
-    if statuses is not None:
-        statuses[item] = "hotspot" if state.get("stop") and not state["stop"].get("choice") else status
-    if state.get("stop") and not state["stop"].get("choice"):
-        stop = state["stop"]
-        if "question" in stop:
-            shown = stop["question"] if stop.get("predicted_files") else ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not owner_choices.split_fix(state))
-            return [f"Forge stopped {label}. Ask the human:", shown,
-                    f'Next: cd {repo.quote(str(path or top))} && forge fix allow-large "<reason>"' if stop.get("predicted_files")
-                    else "Next: " + close.REFUSALS["stuck"][1].format(item=item, choices=owner_choices.review_choices(state, stuck=True))]
-        return [f"Close stopped {label}: its review reached the round limit with open findings.",
-                review.stop_question(path or top, item, state),
-                "Next: " + close.REFUSALS["hotspot"][1].format(item=item, choices=owner_choices.review_choices(state))]
-    if question := owner_choices.worker_question(top, item, pr):
-        hint = ask_tool.worker_question_instruction(question, target=item)
-        return [f"The worker on {label} asked a question. Ask the human:", question, *([hint] if hint else []),
-                "Next: " + close.REFUSALS["question"][1].format(item=item)]
-    if not path and status not in ("ready", "merged", "done", "conflict"):  # its checkout is on another machine
-        if pr or status_facts._commit(top, f"refs/remotes/origin/{state.get('branch', '')}"):
-            return [f"{label} has no checkout on this machine.", f"Next: forge work {item}"]
-        starter = board_reads._starters(top).get(repo.state_path(item)) or "the person who started it"
-        return [f"{label} was started by {starter} and runs on their machine."]
-    if receipt.get("tidied") is True:
-        return []
-    if status == "ready" and (not path or receipt.get("shared")) and repo.merge_setting(top) == "agent" and (
-            not path or repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]):
-        return [f"{label} is ready to merge.", f"Next: forge merge {item}"]
-    if status == "ready" and path and receipt.get("shared"):
-        if repo.merge_setting(top) == "agent":
-            return [f"{label} is ready to merge, but this worktree is behind its pull request.",
-                    f"Next: git -C {repo.quote(str(path))} pull, then forge close {item}"]
-        if repo.git("rev-parse", "HEAD", cwd=path) == receipt["commit"]:
-            return [f"{label} was closed clean on another machine; close it here to check it again.",
-                    f"Next: forge close {item}"]
-    if status == "merged" and path:
-        if receipt.get("review") == "clean" and repo.merge_setting(top) == "agent":
-            return [f"{label} is merged; Forge needs to finish tidying up.",
-                    f"Next: forge merge {item}"]
-        return [f"{label} is merged; clean up its worktree.",
-                f"Next: git worktree remove {repo.quote(str(path))}"]
-    sentence, step = STATUS.get(status, ("{label} is {status}.", "forge close {item}"))
-    # forge work holds the item's lock, recording its own process, until its round ends.
-    lock = _codex_item_file(top, item, ".lock", "Build")
-    runs = board_reads.active_runs(top, item, round_number=state.get("round"))
-    if status == "working" and (resume := board_reads.stopped_worker(top, item, state, runs)):
-        sentence, step = "{label}'s worker has stopped.", resume
-    if (status not in ("merged", "done") and any(run.get("kind") == "test" for run in runs)
-            and not any(run.get("kind") in ("work", "worker", "review") for run in runs)
-            and native.lock_alive(lock) is False):
-        sentence, step = "Tests are running for {label}.", "wait for them to finish, then forge next"
-    switch = (state.get("why"), state.get("done_when")) == (close.WHY, close.DONE)
-    if status == "started" and path and state.get("kind") == "fix" and not unbuilt_fix(item, state, path):
-        sentence, step = "{label} has a work commit.", "forge close {item}"
-    if status == "ready" and close.merger(top, state) == "agent":
-        sentence, step = "{label} is ready to merge.", "forge merge {item}"
-    if status == "started" and state.get("kind") == "story-done":  # Forge made the change already
-        sentence, step = "{label} records a finished story's outcome.", "forge close {item}"
-    if status == "started" and switch:
-        sentence, step = "{label} is started.", "the repo owner runs forge merge enable in their own terminal"
-    values = {"item": item, "label": label, "status": status,
-              "reason": str(state.get("reason") or "it has serious findings or red checks").rstrip(".")}
-    if status == "fixing":
-        findings = [f.get("title", "a serious finding") for _, f in
-                    review.blocking(state.get("review") or {}) if isinstance(f, dict)]
-        if findings:
-            values["reason"] = "; ".join(findings)
-    if status == "ready" and not pr.get("url") and state.get("branch") and shutil.which("gh"):
-        # The bulk list missed it (GitHub can time out on it); ask for this branch's link alone.
-        view = repo.run("gh", "pr", "view", state["branch"], "--json", "url", "--jq", ".url", cwd=top)
-        pr = {"url": view.stdout.strip()} if view.returncode == 0 and view.stdout.strip() else pr
-    stop = state.get("stop") or {}
-    answered = ([f"The repo's default answered the review loop stop on {label}: narrow it to its "
-                 "Done-when lines; follow-up fixes own the open findings: "
-                 f"{', '.join(stop.get('fixes') or []) or 'none'}."] if stop.get("by") == "default" else [])
-    if status == "ready" and (url := pr.get("url")):
-        next_step = (step.format(**values) if step == "forge merge {item}"
-                     else f"merge {url}, then forge next")
-        return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
-    built = ""
-    if step in ("forge work {item}", "forge land {item}"):
-        built = _builder(item, state, path or top, refusals)
-        if not built and state.get("tool"):
-            built = f"  # {state['tool'].title()} builds it"
-    wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
-                             pr, checks, "build")
-    return answered + [sentence.format(**values), *([wait] if wait else []),
-                       f"Next: {step.format(**values)}{built}"]
 
 
 def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:

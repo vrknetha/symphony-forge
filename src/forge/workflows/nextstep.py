@@ -70,7 +70,7 @@ GROUP_HELP = {
     "hook": "Internal: the one entry point that git hooks, host hooks and CI call",
 }
 
-STATUS = recovery.STATUS
+from forge.workflows.item_status import STATUS as STATUS, _item as _item, resolve_refusal as resolve_refusal
 
 from forge.workflows.records import (
     ANSWER_LINE as ANSWER_LINE,
@@ -787,22 +787,6 @@ branch_tips = status_facts.branch_tips
 
 
 
-
-
-_item = recovery._item
-
-
-def resolve_refusal(item: str, state: dict[str, Any], top: Path, stuck: bool, choice: str | None = None) -> tuple[str, str]:
-    """The refusal of --resolve on an item with no open stop; its next step is the one forge next gives."""
-    stop = state.get("stop")
-    if stop and not stop.get("choice"):
-        if choice == "split" and owner_choices.split_fix(state):
-            return ("This fix already came from a split.",
-                    refusals.CLOSE["stuck" if stuck else "hotspot"][1])
-        return (refusals.CLOSE["bad_choice"][0], refusals.CLOSE["stuck"][1]) if stuck else refusals.CLOSE["bad_choice"]
-    lines = _item(item, item, state, top, top, {}, {})
-    step = (lines[-1].removeprefix("Next: ").split("  # ")[0]) if lines else "forge next"
-    return (refusals.CLOSE["chosen_already" if stop else "no_stop"][0], step)
 
 
 _builder = recovery._builder

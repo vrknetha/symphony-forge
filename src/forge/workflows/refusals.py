@@ -186,7 +186,7 @@ WORKER = {
     "brief": ('"What changes for you" or "Done when" in the story doc of {item}\'s checkout isn\'t '
               "what story {key} approved, so Forge sends no brief from it.",
               "git -C {top} checkout {base} -- {doc}, commit it, then forge work {item}"),
-    "empty_note": round_notes.EMPTY_NOTE,
+    "empty_note": ("The --note text is empty.", 'forge work {item} --note "<text>"'),
     "question": ("The worker is waiting for an answer:\n{question}",
                  'forge work {item} --note "<answer>"'),
 }

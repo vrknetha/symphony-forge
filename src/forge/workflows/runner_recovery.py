@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import close
+from forge.workflows import close, stop_records as _stop_records
 from forge.workflows.runner_questions import _MARKER
 
 

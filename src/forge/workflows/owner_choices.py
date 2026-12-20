@@ -94,7 +94,9 @@ def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
     saved = codex.record(top, item)
     if pr is None:
         return saved.get("question")  # No shared answer: keep a failed or interrupted local round's question.
-    recorded = status_facts.wait_records(top, item, pr.get("body") or "")
+    from forge.workflows import board_reads
+
+    recorded = board_reads.wait_records(top, item, pr.get("body") or "")
     asked = [event for event in recorded if event["open"] and event.get("event") == "worker question"]
     if asked:
         return asked[-1].get("question")
@@ -203,7 +205,9 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     if len(remaining) == len(blocks):
         return False
     question_id = codex.record(top, item).get("question_id")
-    waits = [wait for wait in status_facts.wait_records(top, item, pr.get("body") or "")
+    from forge.workflows import board_reads
+
+    waits = [wait for wait in board_reads.wait_records(top, item, pr.get("body") or "")
              if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question]
     for wait in waits:
         repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
@@ -303,7 +307,9 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
         branches = {f"fix/{item}", f"forge/{item}", f"task/{item.replace('/', '-')}"}
         pr = next((pr for pr in prs or [] if pr.get("headRefName") in branches), {})
         body = pr.get("body") or ""
-        waits = [event for event in status_facts.wait_records(top, item, body) if event["open"]] if item else []
+        from forge.workflows import board_reads
+
+        waits = [event for event in board_reads.wait_records(top, item, body) if event["open"]] if item else []
         location = re.match(r"Next: cd (.+?) && ", command)
         where = (Path(shlex.split(location[1])[0]) if location else next(
             (path for branch, path in plan_records.worktrees(top).items() if branch in branches or branch == f"story/{item}"), top))
@@ -353,3 +359,91 @@ def share_stop(top: Path, item: str, record: dict, *, clear: bool = False) -> bo
             return False
     updated = _refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
     return not clear and bool(stop_records._MARKER.search(updated))
+
+
+MERGE_SWITCH_WHY = "Let the agent merge this repo's ready pull requests."
+
+
+def merger(top: Path, state: dict) -> str:
+    """"human" for adoption and the merge switch's fix, else the repo's merge setting."""
+    return "human" if state.get("kind") == "adopt" or state.get("why") == MERGE_SWITCH_WHY else repo.merge_setting(top)
+
+
+SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
+
+
+def _item_title(top: Path, item: str, state: dict) -> tuple[str, str, str]:
+    """A short title and the why and done-when lines for a new pull request."""
+    from forge.workflows import review_records as review
+
+    if "/" in item:
+        _, doc, row = review.task(top, item)
+        story_title = re.search(r"^# (.+)$", (top / "plans" / f"{item.split('/')[0]}.md").read_text(encoding="utf-8"), re.M)
+        title = f"{story_title[1]}: {row.get('name', '')}" if story_title else row.get("name", "")
+        why, summary = doc.get("Why", ""), row.get("what it delivers", "")
+    else:
+        why, summary = state.get("why", ""), state.get("done_when", "")
+        first = re.split(r"[.!?]([\"')\]]?)(?=\s|$)", why, maxsplit=1)
+        title = " ".join("".join(first[:2]).split())
+        if len(title) > 70:
+            title = title[:title.rfind(" ", 0, 71) if " " in title[:71] else 70].rstrip(",;:.!?")
+    return " ".join(title.split()) or item, " ".join(why.split()), " ".join(summary.split())
+
+
+def stuck_round(top: Path, item: str, state: dict, cfg: dict) -> None:
+    """Stop after two rounds leave the same test failure or P0; a choice buys one more round."""
+    from forge.workflows import ask_tool, refusals, review_records as review
+
+    if (stop := state.get("stop")) and "question" in stop:
+        if not stop.get("choice"):
+            repo.refuse(refusals.CLOSE["stuck"], item=item, question=stop["question"] if stop.get("predicted_files") else ask_tool.format_stuck_question(stop["question"], item=item, tool=stop.get("tool") or state.get("tool") or "", can_split=not split_fix(state)), choices=review_choices(state, stuck=True))
+    elif state.get("stop") and not state["stop"].get("choice"):
+        repo.refuse(refusals.CLOSE["hotspot"], item=item,
+                    question=review.stop_question(top, item, state),
+                    **{"round": sum(step["step"] == "review" for step in state.get("steps", [])),
+                       **state["stop"]}, choices=review_choices(state))
+    stop = state.get("stop") or {}
+    keys = ["close's tests failing"] if state.get("tests") else []
+    for _, finding in review.blocking(state.get("review") or {}):
+        if score.holds(finding, "P0"):
+            file, title = score.identity(finding["file"], finding["title"])
+            keys.append(f"the open P0 {title} in {file}")
+    stuck = state.get("stuck") or {}
+    closed = next((e["id"] for e in reversed(time_records.read(top, "events"))
+                   if e.get("item") == item and e.get("event") == "close result"), None)
+    if stuck and (stuck.get("close") == closed or stuck.get("round") == state.get("round")):
+        if "question" in stop:
+            state.pop("stop")
+        return
+    before = stuck.get("keys") or {}
+    counts = {key: before.get(key, 0) + 1 for key in keys}
+    same = [key for key, count in counts.items() if count >= 2]
+    if "question" in stop:
+        state.pop("stop")
+    elif same and not (stop.get("choice") == "more" and stop.get("worker_round") == state.get("round")):
+        stuck_stop(top, item, state, cfg, "\n".join(f"Two rounds in a row left {key}." for key in same))
+    state["stuck"] = {"keys": counts, "head": repo.git("rev-parse", "HEAD", cwd=top), "close": closed,
+                      "round": state.get("round")}
+
+
+def stuck_stop(top: Path, item: str, state: dict, cfg: dict, what: str) -> None:
+    """Stop the item and refuse with a question the coordinator can ask the owner as it is."""
+    from forge.workflows import ask_tool, refusals
+
+    title, _, delivers = _item_title(top, item, state)
+    tool = state.get("tool") or state.get("worker") or repo.worker(cfg, "build", False)[0]
+    since = (state.get("stuck") or {}).get("head") or f"origin/{repo.default_branch(top)}"
+    tried = repo.git("log", "--first-parent", "--no-merges", "--format=%s", f"{since}..HEAD",
+                     "--", ".", ":(exclude).factory", cwd=top).splitlines()
+    other = SWITCH_WORKER.get(tool, "claude")
+    choices = [f"switch this item to {other.title()}", f"keep {tool.title()} for one more round",
+               "or narrow it" if split_fix(state) else "or narrow or split it"]
+    question = (f"{title} is stuck. It should deliver: {delivers}\n{what}\n"
+                f"The worker tried: {'; '.join(dict.fromkeys(tried)) or 'no new commits'}.\n"
+                f"Choose one: {'; '.join(choices)}.")
+    state.update(stop={"question": question, "tool": tool, "at": repo.now()}, status="hotspot")
+    state["stop"]["wait_id"] = repo.record_event(top, item, "owner wait start", reason="stuck")
+    repo.write_state(item, state, top)
+    repo.commit_state(f"{item} is stuck; Forge asks the owner", repo.state_path(item), top=top)
+    share_wait(top, item, state, push=True)
+    repo.refuse(refusals.CLOSE["stuck"], item=item, question=ask_tool.format_stuck_question(question, item=item, tool=tool, can_split=not split_fix(state)), choices=review_choices(state, stuck=True))

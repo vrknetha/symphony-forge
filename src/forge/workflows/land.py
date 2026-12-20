@@ -60,6 +60,25 @@ from forge.workflows.ci_pools import (
 )
 
 
+def _update_branch(tree: Path, item: str, branch: str, head: str) -> None:
+    """Use close's clean update before selecting the release for this checkout."""
+    default = repo.default_branch(tree)
+    repo.git("fetch", "-q", "origin", default, cwd=tree)
+    pr = close._pull_request(tree, branch) or {}
+    if repo.current_branch(tree) != branch or repo.git("rev-parse", "HEAD", cwd=tree) != head:
+        raise repo.Refused("The work branch changed during recovery.", f"Run forge land {item}")
+    if repo.git("status", "--porcelain", cwd=tree):
+        raise repo.Refused("Uncommitted files block the merge from the default branch.",
+                           f"Commit or hand back the changes, then run forge land {item}")
+    trial = repo.run("git", "merge-tree", "--write-tree", "--no-messages", "HEAD", f"origin/{default}", cwd=tree)
+    if trial.returncode == 1:
+        raise repo.Refused("Resolve the merge conflicts before Forge can continue.",
+                           f"Merge the default branch, resolve the conflicts, then run forge land {item}")
+    trial.check_returncode()
+    close._merge_default(tree, item, branch, default, {**pr, "mergeStateStatus": "BEHIND"},
+                         repo.config(tree), refreshed=True, publish=False)
+
+
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
     from forge import runner_claim
@@ -73,8 +92,6 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
         for branch in branches:
             if (folder := trees.get(branch)) is not None:
                 if os.environ.get("FORGE_RUNNER") and repo.current_branch(folder) == branch and (folder / "forge.toml").is_file():
-                    from forge import runner_recovery
-
                     saved = stops.recovery(top, item)
                     pin = repo._pin((folder / "forge.toml").read_text(encoding="utf-8"))
                     default_pin = repo._pin(story.show(top, story.landed_ref(top), "forge.toml") or "")
@@ -87,7 +104,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
                             close.check_stop(item, state, folder)
                             if not stops.stopped(top, item) and not codex.record(top, item).get("question"):
                                 head = saved.get("head") or repo.git("rev-parse", "HEAD", cwd=folder)
-                                runner_recovery.update_branch(folder, item, branch, head)
+                                _update_branch(folder, item, branch, head)
                 if folder == top:
                     break
                 if command := checkout_command(folder):
@@ -242,9 +259,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
         if merge.queue_status(repo.root(), top, item):
             return land_outcome.publish(item, "wait", "queue")
         close.check_stop(item, state, top)
-        from forge import runner_claim, runner_recovery
+        from forge import runner_claim
         if active_claim := runner_claim.active_for(branch):
-            runner_recovery.update_branch(top, item, branch, active_claim.head)
+            _update_branch(top, item, branch, active_claim.head)
         fix = state.get(mainred.FIELD)
         if fix and fix != mainred.RELEASED:
             default = repo.default_branch(top)

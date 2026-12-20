@@ -135,3 +135,91 @@ def resume_pin(top: Path, previous: str, rounds: int | None = None, *, accepted:
     if before and (status := run_release(release, before, top)):
         sys.exit(status)
     sys.exit(run_release(release, sys.argv[1:], top))
+
+
+def check_pin(cwd: str | os.PathLike[str] | None = None, item: str = "", words: str = "",
+              tool: str | None = None, *,
+              prepare_work: Callable[[str, str | None], Path | None] | None = None,
+              start_pin: Callable[[Path], bool] | None = None,
+              checkout_pin: Callable[[Path, str, list[str]], int | None] | None = None) -> None:
+    """Run the release forge.toml pins through uv when the installed Forge isn't it, else refuse."""
+    from forge.git import github
+    from forge.git.settings import config
+    from forge.git.transport import current_branch, require_finished_merge
+    from forge.state import refuse
+    from forge.state.item_records import ITEM
+    from forge.state.settings import REFUSALS as SETTINGS_REFUSALS
+    from forge.workflows import plan_records
+
+    github.wait_for_reset = words in ("close", "merge", "land")
+    if words == "work" and prepare_work is not None:
+        top = prepare_work(item, tool)
+        if top is None:
+            return
+        cwd = top  # Select the release in the refreshed item, even from another checkout.
+    else:
+        done = run("git", "rev-parse", "--show-toplevel", cwd=cwd)
+        if done.returncode:
+            return
+        top = Path(done.stdout.strip())
+    if words == "land":
+        if ITEM.fullmatch(item):
+            branches = ((f"task/{item.replace('/', '-')}",) if "/" in item
+                        else (f"fix/{item}", f"forge/{item}"))
+            trees = plan_records.worktrees(top)
+            for branch in branches:
+                if branch in trees:
+                    require_finished_merge(trees[branch], item)
+        require_finished_merge(top, item)
+    if not (top / "forge.toml").is_file():
+        return
+    try:
+        if start_pin is not None and _starts_work(words, item, top) and start_pin(top):
+            return
+    except subprocess.CalledProcessError as exc:
+        from forge.cli import REFUSALS as CLI_REFUSALS
+
+        refuse(CLI_REFUSALS["failed"], command=" ".join(map(str, exc.cmd[:2])),
+               problem=(exc.stderr or exc.stdout or f"exit code {exc.returncode}").strip())
+    if checkout_pin is not None and (words == "land" or (words != "handback" and (top / "src/forge/cli.py").is_file())):
+        if (status := checkout_pin(top, item if words == "land" else "", sys.argv[1:])) is not None:
+            sys.exit(status)
+    opening = ""
+    if words == "handback" and ITEM.fullmatch(item):
+        opening = opening_pin(top, item)
+    older, retired = _pin(text := (top / "forge.toml").read_text(encoding="utf-8")), re.search(r"^\s*aws_runners\s*=", text, re.M)
+    pinned = opening or (older if retired and VERSION.fullmatch(older) and _older(older) else config(top)["version"].removeprefix("v"))  # only an older pin reads aws_runners
+    if pinned == __version__:
+        return
+    trees = plan_records.worktrees(top)
+    here = {path: _pin((path / "forge.toml").read_text(encoding="utf-8"))
+            for path in trees.values() if (path / "forge.toml").is_file()}
+    landed_ref = plan_records.landed_ref(top)
+    landed = _pin(plan_records.show(top, landed_ref, "forge.toml") or "")
+    # Task start must update its story before an old checkout can hand it to the old release.
+    if (words == "task start" and (task := ITEM.fullmatch(item)) and task["task"]
+            and landed_ref == f"origin/{default_branch(top)}" and _older(pinned, landed)):
+        return
+    branch = current_branch(top)
+    if not opening and branch == default_branch(top) and _older(pinned) and _older(landed):
+        upgrade = next((branch[4:] for branch, path in trees.items()
+                        if branch.startswith("fix/") and here.get(path) == __version__), "")
+        if upgrade and not retired:  # else the old pin reads it
+            print(f"Forge v{__version__} runs here while the upgrade in fix {upgrade} waits for its "
+                  "merge.", file=sys.stderr)
+            return
+    branches = (f"fix/{item}", f"forge/{item}", f"task/{item.replace('/', '-')}", f"story/{item}")
+    folder = next((trees[branch] for branch in branches if item and branch in trees), None)
+    if not opening and folder is not None and folder != top and here.get(folder) == __version__:
+        refuse(SETTINGS_REFUSALS["pin_elsewhere"], item=item, folder=folder, installed=f"v{__version__}",
+               pinned=f"v{pinned}", words=words)
+    # Run the pinned release through uv instead, unless this already is that run (no loop).
+    if shutil.which("uv") and os.environ.get("FORGE_PINNED_RUN") != f"v{pinned}":
+        advice = (f" Merge origin/{default_branch(top)} into this branch to use Forge v{__version__} "
+                  "and its rules." if _older(pinned) and landed == __version__
+                  and landed_ref == f"origin/{default_branch(top)}"
+                  and branch and branch != default_branch(top) else "")
+        print(f"Forge v{__version__} is installed, but this repo pins v{pinned}, so v{pinned} runs "
+              f"through uv.{advice}", file=sys.stderr)
+        sys.exit(run_release(f"v{pinned}", sys.argv[1:], cwd))
+    refuse(SETTINGS_REFUSALS["pin"], installed=f"v{__version__}", pinned=f"v{pinned}", package_version=pinned)

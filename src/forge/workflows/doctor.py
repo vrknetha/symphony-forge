@@ -16,8 +16,8 @@ from itertools import islice
 from pathlib import Path
 from typing import Any, Iterable
 
-from forge import __version__, checks, close, repo, review
-from forge.workflows import agent_tools, antigravity, codex, design_skills, init, quicktest, run_records, task
+from forge import __version__, checks, repo, review
+from forge.workflows import agent_tools, antigravity, codex, design_skills, init, owner_choices, quicktest, run_records, task
 from forge.workflows import lane_state as machine
 from forge.workflows import sync_output as sync
 from forge.workflows import plan_records
@@ -328,7 +328,7 @@ def tidy_finished(top: Path, *, inspect_lock: bool = False, restore_lock: bool =
                     if not any(row.get("event") == "item finished" for row in events.get(name, [])):
                         repo.record_event(top, name, "item finished", at=pr["mergedAt"],
                                           round=state_record.get("round"))
-                    close._refresh_record(top, name, state_record, pr)
+                    owner_choices._refresh_record(top, name, state_record, pr)
                 receipt = plan_records.json_of(sync.read(common / "forge" / "ready" / f"{name}.json"))
                 if receipt.get("review") == "clean" and not receipt.get("tidied") and repo.merge_setting(top) == "agent":
                     continue
@@ -608,7 +608,7 @@ def _in_fix(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> list[tupl
         if free:
             free = sync.write(path, fixed, keep)
             repo.git("add", "-A", "-f", "--", *free, cwd=path)
-            proof = close.generated_fix_proof(DONE,
+            proof = sync.generated_fix_proof(DONE,
                 f"Forge {fixed['version']}'s forge sync brought these files up to date: "
                 + ", ".join(free) + ".", name)
             repo.git("commit", "-q", "-m", WHY, "-m", proof, "--", *free, cwd=path)
