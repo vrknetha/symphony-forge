@@ -67,11 +67,66 @@
       "closed_by": null
     },
     {
+      "key": "edge\tscripts/check_forge_imports.py\tCheck module attributes in exception handlers and function annotations",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 968,
+      "text": "Check module attributes in exception handlers and function annotations",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tExclude type-only declarations from runtime module exports",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 706,
+      "text": "Exclude type-only declarations from runtime module exports",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tscripts/check_forge_imports.py\tFollow-up: respect Python's export filtering for wildcard re-exports",
       "kind": "edge",
       "path": "scripts/check_forge_imports.py",
       "line": 698,
       "text": "Follow-up: respect Python's export filtering for wildcard re-exports",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tNot done: item 1 \u2014 function bodies miss module aliases imported later",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 914,
+      "text": "Not done: item 1 \u2014 function bodies miss module aliases imported later",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tNot done: item 1 \u2014 module attributes in match patterns escape validation",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 980,
+      "text": "Not done: item 1 \u2014 module attributes in match patterns escape validation",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tPreserve module identity through re-exports and qualified attribute chains",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 832,
+      "text": "Preserve module identity through re-exports and qualified attribute chains",
       "from": "review",
       "item": "FORGE-REALTEST-1/STATIC-CHECK",
       "status": "open",
