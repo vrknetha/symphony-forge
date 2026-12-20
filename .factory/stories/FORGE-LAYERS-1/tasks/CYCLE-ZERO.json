@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 91,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 91,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,96 +61,64 @@
       "gain": 3,
       "harm": 3,
       "line": 102,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Preserve runner question behavior for callers using the original signatures",
       "work": 2
+    },
+    {
+      "area": "test_10_runner_questions_preserve_original_signatures() in tests/test_runner_keeps_work_moving.py",
+      "file": "tests/test_runner_keeps_work_moving.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 745,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_10_runner_questions_preserve_original_signatures fails on Windows",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "bdde3c88c86435e4251fe41569cbe98b9728b0b2235db08cae21a71340695175",
-    "changed": "f17d9e73ab353d7d0a2391151a76f07ace158df7c48a6b0c2c3a5665deb0fbf5",
-    "commit": "e34fc868783ecbacfc28fd640a4f8a535590d7bd",
+    "branch_diff": "b4bba2f79e8cc910192d414de734d08c3bc01b748cb64f41a4aef2fde8607305",
+    "changed": "8251f612d554d20cee27f912bd758ad2db4bf67f9099889cac171cb103bc286a",
+    "commit": "763f7870ce977ec460e2925992fb27d2fc9fad68",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
+      "1": 6
     },
     "findings": [
       {
-        "body": "chunk 1/2:\n\nGain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - running `forge next` while an item's tests are running without an active worker or reviewer.\nThe extracted `_item` calls `native_session.lock_alive(lock)`, but the new `native_session.py` defines no `lock_alive` and imports only the `event_log` module. This raises AttributeError instead of reporting test progress. Call `event_log.lock_alive` directly, as the updated `board_reads.stopped_worker` does.",
-        "file": "src/forge/workflows/item_status.py",
+        "body": "Gain 4, Work 2, Harm 2\nRaise: Gate\nCase: normal use - running the new runner-question regression test on Windows.\nThe test unconditionally expects the notification to be accepted immediately. However, runner_questions.py:149\u2013161 launches windows_notice.py and returns None on Windows, so deliver cannot record the expected acceptance time. The test also launches a real desktop notification because its stubs cover only osascript and notify-send. Isolate the Windows notification launch and assert its pending-delivery behavior separately from the accepted-delivery assertions on other platforms.",
+        "file": "tests/test_runner_keeps_work_moving.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 4,
-        "harm": 3,
-        "line": 91,
+        "harm": 2,
+        "line": 745,
         "priority": "P1",
-        "title": "Fix the missing lock lookup when reporting running tests",
-        "work": 1
-      },
-      {
-        "body": "chunk 1/2:\n\nGain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports the status table or item reporter from `forge.workflows.recovery`.\nThe change removes `recovery.STATUS` and `recovery._item` without forwarding them. Only `nextstep.py:73` imports their replacements. The moved reporter also renames the `refusals` keyword to `refusals_by_path`, breaking existing keyword callers through `nextstep._item`. Restore the original exports and calling convention while keeping the dependency graph acyclic, for example by moving the shared `_builder` below both modules.",
-        "file": "src/forge/workflows/recovery.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 3,
-        "harm": 3,
-        "line": 557,
-        "priority": "P1",
-        "title": "Not done: Keep existing import paths working through thin re-exports.",
-        "work": 2
-      },
-      {
-        "body": "chunk 1/2:\n\nGain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator reruns `forge start` for an intake held across an upgrade whose pending record lacks a saved offer.\nPreviously `pending_offer` reconstructed the missing offer with `intake.legacy_offer`. The new implementation returns `(pending, None)` unless a callback is supplied. Although `intake.start` supplies that callback for its preliminary lookup, `native_offer.offer` performs a second lookup without it and prints `json.dumps(kept[1])`. The command consequently reports success with `null` instead of returning the explorer instructions. Preserve reconstruction on the offer-returning path and through the existing `native.pending_offer` export.",
-        "file": "src/forge/workflows/native_session.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 91,
-        "priority": "P2",
-        "title": "Preserve legacy intake offers when restarting an idea",
-        "work": 2
-      },
-      {
-        "body": "chunk 2/2:\n\nGain 4, Work 1, Harm 3\nRaise: Not done\nCase: normal use - an existing caller imports pick_up_plan from forge.workflows.story.\nThe patch removes the public pick_up_plan function without leaving a forwarding export. Existing callers now receive ImportError or AttributeError instead of reaching recovery.pick_up_plan. Restore the compatibility export while keeping the implementation in its acyclic owner. The reported import-graph check cannot detect a missing export.",
-        "file": "src/forge/workflows/story.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
-        "gain": 4,
-        "harm": 3,
-        "line": 669,
-        "priority": "P1",
-        "title": "Not done: Keep existing import paths working through thin re-exports.",
-        "work": 1
-      },
-      {
-        "body": "chunk 2/2:\n\nGain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a caller uses the existing runner_questions API to deliver or list an unanswered local question.\nThe new callbacks default to None, but deliver calls them unconditionally once a notification is due, causing TypeError. Similarly, visible at line 130 silently skips all local questions when open_list_fn is omitted. Updating stops.maintain fixes its own call but leaves the previous callable interfaces broken. Keep working compatibility entry points that supply the required dependencies and move the callback-based implementations below them.",
-        "file": "src/forge/workflows/runner_questions.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 102,
-        "priority": "P1",
-        "title": "Preserve runner question behavior for callers using the original signatures",
+        "title": "Gate: test_10_runner_questions_preserve_original_signatures fails on Windows",
         "work": 2
       }
     ],
-    "id": "e1556dbb-44a0-4e0f-bdd1-b32dfff93cbf",
-    "last_finding_number": 5,
+    "id": "f56f599a-6171-4f4c-b4f7-fb644c76eee4",
+    "last_finding_number": 6,
     "review_inputs": {
-      "cited": "dd46b88753b13fe935239e6f7d84ca9a4b528a453d2fbf54c0ed3e950ecdf1be",
-      "product": "06ac5d55d7c7bd576414d8968215bb1bf6bacec2c146fc68a9c4dbd98771ab7b",
-      "proof": "2310d522de0a6d3966c1c2247420cd00be2c8f91387913aa9170945bcf4ced86",
+      "cited": "6e1c2ad51651a55395ee0a743fff3765f3949e8b46adbbfd84cd4e068630877e",
+      "product": "cd223ad2714564e70044506d3fa2218e1ec85f5075f91e15d45be56dc0e3006e",
+      "proof": "7bf55f44665e1233b33dad2fe6565c131cd268ae843eb76db8d3c77f2b892a76",
       "requirements": "b8326ccf5039784b235bd4966e08155340391e7dbba88e522ce24ede61ca52c0",
       "review_level": "P1",
-      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      "tests_workflows": "59e4ebc03cd0417b68c1547515f85d6bfe45639ed16316333d8fc7b800bf14f9"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-07T16:50:31.289936+00:00",
@@ -177,6 +145,10 @@
       "at": "2026-12-20T00:57:24.435355+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T01:09:44.734379+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
