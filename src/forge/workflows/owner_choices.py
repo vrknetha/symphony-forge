@@ -13,15 +13,7 @@ def policy_pending(state: dict, result: dict | None = None) -> bool:
         "review": (result or state.get("review") or {}).get("id"), "round": state.get("round", 0)}
 
 
-def split_fix(state: dict) -> bool:
-    return bool(state.get("split_fix") or (state.get("stacked_on") and
-                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
-
-
-def review_choices(state: dict, *, stuck: bool = False) -> str:
-    if stuck:
-        return "switch|same|narrow" if split_fix(state) else "switch|same|narrow|split"
-    return "more|accept" if split_fix(state) else "more|split|accept"
+from forge.workflows.stop_records import review_choices as review_choices, split_fix as split_fix
 
 
 def review_limit(top: Path, item: str, state: dict, result: dict, cfg: dict,

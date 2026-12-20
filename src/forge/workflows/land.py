@@ -62,7 +62,8 @@ from forge.workflows.ci_pools import (
 
 def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
     """Use the item checkout for a named land run, or the current source project for its pin."""
-    from forge import runner_batch, runner_claim
+    from forge import runner_claim
+    from forge.workflows import runner_log as runner_batch
 
     if os.environ.get(runner_batch.PIN) or os.environ.get(runner_claim.ENV) or stops.in_batch(top, item):
         return None  # The runner's release owns the final shared check or claimed recovery.
@@ -102,7 +103,7 @@ def checkout_pin(top: Path, item: str, args: list[str]) -> int | None:
 
 def run_start_checkout(top: Path, base: str, args: list[str]) -> int:
     """Run new work from published Forge source without changing the invoking checkout."""
-    from forge import runner
+    from forge.workflows import runner_env as runner
 
     with tempfile.TemporaryDirectory(prefix="forge-start-") as folder:
         repo.git("worktree", "add", "--detach", "-q", folder, base, cwd=top)
@@ -421,7 +422,7 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     repo.refuse(merge.REFUSALS["red_default"], run=nightly)
                 say(f"{item} is ready; a human merges its pull request: {url}")
                 return land_outcome.publish(item, "wait", "human", url)
-            from forge import runner_batch
+            from forge.workflows import runner_log as runner_batch
             if not merged and not os.environ.get(runner_batch.PIN) and stops.in_batch(top, item):
                 if not queued and not os.environ.get("FORGE_RUNNER") and stops.retry_batch(top, item, ready_items(top, "")):
                     say("The runner will check these pull requests together again.")

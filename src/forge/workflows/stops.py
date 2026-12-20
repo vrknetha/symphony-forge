@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from forge import repo, runner_log
-from forge.workflows import agent_tools, stop_records, story, task
+from forge.workflows import agent_tools, stop_records, story
+from forge.workflows import task_records as task
 from forge.workflows import codex_records as codex
 from forge.workflows.stop_records import (
     _notify as _notify,
@@ -105,7 +106,7 @@ def parked(top: Path, item: str, tree: Path | None = None, *, signature: str | N
 
 def resume_story(item: str, *, tool: str | None = None, note: str | None = None) -> int:
     """Clear a manual stop on a story and wake the background runner to continue it."""
-    from forge.workflows import lane_state as machine, runner
+    from forge.workflows import lane_state as machine, runner_env as runner
 
     if tool:
         repo.refuse(("Story planning does not take --tool.", f"forge land {item}"))
@@ -366,7 +367,7 @@ def open_list(top: Path, data: dict[str, Any] | None = None) -> list[tuple[str, 
 
 
 def offline_report(top: Path) -> int:
-    from forge.workflows import runner
+    from forge.workflows import runner_env as runner
 
     live = runner.active()
     status = "paused" if "paused" in live else "running" if live else "stopped"
@@ -567,7 +568,7 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
     from forge import nextstep
     from forge.workflows import review_records as review
     from forge.workflows import close
-    from forge.workflows import ask_tool, owner_choices
+    from forge.workflows import ask_tool, stop_records as owner_choices
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
     readiness_state = {**state, "branch": branch} if branch and not state.get("branch") else state
@@ -798,7 +799,7 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
         for index in range(len(lines) - 1, -1, -1):
             if lines[index] == marker:
                 return "\n".join(lines[index + 1:]).strip() or marker
-    from forge.workflows import ask_tool, owner_choices
+    from forge.workflows import ask_tool, stop_records as owner_choices
 
     question = codex.record(top, item).get("question")
     if isinstance(question, str) and question.strip():
@@ -841,7 +842,7 @@ def _notice_body(top: Path, item: str, code: int, lines: list[str]) -> str:
 
 def try_answer(top: Path, item: str, question_id: str) -> tuple[subprocess.Popen[bytes], Path] | None:
     """Start checking a builder question without holding up the runner."""
-    from forge.workflows import runner
+    from forge.workflows import runner_env as runner
 
     with contextlib.suppress(Exception):
         saved = codex.record(top, item)
@@ -857,7 +858,7 @@ def main() -> int:
 
 def _answer(top: Path, item: str) -> bool:
     """Send a sourced answer to a builder, or leave the stop for the owner."""
-    from forge.workflows import ask, event_log, runner
+    from forge.workflows import ask, event_log, runner_env as runner
 
     try:
         question = codex.record(top, item)

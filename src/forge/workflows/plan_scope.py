@@ -105,7 +105,7 @@ PART_FILE_LIMIT = 8
 def split_target(top: Path, key: str, name: str, existing: dict[str, dict[str, str]],
                  text: str = "") -> str:
     """First unstarted downstream task that depends on `name` and overlaps its effective Scope."""
-    from forge import machine
+    from forge.workflows import task_records as machine
 
     source_scope = _effective_scope(text, name, plan_records.cell_list(existing[name].get("Scope", "")))
     if not source_scope:
@@ -195,7 +195,7 @@ def _expand_scope(entries: list[str], tracked: list[str]) -> list[str] | None:
 def club_into_unstarted_task(top: Path, why: str, done: str, files: list[str],
                              story_key: str = "", idea: str = "") -> str:
     """Club a small fix into an overlapping unstarted story task below For the builders when combined size fits."""
-    from forge import machine
+    from forge.workflows import task_records as machine
 
     unique_files = sorted({path.replace("\\", "/") for path in files if path.strip()})
     if not unique_files:

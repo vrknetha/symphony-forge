@@ -19,8 +19,8 @@ from typing import Any
 
 from forge import recovery, repo, work_queue
 from forge.state import agychat, score
-from forge.workflows import (approval, ask_tool, board_reads as board, board_facts, close, codex, contextsize, dependency_time, gaps, ideas, machine, migration_warnings,
-                             intake, journey, land, native, owner_choices, read_notes, records, release_notes, review, routing, spotted, status_facts, stops, story, task, time_records, upgrade)
+from forge.workflows import (approval, ask_tool, board_reads as board, board_facts, close, contextsize, dependency_time, gaps, ideas, machine, migration_warnings,
+                             intake, journey, native, owner_choices, read_notes, records, release_notes, review, routing, spotted, status_facts, stop_records, stops, story, task_records as task, time_records, upgrade)
 from forge.workflows.board_facts import queue_listing as _prs
 from forge.workflows.story import read_loop as _read_loop
 from forge.workflows.task import developer, github_login, owner, sections, start_base, unbuilt_fix
@@ -423,7 +423,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
              and index and " is ready to merge" in report[index - 1]]
     ready = [(index, item, line) for index, item, line in ready
              if at_ref(top, item, state := item_states.get(item, item_states.get(f"The fix {item}", {})),
-                       prs.get(state.get("branch", ""))).get("status") in land.IN_CLOSE]
+                       prs.get(state.get("branch", ""))).get("status") in stop_records.IN_CLOSE]
     if (len(ready) >= 2 and (pin := _report_config(top, refusals).get("version"))
             and not repo._older(pin.removeprefix("v"), "1.2.43")):
         commands = {line for _, _, line in ready}

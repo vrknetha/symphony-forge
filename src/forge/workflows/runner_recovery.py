@@ -137,7 +137,7 @@ def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
 
 def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
                        login_cache: list[str | None]) -> bool:
-    from forge.workflows import task
+    from forge.workflows import task_records as task
     from forge.workflows import plan_records
 
     key, tid = item.split("/", 1)

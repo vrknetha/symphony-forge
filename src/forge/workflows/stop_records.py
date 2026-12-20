@@ -20,6 +20,18 @@ from forge.state.run_files import read_record
 from forge.workflows import plan_records
 
 KEY = re.compile(r"^[A-Z][A-Z0-9]*-[A-Z0-9]+-\d+$")
+IN_CLOSE = ("reviewing", "fixing", "waiting for checks", "ready")
+
+
+def split_fix(state: dict[str, Any]) -> bool:
+    return bool(state.get("split_fix") or (state.get("stacked_on") and
+                state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))
+
+
+def review_choices(state: dict[str, Any], *, stuck: bool = False) -> str:
+    if stuck:
+        return "switch|same|narrow" if split_fix(state) else "switch|same|narrow|split"
+    return "more|accept" if split_fix(state) else "more|split|accept"
 
 
 def _path(top: Path) -> Path:

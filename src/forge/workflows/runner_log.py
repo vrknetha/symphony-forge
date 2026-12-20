@@ -17,6 +17,12 @@ _TRANSIENT_HTTP = re.compile(
     re.I,
 )
 
+PIN = "_FORGE_BATCH_PIN"
+
+
+class Changed(Exception):
+    """The runner must check a different combination before continuing."""
+
 
 def _transient(text: str) -> bool:
     return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))

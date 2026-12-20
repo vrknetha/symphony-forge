@@ -90,11 +90,9 @@ REFUSALS = {
 # --- the story doc ---------------------------------------------------------------------
 
 
-def approval_hash(text: str) -> str | None:
-    """The hash an approval binds: "What changes for you" and "Done when", nothing else."""
-    from forge import story
+from forge.workflows import task_records
 
-    return plan_records.approval_hash(text)
+approval_hash = task_records.approval_hash
 
 
 def apply_review_choice(top: Path, item: str, choice: str, reason: str) -> tuple[bool, str]:
@@ -555,20 +553,6 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
         return None, error
 
 
-def _merge_commit(main: str, item: str, top: Path | None = None) -> str:
-    """The default branch commit that brought this item's state, however it was merged."""
-    return git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", main,
-               "--", repo.state_path(item), cwd=top)
-
-
-def forge_merged(main: str, item: str, top: Path | None = None) -> str:
-    """The default branch commit where Forge merged this item, or an empty string."""
-    commit = _merge_commit(main, item, top)
-    if commit and f"Forge-merged: {item}" in git("show", "-s", "--format=%B", commit, cwd=top).splitlines():
-        return commit
-    return ""
-
-
 def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
     """The single reviewed remote base for a new part; refuse before any start mutation."""
     from forge import dependency_time
@@ -622,22 +606,13 @@ def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any]
 _dropped = plan_records._dropped
 
 
-def part_removed(top: Path, item: str, history: dict[str, Any] | None = None) -> bool:
-    """A current story plan exists and no longer lists this part."""
-    from forge import work_queue
-
-    key, part = item.split("/", 1)
-    plan = work_queue.read_plan(top, key, history)[0]
-    return bool(plan) and part not in rows(sections(plan))
-
-
-def _started(main: str, top: Path | None = None,
-             history: dict[str, Any] | None = None) -> dict[str, list[str]]:
-    """Every story's active, unmerged parts, each with its Scope."""
-    from forge import machine
-
-    return {item: scope for item, scope in machine.started_parts(top or repo.root(), main, history).items()
-            if scope is not None}
+part_removed = task_records.part_removed
+_started = task_records._started
+_merge_commit = task_records._merge_commit
+forge_merged = task_records.forge_merged
+worktree_files = task_records.worktree_files
+_removable = task_records._removable
+_remove_finished = task_records._remove_finished
 
 
 from forge.workflows.plan_scope import waits_for as waits_for
@@ -916,64 +891,6 @@ def require_active(item: str, top: Path | None = None, *, allow_size: bool = Fal
         for branch in (f"fix/{item}", f"forge/{item}"):
             if nextstep.remote_state(top, item, branch).get("status") == "dropped":
                 raise repo.Refused(f"Fix {item} is dropped.", f"forge fix drop {item} --undo")
-
-
-def worktree_files(path: Path) -> list[str]:
-    """Local files that finished-work cleanup must preserve, including ignored data."""
-    from forge import githooks
-
-    status = run("git", "status", "--porcelain", "-z", "--no-renames", "--ignored=matching",
-                 "--untracked-files=all", cwd=path)
-    status.check_returncode()
-    generated = {file for file, text in githooks.shims(path, repo.config(path)).items()
-                 if not file.is_symlink() and file.is_file() and file.read_text(encoding="utf-8") == text}
-    return [entry[3:] for entry in status.stdout.split("\0") if entry and not (
-        entry[3:] == "uv.lock" and entry[:2] not in ("??", "!!") or
-        entry[:2] == "??" and path / entry[3:] in generated or
-        entry[:2] == "!!" and entry.endswith("/") and Path(entry[3:]).name in repo.CACHES)]
-
-
-def _removable(path: Path, ref: str, head: str) -> bool:
-    return (not (path / ".gitmodules").exists()
-            and repo.git("rev-parse", "--symbolic-full-name", "HEAD", cwd=path) == ref
-            and repo.git("show-ref", "--hash", "--verify", "HEAD", cwd=path) == head
-            and not worktree_files(path))
-
-
-def _remove_finished(main: Path, path: Path, ref: str, head: str, report, *,
-                     restore_lock: bool):
-    import contextlib
-    import tempfile
-    from forge.workflows import githooks, run_records
-
-    if not restore_lock and repo.git("status", "--porcelain", "--", "uv.lock", cwd=path):
-        return None
-    scratch = Path(tempfile.mkdtemp(prefix=".forge-tidy-", dir=path.parent))
-    moved = scratch / "worktree"
-    try:
-        done = repo.run("git", "worktree", "move", str(path), str(moved), cwd=main)
-        if done.returncode: return done
-        if run_records._checkout_in_use(moved) or not _removable(moved, ref, head): return None
-        if restore_lock:
-            if repo.run("git", "diff", "--cached", "--quiet", "--", "uv.lock", cwd=moved).returncode:
-                return None  # Tests do not stage their lockfile changes.
-            if repo.run("git", "diff", "--quiet", "--", "uv.lock", cwd=moved).returncode == 1:
-                repo.git("checkout", "--", "uv.lock", cwd=moved)
-        untracked = {moved / name for name in repo.git(
-            "ls-files", "--others", "--exclude-standard", "-z", cwd=moved).split("\0")}
-        for shim, expected in githooks.shims(moved, repo.config(moved)).items():
-            if shim in untracked and not shim.is_symlink() and githooks.read(shim) == expected:
-                shim.unlink()
-        if not _removable(moved, ref, head): return None
-        return repo.run("git", "-c", "status.showUntrackedFiles=all", "worktree", "remove", str(moved), cwd=main)
-    finally:
-        if moved.exists():
-            restored = repo.run("git", "worktree", "move", str(moved), str(path), cwd=main)
-            if restored.returncode and report is not None:
-                report(f"Forge kept the worktree at {moved}: {run_records._last(restored)}",
-                       f"git worktree move {repo.quote(str(moved))} {repo.quote(str(path))}")
-        with contextlib.suppress(OSError):
-            scratch.rmdir()  # Never delete files if Git could not move the worktree back.
 
 
 def _restore_settings(item: str, top: Path, state: dict[str, Any]) -> None:

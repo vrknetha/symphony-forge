@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import repo
-from forge.workflows import task
+from forge.workflows import task_records as task
 from forge.workflows import plan_records as story
 
 CLAIM_PREFIX = "refs/forge-recovery/"

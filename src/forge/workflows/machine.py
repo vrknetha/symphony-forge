@@ -160,39 +160,9 @@ def agent_slot(top: Path, kind: str, item: str | None = None, model: str | None 
         yield entry
 
 
-def started_parts(top: Path, main: str, history: dict[str, Any] | None) -> dict[str, list[str] | None]:
-    """Started, unmerged parts and their branch scopes. Removed parts have no scope."""
-    from forge import task
+from forge.workflows import task_records
 
-    if history is not None and "started parts" in history:
-        return history["started parts"]
-    found: dict[str, list[str] | None] = {}
-    refs = ([ref for ref in history["ref_states"] if ref.startswith(("refs/heads/task/", "refs/remotes/origin/task/"))]
-            if history is not None else repo.git("for-each-ref", "--format=%(refname)", "refs/heads/task/",
-                                                 "refs/remotes/origin/task/", cwd=top).splitlines())
-    for ref in refs:
-        branch = "task/" + ref.split("/task/", 1)[1]
-        paths = (history["ref_states"][ref] if history is not None else
-                 repo.git("ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top).splitlines())
-        for rel in paths:
-            match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
-            if not match or f"task/{match[1]}-{match[2]}" != branch:
-                continue
-            key, part = match.groups()
-            item = f"{key}/{part}"
-            if (rel in history["states"] if history is not None else task._merged(main, item, top)):
-                continue
-            if task._dropped(key, top, history):
-                continue
-            if task.part_removed(top, item, history):
-                found[item] = None
-                continue
-            text = (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None else
-                    task.show(ref, f"plans/{key}.md", top) or "")
-            found[item] = task.cell_list(task.rows(task.sections(text)).get(part, {}).get("Scope", ""))
-    if history is not None:
-        history["started parts"] = found
-    return found
+started_parts = task_records.started_parts
 
 
 def removed_part_lines(top: Path, history: dict[str, Any]) -> list[str]:
@@ -279,7 +249,8 @@ def lanes(args: Any) -> int:
 
 def stop(args: Any) -> int:
     """A person cancels waiting entries or ends verified process trees before freeing places."""
-    from forge import native, owner_touches, runner
+    from forge import native, owner_touches
+    from forge.workflows import runner_env as runner
     from forge.workflows import board_reads as board
     from forge.workflows import box_ssh_rounds, task
     if os.environ.get("FORGE_WORKER"):

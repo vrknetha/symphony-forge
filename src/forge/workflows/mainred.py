@@ -10,7 +10,8 @@ import tempfile
 from pathlib import Path, PureWindowsPath
 
 from forge import repo, review
-from forge.workflows import stops, task
+from forge.workflows import stops
+from forge.workflows import task_records as task
 from forge.workflows import lane_state as machine
 from forge.state import locks as codex
 
@@ -238,9 +239,9 @@ def _failure_evidence(failing: list[tuple[str, str]]) -> tuple[
 
 
 def _find_or_start(main: Path, base: str, ids: list[str]) -> str | None:
-    from forge.workflows import runner
+    from forge.workflows import runner_env as runner, work_queue
 
-    for item, branch, _, state in runner._local_started(main):
+    for item, branch, _, state in work_queue.runner_local_started(main):
         why = state.get("why", "")
         if (branch.startswith("fix/") and why.startswith(WHY) and not task._merged(base, item, main)
                 and all(re.search(r"(?:^|, )" + re.escape(node) + r"(?=, |$)", why[len(WHY):])

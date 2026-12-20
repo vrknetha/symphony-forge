@@ -105,7 +105,8 @@ def chat_checkout(path: Path) -> bool:
 
 def _clear_complete_chat(top: Path, owner: Path, admin: Path, head: str) -> None:
     from forge import land
-    from forge.workflows import run_records, task
+    from forge.workflows import run_records
+    from forge.workflows import task_records as task
 
     if (owner.parent.parent.resolve() != Path(tempfile.gettempdir()).resolve()
             or owner.resolve() == top.resolve() or (admin / "locked").exists()

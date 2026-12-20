@@ -77,7 +77,8 @@ def consume(log: Path, item: str) -> Outcome | None:
 def refused(item: str, error: Refused) -> None:
     if not requested(item):
         return
-    from forge import repo, runner, worker
+    from forge import repo, worker
+    from forge.workflows import runner_log as runner
     from forge.workflows import codex_records as codex
     from forge.workflows import close_remote, merge_checks
 

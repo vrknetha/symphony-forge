@@ -10,13 +10,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from forge import repo, workqueue
-from forge.workflows import close, land, merge, merge_batch, prcheck, stops, task
+from forge.workflows import close, land, merge, merge_batch, prcheck, stops
+from forge.workflows import task_records as task
 
-PIN = "_FORGE_BATCH_PIN"
-
-
-class Changed(Exception):
-    """The runner must check a different combination before continuing."""
+from forge.workflows.runner_log import Changed as Changed, PIN as PIN
 
 
 @dataclass
