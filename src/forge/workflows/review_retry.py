@@ -21,7 +21,7 @@ from forge.state.run_files import write_record
 from forge.workflows import autoreview, roles
 from forge.workflows import lane_state as machine
 
-command = partial(transport.command, antigravity_script=Path(review_process.__file__))
+command = partial(transport.command, antigravity_script=Path(__file__).resolve().parents[1] / "review_process.py")
 
 
 def signed_in(top: Path, family: str) -> bool | None:

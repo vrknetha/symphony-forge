@@ -181,7 +181,7 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     work(repo, "BOARD/HELP")
     initial = calls(log)
-    folder = Path(initial[0]["cwd"])
+    folder = worktree(repo, "task/BOARD-HELP")
     original = next(r["params"]["sessionId"] for r in initial if r.get("method") == "session/prompt")
     review.reviews(blocked(finding("P1", "Missing help", "antigravity.txt")))
     repo.git("commit", "--allow-empty", "-qm", "Record worker proof", "-m",
@@ -219,19 +219,19 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
         "output_tokens": 300, "reasoning_tokens": 120,
     }
     empty_tokens = dict.fromkeys(TOKEN_FIELDS)
-    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    help_receipts = [r for r in usage_attempts(repo, "BOARD/HELP") if r["activity"] == "build"]
     assert [r["role"] for r in help_receipts] == ["primary", "primary", "primary", "primary", "nudge"]
     monkeypatch.delenv("STUB_AGY_DIRTY")
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     monkeypatch.setenv("STUB_AGY_FORGET", "1")
     assert f"Antigravity no longer has session {original}." in work(repo, "BOARD/HELP")
     all_calls = calls(log)
-    launches = [r for r in all_calls if "argv" in r]
+    launches = [r for r in all_calls if "argv" in r and Path(r["cwd"]).resolve() == folder.resolve()]
     prompts = [r["params"]["prompt"][0]["text"] for r in all_calls if r.get("method") == "session/prompt"]
     assert "# Worker brief" in prompts[-1]
     replacement = [r["params"]["sessionId"] for r in all_calls if r.get("method") == "session/prompt"][-1]
     assert replacement != original
-    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    help_receipts = [r for r in usage_attempts(repo, "BOARD/HELP") if r["activity"] == "build"]
     assert len(help_receipts) == len(launches) == 7
     assert len({r["attempt_id"] for r in help_receipts}) == 7
     assert all(r["item"] == "BOARD/HELP" and r["activity"] == "build"

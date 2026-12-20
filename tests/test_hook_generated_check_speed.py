@@ -50,7 +50,7 @@ def test_2_generated_file_check_is_fast_and_checks_the_whole_fix(repo, kind):
     shim = repo.bin / "forge"
     shim.write_text(shim.read_text("utf-8").replace("from forge.cli import main", f'''
 import ast, json, time
-from forge import sync
+from forge.workflows import sync_output as sync
 active = None
 parses = 0
 commands = []
