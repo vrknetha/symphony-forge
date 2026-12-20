@@ -32,6 +32,17 @@
       "item": "fix-full-suite-regressions-left-on-main",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/selection.py\tPreserve transitive test selection for changed non-Python inputs",
+      "kind": "edge",
+      "path": "src/forge/workflows/selection.py",
+      "line": 408,
+      "text": "Preserve transitive test selection for changed non-Python inputs",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

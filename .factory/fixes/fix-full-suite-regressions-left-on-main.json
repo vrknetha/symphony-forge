@@ -47,45 +47,54 @@
       "security": false,
       "title": "Fast test selection skips indirect consumers of changed input files",
       "work": 3
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Preserve transitive test selection for changed non-Python inputs",
+      "work": null
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1e4270d8844a6a018e72f3428ca3a0e2602e6e253e8564050947fd52f5ea7515",
-    "changed": "2d62c7555c4aae9a77223f08010537feca2ae9de9044d83b09ec9e617d72d1b1",
-    "commit": "d70fbd59756fc0a620b260cd3784c7fe2e667c57",
+    "branch_diff": "2073184f891fb8f68dc1e1cae30bffcf5f2f41ab726094f28ec8b9693763de0c",
+    "changed": "dae0139d65ded6614d358c8c52183e0a2198c18de7f6731ac202ac6f0df355f8",
+    "commit": "f8657d594173e9542b0ccc08c2975186f8ab1fb3",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 3
+      "1": 4
     },
     "findings": [
       {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - a shared test server reads a changed JSON fixture, a client helper imports the server, and endpoint tests import only the client helper.\nThe new one-hop expansion builds `names` exclusively from direct input readers. It selects the client helper but never follows its imports to the endpoint tests. The previous transitive expansion covered those tests. This can leave affected tests out of CI even though the release replay meets its file-count ceiling. Preserve transitive selection for genuine imported dependencies while limiting unrelated textual matches, and cover this dependency chain in the picker regression tests.",
+        "body": "The new expansion computes `names` only from direct input readers and never adds dependencies discovered during the scan. For example, when a JSON fixture changes, a loader reads it, a shared helper imports the loader, and endpoint tests import only that helper, the endpoint tests are omitted from the fast run. The previous `docskip.test_readers` expansion followed this chain. Preserve transitive selection for genuine imports while limiting unrelated textual matches, and cover this scenario in the picker tests.",
         "file": "src/forge/workflows/selection.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "gain": 4,
-        "harm": 3,
         "line": 408,
-        "priority": "P1",
-        "title": "Fast test selection skips indirect consumers of changed input files",
-        "work": 3
+        "priority": "P2",
+        "title": "Preserve transitive test selection for changed non-Python inputs"
       }
     ],
-    "id": "ec86a1c9-1e2f-4df1-af91-7cb57cb6a7fc",
-    "last_finding_number": 3,
+    "id": "6962968a-f6c2-43c8-bf0a-89a13dab5272",
+    "last_finding_number": 4,
     "review_inputs": {
       "cited": "679e1e03c724c4895eaf1eb38bb313c426ac1f14ae01f0129120521fa5ac33a2",
       "product": "465f424a3d37303ae290bed744f2de80ffd5ed1ddfd956b318e90c452b06768c",
-      "proof": "3a9b8df9f2b0c9504efe5dd274e7003a2b79e279383b0c3a2cdae441a4360a4e",
+      "proof": "557e4e0989353501784264aceb5351212ffc15c0309dcb112f7322cd83191456",
       "requirements": "d5b595f0b08ddcaebb3b7ac954c6195ac870d59a5479e73a81a7b9b32ee7b431",
       "review_level": "P1",
-      "tests_workflows": "368fbcae87ab4500a646a358887d45c52924969d7a624cdf574a759a9aca3363"
+      "tests_workflows": "60b5ba3c9d647bd0edcb72ca994849ef666ea30ae2484c0f8c0d5deb20e67537"
     },
     "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T03:57:19.190685+00:00",
@@ -118,6 +127,10 @@
       "at": "2026-12-20T05:18:09.755286+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:26:26.343010+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
