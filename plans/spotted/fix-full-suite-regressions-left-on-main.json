@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\t.factory/fixes/fix-full-suite-regressions-left-on-main.json\tNot done: All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions\tfix-full-suite-regressions-left-on-main",
+      "kind": "bug",
+      "path": ".factory/fixes/fix-full-suite-regressions-left-on-main.json",
+      "line": 6,
+      "text": "Not done: All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions",
+      "from": "blocking",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/runner_recovery.py\tGate: proof list",
+      "kind": "edge",
+      "path": "src/forge/workflows/runner_recovery.py",
+      "line": 63,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-full-suite-regressions-left-on-main",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
