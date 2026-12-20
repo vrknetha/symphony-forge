@@ -72,58 +72,14 @@ GROUP_HELP = {
 
 STATUS = recovery.STATUS
 
-MUST_ANSWER_TOPICS = ("Sign-off person", "Demo workflow", "Users and roles",
-                      "Existing systems", "Sign-in", "Personal data", "Production host")
-ANSWER_TOPICS = (*MUST_ANSWER_TOPICS, "Data import", "Email or SMS", "Domain",
-                 "Backups and uptime", "Log retention")
-ANSWER_LINE = re.compile(r"^- [^:]+: (.+) \(([^(),]+), (\d{4}-\d{2}-\d{2})\)$")
-LATER_LINE = re.compile(r"^- [^:]+: later, when (\S.*)$")
-
-
-def parse_answers(top: Path) -> dict[str, list[tuple[str, str] | None]]:
-    """Read topic entries from this checkout's answers section; None marks a malformed entry."""
-    page = top / "docs/product/BRIEF.md"
-    text = page.read_text(encoding="utf-8") if page.is_file() else ""
-    found: dict[str, list[tuple[str, str] | None]] = {}
-    in_answers = False
-    for line in text.splitlines():
-        line = line.rstrip()
-        if line == "## Answers":
-            in_answers = True
-            continue
-        if line.startswith("#") and re.match(r"^#{1,6} ", line):
-            in_answers = False
-        if not in_answers:
-            continue
-        topic = next((name for name in ANSWER_TOPICS
-                      if line == f"- {name}" or line.startswith((f"- {name}:", f"- {name} "))), None)
-        if topic is None:
-            continue
-        if line[2:].partition(":")[0] != topic:
-            found.setdefault(topic, []).append(None)
-            continue
-        answer = ANSWER_LINE.fullmatch(line)
-        later = LATER_LINE.fullmatch(line)
-        if later:
-            found.setdefault(topic, []).append(("later", ""))
-        elif answer and answer[1].strip() and answer[2].strip():
-            try:
-                date.fromisoformat(answer[3])
-            except ValueError:
-                found.setdefault(topic, []).append(None)
-            else:
-                found.setdefault(topic, []).append((answer[1], answer[2]))
-        else:
-            found.setdefault(topic, []).append(None)
-    return found
-
-
-def open_must_answer_topics(top: Path) -> list[str]:
-    """Topics that cannot be treated as one settled answer before client sign-off."""
-    answers = parse_answers(top)
-    return [topic for topic in MUST_ANSWER_TOPICS
-            if len(answers.get(topic, [])) != 1 or answers[topic][0] is None
-            or answers[topic][0][0] in ("ask the client", "later")]
+from forge.workflows.records import (
+    ANSWER_LINE as ANSWER_LINE,
+    ANSWER_TOPICS as ANSWER_TOPICS,
+    LATER_LINE as LATER_LINE,
+    MUST_ANSWER_TOPICS as MUST_ANSWER_TOPICS,
+    open_must_answer_topics as open_must_answer_topics,
+    parse_answers as parse_answers,
+)
 
 
 def signoff(top: Path, cfg: dict[str, Any] | None = None) -> dict[str, Any]:

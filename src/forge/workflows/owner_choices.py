@@ -89,13 +89,12 @@ def require_size(top: Path, state: dict) -> None:
 
 
 def worker_question(top: Path, item: str, pr: dict | None) -> str | None:
-    from forge import nextstep
-    from forge.workflows import codex_records as codex
+    from forge.workflows import codex_records as codex, status_facts
 
     saved = codex.record(top, item)
     if pr is None:
         return saved.get("question")  # No shared answer: keep a failed or interrupted local round's question.
-    recorded = nextstep.wait_records(top, item, pr.get("body") or "")
+    recorded = status_facts.wait_records(top, item, pr.get("body") or "")
     asked = [event for event in recorded if event["open"] and event.get("event") == "worker question"]
     if asked:
         return asked[-1].get("question")
@@ -190,8 +189,8 @@ def share_wait(top: Path, item: str, state: dict, push: bool = False, *,
 
 def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     """End only the Question blocks answered by this command, here or on another machine."""
-    from forge import nextstep, owner_touches
-    from forge.workflows import codex_records as codex
+    from forge import owner_touches
+    from forge.workflows import codex_records as codex, status_facts
     from forge.workflows import plan_records
 
     pr = branch_pr(top, state) or {}
@@ -203,7 +202,7 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
     if len(remaining) == len(blocks):
         return False
     question_id = codex.record(top, item).get("question_id")
-    waits = [wait for wait in nextstep.wait_records(top, item, pr.get("body") or "")
+    waits = [wait for wait in status_facts.wait_records(top, item, pr.get("body") or "")
              if wait["open"] and wait.get("event") == "worker question" and wait.get("question") == question]
     for wait in waits:
         repo.record_event(top, item, "owner wait end", wait_id=wait["id"])
@@ -219,8 +218,8 @@ def answer_command(top: Path, item: str, state: dict, command: str) -> bool:
 
 def documents(top: Path, trees: dict[str, Path]) -> list[str]:
     """Use the latest read of each document, rather than inherited copies in older worktrees."""
-    from forge import nextstep, review
-    from forge.workflows import plan_records, read_notes
+    from forge import review
+    from forge.workflows import plan_records, read_notes, story
 
     latest, signoff, lines = {}, None, []
     for path in sorted(set(trees.values()) | {top}):
@@ -250,7 +249,7 @@ def documents(top: Path, trees: dict[str, Path]) -> list[str]:
         fields, body = read_notes._record(content)
         cfg = repo.config(path) if (path / "forge.toml").is_file() else repo.DEFAULTS
         if read_notes.stopped(record, findings, cfg["cold_read_rounds"]):
-            lines += nextstep._read_loop(doc.stem, content, text, path)
+            lines += story.read_loop(doc.stem, content, text, path)
         elif (doc.parent.name == "specs" and fields.get("status") == "draft" and read_notes.passed(record, findings)
               and record.get("read_hash") == repo.git("hash-object", "--", str(doc), cwd=path)):
             title = re.search(r"^# (.+)$", body, re.M)
@@ -271,8 +270,7 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
     The report already decides which choices are pending and supplies their exact wording.
     This pass changes only order and adds elapsed time from the shared wait history.
     """
-    from forge import nextstep
-    from forge.workflows import plan_records, read_notes
+    from forge.workflows import board_reads, plan_records, read_notes, status_facts
 
     choices, rest = [], []
     index = 0
@@ -304,12 +302,12 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
         branches = {f"fix/{item}", f"forge/{item}", f"task/{item.replace('/', '-')}"}
         pr = next((pr for pr in prs or [] if pr.get("headRefName") in branches), {})
         body = pr.get("body") or ""
-        waits = [event for event in nextstep.wait_records(top, item, body) if event["open"]] if item else []
+        waits = [event for event in status_facts.wait_records(top, item, body) if event["open"]] if item else []
         location = re.match(r"Next: cd (.+?) && ", command)
         where = (Path(shlex.split(location[1])[0]) if location else next(
             (path for branch, path in plan_records.worktrees(top).items() if branch in branches or branch == f"story/{item}"), top))
         branch = pr.get("headRefName") or (f"task/{item.replace('/', '-')}" if "/" in item else f"fix/{item}")
-        state = (repo.read_state(item, where) or nextstep.remote_state(top, item, branch, pr)) if item else {}
+        state = (repo.read_state(item, where) or board_reads.remote_state(top, item, branch, pr)) if item else {}
         stop = state.get("stop") or {}
         if item == "client-signoff":
             stop = json.loads(plan_records._text(where / ".factory/client-signoff.json") or "{}").get("owner_wait") or {}
@@ -327,7 +325,7 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
             notes = next((path.read_text(encoding="utf-8") for path in candidates if path.is_file()), "")
             since = read_notes._record(notes)[0].get("read_at")
         if since is None and reason == "sign-off":
-            events = nextstep.board._event_history(top)[1].get(item, [])
+            events = status_facts.event_history(top)[1].get(item, [])
             since = next((event.get("at") for event in reversed(events)
                           if event.get("event") == "run end" and event.get("kind") == "review"), None)
         started, now = time_records.when(since), time_records.when(repo.now())

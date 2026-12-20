@@ -11,7 +11,8 @@ from contextlib import chdir, contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
-from forge import agent_tools, codex, native, repo
+from forge import agent_tools, codex, repo
+from forge.workflows import native_session as native
 
 from forge.workflows import lane_state as machine
 
@@ -53,9 +54,9 @@ def start(args: Any) -> int:
     prototype = repo.is_prototype(top, cfg)
     prompt = _prompt(top, args.idea, prototype)
     target = "intake-" + hashlib.sha256(args.idea.encode("utf-8")).hexdigest()
-    if here == "antigravity" and native.pending_offer(top, args.idea):
+    if here == "antigravity" and native.pending_offer(top, args.idea, legacy_offer_fn=legacy_offer):
         repo.refuse(("Another chat is sorting this idea.", "return to the chat that started it"))
-    if here != "antigravity" and (family == here or native.pending_offer(top, args.idea)):
+    if here != "antigravity" and (family == here or native.pending_offer(top, args.idea, legacy_offer_fn=legacy_offer)):
         models = repo.worker_models(cfg, "explore", family)
         return agent_tools.tool(family, native=True).read_only(
             top, target, prompt,
@@ -146,7 +147,7 @@ def _prompt(top: Path, idea: str, prototype: bool) -> str:
 
 def offer_lines(top: Path) -> list[str]:
     """A pending intake's saved offer, so a lost explorer prompt can be run and handed back."""
-    if not (kept := native.pending_offer(top)):
+    if not (kept := native.pending_offer(top, legacy_offer_fn=legacy_offer)):
         return []
     pending, offer = kept
     if repo.coordinator() == "antigravity":

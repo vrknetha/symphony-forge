@@ -122,14 +122,14 @@ def display(record: dict) -> dict[str, Any]:
             "recipient_login": record.get("recipient_login")}
 
 
-def visible(top: Path, branches: dict[str, str], prs: list[dict]) -> dict[str, dict]:
-    from forge.workflows import stops
+def visible(top: Path, branches: dict[str, str], prs: list[dict], *, open_list_fn=None) -> dict[str, dict]:
+    from forge.workflows import stop_records as stops
 
     data = stops._read(repo._common_path(top) / "forge" / "runner.json")
     local = data.get("runner_stops", {})
     questions = {}
-    if any(record.get("question") for record in local.values()):
-        for item, _, _ in stops.open_list(top, data):
+    if open_list_fn is not None and any(record.get("question") for record in local.values()):
+        for item, _, _ in open_list_fn(top, data):
             if item not in data["stopped"] and local.get(item, {}).get("question"):
                 questions[item] = display(local[item])
     for pr in prs:

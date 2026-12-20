@@ -22,7 +22,7 @@ from typing import Any
 from forge import github_watch, repo
 from forge.git import github
 from forge.process_control import identity
-from forge.workflows import ci_pools, citime, close_remote, merge_checks
+from forge.workflows import ci_pools, citime, merge_checks, pr_lookup
 from forge.workflows.merge_checks import (
     _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending, required,
     timeout_limit, write,
@@ -339,7 +339,7 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
                    for path in paths)):
         return True
     remote, head = repo.git("rev-parse", f"origin/{branch}", "HEAD", cwd=top).splitlines()
-    if remote == head or close_remote.branch_pr(top, {"branch": branch}) is None:
+    if remote == head or pr_lookup.branch_pr(top, {"branch": branch}) is None:
         return True
     if not wait:
         return _let_finish(top, item, remote, cfg["checks"], branch, None, lambda: None, wait=False)
