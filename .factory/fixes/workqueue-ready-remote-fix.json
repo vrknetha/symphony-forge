@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T21:27:35.008697+00:00",
+  "base": "d422a5a88afc6854482ffba87e89e7a4742f31a2",
+  "branch": "fix/workqueue-ready-remote-fix",
+  "done_when": "In src/forge/workflows/workqueue.py, a ready fix on a second clone with no local worktree (fetched remote branch + shared clean record + green PR checks) appears as Ready in forge next --queue and forge next queue preview (matching the main forge next report and forge board --json) instead of Waiting ('Wait for the checks to finish.'), verified by an end-to-end multi-clone test.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T21:27:34.991690+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Show ready fixes without a local worktree as Ready in forge next queue preview instead of Waiting"
+}
