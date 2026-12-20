@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T21:42:56.074892+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T21:43:30.800837+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "61973c50e5ff09b08a0164bbb0e7ffe07a118b1e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Use effective default-branch merge policy in status_facts.person_waits so fetch-only clones show consistent human-merge queue status"
+  "why": "Use effective default-branch merge policy in status_facts.person_waits so fetch-only clones show consistent human-merge queue status",
+  "worker": "antigravity"
 }
