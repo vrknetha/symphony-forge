@@ -32,7 +32,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -80,9 +80,9 @@
     },
     "status": "clean"
   },
-  "round": 3,
+  "round": 4,
   "stacked_on": "FORGE-BOARD-2/COUNTS",
-  "status": "waiting for checks",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-10-12T18:08:15.695424+00:00",
@@ -110,13 +110,18 @@
     {
       "at": "2026-12-20T20:14:36.633949+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T20:56:51.606732+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "777dca02-9531-4ba8-ab23-d3082d65ab18",
-    "head": "6765fffa5b28ddf3db51e4be9ee2a0a53256c230",
+    "close": "fe408de8-e6c3-45c9-a926-4f334433cac4",
+    "head": "17a2fafd9b4de714bbffd81361b187bf6b21ddf2",
     "keys": {},
-    "round": 1
+    "round": 3
   },
   "why": "Review finding left open by FORGE-BOARD-2/COUNTS: Not done: older merged parts lose their shared runway (src/forge/board_facts.py:75): Raise: Not done. The cached searches cover only the current week and six full weeks. For a story still in progress with a part merged eight weeks ago, a teammate without local timing logs cannot get that part's PR body. `board.py:577\u2013580` then builds its runway without the published intervals, so the story's working and waiting time differs between machines.",
   "worker": "antigravity"
