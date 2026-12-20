@@ -166,8 +166,16 @@
     }
   ],
   "land": {
-    "rounds": 1,
-    "stop": null
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-20T18:06:16.890094+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "reason": "One more round: fix the readiness sweep grace period for just-finished reviews/reads (finding 10) and tighten the clean-build and 5 GiB threshold tests (findings 11-12).",
+      "wait_id": "dbad4055-094f-49e3-8d06-8d9c80cf21c1",
+      "worker_round": 3
+    }
   },
   "review": {
     "blocking_level": "P1",
@@ -226,7 +234,7 @@
     },
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -271,6 +279,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-20T18:11:07.200562+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -283,10 +296,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "857ea07e-db95-4b11-afdf-e36257a7f9a6",
-    "head": "7c3ce4b4634463453df46756a4d63957dcad4b0e",
+    "close": "fbb7337c-d5ed-4828-ad44-e247f36051b9",
+    "head": "12abd7957e37f59e425687cc965267137d50e312",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "f581201457d02d478f2ecef3"
