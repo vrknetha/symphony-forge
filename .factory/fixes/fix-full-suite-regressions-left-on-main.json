@@ -82,7 +82,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -102,13 +102,20 @@
     {
       "at": "2026-12-20T04:42:52.129782+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T04:42:58.637092+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "4aeab32f0a7ad9e9c3027fbd7faf5f8897168e79",
-    "keys": {},
-    "round": null
+    "close": "6b15c881-7049-493c-a50d-2cdb52b31c2e",
+    "head": "b9031e66e27b4a8d42e87fd837c095ce92e948c5",
+    "keys": {
+      "the open P0 not done: all 98 test cases that failed in the full 6-shard ci run on main pass with zero regressions in .factory/fixes/fix-full-suite-regressions-left-on-main.json": 1
+    },
+    "round": 2
   },
   "touch_ids": [
     "bbf111d7f32310435f783569"
