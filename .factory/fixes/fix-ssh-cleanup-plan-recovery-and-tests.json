@@ -7,12 +7,61 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refused() in tests/test_antigravity_review.py",
+      "file": "tests/test_antigravity_review.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 356,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve the isolated review copy\u2019s .git directory check",
+      "work": 1
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "669b2684ac3230c80ac371ab7adc4f2e4e4c38dd13f2692a937b2db8c5b4b252",
+    "changed": "9a34f33fc7d28d32af0d5d9240912a8862cfe74085bc6da08cc9f1cb3916bda6",
+    "commit": "04e14c69226509bdb29ee884cfe20a21ed2af51e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe previous assertion required `.git` to be a directory. The replacement accepts any existing path, including a copied Git worktree file pointing back to the original repository. Git commands can still succeed through that pointer, so the test loses an existing isolation check. Record `Path('.git').is_dir()` while the stub is running and assert that result after cleanup.",
+        "file": "tests/test_antigravity_review.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 356,
+        "priority": "P2",
+        "title": "Follow-up: Preserve the isolated review copy\u2019s .git directory check",
+        "work": 1
+      }
+    ],
+    "id": "ac5c1b10-1ebf-470f-9bb1-fee43dd177f8",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "6648696ec3c02028d2efc11e2bc8e52ae0ff74782f01c991a0d8b22166447282",
+      "product": "a9fb8dcc180c2bdc4c8c183f735ec840b9ac67c6ed2de8c284358ed342763332",
+      "proof": "921de0f32ca25d7acd074e85d609e45e25a620ed0abeda427e14bb69168c3c22",
+      "requirements": "e4aaac45959eda7467419735faa0a5a7565163e960995f93622f2be804760613",
+      "review_level": "P1",
+      "tests_workflows": "a8398ae17a9e0ed1a16f6e6a106270b62062dcb50ef20539a473dfb640753d03"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T20:13:12.109607+00:00",
@@ -22,6 +71,10 @@
       "at": "2026-12-20T20:14:00.650746+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T20:23:41.144215+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
