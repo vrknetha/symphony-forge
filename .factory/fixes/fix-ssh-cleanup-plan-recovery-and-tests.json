@@ -23,7 +23,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -60,8 +60,8 @@
     },
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T20:13:12.109607+00:00",
@@ -75,13 +75,18 @@
     {
       "at": "2026-12-20T20:23:41.144215+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T20:30:38.393025+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "a48de2ef202385da15317bc67fe172854986fcf4",
+    "close": "70e562e0-1cff-43fa-9413-9f436608acd6",
+    "head": "a38ec980ee8f2e79a8d6e62ca86d465402fe9875",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Clear obsolete remote plan rounds when local plan files change during a Linux turn and update SSH/Antigravity cleanup-affected tests on main",
