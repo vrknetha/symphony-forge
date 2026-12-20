@@ -152,3 +152,61 @@ def test_7_real_tree_has_no_import_violations():
     assert "Cycle groups: 0" in result.stdout
     assert "Unexpected root implementations: 0" in result.stdout
     assert "OK: zero import cycles" in result.stdout
+
+
+def test_8_qualified_access_through_compatibility_wrapper_fails(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "state/__init__.py": "",
+        "state/values.py": "VALUE = 1\n",
+        "state/core.py": "import forge.repo\n\ndef run():\n    return forge.repo.git()\n",
+        "git/__init__.py": "",
+        "git/transport.py": "def git():\n    return 1\n",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "repo.py": (
+            "from forge.state.values import VALUE\n"
+            "from forge.git.transport import git\n"
+        ),
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "state/core.py:4" in result.stdout
+    assert "forge.git.transport" in result.stdout
+    assert "state -> git" in result.stdout
+
+
+def test_9_aliased_and_relative_dynamic_imports_fail(tmp_path):
+    pkg = _write_pkg(tmp_path, {
+        "__init__.py": "",
+        "state/__init__.py": "",
+        "state/core.py": (
+            "def load_alias():\n"
+            "    from importlib import import_module as load\n"
+            "    return load('forge.workflows.flow')\n"
+            "\n"
+            "def load_relative():\n"
+            "    import importlib\n"
+            "    return importlib.import_module('..workflows.other', __package__)\n"
+            "\n"
+            "def load_module_alias():\n"
+            "    import importlib as il\n"
+            "    return il.import_module('..git.helper', package=__package__)\n"
+        ),
+        "git/__init__.py": "",
+        "git/helper.py": "VALUE = 1\n",
+        "adapters/__init__.py": "",
+        "workflows/__init__.py": "",
+        "workflows/flow.py": "VALUE = 1\n",
+        "workflows/other.py": "VALUE = 2\n",
+    })
+    result = _run_check(pkg)
+    assert result.returncode != 0
+    assert "Upward layer violations: 3" in result.stdout
+    assert "state/core.py:3" in result.stdout
+    assert "forge.workflows.flow" in result.stdout
+    assert "state/core.py:7" in result.stdout
+    assert "forge.workflows.other" in result.stdout
+    assert "state/core.py:11" in result.stdout
+    assert "forge.git.helper" in result.stdout
+    assert "state -> git" in result.stdout

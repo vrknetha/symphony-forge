@@ -212,31 +212,101 @@ def _canonical(module: str, module_forwards: dict[str, str]) -> str:
     return current
 
 
+def _dotted_name(node: ast.AST) -> str | None:
+    parts: list[str] = []
+    current = node
+    while isinstance(current, ast.Attribute):
+        parts.append(current.attr)
+        current = current.value
+    if not isinstance(current, ast.Name):
+        return None
+    parts.append(current.id)
+    return ".".join(reversed(parts))
+
+
+def _call_arg(call: ast.Call, pos: int, kw: str) -> ast.AST | None:
+    if len(call.args) > pos:
+        return call.args[pos]
+    for keyword in call.keywords:
+        if keyword.arg == kw:
+            return keyword.value
+    return None
+
+
+def _resolve_relative_module(name: str, package: str) -> str:
+    if not name.startswith("."):
+        return name
+    if not package:
+        return ""
+    level = len(name) - len(name.lstrip("."))
+    suffix = name[level:]
+    base_parts = package.split(".")
+    drop = level - 1
+    if drop > len(base_parts):
+        return ""
+    if drop:
+        base_parts = base_parts[:-drop]
+    return ".".join(base_parts + ([suffix] if suffix else []))
+
+
 def _collect_literal_dynamic_imports(source: str, path: Path, tree: ast.AST, files: dict[str, Path]):
     """Find literal importlib.import_module(...) and runpy.run_path(...) targets."""
+    importlib_aliases = {"importlib"}
+    import_module_aliases = {"import_module"}
+    runpy_aliases = {"runpy"}
+    run_path_aliases: set[str] = set()
+    for stmt, _ in import_statements(tree):
+        if isinstance(stmt, ast.Import):
+            for alias in stmt.names:
+                if alias.name == "importlib":
+                    importlib_aliases.add(alias.asname or "importlib")
+                elif alias.name == "runpy":
+                    runpy_aliases.add(alias.asname or "runpy")
+        elif isinstance(stmt, ast.ImportFrom) and stmt.level == 0:
+            if stmt.module == "importlib":
+                for alias in stmt.names:
+                    if alias.name == "import_module":
+                        import_module_aliases.add(alias.asname or "import_module")
+            elif stmt.module == "runpy":
+                for alias in stmt.names:
+                    if alias.name == "run_path":
+                        run_path_aliases.add(alias.asname or "run_path")
+
+    default_package = source if path.name == "__init__.py" else source.rsplit(".", 1)[0]
     found: list[tuple[int, str, str]] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
         is_import_module = (
-            (isinstance(func, ast.Attribute) and func.attr == "import_module")
-            or (isinstance(func, ast.Name) and func.id == "import_module")
+            (isinstance(func, ast.Attribute) and func.attr == "import_module"
+             and _dotted_name(func.value) in importlib_aliases)
+            or (isinstance(func, ast.Name) and func.id in import_module_aliases)
         )
-        if is_import_module and node.args:
-            arg = node.args[0]
+        if is_import_module:
+            arg = _call_arg(node, 0, "name")
             if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-                target = arg.value
+                raw_target = arg.value
+                if raw_target.startswith("."):
+                    pkg_arg = _call_arg(node, 1, "package")
+                    package = None
+                    if isinstance(pkg_arg, ast.Name) and pkg_arg.id == "__package__":
+                        package = default_package
+                    elif isinstance(pkg_arg, ast.Constant) and isinstance(pkg_arg.value, str):
+                        package = pkg_arg.value
+                    target = _resolve_relative_module(raw_target, package) if package else ""
+                else:
+                    target = raw_target
                 if target in files:
-                    found.append((node.lineno, target, f"import_module({target!r})"))
+                    found.append((node.lineno, target, f"import_module({raw_target!r})"))
         is_run_path = (
-            isinstance(func, ast.Attribute)
-            and func.attr == "run_path"
-            and isinstance(func.value, ast.Name)
-            and func.value.id == "runpy"
+            (isinstance(func, ast.Attribute) and func.attr == "run_path"
+             and _dotted_name(func.value) in runpy_aliases)
+            or (isinstance(func, ast.Name) and func.id in run_path_aliases)
         )
-        if is_run_path and node.args:
-            parts = _path_literals(node.args[0])
+        if is_run_path:
+            arg = _call_arg(node, 0, "path_name")
+            parts = _path_literals(arg) if arg is not None else None
             if parts and parts[-1].endswith(".py"):
                 target = "forge." + ".".join([*parts[:-1], parts[-1][:-3]])
                 if target in files:
@@ -418,17 +488,17 @@ def _check_tree(root: Path):
         if wrapper_aliases:
             seen_attrs: set[tuple[str, str, str]] = set()
             for node in ast.walk(tree):
-                if (isinstance(node, ast.Attribute)
-                        and isinstance(node.value, ast.Name)
-                        and node.value.id in wrapper_aliases):
-                    wrapper = wrapper_aliases[node.value.id]
-                    owner = name_owners.get(wrapper, {}).get(node.attr)
-                    if owner:
-                        key = (wrapper, node.attr, owner)
-                        if key not in seen_attrs:
-                            seen_attrs.add(key)
-                            record_edge(source, node.lineno, wrapper, owner,
-                                        f"{node.value.id}.{node.attr} via {wrapper}")
+                if isinstance(node, ast.Attribute):
+                    receiver = _dotted_name(node.value)
+                    if receiver in wrapper_aliases:
+                        wrapper = wrapper_aliases[receiver]
+                        owner = name_owners.get(wrapper, {}).get(node.attr)
+                        if owner:
+                            key = (wrapper, node.attr, owner)
+                            if key not in seen_attrs:
+                                seen_attrs.add(key)
+                                record_edge(source, node.lineno, wrapper, owner,
+                                            f"{receiver}.{node.attr} via {wrapper}")
         for line, target, label in _collect_literal_dynamic_imports(source, path, tree, files):
             record_edge(source, line, target, target, label)
 
@@ -481,7 +551,7 @@ def check(root: Path) -> int:
         print("\nUpward layer violations:")
         for path, line, source, label, resolved, layers in result["violations"]:
             rel = path.relative_to(root.parent.parent) if path.is_relative_to(root.parent.parent) else path
-            print(f"- {rel}:{line}: {source} ({label}) -> {resolved} [{layers}]")
+            print(f"- {rel.as_posix()}:{line}: {source} ({label}) -> {resolved} [{layers}]")
 
     if result["cycles"]:
         print("\nCycle groups:")
@@ -494,7 +564,7 @@ def check(root: Path) -> int:
         print("\nUnexpected root implementations:")
         for path in result["unexpected_root"]:
             rel = path.relative_to(root.parent.parent) if path.is_relative_to(root.parent.parent) else path
-            print(f"- {rel}")
+            print(f"- {rel.as_posix()}")
 
     if result["violations"] or result["cycles"] or result["unexpected_root"]:
         return 1
