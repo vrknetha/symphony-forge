@@ -193,7 +193,8 @@ def _work(args: argparse.Namespace) -> bool:
             return commit_nudge(top, base, incoming)
         return ""
 
-    from forge import close, nextstep, review, time_records  # close imports story, which imports this module
+    from forge import close, review, time_records  # close imports story, which imports this module
+    from forge.workflows import status_facts as nextstep
     # GitHub is read only when this round answers or ends a wait on a person, never just to queue.
     asking = note is not None or codex.record(top, item).get("question") or time_records.pending_merge_wait(top, item)
     pr = close.branch_pr(top, state) if asking else None

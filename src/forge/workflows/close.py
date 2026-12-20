@@ -69,7 +69,7 @@ def ready_items(top: Path, current: str) -> set[str]:
     Read close receipts directly: a report can hide tasks during a plan read,
     and its cached optional checks do not revoke a completed local close.
     """
-    from forge import nextstep
+    from forge.workflows import board_reads as nextstep
 
     found = set()
     main = story.landed_ref(top)

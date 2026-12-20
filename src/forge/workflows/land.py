@@ -24,7 +24,7 @@ from forge import __version__, ask_tool, codex, mainred, owner_choices, repo, re
 from forge.workflows import plan_records as story
 from forge.workflows import board_reads as board
 from forge.workflows import lane_state as machine
-from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, nextstep, pins
+from forge.workflows import checks, ci_pools, close, land_outcome, land_repair, merge, merge_checks, pins
 from forge.workflows.pins import _release_lock, checkout_command, release_for_handoff
 
 NEEDS_CHOICE = 3
@@ -714,7 +714,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
         item, state = found
         if only and item not in only:
             continue
-        state = nextstep.at_ref(top, item, state, prs.get(branch))
+        state = board.at_ref(top, item, state, prs.get(branch))
         if state.get("status") == "dropped":
             continue
         age = land_order(tree, item)
@@ -751,7 +751,7 @@ def _queue(top: Path, only: set[str], left_out: set[str]) -> int:
                                                    f"origin/{default}...HEAD", cwd=tree).split("\0")
                          if path and path != spotted.PATH and not path.startswith(".factory/")}
                 active_pr = prs.get(branch)
-                is_ready = merged or nextstep._item_readiness(item, state, tree, board._checks(
+                is_ready = merged or board._item_readiness(item, state, tree, board._checks(
                     active_pr, repo.config(tree)["checks"])[0], pr=active_pr)[0] == "ready"
                 if hold and is_ready and close.merger(tree, state) == "agent":
                     ready_to_merge.add(item)

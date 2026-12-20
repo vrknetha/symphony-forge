@@ -726,7 +726,8 @@ def amend(args: argparse.Namespace) -> None:
 def require_active(item: str, top: Path | None = None, *, allow_size: bool = False,
                    allow_stopped: bool = False) -> None:
     """Check that the item can resume from its checkout."""
-    from forge import nextstep, owner_choices, story
+    from forge import owner_choices, story
+    from forge.workflows import board_reads as nextstep
 
     location = top or repo.root()
     if "/" in item:

@@ -41,6 +41,32 @@ def stop_body(body: str, stop: dict[str, Any] | None) -> str:
     return re.sub(r"<!-- forge:begin -->.*?<!-- forge:end -->", update, body, count=1, flags=re.S)
 
 
+def classify(message: str, tree: Path) -> str:
+    from forge.workflows import runner_log
+
+    if (repo.git("ls-files", "-u", cwd=tree) or "conflicts in " in message
+            or "Resolve the merge conflicts" in message):
+        return "conflict"
+    if repo.git("status", "--porcelain", cwd=tree):
+        return "dirty"
+    if runner_log._transient(message) or "Uncommitted files block the merge" in message:
+        return "routine"
+    if ("pins Forge " in message and "the default branch pins Forge " in message
+            or "checks need a new run after merging" in message):
+        return "routine"
+    return "owner"
+
+
+def payload(record: dict[str, Any]) -> dict[str, Any]:
+    out = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
+    if question := record.get("question"):
+        # Delivery times and checkout paths belong only to the sending machine.
+        text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
+                      "[local path]", question["text"])
+        out["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
+    return out
+
+
 def split_fix(state: dict[str, Any]) -> bool:
     return bool(state.get("split_fix") or (state.get("stacked_on") and
                 state.get("why", "").startswith(("Review findings split from ", "Sign-off findings: "))))

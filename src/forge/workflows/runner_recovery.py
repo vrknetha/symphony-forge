@@ -16,20 +16,12 @@ from forge.workflows import close
 from forge.workflows.runner_questions import _MARKER
 
 
-def classify(message: str, tree: Path) -> str:
-    from forge.workflows import runner_log
+classify = _stop_records.classify
+payload = _stop_records.payload
+def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
+    from forge.workflows import owner_choices
 
-    if (repo.git("ls-files", "-u", cwd=tree) or "conflicts in " in message
-            or "Resolve the merge conflicts" in message):
-        return "conflict"
-    if repo.git("status", "--porcelain", cwd=tree):
-        return "dirty"
-    if runner_log._transient(message) or "Uncommitted files block the merge" in message:
-        return "routine"
-    if ("pins Forge " in message and "the default branch pins Forge " in message
-            or "checks need a new run after merging" in message):
-        return "routine"
-    return "owner"
+    return owner_choices.share_stop(top, item, record, clear=clear)
 
 
 def update_branch(tree: Path, item: str, branch: str, head: str) -> None:
@@ -56,36 +48,12 @@ from forge.workflows import stop_records as _stop_records
 stop_body = _stop_records.stop_body
 
 
-def payload(record: dict[str, Any]) -> dict[str, Any]:
-    payload = {key: record[key] for key in ("head", "kind", "reason", "next_step", "recipient_login")}
-    if question := record.get("question"):
-        # Delivery times and checkout paths belong only to the sending machine.
-        text = re.sub(r"""(?<!\w)(?:[A-Za-z]:[\\/]|/|~/|\\\\)[^\s"'<>]+""",
-                      "[local path]", question["text"])
-        payload["question"] = {"text": text, "accepted": question["first_accepted_at"] is not None}
-    return payload
 
-
-def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) -> bool:
-    """An older local checkout can only clear its own published stop."""
-    pr = close._pull_request(top, record["branch"])
-    if not pr or pr["state"] != "OPEN":
-        return False
-    body = pr.get("body") or ""
-    public = payload(record)
-    if clear:
-        if stop_body(body, public) != body:
-            return False  # Another runner changed the published record.
-    else:
-        if pr.get("headRefOid") != record["head"]:
-            return False
-    updated = close._refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
-    return not clear and bool(_MARKER.search(updated))
 
 
 def _has_candidates(top: Path) -> bool:
     """Whether local Git, origin Forge refs/start tags, cached PRs or cleanup records exist."""
-    from forge.workflows import board_facts, nextstep, recovery
+    from forge.workflows import board_facts, board_reads as nextstep, recovery
     from forge.workflows import plan_records
 
     if (any(recovery._items(b) for b in plan_records.worktrees(top))

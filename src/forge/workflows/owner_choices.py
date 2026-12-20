@@ -334,3 +334,22 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
                 if started and now else "Wait time is not recorded.")
         choices += [wait, *block]
     return choices + rest
+
+
+def share_stop(top: Path, item: str, record: dict, *, clear: bool = False) -> bool:
+    """An older local checkout can only clear its own published stop."""
+    from forge.workflows import pr_lookup, stop_records
+
+    pr = pr_lookup._pull_request(top, record["branch"])
+    if not pr or pr["state"] != "OPEN":
+        return False
+    body = pr.get("body") or ""
+    public = stop_records.payload(record)
+    if clear:
+        if stop_records.stop_body(body, public) != body:
+            return False  # Another runner changed the published record.
+    else:
+        if pr.get("headRefOid") != record["head"]:
+            return False
+    updated = _refresh_record(top, item, {}, pr, runner_stop=None if clear else public)
+    return not clear and bool(stop_records._MARKER.search(updated))

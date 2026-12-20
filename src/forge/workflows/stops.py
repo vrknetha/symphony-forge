@@ -147,7 +147,8 @@ def retry(top: Path, item: str, branch: str, tree: Path, due: float, count: int)
 
 def maintain(top: Path, now: float, *, wake: bool) -> float | None:
     """Classify old parks in place and publish changed records through the repo retry."""
-    from forge import runner_questions, runner_recovery
+    from forge import runner_questions
+    from forge.workflows import owner_choices as _owner_choices, stop_records as runner_recovery
 
     path = _path(top)
     if not path.is_file():
@@ -231,11 +232,11 @@ def maintain(top: Path, now: float, *, wake: bool) -> float | None:
         if (previous and current and previous["branch"] == current["branch"]
                 and runner_recovery.payload(previous) == runner_recovery.payload(current)):
             continue
-        if current and runner_recovery.share(top, item, current):
+        if current and _owner_choices.share_stop(top, item, current):
             published = current
         else:
             if previous:
-                runner_recovery.share(top, item, previous, clear=True)
+                _owner_choices.share_stop(top, item, previous, clear=True)
             published = None
         if published != previous:
             with codex._one_at_a_time(path):
@@ -508,7 +509,7 @@ def startup_line(top: Path, payload: dict[str, Any]) -> str | None:
 def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str, Any] | None, *,
                       remote_checkout: bool = False) -> tuple[str, str, str] | None:
     """Turn the first open person wait on a remote branch or PR into a wait-mode notice."""
-    from forge.workflows import board_reads, close, review_records as review, status_facts
+    from forge.workflows import board_reads, refusals, review_records as review, status_facts
     from forge.workflows import ask_tool, stop_records as owner_choices
 
     branch = state.get("branch") or (pr or {}).get("headRefName") or ""
@@ -525,14 +526,14 @@ def _remote_wait_stop(top: Path, item: str, state: dict[str, Any], pr: dict[str,
             reason = (ask_tool.format_stuck_question(reason, item=item, tool=stop.get("tool") or readiness_state.get("tool") or "",
                                                      can_split=not owner_choices.split_fix(readiness_state))
                       if reason and not stop.get("predicted_files") else reason or review.stop_question(top, item, readiness_state))
-            step = on_owner(close.REFUSALS["stuck" if wait["detail"] else "hotspot"][1].format(
+            step = on_owner(refusals.CLOSE["stuck" if wait["detail"] else "hotspot"][1].format(
                 item=item, choices=owner_choices.review_choices(readiness_state, stuck=bool(wait["detail"]))))
         elif wait["reason"] == "worker question":
             reason = ask_tool.format_worker_question(reason, target=item)
-            step = on_owner(close.REFUSALS["question"][1].format(item=item))
+            step = on_owner(refusals.CLOSE["question"][1].format(item=item))
         elif wait["reason"] == "merge":
             url = (pr or {}).get("url") or ""
-            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == close.WHY
+            merge_mode = ("human" if readiness_state.get("kind") == "adopt" or readiness_state.get("why") == "Let the agent merge this repo's ready pull requests."
                           else repo.config(top)["merge"])
             if merge_mode == "agent":
                 reason, step = f"{item} is ready to merge.", on_owner(f"forge merge {item}")
