@@ -361,13 +361,17 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
 
     old_time = time.time() - 900
 
-    # (a) Stale completed review run (.done older than 10 minutes) -> swept
+    # (a) Stale completed review run (.done older than 10 minutes) -> reclaim worktree/bundle, keep metadata
     done_review = runs_dir / "done-review"
+    (done_review / "worktree").mkdir(parents=True)
+    (done_review / "worktree" / "snapshot.txt").write_text("snapshot\n", encoding="utf-8")
+    (done_review / "input.bundle").write_text("bundle\n", encoding="utf-8")
     _write_json(done_review / "request.json", {"operation": "review", "item": "BOARD/PAGE"})
+    _write_json(done_review / "result.json", {"outcome": "completed", "output": "", "head": source, "uncommitted": ""})
     (done_review / ".done").write_text("0", encoding="utf-8")
     os.utime(done_review / ".done", (old_time, old_time))
 
-    # (b) Stale completed read run with linked worktree & temp branch -> swept
+    # (b) Stale completed read run with linked worktree & temp branch -> reclaim worktree/branch/bundle, keep metadata
     read_id = "done-read"
     prep_read = _run_py(
         "from pathlib import Path\n"
@@ -381,7 +385,9 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     )
     assert prep_read.returncode == 0, prep_read.stderr
     done_read = runs_dir / read_id
+    (done_read / "input.bundle").write_text("bundle\n", encoding="utf-8")
     _write_json(done_read / "request.json", {"operation": "read", "item": "BOARD"})
+    _write_json(done_read / "result.json", {"outcome": "completed", "output": "", "head": source, "uncommitted": ""})
     (done_read / ".done").write_text("0", encoding="utf-8")
     os.utime(done_read / ".done", (old_time, old_time))
 
@@ -484,7 +490,11 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
         "        return _DU(100 * 1024**3, 0, 100 * 1024**3)\n"
         "    if _LOW_FLAG.exists():\n"
         "        return _DU(10 * 1024**3, 5 * 1024**3 + 1, 5 * 1024**3 - 1)\n"
-        "    stale = any((_RUNS_DIR / n).exists() for n in ('done-review', 'done-read', 'abandoned-old'))\n"
+        "    stale = (\n"
+        "        (_RUNS_DIR / 'done-review' / 'worktree').exists()\n"
+        "        or (_RUNS_DIR / 'done-read' / 'worktree').exists()\n"
+        "        or (_RUNS_DIR / 'abandoned-old').exists()\n"
+        "    )\n"
         "    if stale or _ORPHAN_REVIEW.exists():\n"
         "        return _DU(10 * 1024**3, 7 * 1024**3, 3 * 1024**3)\n"
         "    return _DU(10 * 1024**3, 5 * 1024**3, 5 * 1024**3)\n"
@@ -507,8 +517,19 @@ def test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor(repo,
     assert json.loads(ready_ok.stdout)["remote_size"] == 2
     queried_paths = [Path(json.loads(line)) for line in disk_paths_log.read_text(encoding="utf-8").splitlines()]
     assert queried_paths == [clone.resolve()]
-    assert not done_review.exists()
-    assert not done_read.exists()
+    assert done_review.is_dir()
+    assert not (done_review / "worktree").exists()
+    assert not (done_review / "input.bundle").exists()
+    assert (done_review / ".done").is_file()
+    assert (done_review / "request.json").is_file()
+    assert (done_review / "result.json").is_file()
+    assert done_read.is_dir()
+    assert not (done_read / "worktree").exists()
+    assert not (done_read / "input.bundle").exists()
+    assert (done_read / ".done").is_file()
+    assert (done_read / "request.json").is_file()
+    assert (done_read / "result.json").is_file()
+    assert read_id not in _remote_worktrees(host, clone)
     assert not abandoned_old.exists()
     assert not (orphan_home / "review").exists()
     assert (orphan_home / "profile.json").is_file()
@@ -714,10 +735,21 @@ def test_7_failed_plan_and_review_collection_preserves_remote_artifacts(repo, mo
         "r_dir = clone.parent / 'runs' / pending['round_id']\n"
         "assert r_dir.is_dir() and (r_dir / 'worktree').is_dir()\n"
         # Another item checking SSH readiness during the grace window must not delete the pending review.
+        "import os, time\n"
         "from forge import __version__\n"
         "from forge.workflows import box_ssh_rounds\n"
         "box_ssh_rounds.ready(box.record(task), __version__, 'codex', 'work')\n"
         "assert r_dir.is_dir() and (r_dir / 'worktree').is_dir()\n"
+        "assert box_rounds.pending(task, 'BOARD/PAGE') == pending\n"
+        # Even after .done ages past 600s, readiness reclaims only worktree/ and keeps metadata so discard still succeeds.
+        "old_time = time.time() - 900\n"
+        "os.utime(r_dir / '.done', (old_time, old_time))\n"
+        "box_ssh_rounds.ready(box.record(task), __version__, 'codex', 'work')\n"
+        "assert r_dir.is_dir()\n"
+        "assert not (r_dir / 'worktree').exists()\n"
+        "assert (r_dir / '.done').is_file()\n"
+        "assert (r_dir / 'request.json').is_file()\n"
+        "assert (r_dir / 'result.json').is_file()\n"
         "assert box_rounds.pending(task, 'BOARD/PAGE') == pending\n"
         "box_rounds.clear_prepared(task, 'BOARD/PAGE', 'review', 'retry')\n"
         "assert box_rounds.pending(task, 'BOARD/PAGE') is None\n"

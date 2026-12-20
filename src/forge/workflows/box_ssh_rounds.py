@@ -231,12 +231,17 @@ active_roots = json.loads(sys.argv[3])
 max_age = float(sys.argv[4])
 now = time.time()
 
-def _remove_run(run_dir):
+def _remove_run(run_dir, keep_metadata=False):
+    removed = False
+    wt = run_dir / 'worktree'
     if clone.is_dir():
+        had_wt = wt.exists() or wt.is_symlink()
         subprocess.run(
-            ['git', '-C', str(clone), 'worktree', 'remove', '--force', str(run_dir / 'worktree')],
+            ['git', '-C', str(clone), 'worktree', 'remove', '--force', str(wt)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        if had_wt and not (wt.exists() or wt.is_symlink()):
+            removed = True
         prefix = f'refs/heads/forge-round/{run_dir.name}/'
         listed = subprocess.run(
             ['git', '-C', str(clone), 'for-each-ref', '--format=%(refname:short)', prefix],
@@ -245,11 +250,27 @@ def _remove_run(run_dir):
         if listed.returncode == 0:
             for branch in listed.stdout.splitlines():
                 if branch:
-                    subprocess.run(
+                    deleted = subprocess.run(
                         ['git', '-C', str(clone), 'branch', '-D', branch],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     )
-    shutil.rmtree(run_dir, ignore_errors=True)
+                    if deleted.returncode == 0:
+                        removed = True
+    if keep_metadata:
+        if wt.exists() or wt.is_symlink():
+            if wt.is_symlink() or not wt.is_dir():
+                wt.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(wt, ignore_errors=True)
+            removed = True
+        extra = run_dir / 'input.bundle'
+        if extra.exists() or extra.is_symlink():
+            extra.unlink(missing_ok=True)
+            removed = True
+    else:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        removed = True
+    return removed
 
 runs_dir = clone.parent / 'runs'
 swept = 0
@@ -266,12 +287,12 @@ if runs_dir.is_dir() and not runs_dir.is_symlink():
                 req = json.loads(req_file.read_text(encoding='utf-8'))
                 if isinstance(req, dict) and req.get('operation') in ('review', 'read'):
                     if now - done_file.stat().st_mtime > max_age:
-                        _remove_run(run_dir)
-                        swept += 1
+                        if _remove_run(run_dir, keep_metadata=True):
+                            swept += 1
             elif not req_file.exists() and not done_file.exists():
                 if now - run_dir.stat().st_mtime > max_age:
-                    _remove_run(run_dir)
-                    swept += 1
+                    if _remove_run(run_dir):
+                        swept += 1
         except (OSError, ValueError):
             continue
 
