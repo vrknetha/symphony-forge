@@ -2,12 +2,25 @@
   "accounting_since": "2026-12-20T12:00:24.054703+00:00",
   "branch": "task/FORGE-REALTEST-1-STATIC-CHECK",
   "human_touches": 0,
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-20T12:00:24.039908+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-20T12:01:20.399853+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "6e3335d746d41200ff78fe418ec66f75fb80d055",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
