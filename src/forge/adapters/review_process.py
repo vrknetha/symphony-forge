@@ -8,6 +8,7 @@ import re
 import runpy
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -183,6 +184,21 @@ def _relative_path(file: str, roots: list[Path], changed: set[str] | frozenset[s
     return file
 
 
+def _remove_review_copy(copy: Path, home_dir: Path) -> None:
+    def _on_error(func: Any, path: str, _exc: Any) -> None:
+        with contextlib.suppress(OSError):
+            os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+            func(path)
+
+    with contextlib.suppress(OSError):
+        if copy.exists():
+            shutil.rmtree(copy, onerror=_on_error)
+    # Remove empty review/<item>, review/, and the hashed home dir only if nothing else remains.
+    for parent in (copy.parent, copy.parent.parent, home_dir):
+        with contextlib.suppress(OSError):
+            parent.rmdir()
+
+
 def main(antigravity=None) -> None:
     # Close must attach the real interpreter to its Windows job before the
     # helper can launch engines. A venv launcher may sit between the two.
@@ -275,15 +291,19 @@ def main(antigravity=None) -> None:
             # On Windows, Python 3.11 looks in its current directory before PATH.
             # Resolve Forge's tools from the private parent of the review clone.
             with contextlib.chdir(Path(tree).parent):
-                copy = antigravity.home(top) / "review" / item / str(pass_number)
+                home_dir = antigravity.home(top)
+                copy = home_dir / "review" / item / str(pass_number)
                 for candidate in (copy, copy.resolve()):
                     if candidate not in roots:
                         roots.append(candidate)
-                review_pass.reply, review_pass.tool_refusal = antigravity.review_engine(
-                    top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
-                    context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"],
-                    run_id=context.get("run_id"), round_number=context.get("round"),
-                    role=context.get("role") or "primary")
+                try:
+                    review_pass.reply, review_pass.tool_refusal = antigravity.review_engine(
+                        top, item, checkout, copy, prompt, implementation["tracked_sensitive_paths"],
+                        context["model"], context["effort"], Path(context["spent"]), implementation["extract_json"],
+                        run_id=context.get("run_id"), round_number=context.get("round"),
+                        role=context.get("role") or "primary")
+                finally:
+                    _remove_review_copy(copy, home_dir)
                 return review_pass.reply
 
         implementation["run_engine"] = run_engine

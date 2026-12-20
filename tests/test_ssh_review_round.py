@@ -35,6 +35,9 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     helper.write_text(stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"')
                       .replace('print(answer.get',
                                'Path("app.py").write_text("reviewer edit")\n'
+                               f'retired_rc = subprocess.run(["git", "cat-file", "-e", {retired!r}]).returncode\n'
+                               'Path.home().joinpath("snapshot-check.json").write_text(json.dumps('
+                               '{"retired_rc": retired_rc, "app": Path("app.py").read_text("utf-8")}), "utf-8")\n'
                                f'subprocess.run(["git", "-C", {str(other)!r}, "push", "-q", '
                                '"origin", "HEAD:main"], check=True)\nprint(answer.get'),
                       encoding="utf-8")
@@ -58,9 +61,12 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     assert "+print('new greeting')" in call["diff"]
     assert "retired.txt" not in call["diff"]
     assert "retired.txt" in call["prompt_files"]["forge-standards.md"]
-    [snapshot] = list(host.home.glob("forge-host/*/runs/*/worktree"))
-    assert host.run(f'git -C "{snapshot}" cat-file -e {retired}').returncode != 0
-    assert (snapshot / "app.py").read_text("utf-8") == "reviewer edit"
+    # Completed reviews now remove their remote snapshot directory, so check isolation
+    # recorded inside the review stub and confirm cleanup afterward.
+    snapshot_check = json.loads((host.home / "snapshot-check.json").read_text("utf-8"))
+    assert snapshot_check["retired_rc"] != 0
+    assert snapshot_check["app"] == "reviewer edit"
+    assert list(host.home.glob("forge-host/*/runs/*")) == []
     assert (fix / "app.py").read_text("utf-8") == "print('new greeting')\n"
     assert not repo.git("status", "--porcelain", cwd=fix)
     assert not close.review_calls()
