@@ -95,3 +95,56 @@ MERGE = {
                       "check the branch on GitHub, then forge merge {item}"),
 }
 
+
+TASK_IDEAS = "plans/ideas.md"
+
+TASK = {
+    "bad_task": ("{item!r} is not a task; a task is named KEY/TASK.", "forge next"),
+    "no_doc": ("Story {key} has no story doc on {default} or on story/{key}.",
+               'forge story new {key} "<title>"'),
+    "no_task": ("The story doc of {key} has no task {task}.", "forge next"),
+    "not_approved": ("Story {key} is not approved yet.", "forge next"),
+    "dropped": ("Story {key} is dropped, so its parts stop.", "forge next"),
+    "changed": ('"What changes for you" or "Done when" of story {key} changed after its approval, '
+                "so it needs a new approval.", "forge next"),
+    "started": ("{item} is already started on {branch}{person}.", "forge {command} {item}"),
+    "waiting": ("{item} waits for {deps} to merge first.", "forge next"),
+    "base_not_started": ("{item} builds on {base}, which hasn't started yet.", "forge task start {base}"),
+    "base_local": ("{item} waits for {base} to publish reviewed changes.", "forge close {base}"),
+    "base_not_built": ("{item} builds on {base}, whose latest changes haven't passed review.", "forge close {base}"),
+    "base_stacked": ("{item} waits for {base}, which builds on {below}, so it starts once {below} merges.", "forge next"),
+    "base_behind": ("{item} waits for {base} to include the merge of {below} from {default}.", "forge close {base}"),
+    "base_older": ("{item} waits for {base}, which runs an older Forge release, so it starts once {base} merges.", "forge next"),
+    "two_bases": ("{item} waits for {deps}, so it starts once all but one of them merge.", "forge next"),
+    "overlap": ("{item} would change {paths}, which {other} is changing and hasn't merged yet.",
+                "forge close {other}"),
+    "fix_lines": ("A fix needs a one-line why and a one-line done-when.",
+                  'forge fix start "<why>" --done "<done when>"'),
+    "fix_placeholder": ("Find the problem to solve does not name a problem to fix. Nothing started.",
+                        'forge start "<the idea you want to explore>"'),
+    "fix_kind": ("A prototype fix needs --kind ui, backend or mechanical.",
+                 'forge fix start "<why>" --done "<done when>" --kind <kind>'),
+    "not_fix": ("{branch} is not a fix, and allow-large works only inside a fix's folder.",
+                'cd <the fix folder> && forge fix allow-large "<reason>"'),
+    "worker_allow": ("A worker cannot record this allowance. Stop and report this refusal "
+                     "to the coordinator.", "forge next"),
+    "no_reason": ("The permission needs a one-line reason.", 'forge fix allow-large "<reason>"'),
+    "bad_slug": ("{slug!r} is not a fix name; a fix name is lowercase words joined by hyphens.",
+                 'forge fix start "<why>" --done "<done when>" --slug <name>'),
+    "amend_lines": ("A new done-when needs one line of text and a one-line reason.",
+                    'forge fix amend {fix} --done "<done when>" --because "<why>"'),
+    "amend_choice": ("Use either --done to replace the Done-when or --append to add to it.",
+                     'forge fix amend {fix} --append "<text>" --because "<why>"'),
+    "settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
+                 "The branch keeps its change.",
+                 'forge fix amend {item} --done "<done when naming forge.toml>" --because "<why>"'),
+    "task_settings": ("forge.toml changes settings. This item's Done-when must name forge.toml. "
+                      "The branch keeps its change.",
+                      "In this task checkout, name forge.toml in the plan's covered Done-when details "
+                      "and commit the plan, then forge close {item}"),
+    "empty_fix_unverified": ("After merging the default branch, this fix has no change left. "
+                             "Forge could not verify the changes on the default branch.{detail}",
+                             "forge work {item}"),
+    "records_only_fix": ("The build round did not finish. This fix changes only Forge's records.{detail}",
+                         "forge work {item}"),
+}

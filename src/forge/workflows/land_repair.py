@@ -10,9 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from forge import (
-    codex, mainred, owner_choices, proof, repo, review, review_skip, story, task,
+    codex, mainred, owner_choices, proof, repo, review, review_skip, story,
 )
-from forge.workflows import checks, close_remote, land_outcome, merge_checks
+from forge.workflows import checks, close_remote, land_outcome, merge_checks, refusals, task_records as task
 
 BLOCKED_MERGE = "Your local changes to the following files would be overwritten by merge:"
 
@@ -107,7 +107,7 @@ def prepare_merge(top: Path, item: str, default: str, command: str,
 
 def fix_record(path: str) -> bool:
     """True for Forge bookkeeping paths that never count as a fix's product change."""
-    return path == task.IDEAS or path.startswith((".factory/", "plans/spotted"))
+    return path == refusals.TASK_IDEAS or path.startswith((".factory/", "plans/spotted"))
 
 
 def _scope_text(spec: dict[str, Any] | None, state: dict[str, Any]) -> str:
@@ -501,11 +501,11 @@ def from_refusal(top: Path, item: str, state: dict[str, Any], error: repo.Refuse
         return check_failing_checks(top, item, state, [], retest=str(error).split("\nNext: ")[0])
     if error.entry is merge_checks.REFUSALS["dirty_retest"]:
         return check_uncommitted(top, item, state)
-    if error.entry in (close_remote.REFUSALS["empty_branch"], task.REFUSALS["records_only_fix"],
-                       task.REFUSALS["empty_fix_unverified"]):
+    if error.entry in (close_remote.REFUSALS["empty_branch"], refusals.TASK["records_only_fix"],
+                       refusals.TASK["empty_fix_unverified"]):
         return check_empty_branch(top, item, state)
     if error.entry in (review.REFUSALS["bad_doc"], story.REFUSALS["bad_doc"],
-                       task.REFUSALS["no_task"], worker.WORKER_REFUSALS["brief"]):
+                       refusals.TASK["no_task"], worker.WORKER_REFUSALS["brief"]):
         return check_missing_row(top, item, state)
     if error.entry is close_remote.REFUSALS["tests_failed"] and proof.uncommitted(top):
         return check_uncommitted(top, item, state)

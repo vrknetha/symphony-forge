@@ -135,6 +135,34 @@ TOOLS = {
 }
 
 
+def _ready(top: Path, config: dict[str, Any], kind: str, family: str,
+           design: bool, native: bool) -> list[str]:
+    from forge.state import refuse
+
+    driver = tool(family, native=native)
+    if problem := driver.health():
+        if driver.route == "cli":
+            refuse((problem, antigravity.INSTALL))
+        if config["tools"] != "both":
+            refuse(repo.REFUSALS["tool_missing"], tool=config["tools"], name=driver.private_sdk)
+        refusal = "sdk" if family == "codex" else "claude_sdk"
+        refuse(WORKER_REFUSALS[refusal], problem=problem, top=repo.quote(top))
+    if family == "antigravity":
+        if not design:
+            repo.worker_models(config, kind.lower(), family)
+        return []
+    if family == "claude":
+        # A worker always names its models; a cold read with no entry runs on Claude's own.
+        chosen = (repo.design_models(config, "claude") if design else
+                  (repo.models if kind == "Grill" else repo.worker_models)(config, kind.lower(),
+                                                                          "claude"))
+        return ["--model", chosen["model"], "--effort", chosen["effort"]] if chosen else []
+    if not design:  # a design round's Codex models are design_models', which never refuse
+        codex.settings(config, kind)
+    codex.require_trust(top)  # before the status commit, so a refusal changes nothing
+    return []
+
+
 def tool(family: str, *, native: bool = False, cli: bool = False) -> AgentTool:
     if native and cli:
         raise ValueError("Choose either the native or cli route.")

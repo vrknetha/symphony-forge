@@ -241,7 +241,7 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, read_notes as review, review_process, roles, worker
+    from forge import antigravity, box_rounds, read_notes as review, review_process, roles
     from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
@@ -347,7 +347,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
     is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
     chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
-    models = None if remote else worker._ready(top, config, "Grill", reader, False, is_native)
+    models = None if remote else agent_tools._ready(top, config, "Grill", reader, False, is_native)
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
