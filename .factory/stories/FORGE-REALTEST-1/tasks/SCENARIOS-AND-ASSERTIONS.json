@@ -2,8 +2,130 @@
   "accounting_since": "2026-12-20T12:00:37.695571+00:00",
   "branch": "task/FORGE-REALTEST-1-SCENARIOS-AND-ASSERTIONS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "test_2_smoke_check_recording_never_replaces_runtime_proof_with_check_line() in tests/test_realworld_testing_rules.py",
+      "file": "tests/test_realworld_testing_rules.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 124,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 8: The new smoke-check recording step triggers a mandatory review finding",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/cold-read.md",
+      "file": "src/forge/templates/cold-read.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 206,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Disputed keep 3: The shipped cold-read check still permits internal service fakes",
+      "work": 2
+    },
+    {
+      "area": "_assert_realworld_rules() in tests/test_realworld_testing_rules.py",
+      "file": "tests/test_realworld_testing_rules.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 36,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3: New clients receive the observable-assertion and edge-only fake rules",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/conventions/testing.md",
+      "file": "src/forge/templates/conventions/testing.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 61,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The cancellation example passes when both responses omit the cancellation timestamp",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "20dd0b906870993583826f969dba0150977329dcf322f9dd18e1a9abddc1d1cb",
+    "changed": "f14221c90ddfe318e128b3c9c96cebb61b3a4516cc9d4d95910b2f82667ae253",
+    "commit": "05984f16b1ed9073b01796cad3407cd7e673c588",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate. The test at lines 109\u2013125 checks for isolated phrases such as `never replacing`. It still passes when a builder keeps the runtime test and adds a separate `check:` entry for the same item. The supplied review rule rejects any such entry. The new instructions in standards.md, testing.md, test-audit, story.md and plan-reference.md forbid replacement only, and the test never checks the matching builder brief required by note 8.\nCase: normal use - a routing change has a named runtime test and a supplemental smoke `check:` entry, triggering a P1 review finding. Specify where to record the supplemental result separately from the numbered runtime proof, align the brief and test that distinction.",
+        "file": "tests/test_realworld_testing_rules.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 124,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Plan check 8: The new smoke-check recording step triggers a mandatory review finding",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done. Item 2 requires the cold-read checklist to enforce third-party edge-only fakes alongside the monkeypatching ban. Despite note 3's disposition, the implemented check at lines 203\u2013207 mentions only internal-module monkeypatching. The new test at tests/test_realworld_testing_rules.py:100\u2013105 also omits the edge-only restriction.\nCase: normal use - a plan replaces the application's own order service with an injected fake while exercising the HTTP route. It uses no monkeypatching and satisfies the new checklist despite bypassing the real service. Require real entry points and third-party edge-only fakes in this check and its delivery assertion.",
+        "file": "src/forge/templates/cold-read.md",
+        "gain": 3,
+        "harm": 3,
+        "line": 206,
+        "priority": "P1",
+        "title": "Disputed keep 3: The shipped cold-read check still permits internal service fakes",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. `_assert_realworld_rules` checks four phrases, none of which requires an observable assertion, the primary journey, the one-to-two case count or third-party edge-only fakes. It is the entire content check for both delivered planning guides and the scaffolded story. The separate cold-read assertions likewise omit product outcomes.\nCase: normal use - removing the persisted-state and refusal assertions from story.md and plan-reference.md leaves the new-client test green. Assert the substantive scenario, outcome and fake restrictions in the delivered documents, including the scaffold, so losing those rules fails the named proof.",
+        "file": "tests/test_realworld_testing_rules.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 36,
+        "priority": "P1",
+        "title": "Test: 3: New clients receive the observable-assertion and edge-only fake rules",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. The example checks `cancelledAtUtc` with `not.toBeNull()` and then compares the reloaded value with the first response. If both responses omit that field, JavaScript produces `undefined` for both, satisfying both assertions. The new convention test at tests/test_realworld_testing_rules.py:96\u201398 checks for a reload statement but cannot detect this hollow assertion.\nCase: normal use - a response DTO drops the cancellation timestamp and the published success example still passes without proving cancellation. Assert an initially uncancelled order and a defined, valid cancellation timestamp before comparing the persisted value.",
+        "file": "src/forge/templates/conventions/testing.md",
+        "gain": 3,
+        "harm": 3,
+        "line": 61,
+        "priority": "P1",
+        "title": "The cancellation example passes when both responses omit the cancellation timestamp",
+        "work": 2
+      }
+    ],
+    "id": "06785122-db1d-44a4-ab88-4367a8ccafc6",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "5e914a3acc86960a59a477cd0a03440e1ae776e903bffe20b228a8580f602bc3",
+      "product": "673af39afc2814602d84fe6f55bdc6e8e551255faaf056a11e32a1cffb433244",
+      "proof": "fe7104bb7aa8273c24b889e8ec79a6b5c56abccc0281c75c75d6fc488ca029cd",
+      "requirements": "cb5dba0b2a74315aff201aab86d6f8ab36c29dba50b330adb81a18e9449bd9a7",
+      "review_level": "P1",
+      "tests_workflows": "0b9fd278e9a1fde484556d3aa29bc5f2e247fec2b91dd2ef15ff6a8cb40a2c9f"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T12:00:37.679194+00:00",
@@ -13,6 +135,10 @@
       "at": "2026-12-20T12:01:22.543669+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T12:12:45.668991+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
