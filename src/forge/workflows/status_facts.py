@@ -162,9 +162,9 @@ def person_waits(top: Path, item: str, state: dict[str, Any], stage: str, *,
     if conflict := since("merge conflict"):
         waits.append({"reason": "conflict", "since": conflict, "detail": None})
     # An older open pull request, ready before merge waits were recorded, still waits on its human
-    # merge. This checkout's forge.toml, so the board needs no fetch.
+    # merge.
     if stage == "ready" and (since("merge") or pr_open
-                             and repo.config(top)["merge"] == "human"
+                             and repo.merge_setting(top) == "human"
                              and not any(e.get("reason") == "merge" for e in recorded)):
         waits.append({"reason": "merge", "since": since("merge"), "detail": None})
     return waits

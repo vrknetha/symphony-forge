@@ -61,7 +61,6 @@ def test_1_next_reports_ready_fix_without_local_worktree(env, monkeypatch):
     clock(monkeypatch, now := now + timedelta(minutes=2))
     env.repo.path = machine_b
     env.repo.git("fetch", "-q", "origin")
-    env.repo.git("merge", "-q", "--ff-only", "origin/main")
     human_board = board(env.repo)
     human_row = rows(human_board)["shelf"]
     human_next = env.repo.forge("next")
