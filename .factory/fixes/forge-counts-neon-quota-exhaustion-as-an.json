@@ -1,0 +1,108 @@
+{
+  "base": "052658b09242048e775c5a8d7931335361c1f37f",
+  "branch": "fix/forge-counts-neon-quota-exhaustion-as-an",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25d6b-bf1b-7db1-9236-ce3d1d5c7a8d",
+    "head": null,
+    "start": "9aff4cb61ebadac60057e1acc4a32516d1b2cfdc"
+  },
+  "done_when": "At setup for new clients and on upgrade for existing clients, close reports a quota or usage limit switch in one line and continues with the next allowed reviewer that did not build any round, without spending a failed review attempt. A close test also confirms that \u201cfinding 0 has invalid body\u201d still triggers the existing unreadable review fallback.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "run() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 293,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A usage limit now stops close when the named backup can't review, where close used to wait and retry",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0b84bccd3099616690d4bcc82214d93e37c6e5d38860e6271ebd32a2191cbadf",
+    "changed": "10a337c5e5ab6006d6cb0dcc737a6ddc912230c9aa18b3b2b1e2ef697c7838fd",
+    "commit": "d3372fd39fd9d504b72e6ba0371d6dc169315171",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "05654de1-46f9-4eb4-9956-3da189da9079",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 5,
+  "scope": [
+    "src/forge/review_retry.py",
+    "tests/test_close_backup_reviewer.py",
+    "tests/test_close_waits_for_review_rate_limits.py",
+    "tests/test_land_recovers_routine_stops.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T00:47:33.683957+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T00:47:50.594005+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T00:59:39.128479+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T01:42:40.994608+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T01:52:19.274207+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T03:11:35.925028+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:13:12.674744+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:16:59.091271+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T03:22:03.837082+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f6b52792-cb83-4c9c-8f3c-fd35f1343df1",
+    "head": "7a4074b9a3e245f0d5057f22319e9aa7bb2be662",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "1d1363d193907c8dd2bc9176"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Forge counts Neon quota exhaustion as an unfinished review, so close stops after two tries and the coordinator has to rerun it by hand. The existing unreadable review fallback matches \u201cfinding 0 has invalid body\u201d when the review settings allow a switch.",
+  "worker": "codex"
+}

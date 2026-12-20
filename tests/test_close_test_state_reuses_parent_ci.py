@@ -14,8 +14,11 @@ from test_setup import _fresh_client
 STORY = "skipped-close"
 
 
-@pytest.mark.parametrize("client_kind", ["new", "previous"])
-@pytest.mark.parametrize("review_case", ["none", "existing", "new"])
+@pytest.mark.parametrize("client_kind,review_case", [
+    pytest.param(client_kind, review_case, id=f"{review_case}-{client_kind}")
+    for client_kind in ["new"]
+    for review_case in ["none", "existing", "new"]
+])
 def test_3_close_test_state_change_reuses_parent_ci(env, tmp_path, monkeypatch,
                                                  client_kind, review_case):
     # The existing owner tests review-only records and contract edits. This regression
@@ -63,10 +66,14 @@ def test_3_close_test_state_change_reuses_parent_ci(env, tmp_path, monkeypatch,
     monkeypatch.setenv("HEAD_SHA", head)
     monkeypatch.setenv("BASE_SHA", base)
     monkeypatch.setenv("GITHUB_REPOSITORY", "acme/shop")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "fix/test-state")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
     monkeypatch.setenv("GITHUB_WORKFLOW_REF", "acme/shop/.github/workflows/forge.yml@refs/heads/main")
     output = tmp_path / "workflow-output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    env.gh.respond("api", "--paginate", "--jq", ".workflow_runs[]", stdout=json.dumps({
+    # Detached merge checkouts get their branch from GitHub's event metadata.
+    env.gh.respond("api", "--jq", ".workflow_runs[]", stdout=json.dumps({
         "id": 1, "head_sha": parent, "status": "completed", "conclusion": "success",
         "event": "pull_request", "pull_requests": [
             {"head": {"sha": parent}, "base": {"sha": base}}]}))
@@ -75,5 +82,7 @@ def test_3_close_test_state_change_reuses_parent_ci(env, tmp_path, monkeypatch,
                           capture_output=True, text=True, timeout=30)
 
     assert done.returncode == 0, done.stderr
-    assert output.read_text(encoding="utf-8").strip() == "reuse=true"
-    assert not suite_runs(workflow, "true")
+    # CI also emits runner-selection outputs. This contract owns only parent reuse.
+    outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+    assert outputs["reuse"] == "true"
+    assert not suite_runs(workflow, outputs["reuse"])

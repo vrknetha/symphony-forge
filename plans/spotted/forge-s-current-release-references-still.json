@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.59.md\tGate: allowance reason does not match the diff (not every change is one version string)",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.59.md",
+      "line": 1,
+      "text": "Gate: allowance reason does not match the diff (not every change is one version string)",
+      "from": "review",
+      "item": "forge-s-current-release-references-still",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

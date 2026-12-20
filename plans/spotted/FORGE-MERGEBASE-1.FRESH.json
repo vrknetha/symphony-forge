@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/land.py\tAlready-merged tidied or human-merged items re-run and report as merged in forge land --all\tFORGE-MERGEBASE-1/FRESH",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 706,
+      "text": "Already-merged tidied or human-merged items re-run and report as merged in forge land --all",
+      "from": "blocking",
+      "item": "FORGE-MERGEBASE-1/FRESH",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

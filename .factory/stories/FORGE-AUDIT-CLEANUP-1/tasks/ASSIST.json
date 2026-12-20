@@ -1,0 +1,48 @@
+{
+  "branch": "task/FORGE-AUDIT-CLEANUP-1-ASSIST",
+  "chat": {
+    "approval": "e887eced8bd2d36e3407ea615f078e33d78f7b9e84d2602f337fd458a4722831",
+    "claude": null,
+    "conversation": "01a24c98-1bde-7b60-95c0-fb2439517ffc",
+    "head": null,
+    "start": "007af98c870f806f3d4a4a9d5caf36fdf02e31e6"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f64837752aa6cef899a581c530cc916c1a6536894c920446e955a56aa3dcbda7",
+    "changed": "1dc35bbac3ee2c8e0511d02b91469f50f3332f92d03891e27c3d2eb817016508",
+    "commit": "4569deb4997ae069bbf256e953812e820c3b9d95",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3d3dc8d1-eb0b-4a2d-a06e-76627d118295",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T18:22:09.642026+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T18:22:42.579776+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T19:16:31.539048+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "2e0892c02e3f52a58bc6232fa5d584249bb4521a",
+    "keys": {},
+    "round": null
+  },
+  "worker": "codex"
+}

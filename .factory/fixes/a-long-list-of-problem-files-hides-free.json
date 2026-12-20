@@ -1,0 +1,114 @@
+{
+  "base": "11fea04df5dbccc26807fccfba18b6f0b7a19843",
+  "branch": "fix/a-long-list-of-problem-files-hides-free",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a225de-7124-7b61-a477-6ac20da4cff4",
+    "head": null,
+    "start": "5f6c22f382bc60264894c50cf7f5ef937bce3a8e"
+  },
+  "done_when": "Forge next shows free builder and test places, ready work, and the runner\u2019s next action before the problem-file list, groups notes on generated guides under their source files, and AGENTS.md directs coordinators to forge next and the runner.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_source_path() in src/forge/spotted.py",
+      "file": "src/forge/spotted.py",
+      "gain": 3,
+      "harm": 1,
+      "line": 132,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Generated guides sourced from .codex/skills are not grouped under their source files",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2bc1b3c605cbe8c7744fb7d85807c9529c1a7544b2789f4b15be6ed0c8316d01",
+    "changed": "e714bdba1a8559f80832120b5cc9ff51aec371aaa59071f230c54f14612730a0",
+    "commit": "ff381936afdaf405dc24471b7f37cee155bb1474",
+    "dismissals": [],
+    "findings": [],
+    "id": "ba22dd1e-4a7b-4a7a-9d9a-cfd0750de082",
+    "status": "clean"
+  },
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T05:54:07.239284+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T05:54:22.294822+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:08:13.540323+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T06:36:16.046277+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T06:42:36.548037+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T07:22:24.150634+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T07:28:03.105948+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T07:55:41.514801+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T07:58:43.965584+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T09:02:23.403938+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T09:08:23.912046+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T10:22:40.156801+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T10:26:22.136168+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T10:40:24.979679+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f61798dd-5647-45cf-a537-5f666313d796",
+    "head": "ab8fa0be775e1c8f8d4d0178ca6afa2afed50073",
+    "keys": {},
+    "round": 5
+  },
+  "why": "A long list of problem files hides free places and ready work, and AGENTS.md still tells coordinators to answer builders\u2019 questions.",
+  "worker": "codex"
+}

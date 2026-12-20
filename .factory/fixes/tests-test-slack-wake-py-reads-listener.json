@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-14T11:06:09.909719+00:00",
+  "base": "9e8871f4df2773bf924addbcdc37636d4a7de45f",
+  "branch": "fix/tests-test-slack-wake-py-reads-listener",
+  "done_when": "tests/test_slack_wake.py waits for the expected warning text to appear in the listener stderr buffer (using _wait_until) after barrier-2 and barrier-3 instead of asserting synchronously on an async stderr pipe.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b1b6b693e3c9b5c7c2db0871e1576c2771f700f138fa5a7a4469204a771fd241",
+    "changed": "959a2350880880db7a7971070a0b78b6f9f37ed0dc7c25dddd797882ebe89a48",
+    "commit": "a948ed4667ef178c95ead483fba4ba406fe0224f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7c732495-1a68-4d98-be2d-e7d9f6ae6f30",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T11:06:09.897217+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T11:06:42.467693+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T12:05:52.339554+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "c5912f8b4383c2e9b73416c5035eaf09d926fd98",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "tests/test_slack_wake.py reads listener stderr synchronously right after barrier events before the stderr reader thread drains the warning line, flaking at line 564",
+  "worker": "antigravity"
+}

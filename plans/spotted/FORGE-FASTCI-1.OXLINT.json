@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/starter-python/pnpm-lock.yaml\tPython starter pnpm-lock.yaml includes eight nonexistent TypeScript importers\tFORGE-FASTCI-1/OXLINT",
+      "kind": "bug",
+      "path": "src/forge/templates/starter-python/pnpm-lock.yaml",
+      "line": 142,
+      "text": "Python starter pnpm-lock.yaml includes eight nonexistent TypeScript importers",
+      "from": "blocking",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/starter/apps/api/test/history.e2e-spec.ts\tDeleting history.service.test.ts breaks test_agent_ready\tFORGE-FASTCI-1/OXLINT",
+      "kind": "bug",
+      "path": "src/forge/templates/starter/apps/api/test/history.e2e-spec.ts",
+      "line": 6,
+      "text": "Deleting history.service.test.ts breaks test_agent_ready",
+      "from": "blocking",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_faster_checks_suggestions.py\tTest: 3: tests/test_faster_checks_suggestions.py::test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks\tFORGE-FASTCI-1/OXLINT",
+      "kind": "bug",
+      "path": "tests/test_faster_checks_suggestions.py",
+      "line": 50,
+      "text": "Test: 3: tests/test_faster_checks_suggestions.py::test_3_doctor_and_sync_name_only_faster_checks_the_repo_lacks",
+      "from": "blocking",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_feature_command.py\ttest_feature_command::test_1 fails on Oxlint indentation and lint targets\tFORGE-FASTCI-1/OXLINT",
+      "kind": "bug",
+      "path": "tests/test_feature_command.py",
+      "line": 1007,
+      "text": "test_feature_command::test_1 fails on Oxlint indentation and lint targets",
+      "from": "blocking",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_starter_lint_settings.py\tTest: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors\tFORGE-FASTCI-1/OXLINT",
+      "kind": "bug",
+      "path": "tests/test_starter_lint_settings.py",
+      "line": 24,
+      "text": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "from": "blocking",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_starter_lint_settings.py\tTest: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "kind": "edge",
+      "path": "tests/test_starter_lint_settings.py",
+      "line": 77,
+      "text": "Test: 2: tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors",
+      "from": "review",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/templates/starter-python/.oxlintrc.json\tSimpler: redundant and NestJS-only overrides in starter-python/.oxlintrc.json \u2192 remove them",
+      "kind": "simplify",
+      "path": "src/forge/templates/starter-python/.oxlintrc.json",
+      "line": 206,
+      "text": "Simpler: redundant and NestJS-only overrides in starter-python/.oxlintrc.json \u2192 remove them",
+      "from": "review",
+      "item": "FORGE-FASTCI-1/OXLINT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

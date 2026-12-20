@@ -47,8 +47,8 @@ def test_2_close_retries_a_failed_push_before_giving_up(env):
 
     assert done.returncode == 0, done.stderr
     assert "Ready: tidy-readme" in done.stdout
-    # Two retries, the pre-review push, then the committed review's final push.
-    assert len(tries.read_text("utf-8").splitlines()) == 4
+    # Two retries, then the committed review's single successful push.
+    assert len(tries.read_text("utf-8").splitlines()) == 3
     assert (env.repo.git("ls-remote", "origin", "fix/tidy-readme").split()[0]
             == env.repo.git("rev-parse", "HEAD", cwd=where))
 
@@ -66,7 +66,9 @@ def test_3_close_gives_up_after_the_bounded_push_attempts_with_growing_waits(env
     done = env.close(item)
 
     assert done.returncode == 1
-    assert "git push failed" in done.stderr and "the remote is down" in done.stderr
+    assert "Git could not push the branch." in done.stderr
+    assert "the remote is down" in done.stderr
+    assert f"Next: forge close {item}" in done.stderr
     times = [float(line) for line in tries.read_text("utf-8").splitlines()]
     assert len(times) == 4
     gaps = [later - earlier for earlier, later in zip(times, times[1:])]

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/review.py\tDefer local Autoreview validation until a local review is needed\tFORGE-LAYERS-1/REVIEW",
+      "kind": "bug",
+      "path": "src/forge/workflows/review.py",
+      "line": 985,
+      "text": "Defer local Autoreview validation until a local review is needed",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/noise.py\tPreserve approved findings for callers using the existing noise API",
+      "kind": "edge",
+      "path": "src/forge/workflows/noise.py",
+      "line": 43,
+      "text": "Preserve approved findings for callers using the existing noise API",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/proof.py\tRemove the remaining review and proof import cycle",
+      "kind": "edge",
+      "path": "src/forge/workflows/proof.py",
+      "line": 607,
+      "text": "Remove the remaining review and proof import cycle",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

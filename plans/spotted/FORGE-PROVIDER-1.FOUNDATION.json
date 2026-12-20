@@ -1,0 +1,180 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/aws.py\tBind rollback cleanup to the stack that actually failed\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 109,
+      "text": "Bind rollback cleanup to the stack that actually failed",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tFail closed when IAM returns no simulation decision\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 337,
+      "text": "Fail closed when IAM returns no simulation decision",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tHandle failed and in-progress stacks before checking their boundaries\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 273,
+      "text": "Handle failed and in-progress stacks before checking their boundaries",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tNot done: Plan check 74: verify the image authorized by an existing stack\u2019s boundary\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 285,
+      "text": "Not done: Plan check 74: verify the image authorized by an existing stack\u2019s boundary",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tRemember a verified existing stack in the clone that discovers it\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 311,
+      "text": "Remember a verified existing stack in the clone that discovers it",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/aws.py\tRemove the unconditional whole-stack deletion instruction\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/aws.py",
+      "line": 127,
+      "text": "Remove the unconditional whole-stack deletion instruction",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 68: require this stack\u2019s boundary on every role it can change\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 20,
+      "text": "Not done: Plan check 68: require this stack\u2019s boundary on every role it can change",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: bind boundary updates to the shipped template\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 15,
+      "text": "Not done: Plan check 74: bind boundary updates to the shipped template",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Plan check 74: prove boundary versions can change only through CloudFormation\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 37,
+      "text": "Not done: Plan check 74: prove boundary versions can change only through CloudFormation",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tNot done: Setup in the right account makes the repo\u2019s AWS stack once\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 8,
+      "text": "Not done: Setup in the right account makes the repo\u2019s AWS stack once",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tRestrict EC2 ownership tags to resource creation\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 48,
+      "text": "Restrict EC2 ownership tags to resource creation",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/forge-setup-policy.json\tScope setup access to the selected repo\u2019s App and runner secrets\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/forge-setup-policy.json",
+      "line": 64,
+      "text": "Scope setup access to the selected repo\u2019s App and runner secrets",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/aws/stack.yml\tEnforce the machine type and ownership tag in launch permissions\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "src/forge/templates/aws/stack.yml",
+      "line": 123,
+      "text": "Enforce the machine type and ownership tag in launch permissions",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: prove the first stack uses the pinned image, machine limit and budget email\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 82,
+      "text": "Test: prove the first stack uses the pinned image, machine limit and budget email",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/repo.py\trepo.py is at the 1,200-line limit, so the next setting needs a block moved out first.",
+      "kind": "improve",
+      "path": "src/forge/repo.py",
+      "line": 1,
+      "text": "repo.py is at the 1,200-line limit, so the next setting needs a block moved out first.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "improve\tsrc/forge/templates/skill.md\tThe shipped guide is now 6 characters under the size limit in tests/test_guide_loads_by_topic.py, so the next guide addition from any change will fail that test unless text moves to a topic reference.",
+      "kind": "improve",
+      "path": "src/forge/templates/skill.md",
+      "line": 490,
+      "text": "The shipped guide is now 6 characters under the size limit in tests/test_guide_loads_by_topic.py, so the next guide addition from any change will fail that test unless text moves to a topic reference.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

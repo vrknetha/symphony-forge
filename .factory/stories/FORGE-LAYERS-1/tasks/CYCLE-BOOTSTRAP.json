@@ -1,0 +1,101 @@
+{
+  "accounting_since": "2026-12-20T01:59:39.865871+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-BOOTSTRAP",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "inspect_candidate() in src/forge/workflows/runner_claim.py",
+      "file": "src/forge/workflows/runner_claim.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 430,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "visible_stops() in src/forge/workflows/work_queue.py",
+      "file": "src/forge/workflows/work_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 521,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Existing queue and board callers silently lose unresolved stops",
+      "work": 2
+    },
+    {
+      "area": "check_guides() in src/forge/workflows/sync_output.py",
+      "file": "src/forge/workflows/sync_output.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 580,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Guide checks cannot load Forge source checkouts predating repo_runtime",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5e468703b2fa934ddfae7b65cef242264176d4fa6a5e76015ff815628ded4f60",
+    "changed": "f5fc7bafacbd45a7b23e87390486c1a202f1c4bf363c36a0e29eb6d93011e726",
+    "commit": "be6d98baa51e69aa461a4e69d34f2b17e7d78001",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "93374119-15ce-4acc-890d-c6de2f7ceb93",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "3e1107ab777bad94c6b20646a9054caf0858a29d1368a552d9fd7f3c418c2f9d",
+      "proof": "55e617f37098b24a2ec4fd71459452a5fbba05dc6567fa0cbe034faa2842fc5f",
+      "requirements": "0f7671e1291cadb00d4484928344642bfc39a07f2668f5e765b1bc702b55397c",
+      "review_level": "P1",
+      "tests_workflows": "cab042bac59560bfd5cdc1fea672880cd7dc80311d2db30364e663493bff6c09"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T01:59:39.851028+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T02:00:19.231278+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T02:19:58.262524+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T02:20:05.798812+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T02:36:06.425078+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e42c3deb-c2fe-4139-9954-b6747b6636f9",
+    "head": "bd5f0f465a643e1c3d198c00b31ad73a4dd22f5a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

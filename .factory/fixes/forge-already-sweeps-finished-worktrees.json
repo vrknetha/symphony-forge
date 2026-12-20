@@ -1,0 +1,152 @@
+{
+  "amendments": [
+    {
+      "at": "2026-12-12T13:20:24.734412+00:00",
+      "because": "Owner clarified the cleanup must work across macOS, Linux, and Windows.",
+      "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits."
+    }
+  ],
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/forge-already-sweeps-finished-worktrees",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ad0-4161-7603-90fe-9321b40e1d74",
+    "head": null,
+    "start": "cea53cac8409ea964e6498b3acb0488c66da7de0"
+  },
+  "done_when": "On new, adopted, and upgraded clients, an existing cleanup pass removes eligible finished or merged story worktrees and stale temporary chat worktrees while keeping active checkouts and folders with uncommitted files or unpushed commits. Works across macOS, Linux, and Windows, handling platform temp folders and in-use files safely.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_finished() in src/forge/doctor.py",
+      "file": "src/forge/doctor.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 189,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Completed-story cleanup deletes worktrees with open PRs when gh fails or when status is only done locally",
+      "work": 1
+    },
+    {
+      "area": "_clear_complete_chat() in src/forge/codex.py",
+      "file": "src/forge/codex.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 265,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Chat worktree recovery never prunes .git/worktrees/item* after OS temp cleanup deletes the checkout folder",
+      "work": 1
+    },
+    {
+      "area": "test_2_next_recovers_only_stale_saved_chat_checkouts() in tests/test_finished_story_and_temporary_chat_cleanup.py",
+      "file": "tests/test_finished_story_and_temporary_chat_cleanup.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 49,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: chat cleanup test misses active/in-use checkouts, .sync leases, and platform temp-folder boundaries",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "57dc84a6e719acdb2bf048c7afda9ee4d12e965f9e07010008880d9be6c1f65d",
+    "changed": "3b5e2ee09525bd081d36552a1ee74ed635d1ffa0a2e720de466ed9c2bb1aa838",
+    "commit": "8599a4649d9bfa4fba3be1c1ac95249ab2d1850c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cd43f183-d7b3-4a0c-9877-8bde3ab4534e",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 3,
+  "scope": [
+    "src/forge/codex.py",
+    "src/forge/doctor.py",
+    "tests/test_abandoned_chat_checkout.py",
+    "tests/test_tidy_finished_folders.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T12:49:21.662818+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:12:30.876589+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:35:09.167370+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T15:35:09.187971+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-12T15:47:18.404368+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-12T16:07:02.580507+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T16:14:37.343991+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T19:44:59.917343+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T19:58:19.693597+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-12T15:35:09.187971+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_finished_story_and_temporary_chat_cleanup.py",
+    "reason": "Owner chose one more round to add tests for active-folder, sync-lock, and platform temp-folder guards.",
+    "wait_id": "6bdf18bc-8aba-4469-940f-3df2ac35aae5",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "d59ffd7b-b8ed-4d44-ab42-30a26019d3d4",
+    "head": "e017de033c82414914f932e57ceb00efb8fa06b2",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "2c530b32c131aa5be447e558"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Forge already sweeps finished worktrees, but it can miss clean worktrees from completed stories, and chat recovery skips temporary checkouts that were fully created before an interrupted sync.",
+  "worker": "codex"
+}

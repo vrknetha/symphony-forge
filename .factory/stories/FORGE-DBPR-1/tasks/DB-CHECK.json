@@ -1,0 +1,279 @@
+{
+  "accounting_since": "2026-12-15T01:11:38.787767+00:00",
+  "branch": "task/FORGE-DBPR-1-DB-CHECK",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 49,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Prevent database tests from dropping tables in an existing Postgres container",
+      "work": 2
+    },
+    {
+      "area": "apply_workflow() in src/forge/pr_database.py",
+      "file": "src/forge/pr_database.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 250,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Missing database selection output passes the required check",
+      "work": 2
+    },
+    {
+      "area": "load_groups() in src/forge/pr_database.py",
+      "file": "src/forge/pr_database.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 110,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reject database groups that omit their covered source paths",
+      "work": 2
+    },
+    {
+      "area": "run_groups() in src/forge/pr_database.py",
+      "file": "src/forge/pr_database.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 275,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Database commands can hide a failed test behind successful cleanup",
+      "work": 2
+    },
+    {
+      "area": "test_1_related_database_failures_block_the_required_check() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 208,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 1. A failing related database test blocks the required pull request check",
+      "work": 2
+    },
+    {
+      "area": "test_2_unrelated_changes_skip_database_work_and_main_runs_it_all() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 288,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 2. Unrelated changes skip the database tests, and the full run on main still runs the complete suite.",
+      "work": 2
+    },
+    {
+      "area": "init() in src/forge/init.py",
+      "file": "src/forge/init.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 459,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "pg_container() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 179,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Gate: PostgreSQL 18 rejects the database test fixture's mount",
+      "work": 1
+    },
+    {
+      "area": "db_client() in tests/test_pr_database_tests.py",
+      "file": "tests/test_pr_database_tests.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 206,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: Quote the Python executable in the database test fixture",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d160b0f5b4fd5d881aece5f7fdc28c1be24a230e876d153edff574840295e030",
+    "changed": "896983fd0a3fdba4e6d8c2ede5ed48d1152bb0d886761db182d7ee03fafd7ea5",
+    "commit": "e9d0a5f4b10402c92067159e394efc0eee53f132",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 8,
+      "2": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Test\nCase: normal use - running the related database test with FORGE_CONTAINERS=1 on Linux.\nThe fixture mounts tmpfs at /var/lib/postgresql/data while requesting postgres:18-alpine. The [PostgreSQL 18 Dockerfile](https://github.com/docker-library/postgres/blob/master/18/alpine3.24/Dockerfile#L198-L201) uses /var/lib/postgresql/18/docker, and its [entrypoint](https://github.com/docker-library/postgres/blob/master/18/alpine3.24/docker-entrypoint.sh#L226-L240) explicitly rejects the unused legacy mount. The container exits before readiness, so the promised Postgres delete-scope test cannot run. Mount tmpfs at /var/lib/postgresql instead.",
+        "file": "tests/test_pr_database_tests.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 179,
+        "priority": "P1",
+        "title": "Gate: PostgreSQL 18 rejects the database test fixture's mount",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - a developer runs the suite from a checkout or virtual environment whose path contains spaces.\nDB_LIST interpolates the absolute Python executable into both shell commands without quoting it. The shell splits the executable path and the selected database runs fail before reaching the assertions. Quote the executable in both TOML commands, as the fixture already does for its full-suite command.\nAdds work: quote the fixture executable path; F 1 x H 2 = 2; 2 x C = 2",
+        "file": "tests/test_pr_database_tests.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 206,
+        "priority": "P2",
+        "title": "Follow-up: Quote the Python executable in the database test fixture",
+        "work": 1
+      }
+    ],
+    "id": "95176a4b-f5a9-4c21-9f92-7ac4ddb6d894",
+    "last_finding_number": 9,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:52:07.871658+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "909ee597-d21f-48c2-9b0a-f2b5565827db"
+    },
+    {
+      "at": "2026-12-14T03:23:46.295829+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "68333cfc-3412-40d9-82fe-af2f37baca88"
+    },
+    {
+      "at": "2026-12-14T14:49:15.706061+00:00",
+      "dependency": "FORGE-AGENTEFF-1/SETUP",
+      "ended_at": "2026-12-14T20:58:11Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "43e1eabc-39bc-4aad-a406-790da3dbaa3f"
+    },
+    {
+      "at": "2026-12-14T16:49:49.039885+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b1411fbd-fee2-44cf-90bb-fd7b7d1909ee"
+    },
+    {
+      "at": "2026-12-14T21:13:11.836201+00:00",
+      "dependency": "FORGE-RETIREMIGRATE-1/GUIDES",
+      "ended_at": "2026-12-14T23:06:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "71eaf72a-0fc9-48e2-9b36-6fe90c8c1127"
+    },
+    {
+      "at": "2026-12-15T01:11:38.772377+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T01:14:33.719722+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:29:34.420217+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T01:31:40.331502+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:41:40.058536+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T01:41:40.060990+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T01:42:12.689687+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T01:42:24.216004+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:50:57.075207+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T02:25:18.135098+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T02:40:37.640057+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T01:41:40.060990+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_pr_database_tests.py",
+    "reason": "Continue with recommended: one more round to add the passing selected merge_group test case.",
+    "wait_id": "ccac1a55-d6e4-41e7-a6e8-cc1999b8181c",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "4835d58e-ba25-470d-9f47-89382653d490",
+    "head": "4bd65c920ca205305a1c861d97b8a0535a52e3ce",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "cfa46500be64a81c30da6e84"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

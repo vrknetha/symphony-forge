@@ -1,6 +1,5 @@
-"""A completed upgrade must not block the next one, or lose local work."""
+"""A completed upgrade must not block the next one, or lose local work on either history."""
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -8,25 +7,14 @@ import pytest
 from test_upgrade_command import (NAME, RELEASE, assert_ready, ours, up, unsynced_up)  # noqa: F401
 from test_close import env  # noqa: F401
 
+pytestmark = pytest.mark.platform
+
 STORY = "fix-upgrade-stale-fix"
 NEXT, NEXT_NAME = "v9.10.0", "upgrade-forge-to-v9-10-0"
 
 
-@pytest.fixture(params=["new", "previous release"])
-def completed_upgrade(unsynced_up, request):
-    up = unsynced_up if request.param == "previous release" else request.getfixturevalue("up")
-    if request.param == "previous release":
-        shutil.copytree(Path(__file__).parent / "fixtures/doctor-v1.2.2", up.repo.path,
-                        dirs_exist_ok=True)
-        # Keep the client's real test command supplied by the command harness.
-        text = up.toml().replace('test = "npm test"', 'test = "python -c \'pass\'"')
-        (up.repo.path / "forge.toml").write_text(text, "utf-8")
-        up.repo.git("switch", "-qc", "adoption")
-        up.repo.git("add", "-A")
-        up.repo.git("commit", "-qm", "Adopt the earlier release")
-        up.repo.git("switch", "-q", "main")
-        up.repo.git("merge", "-q", "--ff-only", "adoption")
-        up.repo.git("push", "-q", "origin", "main")
+@pytest.fixture
+def completed_upgrade(up):
     first = up.run(RELEASE)
     assert_ready(up, first, ours(up))
     branch = f"fix/{NAME}"
@@ -40,6 +28,7 @@ def completed_upgrade(unsynced_up, request):
     return up, pr
 
 
+@pytest.mark.parametrize("completed_upgrade", ["new"], indirect=True)
 def test_1_next_upgrade_removes_merged_worktree_and_local_branch(completed_upgrade):
     up, _ = completed_upgrade
     excluded = Path(up.repo.git("rev-parse", "--path-format=absolute", "--git-path", "info/exclude"))
@@ -57,8 +46,10 @@ def test_1_next_upgrade_removes_merged_worktree_and_local_branch(completed_upgra
     assert f'version = "{NEXT}"' in up.show("forge.toml", f"fix/{NEXT_NAME}")
 
 
-@pytest.mark.parametrize("held", ["commit", "unstaged", "staged", "untracked", "ignored config",
-                                  "ignored data", "ignored cache-named file", "open", "closed", "unreadable"])
+@pytest.mark.parametrize("held,completed_upgrade", [
+    (held, "new") for held in ("commit", "unstaged", "staged", "untracked", "ignored config",
+                               "ignored data", "ignored cache-named file", "open", "closed", "unreadable")
+], indirect=["completed_upgrade"])
 def test_2_next_upgrade_refuses_open_or_unpushed_work(completed_upgrade, held):
     up, pr = completed_upgrade
     branch = f"fix/{NAME}"

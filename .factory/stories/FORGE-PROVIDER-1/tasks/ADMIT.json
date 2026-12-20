@@ -1,0 +1,103 @@
+{
+  "accounting_since": "2026-12-14T21:38:53.493855+00:00",
+  "branch": "task/FORGE-PROVIDER-1-ADMIT",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_the_machine_limit_holds() in tests/test_aws_capacity.py",
+      "file": "tests/test_aws_capacity.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 172,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Secret isolation test evaluates a fabricated IAM policy",
+      "work": 2
+    },
+    {
+      "area": "test_4_the_machine_limit_holds() in tests/test_aws_capacity.py",
+      "file": "tests/test_aws_capacity.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 252,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Each bug fix adds a test that fails without the fix",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/aws/admit.mjs",
+      "file": "src/forge/templates/aws/admit.mjs",
+      "gain": 3,
+      "harm": 3,
+      "line": 182,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Never swallow unexpected errors or return success for them",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "99f0f62eaaf63e0e668568fdcb3b312d4e950bddf83471254c926b58c67bedba",
+    "changed": "1a640225f6fb354f7ba76e3528683d7a1ff59f84d4b6cb6172feb5444fe00501",
+    "commit": "a186f56ac4c3f8cf8d12c8f8279e5057997b4f0c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6923551f-a8e9-49f9-ad78-c3b22936be03",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-01T12:24:56.949330+00:00",
+      "dependency": "FORGE-PROVIDER-1/LAUNCH",
+      "ended_at": "2026-12-14T18:49:34.858277+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e95d3d12-4678-4556-b6e0-ea795998bc08"
+    },
+    {
+      "at": "2026-12-14T21:38:53.480212+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T21:40:47.037161+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T21:50:55.278218+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T21:51:11.322179+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T21:57:49.109763+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e4684d95-6391-4697-b207-1b816a06cce4",
+    "head": "b7210771337d9bb40ed652ba9cb6b8a2d981443d",
+    "keys": {
+      "the open P0 gate: secret isolation test evaluates a fabricated iam policy in tests/test_aws_capacity.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

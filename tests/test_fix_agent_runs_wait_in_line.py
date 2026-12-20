@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import Repo, machine_cores
 from test_close import env  # noqa: F401 (pytest fixture)
-from test_story import DOC, GRILL, worktree
+from test_story import DESIGN_IMAGE, DOC, GRILL, worktree
 
 STORY = "forge-runs-on-several-repos-at-once-can"
 WAITING = ("2 Forge agents already run on this machine, so this one waits its turn: it is number 1 "
@@ -18,6 +18,10 @@ HOLDING_CLAUDE = """#!{python}
 import os, pathlib, sys, time
 here = pathlib.Path(__file__).resolve().parent
 sys.stdin.read()
+if "--output-format" in sys.argv:  # like claude: stream-json ends with a result event of its answer
+    import atexit, io, json
+    sys.stdout, real = io.StringIO(), sys.stdout
+    atexit.register(lambda: real.write(json.dumps({{"type": "result", "result": sys.stdout.getvalue().strip()}}) + "\\n"))
 name = pathlib.Path.cwd().name
 (here / f"started-{{name}}").touch()
 while not (here / f"go-{{name}}").exists():
@@ -43,8 +47,11 @@ def _other_repo(tmp_path: Path, bin_dir: Path) -> Repo:
     version = other.forge("--version").stdout.split()[-1]
     other.write("forge.toml", f'version = "{version}"\nrepo = "forge-source"\n{GRILL}')
     other.write("plans/roadmap.json", '{"items": [{"key": "SHOP"}]}')
+    # The lane tests read a valid plan; design admission is covered elsewhere.
+    other.write("DESIGN.md", "# App look\n\nUse a clear, quiet design for the basket shop.\n")
+    other.write("docs/design/baskets/screen.svg", DESIGN_IMAGE)
     other.git("add", "-A")
-    other.git("commit", "-q", "-m", "Set up Forge")
+    other.git("commit", "--allow-empty", "-q", "-m", "Set up Forge")
     other.git("remote", "add", "origin", str(remote))
     other.git("push", "-q", "-u", "origin", "main")
     other.git("remote", "set-head", "origin", "main")

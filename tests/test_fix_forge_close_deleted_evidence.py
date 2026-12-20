@@ -18,7 +18,7 @@ def test_1_close_uses_base_lines_only_for_deleted_files(env, change, path, line,
     base_path = path if path != "app.py" else "secret.txt"
     env.commit(env.repo.path, base_path, "old password\nremoved by migration\n")
     env.repo.git("push", "-q", "origin", "main")
-    item, where = env.start_fix()
+    item, where = env.start_task()
     if change == "deleted":
         (where / path).unlink()
         env.repo.git("add", "-u", cwd=where)
@@ -28,8 +28,7 @@ def test_1_close_uses_base_lines_only_for_deleted_files(env, change, path, line,
     env.reviews(blocked(finding("P1", "Old password remains", file=path, line=1)))
     first = env.close(item)
     assert first.returncode == 1, first.stderr
-    env.open_pr(body(env.gh_calls("pr", "create")[-1]), draft=True)
-    # The first round now edits its initial running-review block when review finishes.
+    env.open_pr("Previous review", draft=True)
     edits_before = env.gh_calls("pr", "edit")
 
     cited = f"{path}:{line} the branch removes the old password"

@@ -1,0 +1,151 @@
+{
+  "accounting_since": "2026-12-17T01:51:21.205277+00:00",
+  "branch": "task/FORGE-DISPATCH-1-HOSTS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "ready() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 284,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Each configured cloud box and remote CI destination applies its own capacity limits",
+      "work": 2
+    },
+    {
+      "area": "test_3_free_machine_starts_and_queue_names_wait() in tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 142,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Automatic SSH and local starts when the other machine is full",
+      "work": 3
+    },
+    {
+      "area": "test_4_box_clones_apply_per_host_capacity_limits() in tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 230,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Shared SSH capacity while the first clone is preparing its round",
+      "work": 2
+    },
+    {
+      "area": "capacity_watcher() in src/forge/box_ssh_rounds.py",
+      "file": "src/forge/box_ssh_rounds.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 325,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Refresh the SSH wait reason when the limiting resource changes",
+      "work": 2
+    },
+    {
+      "area": "test_4_box_clones_apply_per_host_capacity_limits() in tests/test_dispatch.py",
+      "file": "tests/test_dispatch.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 196,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: CI must prove independent remote CI destination limits",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "eaf9c41d303c40585a265a45c49ffa1dd9f33b644ee115ecaab494260071b265",
+    "changed": "b8db7269c9c471c3482b79ec413896d5c842812b10a375eb85280b62955e1e9c",
+    "commit": "8688a0369ea7da82b9f204cac4c002e64ee695ba",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "64df9fa6-c1fe-4109-b7b8-0fadca0de86b",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "ec7445813961477072475460e3ed78f749a6580e01129f43cfd836839ef646b0",
+      "proof": "4a44d1ce16cac1a534001d3ed70ec9b646435762c0b3ee50c3e91bc6ee94134d",
+      "requirements": "e06ca4e0b09a5a2319b1c84ce69f9015e6146c29a29de1e02007ffd1a7862435",
+      "review_level": "P1",
+      "tests_workflows": "9a12e171e0ad9dd2c798f84dc06225668f7b2932793a3c7508dfc74d422988a1"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:46:45.823072+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6e8ece18-d2f0-4ec2-b2eb-f9b4135d6a04"
+    },
+    {
+      "at": "2026-12-16T16:19:58.294603+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "af3c54d7-1cf9-4cf4-aea0-6d564ffdd5ff"
+    },
+    {
+      "at": "2026-12-16T18:01:27.604625+00:00",
+      "dependency": "FORGE-SIMPLICITY-1/SIMPLER",
+      "ended_at": "2026-12-16T18:54:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a342ac3a-192c-40c1-99f9-37c3385d83a9"
+    },
+    {
+      "at": "2026-12-17T01:51:21.189785+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T01:51:46.041732+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:10:53.016486+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T02:10:59.192088+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:17:42.624787+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "525f8d1a-6d20-4fbf-8694-74b2319ada15",
+    "head": "a35b65cef2f969884c3d75a52cbe3c826f5945fc",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

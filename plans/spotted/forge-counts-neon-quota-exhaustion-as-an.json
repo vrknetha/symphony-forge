@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/review_retry.py\tA usage limit now stops close when the named backup can't review, where close used to wait and retry",
+      "kind": "edge",
+      "path": "src/forge/review_retry.py",
+      "line": 293,
+      "text": "A usage limit now stops close when the named backup can't review, where close used to wait and retry",
+      "from": "review",
+      "item": "forge-counts-neon-quota-exhaustion-as-an",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

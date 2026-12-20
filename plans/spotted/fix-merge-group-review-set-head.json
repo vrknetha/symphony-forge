@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tThe review-merge-group job also omits git remote set-head origin after checkout before calling forge hook pr-check.",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 324,
+      "text": "The review-merge-group job also omits git remote set-head origin after checkout before calling forge hook pr-check.",
+      "from": "worker",
+      "item": "fix-review-job-set-head-default-branch",
+      "status": "done",
+      "closed_by": "fix-merge-group-review-set-head"
+    }
+  ]
+}

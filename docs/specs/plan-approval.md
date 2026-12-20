@@ -14,8 +14,8 @@ exact saved plan body. The body is a reader-facing brief, with no Forge status,
 dates, reviewed-decision list, hashes, paths, or scope lists inserted into it.
 An agent-authored command, a board view, a synthetic closing question, or a
 marker proving only that plan mode was active cannot establish approval. Story
-approval consumes the host's native Plan Mode completion across Claude and Codex;
-task plans are covered by that approval after their matching cold read.
+approval comes from one of the supported approval paths below.
+Task plans are covered by that approval after their matching cold read.
 
 Plan metadata lives in `.factory/stories/<story>/plan-meta.json` and contains
 status, dates, and reviewed decisions. Before saving, the planner reviews every
@@ -37,7 +37,7 @@ added bookkeeping. Codex asks `Approve this plan?`; its question id
 `approve_plan_<digest>` alone carries the digest. These remain recorder details
 and do not become part of the plan body.
 
-Before either approval, one independent cold grill reads the original plan.
+Before approval, one independent cold grill reads the original plan.
 The cold launch digest is preserved as `cold_input_sha256`. Ordered
 `finding_dispositions` maps every gap and contradiction exactly once to its
 resolution and source. When the final artifact differs, ordered `amendments`
@@ -49,10 +49,20 @@ The shared recorder derives exactly one eligible current-frontier candidate:
 
 - Claude accepts only a successful `ExitPlanMode` PostToolUse event whose
   `tool_input.plan` bytes produce the displayed current semantic digest.
-- Codex accepts only a completed synchronous `request_user_input` whose single
+- In Plan Mode, Codex accepts a completed synchronous `request_user_input` whose single
   question uses id `approve_plan_<digest>`, prompt `Approve this plan?`, header
   `Approve plan`, the exact ordered choices `Approve plan`,
   `Request changes`, and `Stop`, and whose id-keyed answer is `Approve plan`.
+- R-1: The Codex `UserPromptSubmit` hook accepts an owner prompt of the form
+  `approve <KEY> <code>`. The six hex characters must match the start of the
+  current digest for that named story. The session and turn IDs identify a
+  replay. The hook excludes child agent prompts and chats Forge starts.
+- R-2: `forge story approve <KEY>` accepts a fresh interactive confirmation in the
+  owner's independent terminal for a waiting plan in the current repo. Agent shells,
+  workers and runners cannot use this path. It displays the current approved sections,
+  reports a change from the fingerprint saved by an explicit `forge next` offer, and
+  checks eligibility and the displayed fingerprint again before recording a yes.
+  Board, hook and runner reports leave the saved fingerprint alone.
 - Each event binds runtime, stable session and event identity, plan kind, story,
   task, and current semantic plan digest. Attribution is
   `human-via-Claude` or `human-via-Codex`; Forge invents no display name.
@@ -64,9 +74,9 @@ Current Codex hooks expose no signed or otherwise unforgeable host attestation.
 The current native approval trust boundary is therefore the host's invocation
 of the hash-approved project hook together with these recorder checks; Forge
 does not claim cryptographic or signed host attestation. The recorder still
-requires the exact current digest, runtime, session/event/tool identity,
-supported payload shape, non-cancelled completion, replay refusal, and exactly
-one eligible candidate. A direct or synthetic hook invocation is outside the
+checks the current digest, runtime, session and event identity, payload shape,
+replay status, and candidate count. Approval through a tool also requires its
+identity and successful completion. A direct or synthetic hook invocation is outside the
 trusted operational boundary and cannot establish native human approval.
 Signed host attestation remains a host dependency.
 
@@ -77,10 +87,10 @@ artifacts, never hand-authored state.
 
 ## Acceptance criteria
 
-- One cold-read/disposition/amendment bridge and one native human approval bind
+- One cold-read/disposition/amendment bridge and one human approval bind
   the story plan; a task plan needs its matching recorded cold read only.
-- Story save stops at `awaiting-approval`; native approval advances its
-  effective status without a second save or a manual approval command.
+- Story save stops at `awaiting-approval` until human approval advances its effective status.
+- AC-2 checks R-2.
 - Both runtime adapters call the same candidate, digest, replay, attribution,
   and storage implementation.
 - The native approval surface displays the saved brief body exactly, without
@@ -89,7 +99,7 @@ artifacts, never hand-authored state.
   `.factory/stories/<story>/plan-meta.json`, and only `forge plan save` writes
   that metadata.
 - Editing `What changes for you` or `Done when` after story approval requires
-  fresh native approval. Other story amendments carry approval to the new digest
+  fresh human approval. Other story amendments carry approval to the new digest
   with a recorded reason; the existing cold read is preserved.
 - Existing substantive gates remain: active decisions, contradiction signals,
   story criteria, task contracts, and the always-armed write boundary.

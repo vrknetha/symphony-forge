@@ -1,0 +1,54 @@
+{
+  "branch": "task/FORGE-ITEMTOOL-1-SWITCH",
+  "chat": {
+    "approval": "9c190902c735128b77f13c1bee9f3ca8cd553a93553a749b23cfbe4f4168bbdf",
+    "claude": null,
+    "conversation": "01a2220e-4469-72f2-9604-afe5857e8bb3",
+    "head": null,
+    "start": "c812bb2682607276ab00813a2c01648072bba3e8"
+  },
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "75dc0cc6c9f22dbe4646e56124640f4d4e97d400a23f6b28b6f020b8edea07b7",
+    "changed": "f39958eb0f3327aec3902f04f4f4617d5db88ec69cdb71337bfbf28b72dcf694",
+    "commit": "588a1b92e115a262df9856175dafa277ac7aa511",
+    "dismissals": [],
+    "findings": [],
+    "id": "f5ab0f5d-e1c3-441b-9652-bb51f2c57519",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-28T12:07:42.712814+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-28T12:08:07.608944+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T12:14:55.622719+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-28T12:42:54.446422+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-28T12:45:30.763285+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4c578783-4fd1-4742-a257-be37f202ecc4",
+    "head": "02ae0bdf0ba761718bd97ab94afb8972f3f961c0",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

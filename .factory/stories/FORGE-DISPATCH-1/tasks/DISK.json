@@ -1,0 +1,234 @@
+{
+  "accounting_since": "2026-12-17T02:22:07.433385+00:00",
+  "branch": "task/FORGE-DISPATCH-1-DISK",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "prepare_checkout() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 985,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Recovery can discard local edits to the roadmap and carried plan files",
+      "work": 2
+    },
+    {
+      "area": "prepare_checkout() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 958,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A commit subject alone lets recovery adopt an already-used task branch",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 541,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A disk error collecting child output loses the completed child's result",
+      "work": 2
+    },
+    {
+      "area": "DiskWaits.sync() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 795,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Failed runner-state writes can hide a continuing disk wait from the queue",
+      "work": 2
+    },
+    {
+      "area": "_loop.run_pass() in src/forge/runner.py",
+      "file": "src/forge/runner.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1010,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A refused start after disk recovery leaves a stale disk blocker",
+      "work": 2
+    },
+    {
+      "area": "test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout() in tests/test_runner_recovers_by_itself.py",
+      "file": "tests/test_runner_recovers_by_itself.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 407,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Item 3 automatic SSH dispatch at laptop capacity and local dispatch at SSH capacity",
+      "work": 2
+    },
+    {
+      "area": "test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout() in tests/test_runner_recovers_by_itself.py",
+      "file": "tests/test_runner_recovers_by_itself.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 405,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "_valid_start_dirty() in src/forge/workqueue.py",
+      "file": "src/forge/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 978,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Plan check 4: A full disk leaves a partly created task checkout",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0492c5dcf946ce0fd7a7a2a4ce6bda779c6bf5c68b5b8ff7a900aea2a1995810",
+    "changed": "c61e8707f61953c4af25ab23ffc576f9c7cb6217d13e8ecd57ec704e035b0bbf",
+    "commit": "ac2898c2c10bfb2668276ca7b6ca79367d680352",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cdbdc86c-33ae-477f-9e52-33bf3ffb61ac",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "6cf8d9c3a06f174dbec316d0af1e040351b3cf067c9d92ed26ba8304f4d9714b",
+      "proof": "5a4b76685d372da85cd1c7cf92612cf7031415d536477bdf1849f4898f98bb60",
+      "requirements": "5128bb9e73dec75956b54aa324f946c234f74695436d988c3f47878fe2603e38",
+      "review_level": "P1",
+      "tests_workflows": "e09a508fb171df9f79039d574e7983d5f09be5ab260c84ff6948ad8f316d2d44"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:59:42.251586+00:00",
+      "dependency": "FORGE-DISPATCH-1/HOSTS",
+      "ended_at": "2026-12-17T02:17:45.744828+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "28835a93-a9b0-4aef-8768-01a355b9ff46"
+    },
+    {
+      "at": "2026-12-16T16:13:57.297829+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T18:26:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d8c19049-6ffa-4f6c-9454-ef8bc229087e"
+    },
+    {
+      "at": "2026-12-16T16:19:58.301454+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dfba31eb-07c9-4a63-8e0d-1974c1fcf667"
+    },
+    {
+      "at": "2026-12-16T18:02:27.368334+00:00",
+      "dependency": "FORGE-DISPATCH-1/READS",
+      "ended_at": "2026-12-17T01:50:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "85228163-21a2-4166-afc0-9d399e5416d3"
+    },
+    {
+      "at": "2026-12-17T02:22:07.414188+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T02:22:29.967057+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T02:47:19.788308+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T02:47:25.701527+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T03:02:10.869390+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-17T03:02:10.870538+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-17T03:03:45.604419+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-17T03:04:09.059833+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T03:11:35.317382+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-17T03:02:10.870538+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workqueue.py",
+    "reason": "Owner chose one more round to guard ignored files at carry destinations and fix the Windows as_posix() .tmp path comparison",
+    "wait_id": "585a21c2-e7b3-445d-a2a4-d82e79c4501d",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "de5bae6b-67f3-43d0-b0d8-4e1faf2976ba",
+    "head": "5f822b23388d4802c44e1db7c7614ce5b8e6fe66",
+    "keys": {
+      "the open P0 recovery can discard local edits to the roadmap and carried plan files in src/forge/workqueue.py": 2
+    },
+    "round": 2
+  },
+  "touch_ids": [
+    "bf8384212bc270de35f9cc5d"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

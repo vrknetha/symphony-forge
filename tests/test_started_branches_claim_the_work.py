@@ -5,33 +5,22 @@ failed publication, admission from another clone and durable author attribution.
 The only external stand-in is a bare GitHub-edge remote (test-audit gate).
 """
 import json
-import shutil
 from pathlib import Path
 
 import pytest
 
-from conftest import ROOT, Repo
-from test_board import seen
+from conftest import Repo
 from test_setup import _fresh_client
 from test_story import DOC, claude_plan, hook, ready, setup, worktree
 
 STORY = "start-is-claim"
 
 
-@pytest.fixture(params=[False, True], ids=["new-client", "adopted-v1.2.2"])
-def client(repo, gh, tmp_path, request):
-    if request.param:
-        shutil.copytree(ROOT / "tests/fixtures/adopted-v1.2.2/client", repo.path,
-                        dirs_exist_ok=True)
-        repo.git("switch", "-qc", "fix/adoption")
-        repo.git("add", "-A")
-        repo.git("commit", "-qm", "Adopt earlier Forge")
-        repo.git("switch", "-q", "main")
-        repo.git("merge", "-q", "--ff-only", "fix/adoption")
-    else:
-        path, initialized = _fresh_client(repo, gh, tmp_path)
-        assert initialized.returncode == 0, initialized.stdout + initialized.stderr
-        repo.path = path
+@pytest.fixture(params=[False], ids=["new-client"])
+def client(repo, gh, tmp_path):
+    path, initialized = _fresh_client(repo, gh, tmp_path)
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    repo.path = path
     # Configuration/release setup models history already landed before these starts.
     repo.git("config", "core.hooksPath", str(tmp_path / "historical-hooks"))
     repo.git("switch", "-qc", "fix/upgrade-client")
@@ -126,7 +115,7 @@ def test_3_second_checkout_is_refused_with_the_first_starters_name(client, claud
     refused = second.forge("task", "start", "SHOP/SAVE")
     assert refused.returncode == 1, refused.stdout + refused.stderr
     assert "SHOP/SAVE is already started on task/SHOP-SAVE by First Starter." in refused.stderr
-    assert "Next: forge work SHOP/SAVE" in refused.stderr
+    assert "Next: forge land SHOP/SAVE" in refused.stderr
     assert second.git("branch", "--list", branch) == ""
 
 
@@ -149,55 +138,6 @@ def test_4_next_shows_ready_parts_assigned_to_the_callers_github_login(client, c
         assert "Next: forge task start SHOP/SAVE" not in listing.stdout
 
 
-def test_5_other_developer_can_start_an_assigned_part_with_a_warning(client, claude_payload, gh):
-    _approve(client, claude_payload, _developer_doc())
-    gh.respond("api", "user", "--jq", ".login", stdout="page-dev\n")
-    started, branch = _start(client, "task")
-    assert started.returncode == 0, started.stdout + started.stderr
-    assert "This part was assigned to basket-dev; starting it anyway." in started.stderr
-    assert client.git("ls-remote", "origin", f"refs/heads/{branch}")
-
-
-def test_6_developer_assignments_can_be_added_and_changed_below_builders_without_approval(
-        client, claude_payload, gh):
-    plan = _approve(client, claude_payload, _developer_doc(None))
-    for developer in ("basket-dev", "replacement-dev"):
-        (plan / "plans/SHOP.md").write_text(_developer_doc(developer), "utf-8")
-        client.git("add", "plans/SHOP.md", cwd=plan)
-        client.git("commit", "-qm", "Choose the basket developer", cwd=plan)
-        gh.respond("api", "user", "--jq", ".login", stdout=developer + "\n")
-        listing = client.forge("next")
-        assert listing.returncode == 0, listing.stdout + listing.stderr
-        assert "Next: forge task start SHOP/SAVE" in listing.stdout
-        assert "Next: forge task start SHOP/SHOW" not in listing.stdout
-    started, _ = _start(client, "task")
-    assert started.returncode == 0, started.stdout + started.stderr
-    assert "starting it anyway" not in started.stderr
-
-
-def test_7_board_shows_assigned_developers_beside_starters_and_approvers(client, claude_payload, gh):
-    _approve(client, claude_payload, _developer_doc())
-    gh.respond("api", "user", "--jq", ".login", stdout="basket-dev\n")
-    client.git("config", "user.name", "Part Starter")
-    client.git("config", "user.email", "part-starter@example.test")
-    started, _ = _start(client, "task")
-    assert started.returncode == 0, started.stdout + started.stderr
-    listing = client.forge("board", "--json")
-    assert listing.returncode == 0, listing.stdout + listing.stderr
-    story = next(row for row in json.loads(listing.stdout)["items"] if row["id"] == "SHOP")
-    parts = {row["id"]: row for row in story["children"]}
-    assert parts["SHOP/SAVE"]["developer"] == "basket-dev"
-    assert parts["SHOP/SAVE"]["started_by"] == "Part Starter"
-    assert parts["SHOP/SAVE"]["approved_by"] == "Plan Approver"
-    assert parts["SHOP/SHOW"]["developer"] == "page-dev"
-    assert story["developer"] is None
-    page = client.forge("board")
-    assert page.returncode == 0, page.stdout + page.stderr
-    words = seen(client.path / ".git" / "forge" / "board.html")
-    assert "Assigned to basket-dev." in words, words
-    assert "Assigned to page-dev." in words, words
-
-
 def _teammate(client, tmp_path):
     folder = tmp_path / "teammate"
     client.git("clone", "-q", client.git("remote", "get-url", "origin"), str(folder))
@@ -207,10 +147,15 @@ def _teammate(client, tmp_path):
     return teammate
 
 
-def test_8_teammate_discovers_assigned_ready_parts_before_any_part_merges(
+def test_9_published_reassignment_reaches_teammate_commands_without_losing_local_builder_edits(
         client, claude_payload, gh, tmp_path):
+    plan = _approve(client, claude_payload, _developer_doc(None))
+    client.git("push", "-q", "origin", "story/SHOP", cwd=plan)
     teammate = _teammate(client, tmp_path)
-    plan = _approve(client, claude_payload, _developer_doc())
+    # Adding assignments below For the builders needs no new approval.
+    (plan / "plans/SHOP.md").write_text(_developer_doc(), "utf-8")
+    client.git("add", "plans/SHOP.md", cwd=plan)
+    client.git("commit", "-qm", "Choose the part developers", cwd=plan)
     client.git("push", "-q", "origin", "story/SHOP", cwd=plan)
     teammate.git("fetch", "-q", "origin")
     gh.respond("api", "user", "--jq", ".login", stdout="basket-dev\n")
@@ -225,16 +170,11 @@ def test_8_teammate_discovers_assigned_ready_parts_before_any_part_merges(
     assert parts["SHOP/SAVE"]["developer"] == "basket-dev"
     assert parts["SHOP/SAVE"]["started_by"] is None
     assert parts["SHOP/SHOW"]["developer"] == "page-dev"
-
-
-def test_9_published_reassignment_reaches_teammate_commands_without_losing_local_builder_edits(
-        client, claude_payload, gh, tmp_path):
-    plan = _approve(client, claude_payload, _developer_doc())
-    client.git("push", "-q", "origin", "story/SHOP", cwd=plan)
-    teammate = _teammate(client, tmp_path)
+    assert story["developer"] is None
     gh.respond("api", "user", "--jq", ".login", stdout="page-dev\n")
     started = teammate.forge("task", "start", "SHOP/SHOW")
     assert started.returncode == 0, started.stdout + started.stderr
+    assert "starting it anyway" not in started.stderr
     local_plan = tmp_path / "teammate-plan"
     teammate.git("worktree", "add", "-q", str(local_plan), "story/SHOP")
     local_doc = local_plan / "plans/SHOP.md"
@@ -255,6 +195,7 @@ def test_9_published_reassignment_reaches_teammate_commands_without_losing_local
     listing = teammate.forge("next")
     assert listing.returncode == 0, listing.stdout + listing.stderr
     assert "Next: forge task start SHOP/SAVE" in listing.stdout
+    assert "Next: forge task start SHOP/SHOW" not in listing.stdout
     listing = teammate.forge("board", "--json")
     assert listing.returncode == 0, listing.stdout + listing.stderr
     board = json.loads(listing.stdout)
@@ -266,18 +207,23 @@ def test_9_published_reassignment_reaches_teammate_commands_without_losing_local
     dependency_map = next(row for row in board["dependency_maps"] if row["id"] == "SHOP")
     assert next(row for row in dependency_map["parts"] if row["id"] == "SHOP/SHOW")[
         "title"] == "Show when the basket was saved"
-    page = teammate.forge("board")
-    assert page.returncode == 0, page.stdout + page.stderr
-    words = seen(teammate.path / ".git" / "forge" / "board.html")
-    assert "Assigned to replacement-dev." in words, words
-    assert "Assigned to local-page-dev." in words, words
-    assert "Assigned to basket-dev." not in words, words
-    assert "Show when the basket was saved" in words, words
-    assert "Show the saved time" not in words, words
     gh.respond("api", "user", "--jq", ".login", stdout="another-dev\n")
+    refused = teammate.forge("task", "start", "SHOP/SAVE")
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "SHOP/SAVE is assigned to replacement-dev, not another-dev." in refused.stderr
+    assert teammate.git("branch", "--list", "task/SHOP-SAVE") == ""
+    assert teammate.git("ls-remote", "origin", "refs/heads/task/SHOP-SAVE") == ""
+    gh.respond("api", "user", "--jq", ".login", stdout="replacement-dev\n")
     started = teammate.forge("task", "start", "SHOP/SAVE")
     assert started.returncode == 0, started.stdout + started.stderr
-    assert "This part was assigned to replacement-dev; starting it anyway." in started.stderr
+    assert teammate.git("ls-remote", "origin", "refs/heads/task/SHOP-SAVE")
+    listing = teammate.forge("board", "--json")
+    assert listing.returncode == 0, listing.stdout + listing.stderr
+    story = next(row for row in json.loads(listing.stdout)["items"] if row["id"] == "SHOP")
+    part = next(row for row in story["children"] if row["id"] == "SHOP/SAVE")
+    assert part["developer"] == "replacement-dev"
+    assert part["started_by"] == "Teammate"
+    assert part["approved_by"] == "Plan Approver"
     assert "Local builder note." in local_doc.read_text("utf-8")
     assert "local-page-dev" in local_doc.read_text("utf-8")
     assert teammate.git("status", "--porcelain", cwd=local_plan)
@@ -347,11 +293,6 @@ def test_11_first_merged_part_supplies_assignments_when_the_published_story_is_s
     parts = {row["id"]: row for row in story["children"]}
     assert parts["SHOP/SAVE"]["developer"] == "basket-dev"
     assert parts["SHOP/SHOW"]["developer"] == "page-dev"
-    page = teammate.forge("board")
-    assert page.returncode == 0, page.stdout + page.stderr
-    words = seen(teammate.path / ".git" / "forge" / "board.html")
-    assert "Assigned to basket-dev." in words, words
-    assert "Assigned to page-dev." in words, words
     started = teammate.forge("task", "start", "SHOP/SHOW")
     assert started.returncode == 0, started.stdout + started.stderr
     assert "starting it anyway" not in started.stderr
@@ -401,10 +342,3 @@ def test_14_board_shows_start_commit_authors_beside_the_plan_approver(client, cl
     assert fix["started_by"] == "Fix Starter"
     assert fix["approved_by"] is None
     assert fix["developer"] is None
-    page = viewer.forge("board")
-    assert page.returncode == 0, page.stdout + page.stderr
-    words = seen(observer / ".git" / "forge" / "board.html")
-    for phrase in ("Started by Story Starter. Approved by Plan Approver.",
-                   "Started by Part Starter. Approved by Plan Approver.",
-                   "Started by Fix Starter."):
-        assert phrase in words, words

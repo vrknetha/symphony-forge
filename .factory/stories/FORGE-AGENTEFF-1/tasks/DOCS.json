@@ -1,0 +1,253 @@
+{
+  "accounting_since": "2026-12-14T03:20:21.535401+00:00",
+  "branch": "task/FORGE-AGENTEFF-1-DOCS",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "pr_check() in src/forge/prcheck.py",
+      "file": "src/forge/prcheck.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 1067,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+      "round": 1,
+      "security": true,
+      "title": "Not done: Mixed code changes, generated files, and previously blocked reviews retain their required review and checks.",
+      "work": 3
+    },
+    {
+      "area": "docs_only() in src/forge/review_skip.py",
+      "file": "src/forge/review_skip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 255,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Release-note eligibility skips the code-input check",
+      "work": 2
+    },
+    {
+      "area": "read_by_code() in src/forge/docskip.py",
+      "file": "src/forge/docskip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Directory glob consumers can lose model review for their Markdown inputs",
+      "work": 2
+    },
+    {
+      "area": "test_2_mechanical_docs_and_release_notes_review() in tests/test_mechanical_docs_review.py",
+      "file": "tests/test_mechanical_docs_review.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 155,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Mixed code changes retain their required review and checks",
+      "work": 2
+    },
+    {
+      "area": "_eligible_doc_path() in src/forge/review_skip.py",
+      "file": "src/forge/review_skip.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 165,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Nested decision and specification directories qualify as ordinary prose",
+      "work": 1
+    },
+    {
+      "area": "ordinary_bullet_edit() in src/forge/release_notes.py",
+      "file": "src/forge/release_notes.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 44,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Removing non-bullet release-note content qualifies as a bullet edit",
+      "work": 1
+    },
+    {
+      "area": "read_by_code() in src/forge/docskip.py",
+      "file": "src/forge/docskip.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 257,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Constructed Markdown input paths can bypass model review",
+      "work": 2
+    },
+    {
+      "area": "_close() in src/forge/close.py",
+      "file": "src/forge/close.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 288,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Validate reviewer availability before persisting an unusable reviewer choice",
+      "work": 2
+    }
+  ],
+  "land": {
+    "conflict": "23a6a187d3f639a1e768b98982c761ddd8e4cfd9",
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-14T04:49:17.481267+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "file": "src/forge/prcheck.py",
+      "reason": "Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+      "wait_id": "4ef4a0fe-a074-44c7-a43c-d23027409485",
+      "worker_round": 3
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6193be35d45d46edd6df6ca934136b7e8a56271f55a3722d45801c7cd3f682d7",
+    "changed": "201dd21b5a4965f06fdd7713b6333316c61ad6b04c87ec9933e0ad2e9cca91e8",
+    "commit": "c59aaca91ec8cdab97ed26487ef50c1516d66add",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "725b31af-1731-46e1-b7cb-9dd6784031f8",
+    "last_finding_number": 8,
+    "status": "clean"
+  },
+  "round": 6,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T02:51:52.364467+00:00",
+      "dependency": "FORGE-NOTES-1/CMD",
+      "ended_at": "2026-12-14T03:19:44+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2e3d613b-cc7a-4390-9c9c-5a9ad082eac8"
+    },
+    {
+      "at": "2026-12-14T03:20:21.510671+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T03:24:20.711837+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T03:55:06.903831+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T03:57:43.118615+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:17:50.958838+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T04:17:50.960277+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T04:26:56.615456+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T04:27:28.873861+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T04:49:17.478676+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T04:49:17.481267+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T06:07:24.604449+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T07:58:27.919402+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T08:40:49.296371+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T10:31:43.835835+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T11:20:20.798215+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:16:18.826496+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T12:18:43.297167+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-14T04:49:17.481267+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "src/forge/prcheck.py",
+    "reason": "Owner accepted git-amend receipt spoofing as Known issues follow-up because Forge stores normal model-review receipts as unsigned JSON in git today; signed receipts are out of scope for this part",
+    "wait_id": "4ef4a0fe-a074-44c7-a43c-d23027409485",
+    "worker_round": 3
+  },
+  "stuck": {
+    "close": "76337bfb-59c4-4604-b67c-ff822ef51e34",
+    "head": "f8eea5d27acb77a7bee899fa5ce739f9bfe225d5",
+    "keys": {},
+    "round": 5
+  },
+  "touch_ids": [
+    "c8d02a76aeb1b7fc6c66658b",
+    "d2eadb6d5719f04839ed7c80"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}

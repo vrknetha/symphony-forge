@@ -1,0 +1,109 @@
+{
+  "base": "623a51c207050ccad123eedfa4cf0ef6f2f6f39e",
+  "branch": "fix/build-only-land-reports-progress-even-wh",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a270a3-d5dd-7851-9d78-73a6ff8c19eb",
+    "head": null,
+    "start": "6f132d8ac86f1f6654bf66a76bfbc6feaa9f10c6"
+  },
+  "done_when": "A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_build_only_reports_the_question_or_stops_after_one_empty_round() in tests/test_build_only_stops.py",
+      "file": "tests/test_build_only_stops.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 12,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A build-only run surfaces a recorded worker question immediately and stops after an empty round without starting another worker.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a017d115d662e2f5f5efe4cad11887bf573c43a23a9eb1b6425d537215eae9c0",
+    "changed": "5033273d3502abe92180382467477f63d202c8d8b75c0e2232053fc2daa919af",
+    "commit": "b4576546f83b9276f96c20b5675243445a1ac681",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d60d4d24-9659-4628-a39e-2dfae1f17115",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/land.py",
+    "tests/test_runner_answers_builder_questions.py",
+    "tests/test_runner_builds_a_started_fix.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T18:19:34.225991+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T18:21:52.955940+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:39:08.051141+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T18:39:08.064316+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-13T18:39:23.850736+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-13T18:40:06.509898+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:49:02.371842+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-13T18:39:08.064316+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_build_only_stops.py",
+    "reason": "Owner delegated overnight continuation with recommended option: run one more round to test both outcomes at the real runner boundary.",
+    "wait_id": "68b94a13-f18d-42b7-ab45-fdbcff9f75a0",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "839c2079-b54a-4078-baae-ff8b9e705edf",
+    "head": "3b3603ccf37d1c6e059e3b8352e40e1f3611af6e",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "2e514f799e6c5f17028e58d5"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Build-only land reports progress even when the worker leaves a question or finishes an empty round, so questions can be delayed and the runner can start the same build repeatedly.",
+  "worker": "codex"
+}

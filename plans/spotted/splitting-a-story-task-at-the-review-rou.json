@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/task.py\tNot done: Choosing split on a story task at the review round limit creates only one follow-up item owning the split findings\tsplitting-a-story-task-at-the-review-rou",
+      "kind": "bug",
+      "path": "src/forge/task.py",
+      "line": 167,
+      "text": "Not done: Choosing split on a story task at the review round limit creates only one follow-up item owning the split findings",
+      "from": "blocking",
+      "item": "splitting-a-story-task-at-the-review-rou",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_story_task_split_creates_one_followup.py\tFollow-up: duplicate test",
+      "kind": "edge",
+      "path": "tests/test_story_task_split_creates_one_followup.py",
+      "line": 9,
+      "text": "Follow-up: duplicate test",
+      "from": "review",
+      "item": "splitting-a-story-task-at-the-review-rou",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/migration_warnings.py\tFollow-up: Preserve inherited migration detection when a parent branch is rebased",
+      "kind": "edge",
+      "path": "src/forge/migration_warnings.py",
+      "line": 97,
+      "text": "Follow-up: Preserve inherited migration detection when a parent branch is rebased",
+      "from": "review",
+      "item": "migration-number-warning-counts-a-stacke",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

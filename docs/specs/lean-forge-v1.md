@@ -339,7 +339,7 @@ Planning documents (specs, decisions, the roadmap, discovery notes) ship through
 ### Client apps are built simple
 
 The apps Forge builds follow the 11 client-app principles on the standards page: problem first,
-smallest slice, only what Done-when needs, fewest moving parts, delete before adding, one home per
+smallest slice, only what is needed, fewest moving parts, delete before adding, one home per
 fact, the simplest UI, measure then check back, reversible, runnable by a non-technical client, and
 security and accessibility never simplified away. They add no gate, record or command. Their checks
 run inside steps Forge already has:
@@ -581,7 +581,9 @@ already moved at the switch; the command tells the user to run `forge next`.
 
 ### Tests and CI in this repo
 
-- Behaviour tests drive the real `forge` command in temporary git repos. A bare remote stands in
+- Keep at least one subprocess test for each CLI command, hook and refusal message.
+  Pure logic tests can use `from forge.score import …` for deterministic inputs and return values.
+  Subprocess tests drive the real `forge` command in temporary git repos. A bare remote stands in
   for GitHub's git side, and stub `gh`, `claude` and Autoreview programs sit on `PATH`. Host-hook
   tests feed Claude-shaped and Codex-shaped payloads through the commands written in the
   generated `.claude/settings.json` and `.codex/hooks.json`.

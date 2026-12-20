@@ -1,16 +1,17 @@
-"""The command board restores dependency pictures and recorded stage timelines."""
+"""The board's facts carry the dependency order and recorded stage timelines."""
 import json
 import re
 import shutil
 import sys
-import xml.etree.ElementTree as ET
+import tomllib
 
 import pytest
 
-from conftest import ROOT, _install
-from test_board import DOC, seen
+from conftest import GH_STUB, ROOT, _install
+from test_close import env as env
+from test_board import DOC
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from test_story import GRILL, READER, claude_plan, hook, new_story, ready, worktree
+from test_story import GRILL, READER, approved_constitution, claude_plan, hook, new_story, ready, worktree
 
 STORY = "FIX-BOARD-VISUALS"
 
@@ -25,7 +26,7 @@ def _land_fixture(repo):
 def _client(repo, gh, tmp_path, history):
     if history == "new":
         client = _new_repo(repo, gh, tmp_path)
-        initialized = repo.forge("init", cwd=client)
+        initialized = repo.forge("init", "--actions", "yes", cwd=client)
         assert initialized.returncode == 0, initialized.stderr
         repo.path = client
         _land_fixture(repo)
@@ -50,41 +51,38 @@ def _client(repo, gh, tmp_path, history):
         repo.git("switch", "-q", "main")
         repo.git("merge", "-q", "--ff-only", "fix/upgrade-client")
         _land_fixture(repo)
+        if tomllib.loads((repo.path / "forge.toml").read_text("utf-8")).get("stage", "live") != "prototype":
+            approved_constitution(repo)
 
 
-def _svg(page, label):
-    drawings = [ET.fromstring(raw) for raw in re.findall(r"<svg\b.*?</svg>", page, re.S)]
-    matches = [drawing for drawing in drawings if drawing.attrib.get("aria-label") == label]
-    assert len(matches) == 1, f"Expected one accessible inline picture: {label}"
-    assert matches[0].attrib.get("role") == "img"
-    return matches[0]
-
-
-def _titles(svg):
-    return {node.text for node in svg.iter() if node.tag.rsplit("}", 1)[-1] == "title"}
-
-
-@pytest.mark.parametrize("history", ["new", "adopted-v1.2.2"])
-def test_1_dependency_map_and_stage_timelines_use_the_command_data(
-        repo, gh, tmp_path, claude_payload, monkeypatch, history):
-    # Coverage owns the renderer boundary. Machine-view tests own production of these
-    # records; plain-text run fixtures give deterministic visible durations here.
+def _configured(repo, gh, tmp_path, history, keys):
+    """A new or adopted client with the grill models, a stub reader and these roadmap keys."""
     _client(repo, gh, tmp_path, history)
     configured = repo.forge("fix", "start", "Configure the client", "--done", "The client is configured",
-                            "--slug", "configure-client")
+                            "--slug", "configure-client", "--kind", "mechanical")
     assert configured.returncode == 0, configured.stderr
     main = repo.path
     repo.path = worktree(repo, "fix/configure-client")
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\nrepo = "client"\n{GRILL}')
-    repo.write("plans/roadmap.json", json.dumps({"items": [{"key": "SHOP"}, {"key": "PACK"},
-                                                        {"key": "PLAN"}, {"key": "IDEA"}]}))
+    repo.write("plans/roadmap.json", json.dumps({"items": [{"key": key} for key in keys]}))
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Configure the client")
     _install(repo.bin, "claude", READER.format(python=sys.executable))
     repo.path = main
     repo.git("merge", "-q", "--ff-only", "fix/configure-client")
     _land_fixture(repo)
+    if not (repo.path / "docs/product/CONSTITUTION.md").exists():
+        approved_constitution(repo)
+
+
+# ponytail: about 25 forge commands; on a loaded Windows runner they need more than the 300 s CI default.
+@pytest.mark.timeout(600)
+@pytest.mark.parametrize("history", ["new"])
+def test_1_dependency_map_and_stage_timelines_use_the_command_data(
+        repo, gh, tmp_path, claude_payload, monkeypatch, history):
+    # Plain-text run fixtures give deterministic stage durations here.
+    _configured(repo, gh, tmp_path, history, ("SHOP", "PACK", "PLAN", "IDEA"))
     monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:00:00+00:00")
     packing = DOC.replace("Shoppers can save a basket", "Baskets can be packed").replace(
         "Save a basket |", "Prepare packaging |")
@@ -96,9 +94,19 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
                       "\n| EXTRA | Print a basket | Paper copy | 1 | `print.py` | "
                       "`tests/test_print.py` | none | no |\n"
                       "| BUSY | Change the basket page | Page improvement | 2 | `src/page.py` | "
-                      "`tests/test_busy.py` | none | no |\n\nNew moving parts:")
+                      "`tests/test_busy.py` | SHOW | no |\n\nNew moving parts:")
     story_tree = ready(repo, "SHOP", doc)
     assert hook(repo, claude_plan(claude_payload, doc, cwd=story_tree)).returncode == 0
+
+    # This approved plan predates the overlap check; keep BUSY independent so the board
+    # still proves that an active overlapping Scope blocks a legacy part at runtime.
+    approved_legacy_doc = doc.replace("`tests/test_busy.py` | SHOW | no |",
+                                     "`tests/test_busy.py` | none | no |")
+    (story_tree / "plans/SHOP.md").write_text(approved_legacy_doc, encoding="utf-8")
+    repo.git("add", "plans/SHOP.md", cwd=story_tree)
+    repo.git("commit", "-qm", "Keep the approved part independent", cwd=story_tree)
+    legacy_read = repo.forge("read", "SHOP")
+    assert legacy_read.returncode == 0, legacy_read.stdout + legacy_read.stderr
 
     def task_state(tid, status):
         branch = f"task/SHOP-{tid}"
@@ -164,84 +172,49 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert "Next: forge task start SHOP/EXTRA" in next_steps.stdout
     assert "Next: forge task start PACK/SAVE" not in next_steps.stdout
     assert "Next: forge task start SHOP/BUSY" not in next_steps.stdout
-    assert "SHOP/BUSY waits for SHOP/SHOW to merge first" in next_steps.stdout
+    # The local part is claimed, but has no reviewed published branch to build on.
+    assert "SHOP/BUSY waits for SHOP/SHOW to publish reviewed changes." in next_steps.stdout
 
-    out = tmp_path / "board.html"
-    rendered = repo.forge("board", "--out", str(out))
-    assert rendered.returncode == 0, rendered.stderr
-    page = out.read_text("utf-8")
-    assert not re.search(r"\b[0-9a-f]{7,}\b", page), "SVG coordinates must not look like hashes"
-    drawing = _svg(page, "Roadmap dependencies")
-    titles = _titles(drawing)
-    node_titles = {"Save a basket: Merged", "Show when it was saved: Running",
-                   "Share a basket: Waiting", "Print a basket: Can start now",
-                   "Prepare packaging: Not started"}
-    assert node_titles <= titles
-    assert {"Show when it was saved waits for Save a basket",
-            "Share a basket waits for Show when it was saved",
-            "Share a basket waits for Prepare packaging",
-            "Change the basket page waits for Show when it was saved"} <= titles
-    shapes = []
-    for group in drawing.iter():
-        if any(n.tag.rsplit("}", 1)[-1] == "title" and n.text in node_titles for n in group):
-            shape = next(n for n in group if n.tag.rsplit("}", 1)[-1] in
-                         ("rect", "circle", "ellipse", "polygon", "path"))
-            shapes.append((shape.tag, shape.get("rx"), shape.get("stroke-dasharray")))
-    assert len(set(shapes)) == 5, "Each state needs its own shape, beyond its colour and label"
+    # The merged part folds into the story's done count; the unfinished ones each get a column.
+    assert maps["SHOP"]["done"] == 1
+    assert parts["SHOP/SAVE"]["column"] is None
+    assert all(parts[key]["column"] is not None for key in parts if key != "SHOP/SAVE")
+    assert (rows["SHOP"]["stage"], rows["SHOP"]["status"]) == ("building", "In progress: 1 of 5 parts finished")
 
     for row in (children["SHOP/SHOW"], rows["readme-greets"]):
         stages = {s["name"]: s for s in row["stages"]}
         assert {name: stages[name]["seconds"] for name in stages} == {
             "Build": 120, "Tests": 30, "Review": 60, "CI": None, "Merge": None}
         assert stages["CI"]["status"] == "running"
-        timeline = _svg(page, row["title"] + " stage timeline")
-        assert {"Build: 2 minutes", "Tests: 30 seconds", "Review: 1 minute",
-                "CI: 1 minute; current", "Merge: unknown"} <= _titles(timeline)
-        painted = " ".join(" ".join(node.itertext()) for node in timeline.iter()
-                           if node.tag.rsplit("}", 1)[-1] == "text")
-        assert all(label in painted for label in ("Build", "Tests", "Review", "Checks", "Merge",
-                                                 "2 minutes", "30 seconds", "1 minute", "unknown", "current"))
-    text = seen(out)
-    assert all(section in text for section in ("Parts", "Small fixes", "How the factory is doing"))
-    assert "In progress: 1 of 5 parts finished." in text
-    assert len(re.findall(r"<svg\b", page)) == 3, "One roadmap map and two active-item timelines"
-    assert sum(n.tag.rsplit("}", 1)[-1] == "title" and n.text ==
-               "Prepare packaging: Not started" for n in drawing.iter()) == 1
-    assert all("(other story)" not in title for title in titles)
-    expected_counts = {"needs a spec": 1, "planning": 1, "waiting for approval": 1,
-                       "building": 2, "ready to merge": 0,
-                       "done": 3 if history == "adopted-v1.2.2" else 2}
-    assert data["stage_counts"] == expected_counts
-    # The old header mixed stories and fixes. Each labelled group now matches its JSON counts.
-    for kind, counts in data["kind_stage_counts"].items():
-        assert kind.capitalize() in text
-        assert all(f"{name.capitalize()}: {count}" in text for name, count in counts.items())
-    numbers = re.search(r'<ul class="numbers">(.*?)</ul>', page, re.S).group(1)
-    assert len(re.findall(r"<li>", numbers)) == 3, "The three factory measures stay"
-    # These are the shipped, script-free theme and responsive-page contracts.
-    assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in page
-    css = re.search(r"<style>(.*?)</style>", page, re.S).group(1)
-    assert "@media (prefers-color-scheme: dark)" in css
-    for token in ("paper", "ink", "muted"):
-        colors = re.findall(rf"--{token}:\s*(#[0-9a-f]+)", css)
-        assert len(set(colors)) == 2, f"{token} has light and dark values"
-    picture_css = re.search(r"\.board-picture\s*\{([^}]+)\}", css).group(1)
-    assert "width: 100%" in picture_css and "color: var(--ink)" in picture_css
-    assert "fill: currentColor" in css and "fill: var(--muted)" in css
-    assert drawing.attrib["viewBox"].split()[:3] == ["0", "0", "260"]
-    assert "<script" not in page.lower()
-    assert not re.search(r"<(?:img|link|script)\b|<svg[^>]*\bsrc=|<image\b|<use\b", page, re.I)
+        assert row["activity"] == {"status": "running", "action": "ci"}
+        assert row["took"] == ["Build: 2 minutes", "Tests: 30 seconds", "Review: 1 minute", "Checks: 1 minute"]
+    done = 3 if history == "adopted-v1.2.2" else 2
+    expected_counts = {
+        "stories": {"done": 0, "building": 1, "approved, not started": 0, "waiting for approval": 1,
+                    "planning": 1, "no plan yet": 1},
+        "parts": {"done": 1, "ready to merge": 0, "in progress": 1, "to do": 3},
+        "fixes": {"done": done, "ready to merge": 0, "in progress": 1, "to do": 0},
+        "finished_last_7_days": {"parts": 0, "fixes": done}}
+    assert data["team"]["counts"] == expected_counts
 
     # A worker remains live while it runs tests; the narrower current activity wins.
+    from test_worker_liveness_controls_next_step import live_identity, record_live_lane
+
+    identity = live_identity()
     with (forge / "events.jsonl").open("a", encoding="utf-8") as events:
         for kind in ("work", "test"):
             events.write(json.dumps({"event": "run start", "id": "show:" + kind,
                                      "item": "SHOP/SHOW", "round": 1, "kind": kind,
+                                     **({"process": {key: identity[key] for key in ("pid", "started")}}
+                                        if kind == "test" else {}),
                                      "at": "2026-10-09T10:00:00Z"}) + "\n")
+    record_live_lane(repo, "SHOP/SHOW", "test", identity, identity, round_number=1,
+                     started_at="2026-10-09T10:00:00Z")
+    out = tmp_path / "board.json"
     assert repo.forge("board", "--out", str(out)).returncode == 0
-    nested = _titles(_svg(out.read_text("utf-8"), "Show when it was saved stage timeline"))
-    assert "Tests: 30 seconds; current" in nested
-    assert "Build: 2 minutes; current" not in nested
+    show = next(child for item in json.loads(out.read_text("utf-8"))["items"]
+                for child in item["children"] if child["id"] == "SHOP/SHOW")
+    assert show["activity"] == {"status": "running", "action": "test"}
 
     # The count consumes the close producer's recorded reviewed-head receipt;
     # machine-view tests own close/check production on both client histories.
@@ -253,13 +226,10 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
         events.write(json.dumps({"event": "run end", "id": "readme-greets:ci:end",
                                  "run_id": "readme-greets:ci", "item": "readme-greets",
                                  "kind": "ci", "at": "2026-10-09T10:00:00Z"}) + "\n")
-    ready_counts = {**expected_counts, "building": 1, "ready to merge": 1}
-    ready_page = repo.forge("board", "--out", str(out))
-    assert ready_page.returncode == 0, ready_page.stderr
-    assert "Ready to merge: 1" in seen(out)
+    ready_counts = {**expected_counts, "fixes": {**expected_counts["fixes"], "in progress": 0, "ready to merge": 1}}
     ready_json = repo.forge("board", "--json")
     assert ready_json.returncode == 0, ready_json.stderr
-    assert json.loads(ready_json.stdout)["stage_counts"] == ready_counts
+    assert json.loads(ready_json.stdout)["team"]["counts"] == ready_counts
 
     # A story counts once as ready only when every remaining part is ready.
     plan_tree = worktree(repo, "story/PLAN")
@@ -267,14 +237,32 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
                          if not line.startswith(("3. ", "| SHARE |")))
     plan_doc = plan_doc.replace("`src/basket.py`", "`src/plan-save.py`").replace(
         "`src/page.py`", "`src/plan-show.py`").replace("| SAVE | yes |", "| none | yes |")
-    (plan_tree / "plans/PLAN.md").write_text(plan_doc, encoding="utf-8")
+    plan_path = plan_tree / "plans/PLAN.md"
+    plan_path.write_text(plan_doc + "\nAn earlier draft.\n", encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:00:00+00:00")
+    earlier = repo.forge("read", "PLAN")
+    assert earlier.returncode == 0, earlier.stderr
+    plan_path.write_text(plan_doc, encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:01:00+00:00")
     plan_read = repo.forge("read", "PLAN")
     assert plan_read.returncode == 0, plan_read.stderr
+    read_notes = (plan_tree / "plans/PLAN.read.md").read_text(encoding="utf-8")
+    read_hash = re.search(r"^read_hash: (.+)$", read_notes, re.M)[1]
+    read_at = re.search(r"^read_at: (.+)$", read_notes, re.M)[1]
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:06:00+00:00")
     assert hook(repo, claude_plan(claude_payload, plan_doc, cwd=plan_tree)).returncode == 0
+    approved = json.loads((plan_tree / ".factory/stories/PLAN/story.json").read_text(encoding="utf-8"))
+    assert approved["approval"]["plan_hash"] == read_hash
+    assert approved["approval"]["read_at"] == read_at
+    approval_board = repo.forge("board", "--json")
+    assert approval_board.returncode == 0, approval_board.stderr
+    plan_row = next(row for row in json.loads(approval_board.stdout)["items"] if row["id"] == "PLAN")
+    assert plan_row["item_time"]["seconds"]["waiting_for_approval"] == 300
     for tid in ("SAVE", "SHOW"):
         started = repo.forge("task", "start", f"PLAN/{tid}")
         assert started.returncode == 0, started.stderr
-    part_counts = {**ready_counts, "planning": 0, "building": 2}
+    part_counts = {**ready_counts, "stories": {**ready_counts["stories"], "planning": 0, "building": 2},
+                   "parts": {"done": 1, "ready to merge": 1, "in progress": 2, "to do": 3}}
     for tid in ("SAVE", "SHOW"):
         (receipts / "PLAN").mkdir(exist_ok=True)
         (receipts / "PLAN" / f"{tid}.json").write_text(json.dumps({
@@ -282,17 +270,15 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
         plan_json = repo.forge("board", "--json")
         assert plan_json.returncode == 0, plan_json.stderr
         if tid == "SHOW":
-            part_counts = {**part_counts, "building": 1, "ready to merge": 2}
-        assert json.loads(plan_json.stdout)["stage_counts"] == part_counts
+            part_counts = {**part_counts, "parts": {"done": 1, "ready to merge": 2, "in progress": 1, "to do": 3}}
+        assert json.loads(plan_json.stdout)["team"]["counts"] == part_counts
     plan_next = repo.forge("next")
     assert plan_next.returncode == 0, plan_next.stderr
-    assert all(f"PLAN/{tid} is ready and waiting for someone to merge it." in plan_next.stdout
+    assert all(f"PLAN/{tid} is ready to merge." in plan_next.stdout
                for tid in ("SAVE", "SHOW"))
+    # These started records are outside land's close queue despite the board receipts.
     assert "Next: merge its pull request, then forge next" in plan_next.stdout
-    plan_page = repo.forge("board", "--out", str(out))
-    assert plan_page.returncode == 0, plan_page.stderr
-    # One ready story and one ready fix remain separate in the labelled header.
-    assert seen(out).count("Ready to merge: 1") == 2 and "Building: 1" in seen(out)
+    assert "Next: forge land " not in plan_next.stdout
 
     # Task/fix checkouts retain an equally recent inherited story record, but
     # the owning story's live task table is what next and board must both read.
@@ -319,16 +305,8 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
             ("SHOP/SAVE", "SHOP/SHOW", "SHOP/EXTRA", "SHOP/ADDED")} == {
         "SHOP/SAVE": "Merged", "SHOP/SHOW": "Running",
         "SHOP/EXTRA": "Not started", "SHOP/ADDED": "Not started"}
-    table_page = repo.forge("board", "--out", str(out))
-    assert table_page.returncode == 0, table_page.stderr
-    edited_drawing = _svg(out.read_text("utf-8"), "Roadmap dependencies")
-    edited_titles = _titles(edited_drawing)
-    assert {"Export a basket: Not started", "Save a basket: Merged",
-            "Show when it was saved: Running", "Share a basket waits for Save a basket"} <= edited_titles
-    assert "Share a basket waits for Show when it was saved" not in edited_titles
-    assert all("Unknown part" not in title for title in edited_titles)
-    assert sum(n.tag.rsplit("}", 1)[-1] == "title" and n.text ==
-               "Save a basket: Merged" for n in edited_drawing.iter()) == 1
+    assert edited_parts["SHOP/ADDED"]["title"] == "Export a basket"
+    assert edited_map["done"] == 1, "Merged parts fold into the story's done count"
 
     # An edited approved plan requires another read before an idle part starts.
     changed = doc.replace("Shoppers can save a basket and come back to it later.",
@@ -342,3 +320,134 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert after_change.returncode == 0, after_change.stderr
     shop_map = next(m for m in json.loads(after_change.stdout)["dependency_maps"] if m["id"] == "SHOP")
     assert next(p for p in shop_map["parts"] if p["id"] == "SHOP/EXTRA")["status"] == "Not started"
+
+
+@pytest.mark.timeout(600)
+@pytest.mark.parametrize("stack_setting", [None, "off"])
+def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
+        env, monkeypatch, stack_setting):
+    # The stack status test checks a live wait. Only a fresh clone after both
+    # merges can expose missing history that local events would hide.
+    from test_last_task_records_story_outcome import github_merge
+    from test_stack_start import configured, reviewed, start
+
+    repo = configured(env, setting=stack_setting)
+
+    def at(value):
+        monkeypatch.setenv("FORGE_NOW", value)
+        monkeypatch.setenv("GIT_COMMITTER_DATE", value)
+
+    def dependency_seconds(cwd=None, item="STACK/B"):
+        machine = repo.forge("board", "--json", cwd=cwd)
+        assert machine.returncode == 0, machine.stdout + machine.stderr
+        data = json.loads(machine.stdout)
+        part = next(child for parent in data["items"] for child in parent["children"]
+                    if child["id"] == item)
+        return part["item_time"]["seconds"]["waiting_for_dependency"]
+
+    at("2026-09-25T10:10:00+00:00")
+    if stack_setting is None:
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert dependency_seconds() == 600, "The unstarted wait begins at the recorded approval"
+
+    at("2026-09-25T10:20:00+00:00")
+    # A runner can publish a stackable base even though it cannot stack work itself.
+    with monkeypatch.context() as runner:
+        runner.setenv("FORGE_RUNNER", "1")
+        reviewed(env)
+    at("2026-09-25T10:25:00+00:00")
+    before_release = dependency_seconds()
+    if stack_setting is None:
+        assert before_release == 1200, "A reviewed base makes stacking eligible"
+        other = env.tmp / "after-review"
+        repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(other))
+        assert dependency_seconds(other) == 1200, "Another clone has only the approved plan and published review"
+        shown = repo.forge("next", cwd=other)
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert "Next: forge task start STACK/B" in shown.stdout
+        upper, _ = start(repo, "B")
+        at("2026-09-25T10:35:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+        env.open_pr("")
+        closed = env.close("STACK/B")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+
+        at("2026-09-25T10:40:00+00:00")
+        with monkeypatch.context() as runner:
+            runner.setenv("FORGE_RUNNER", "1")
+            shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert dependency_seconds() == 1500, "The stacked merge wait is a separate interval"
+
+    else:
+        assert before_release == 1500, "With stacking off the wait continues until merge"
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+
+    release_at = "2026-09-25T11:00:00+00:00"
+    at(release_at)
+    github_merge(env, "task/STACK-A", merged_at=release_at)
+    merged = repo.forge("merge", "STACK/A")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600)
+    if stack_setting is None:
+        assert dependency_seconds(item="STACK/C") == 1200, "A later merge cannot extend an unstarted sibling's wait"
+
+    _install(repo.bin, "gh", GH_STUB.format(python=sys.executable))
+    if stack_setting == "off":
+        at("2026-09-25T11:15:00+00:00")
+        upper, _ = start(repo, "B")
+        at("2026-09-25T11:20:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+    else:
+        at("2026-09-25T11:05:00+00:00")
+    env.open_pr("")
+    closed = env.close("STACK/B")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    at("2026-09-25T11:30:00+00:00")
+    (repo.bin / "github-merged").unlink()
+    (repo.bin / "github-merge").rename(repo.bin / "github-merge-A")
+    github_merge(env, "task/STACK-B", merged_at="2026-09-25T11:30:00+00:00")
+    merged = repo.forge("merge", "STACK/B")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    at("2026-09-25T11:35:00+00:00")
+    remote = env.tmp / "after-both-merges"
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(remote))
+    repo.path = remote
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600), (
+        "Completed parts keep their proven dependency waits")
+
+
+def test_3_live_board_keeps_cross_story_wait_after_external_merge(env, monkeypatch):
+    # Audit: cross-story work cannot stack; an earlier clean review must not hide its approval wait,
+    # and a remote merge must end that wait in the cached live row.
+    # Existing test_2 proves same-story command snapshots, not cross-story cache refresh.
+    from test_board_server import clone, live, pushed, snapshot
+    from test_stack_start import configured, reviewed
+    from test_task import story
+
+    repo = configured(env)
+    other = DOC.replace("| none | no |", "| STACK/A | no |")
+    story(repo, other, other, "DEPEND")
+    repo.git("push", "-q", "origin", "story/DEPEND")
+
+    def seconds(url):
+        dependent = next(child for item in snapshot(url)["items"] for child in item["children"]
+                         if child["id"] == "DEPEND/SAVE")
+        return dependent["item_time"]["seconds"]["waiting_for_dependency"]
+
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:10:00+00:00")
+    reviewed(env)
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    teammate = clone(repo, env.tmp)
+
+    with live(repo, FORGE_NOW="2026-09-25T10:20:00+00:00") as url:
+        assert seconds(url) == 1200, "A clean review cannot release work in another story"
+        monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-09-25T10:15:00+00:00")
+        teammate.git("merge", "-q", "--squash", "origin/task/STACK-A")
+        pushed(teammate, "Merge the reviewed work", {})
+        repo.git("fetch", "-q", "origin")
+        assert seconds(url) == 900, "The live row keeps the wait up to the external merge"

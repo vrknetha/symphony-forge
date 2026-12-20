@@ -29,13 +29,15 @@ def native_host(repo, monkeypatch, tmp_path, tool):
         owner.close()
 
 
-@pytest.mark.parametrize("tool,model", [("codex", "gpt-6-sol"), ("claude", "opus")])
+@pytest.mark.platform
+@pytest.mark.parametrize("tool,model,effort", [("codex", "gpt-6.1-terra", "max"), ("claude", "opus", "high")])
 def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, tmp_path,
-                                                       tool, model, native_host):
+                                                       tool, model, effort, native_host):
+    monkeypatch.setenv("FORGE_NOW", "2026-09-26T09:00:00+00:00")
     setup(repo, keys=("SHOP", "WISH"))
-    # An empty SDK home proves native Codex reads do not require the driver SDK.
+    # This home has no Codex SDK, so native Codex reads need no driver SDK.
     data = tmp_path / "data"
-    data.mkdir()
+    data.mkdir(exist_ok=True)
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
     _install(repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
     monkeypatch.setenv("CODEX_BIN", str(repo.bin / (
@@ -65,8 +67,10 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
 
     pending_round = None
 
-    def handout(result=None):
+    def handout(result=None, at=None):
         nonlocal pending_round
+        if at:
+            monkeypatch.setenv("FORGE_NOW", at)
         if result is None:
             result = repo.forge("read", "SHOP")
         assert result.returncode == 0, result.stdout + result.stderr
@@ -74,14 +78,16 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
         pending_round = handed["round"]
         assert handed["role"] == "reader"
         assert Path(handed["checkout"]).resolve() == shop.resolve()
-        assert (handed["tool"], handed["model"], handed["effort"]) == (tool, model, "high")
+        assert (handed["tool"], handed["model"], handed["effort"]) == (tool, model, effort)
         assert DOC in handed["fresh_prompt"].replace("\r\n", "\n")
         [entry] = lane()
         assert entry["native"] is True and entry["kind"] == "read"
         assert entry["model"] == model
         return handed
 
-    def handback(text):
+    def handback(text, at=None):
+        if at:
+            monkeypatch.setenv("FORGE_NOW", at)
         result = repo.forge("handback", "SHOP", "--round", str(pending_round),
                             "--text", text, "--subagent", "reader-chat")
         assert lane() == []
@@ -94,54 +100,83 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
     trusted = home / "config.toml"
     trusted.write_text(trusted.read_text("utf-8") +
                        f'\n[projects.{json.dumps(str(wish))}]\ntrust_level = "trusted"\n', "utf-8")
-    initial = handout()
+    initial = handout(at="2026-09-26T09:00:00+00:00")
     assert DOC in initial["prompt"].replace("\r\n", "\n")
     assert not notes.exists()
     scratch = shop / "scratch.txt"
     scratch.write_text("changed during the read\n", "utf-8")
-    discarded = handback("No findings.")
+    discarded = handback("No findings.", at="2026-09-26T09:10:00+00:00")
     assert discarded.returncode == 1
     assert "A file changed during the cold read" in discarded.stderr
     assert not notes.exists()
     scratch.unlink()
-    handout()
-    empty = handback("")
+    handout(at="2026-09-26T09:10:00+00:00")
+    # An empty read result still fails the read and frees its hold. The retry
+    # for a missing build message does not change the reader's result contract.
+    empty = handback("", at="2026-09-26T09:11:00+00:00")
     assert empty.returncode == 1 and "cold read" in empty.stderr and "failed" in empty.stderr
     assert not notes.exists()
-    findings_offer = handout()
-    findings = handback("1. Missing saved basket ownership.\n2. Missing save failure behavior.")
+    findings_offer = handout(at="2026-09-26T09:11:00+00:00")
+    titles = ("Missing saved basket ownership.", "Missing save failure behavior.")
+    findings = handback("\n".join(f"{i}. {title}\n   Gain 4, Work 1, Harm 3"
+                                  for i, title in enumerate(titles, 1)),
+                        at="2026-09-26T09:12:00+00:00")
     assert findings.returncode == 0, findings.stdout + findings.stderr
     written = notes.read_text("utf-8")
     assert f"reader: {tool} ({model}), a subagent of this " in written
     assert f"because forge.toml's tools is {tool}" in written
-    # Every handout consumes its round, including failed or stopped reads.
-    assert f"round: {findings_offer['round']}\n" in written and "passed: no\n" in written
-    assert "1. Missing saved basket ownership." in written
-    assert "2. Missing save failure behavior." in written
-    for finding in ("1. Missing saved basket ownership.", "2. Missing save failure behavior."):
-        written = written.replace(finding, finding + "\n   Disposition: keep - clarified in the plan")
-    notes.write_text(written, "utf-8")
+    # Failed handouts consume rounds too. These new Harm 3 notes arrive after round one.
+    assert f"round: {findings_offer['round']}\n" in written
+    latest = written.rsplit("## Round ", 1)[1]
+    assert all(title in latest for title in titles)
+    assert "Disposition:" not in latest
+    assert "passed: yes\n" in written
+    assert repo.git("show", "HEAD:plans/SHOP.read.md", cwd=shop) == written.strip()
     doc.write_text(DOC + "\nSaved baskets belong to their shopper; failures leave the basket intact.\n", "utf-8")
-    second = handout()
-    assert "Disposition: keep - clarified in the plan" in second["fresh_prompt"]
+    second = handout(at="2026-09-26T09:12:00+00:00")
+    assert all(title in second["fresh_prompt"] for title in titles)
     assert second["subagent"] == "reader-chat"
-    result = handback("1. Advisory: State how long baskets are kept.")
+    result = handback("1. Advisory: State how long baskets are kept.", at="2026-09-26T09:13:00+00:00")
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"## Round {second['round']}\n\n3. Advisory: State how long baskets are kept." in notes.read_text("utf-8")
     doc.write_text(doc.read_text("utf-8") + "\nBaskets last thirty days.\n", "utf-8")
-    clean_offer = handout()
-    clean = handback("No findings.")
+    clean_offer = handout(at="2026-09-26T09:13:00+00:00")
+    clean = handback("No findings.", at="2026-09-26T09:14:00+00:00")
     assert clean.returncode == 0, clean.stdout + clean.stderr
     assert "passed: yes\n" in notes.read_text("utf-8")
     assert f"## Round {clean_offer['round']}\n\nNo findings." in notes.read_text("utf-8")
     assert repo.git("show", "HEAD:plans/SHOP.read.md", cwd=shop) == notes.read_text("utf-8").strip()
     assert json.loads((shop / ".factory/stories/SHOP/story.json").read_text("utf-8"))["status"] == "read"
-    assert not (repo.bin / "codex-app-server.jsonl").exists()
-    assert calls(repo.bin / "claude-calls.jsonl") == []
-    # Forge cannot see a session subagent's token use, so a native read records none.
+    read_hash = next(line.partition(": ")[2] for line in notes.read_text("utf-8").splitlines()
+                     if line.startswith("read_hash: "))
+    assert read_hash == repo.git("hash-object", "--", "plans/SHOP.md", cwd=shop)
     events = [json.loads(line) for line in
               (repo.path / ".git/forge/events.jsonl").read_text("utf-8").splitlines()]
-    assert not any("input_tokens" in row for row in events if row.get("item") == "SHOP")
+    start = next(event for event in events if event.get("item") == "SHOP"
+                 and event.get("event") == "run start" and event.get("kind") == "read"
+                 and event.get("round") == clean_offer["round"]
+                 and event.get("plan_hash") == read_hash)
+    end = next(event for event in events if event.get("item") == "SHOP"
+               and event.get("event") == "run end" and event.get("run_id") == start["id"])
+    assert start["at"] == "2026-09-26T09:13:00+00:00"
+    assert end["at"] == "2026-09-26T09:14:00+00:00"
+    assert f"run_started_at: {start['at']}" in notes.read_text("utf-8")
+    assert f"run_ended_at: {end['at']}" in notes.read_text("utf-8")
+    board = repo.forge("board", "--json")
+    assert board.returncode == 0, board.stdout + board.stderr
+    items = json.loads(board.stdout)["items"]
+    rows = [*items, *(child for item in items for child in item.get("children", []))]
+    item_time = next(row["item_time"] for row in rows if row["id"] == "SHOP")
+    assert item_time["total_seconds"] == 840
+    assert item_time["seconds"]["cold_read"] == 840
+    assert not (repo.bin / "codex-app-server.jsonl").exists()
+    assert calls(repo.bin / "claude-calls.jsonl") == []
+    # A session subagent does not report counts. Each read still records them as unknown.
+    ends = {row["round"]: row for row in events if row.get("item") == "SHOP"
+            and row["event"] == "run end" and row.get("kind") == "read"}
+    for offer in (second, clean_offer):
+        end = ends[offer["round"]]
+        assert all(end[key] is None for key in ("input_tokens", "cached_input_tokens", "output_tokens"))
 
     # Both tools still use this session for its already-recorded same-tool reader.
     config.write_text(config.read_text("utf-8").replace(f'tools = "{tool}"', 'tools = "both"'),
@@ -156,6 +191,11 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
 
     if tool == "codex":
         # Handback from the main checkout finishes a spec in its original worktree.
+        def main_docs():
+            return {path.relative_to(repo.path).as_posix(): path.read_bytes()
+                    for path in (repo.path / "docs").rglob("*") if path.is_file()}
+
+        before_docs = main_docs()
         spec_checkout = tmp_path / "spec"
         repo.git("worktree", "add", "-q", "-b", "fix/native-spec", str(spec_checkout))
         (spec_checkout / "forge.toml").write_text(config.read_text("utf-8"), "utf-8")
@@ -177,7 +217,7 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
         assert "passed: yes\n" in spec_notes.read_text("utf-8")
         assert repo.git("show", "HEAD:docs/specs/read-scope.read.md", cwd=spec_checkout) == (
             spec_notes.read_text("utf-8").strip())
-        assert not (repo.path / "docs").exists()
+        assert main_docs() == before_docs
         unchanged_notes = spec_notes.read_bytes()
         spec_doc.write_text(spec_doc.read_text("utf-8") + "\nSaved baskets expire after thirty days.\n",
                             "utf-8")
@@ -190,7 +230,7 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
         assert deleted_result.returncode == 1
         assert "A file changed during the cold read" in deleted_result.stderr
         assert spec_notes.read_bytes() == unchanged_notes
-        assert not (repo.path / "docs").exists()
+        assert main_docs() == before_docs
 
         # A one-tool choice replaces the recorded other-tool reader, starting fresh.
         config.write_text(config.read_text("utf-8").replace('tools = "codex"', 'tools = "claude"'),

@@ -1,0 +1,158 @@
+{
+  "items": [
+    {
+      "key": "bug\t.test_durations\tNine test names from the previous review-limit behavior no longer match collected tests.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 1,
+      "text": "Nine test names from the previous review-limit behavior no longer match collected tests.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\t.test_durations\tNine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "kind": "bug",
+      "path": ".test_durations",
+      "line": 2301,
+      "text": "Nine timing entries still name review cases this change renamed or removed, so the timing inventory check fails.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tOwner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop\tFORGE-THINREVIEW-1/LIMITS",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 606,
+      "text": "Owner's --resolve more on a repeated P0 immediately triggers the stuck-worker stop",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tExisting tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules\tFORGE-THINREVIEW-1/LIMITS",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 214,
+      "text": "Existing tests in tests/test_close.py and tests/test_score_bar.py fail under the new limits and dismissal rules",
+      "from": "blocking",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/upgrade.py\tUpgrade waits for an active run in two recovery cases that expect it to report the run and return.",
+      "kind": "bug",
+      "path": "src/forge/upgrade.py",
+      "line": 137,
+      "text": "Upgrade waits for an active run in two recovery cases that expect it to report the run and return.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tThe board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 325,
+      "text": "The board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_lanes_view.py\tThe lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "kind": "bug",
+      "path": "tests/test_lanes_view.py",
+      "line": 192,
+      "text": "The lane test's stop command failed on GitHub when a worker lock file was missing.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/review.py\tNot done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "kind": "edge",
+      "path": "src/forge/review.py",
+      "line": 1066,
+      "text": "Not done: Round two checks the earlier findings and admits only a new P0 that happens in normal use",
+      "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tFollow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 1304,
+      "text": "Follow-up: Prototype sign-off guide line in skill.md contradicts records.py",
+      "from": "review",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tTest cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane command took 300.843 ms in group 2 and exceeded the 300 ms limit.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane command took 300.843 ms in group 2 and exceeded the 300 ms limit.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane read exceeded 0.3 seconds on CI and passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane read exceeded 0.3 seconds on CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tThe pane speed check exceeded its limit for two earlier-adopted repositories in CI and passed locally.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane speed check exceeded its limit for two earlier-adopted repositories in CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_pane_speed.py\tTwo pane cases exceeded 300 ms on GitHub even with the second measurement.",
+      "kind": "edge",
+      "path": "tests/test_pane_speed.py",
+      "line": 94,
+      "text": "Two pane cases exceeded 300 ms on GitHub even with the second measurement.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

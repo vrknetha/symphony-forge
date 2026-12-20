@@ -1,0 +1,204 @@
+{
+  "accounting_since": "2026-12-18T12:51:29.151277+00:00",
+  "branch": "task/FORGE-SLACK-FILES-1-ATTACHMENTS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_checkout_reassignment_during_download_refuses_delivery() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 664,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: prove failed Codex deliveries cannot restore attachments under a replacement checkout",
+      "work": 3
+    },
+    {
+      "area": "_download_bytes() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 462,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reject truncated HTTP downloads before reporting them as successfully saved",
+      "work": 2
+    },
+    {
+      "area": "_download_bytes() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 449,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Direct Slack login responses can still be saved as HTML attachments",
+      "work": 2
+    },
+    {
+      "area": "process_message_files() in src/forge/slack_files.py",
+      "file": "src/forge/slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 601,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "The message download budget excludes rejected files and failed writes",
+      "work": 2
+    },
+    {
+      "area": "_slack_harness._Handler.do_GET() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 100,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise the streaming size limits without a Content-Length header",
+      "work": 2
+    },
+    {
+      "area": "test_2_supported_utf8_attachments_and_channel_codex_receipts() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 441,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: prove non-ASCII UTF-8 survives attachment delivery",
+      "work": 2
+    },
+    {
+      "area": "test_6_private_binary_write_preserves_crlf_and_prunes_retention() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 752,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: verify retention through attachment processing",
+      "work": 2
+    },
+    {
+      "area": "test_1_missing_scope_degrades_cleanly_without_saving_login_pages() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 364,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Later: MANIFEST-GUIDES owns the shipped files:read manifest and rollout proof",
+      "work": 2
+    },
+    {
+      "area": "test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 848,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d9445af5d13f32baba137009e94917d85a7abd540417ba3f4f9e88d691a8485e",
+    "changed": "ca32ced580d6b51a8ed3099321eb80cac17f8c2cb913cb3396271ead6dc8ff58",
+    "commit": "f9c8170f09b29498a12f3e78b1bb21bdc80c7563",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate. Lines 848\u2013853 require the listener to persist a file matching `pending-*.json` containing the literal event ID. This makes the new regression test depend on the private queue representation. A change to its filename or serialization would fail the test even if checkout isolation remained correct. Synchronize through an observable listener acknowledgement or queue status, retaining the blocked Codex failure and replacement checkout receipt assertions.\nCase: normal use - The regression suite runs after a behavior-preserving change to pending-message storage.",
+        "file": "tests/test_slack_files.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 848,
+        "priority": "P1",
+        "title": "Gate: test_7_failed_codex_delivery_does_not_restore_receipt_to_replacement_checkout",
+        "work": 2
+      }
+    ],
+    "id": "71f9673f-fa21-4569-88ac-1d692481a023",
+    "last_finding_number": 9,
+    "review_inputs": {
+      "cited": "7f3b7df3d2cb318baa3024227f9a05eff205ea5ced80725bf23eeb51c040ee3b",
+      "product": "739eafc90b9d6c8e580e6bb2b5703cb6dc552b0679ab7f70d5c8ecd318a8e253",
+      "proof": "f3f73210841dee8780e0ab72b2d956889b2672f9506f6a3111f7875803e0b9f9",
+      "requirements": "fb7102813cd845140694a54045064c6eef479347dda0605fb19e7c940a2bea21",
+      "review_level": "P1",
+      "tests_workflows": "fac0e9d8c14b1d26c21f820effcada8682ecf2dbf80fae713167a36ea2d815e4"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T12:03:16.080911+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "85391b3d-c5ef-4d5e-a3ec-63f34c65a902"
+    },
+    {
+      "at": "2026-12-18T12:51:29.137925+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T12:52:06.982015+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:06:43.192904+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T13:06:48.454801+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T13:15:58.373592+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5f62b439-0fe1-4f81-9e5b-bae9dd6f9c61",
+    "head": "b91394554654da1dee8e2e32fe45a091e816ddf2",
+    "keys": {
+      "the open P0 gate: prove failed codex deliveries cannot restore attachments under a replacement checkout in tests/test_slack_files.py": 1,
+      "the open P0 reject truncated http downloads before reporting them as successfully saved in src/forge/slack_files.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

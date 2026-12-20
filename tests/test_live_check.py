@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 
 STORY = "FORGE-LIVE-1"
-NOTE = ("Forge didn't start this branch, so it checks nothing here; "
-        "the repo's own CI and review apply.")
 
 
 def _configured(repo, checks: list[str]) -> None:
@@ -14,26 +12,22 @@ def _configured(repo, checks: list[str]) -> None:
                'repo = "client"\nworkers = "claude"\ntest = "make check"\n'
                f"checks = {json.dumps(checks)}\ninterfaces = []\n")
     repo.git("add", "forge.toml")
-    repo.git("commit", "-q", "-m", "Configure Forge")
+    repo.git("commit", "--allow-empty", "-q", "-m", "Configure Forge")
 
 
-def test_3_other_branches_pass_with_note_and_forge_branches_still_check(repo, tmp_path):
+def test_3_forge_branches_require_a_started_record(repo, tmp_path):
     _configured(repo, ["forge-pr-check"])
     base = repo.git("rev-parse", "HEAD")
-    for branch in ("dependabot/npm/updates", "fix/untracked"):
-        where = tmp_path / branch.replace("/", "-")
-        repo.git("worktree", "add", "-q", "-b", branch, str(where))
-        (where / "README.md").write_text(f"# {branch}\n", encoding="utf-8")
-        repo.git("add", "README.md", cwd=where)
-        repo.git("commit", "-q", "-m", "Update readme", cwd=where)
-        checked = repo.forge("hook", "pr-check", "--base", base, "--head",
-                             repo.git("rev-parse", "HEAD", cwd=where), "--branch", branch)
-        if branch.startswith("fix/"):
-            assert checked.returncode == 1
-            assert "Forge did not start fix/untracked" in checked.stderr
-        else:
-            assert checked.returncode == 0, checked.stderr
-            assert checked.stdout.strip() == NOTE
+    branch = "fix/untracked"
+    where = tmp_path / branch.replace("/", "-")
+    repo.git("worktree", "add", "-q", "-b", branch, str(where))
+    (where / "README.md").write_text(f"# {branch}\n", encoding="utf-8")
+    repo.git("add", "README.md", cwd=where)
+    repo.git("commit", "--allow-empty", "-q", "-m", "Update readme", cwd=where)
+    checked = repo.forge("hook", "pr-check", "--base", base, "--head",
+                         repo.git("rev-parse", "HEAD", cwd=where), "--branch", branch)
+    assert checked.returncode == 1
+    assert "Forge did not start fix/untracked" in checked.stderr
 
 
 def test_5_only_named_tests_job_ships_and_doctor_compares_protection(repo, gh, tmp_path,
@@ -46,7 +40,8 @@ def test_5_only_named_tests_job_ships_and_doctor_compares_protection(repo, gh, t
     assert repo.forge("sync").returncode == 0
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert "\n  tests:\n" not in workflow
-    assert "\n  forge-pr-check:\n" in workflow
+    review = (repo.path / ".github/workflows/forge-review.yml").read_text(encoding="utf-8")
+    assert "\n  forge-pr-check:\n" in review
 
     endpoint = "repos/{owner}/{repo}/branches/main/protection"
     gh.respond("api", endpoint, stdout=json.dumps({"required_status_checks": {
@@ -80,15 +75,21 @@ def test_5_only_named_tests_job_ships_and_doctor_compares_protection(repo, gh, t
 
     repo.write("web/package.json", '{"name":"web"}\n')
     web = repo.forge("doctor")
-    assert "impeccable is required for UI work" in web.stdout
+    # This command test owns workflow/protection checks as a web app appears.
+    # Sync already supplied the design skills, so detecting the web app must not
+    # invent a missing dependency. Global discovery has its own doctor test;
+    # retain this lifecycle case without adding a test or production seam.
+    for name in ("impeccable", "emil-design-eng"):
+        assert f"{name} is required for UI work" not in web.stdout
 
     repo.write("package.json", '{"dependencies":{"react":"*"}}\n')
     frontend = repo.forge("doctor")
-    assert "impeccable is required for UI work" in frontend.stdout
+    for name in ("impeccable", "emil-design-eng"):
+        assert f"{name} is required for UI work" not in frontend.stdout
 
     repo.write("forge.toml", (repo.path / "forge.toml").read_text(encoding="utf-8").replace(
         '["lint", "forge-pr-check"]', '["tests", "forge-pr-check"]'))
     assert repo.forge("sync").returncode == 0
     workflow = (repo.path / ".github/workflows/forge.yml").read_text(encoding="utf-8")
     assert "\n  tests:\n" in workflow
-    assert '- run: "make check"' in workflow
+    assert '- run: "forge test --change"' in workflow

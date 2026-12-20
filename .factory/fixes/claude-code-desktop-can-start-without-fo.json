@@ -1,0 +1,117 @@
+{
+  "base": "0ee63cc25d40a81f31b124adc0539387a4bb0aaf",
+  "branch": "fix/claude-code-desktop-can-start-without-fo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22d7d-b5bb-7c73-9634-89a1bbdf7357",
+    "head": null,
+    "start": "eb3654fcac339a4c169e66230581e5fffec28309"
+  },
+  "done_when": "On macOS, Linux and Windows, the first /forge call shows a known Forge row without a retry when Forge is installed only in the user\u2019s tool folder and Claude starts with only system folders in its search path, with the real Windows case covered nightly. The stop action uses the same lookup, and the pane distinguishes a missing executable, a timeout and a failed command. New repos get the corrected plugin at setup, and existing repos get it after syncing and reloading the plugin or restarting Claude Code.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": ".github/workflows/forge-next.yml",
+      "file": ".github/workflows/forge-next.yml",
+      "gain": 4,
+      "harm": 1,
+      "line": 68,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "forge-next.yml installed-forge timeout-minutes: 15 breaks tests/test_rules.py::test_31_speed",
+      "work": 1
+    },
+    {
+      "area": "src/forge/mod/hooks/pane.test.ts",
+      "file": "src/forge/mod/hooks/pane.test.ts",
+      "gain": 4,
+      "harm": 2,
+      "line": 366,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: The stop action uses the same lookup",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 294,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: run-reference.md still states the old 0.3 s / 0.6 s timeout and generic failure message",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fa61003a3d21d52864d07179f4ec6f89380937d8655c8947fc61cbf13b9f07a0",
+    "changed": "077ded022e329c89ade70ba59c5fa2d15dcf8321918214748d98a94221f16302",
+    "commit": "6336ce0333616a32a2c14664926cc6f2916b0bfc",
+    "dismissals": [],
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: Verify the first scheduled nightly `forge-next` workflow run on the default branch runs `installed-forge` on `ubuntu-24.04`, `macos-latest`, and `windows-latest` and passes.\nOwner: Repo owner\n`.github/workflows/forge-next.yml:61-93` adds `installed-forge` to the scheduled workflow, whose nightly trigger only executes after this branch merges to the default branch.",
+        "file": ".github/workflows/forge-next.yml",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 61,
+        "priority": "P2",
+        "title": "After merge: The real Windows installed-Forge case is covered nightly",
+        "work": 1
+      }
+    ],
+    "id": "94fe1c7f-512f-4490-a388-168f89ae0710",
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T17:20:57.406661+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T17:25:39.190938+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T17:45:26.797307+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T17:53:58.142012+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:02:54.372354+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T18:18:57.682279+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c93ab85e-ed9f-4858-927c-f997d41c766a",
+    "head": "93ec024abec3965eb63119da40a0fe80f8cde2ab",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Claude Code desktop can start without Forge\u2019s install folder in its command search path, and the pane\u2019s short deadline can also cut off a slow first launch.",
+  "worker": "codex"
+}

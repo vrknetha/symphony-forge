@@ -1,0 +1,46 @@
+{
+  "approval": {
+    "at": "2026-12-12T18:35:35.999860+00:00",
+    "by": "human-via-Terminal",
+    "event": "fb80049f901a44368b0bb47f17972e13",
+    "hash": "7e72e1c3ad070d1edff81e057d1229c8e2a3704aed1ccdef81c8f1ccac1d9c37",
+    "login": "vrknetha",
+    "round": 2,
+    "runtime": "terminal",
+    "session": "fb80049f901a44368b0bb47f17972e13"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26b0f-77fe-7fd1-93bd-0da3d57726ad",
+    "head": null,
+    "start": "7a0cd26e4d9903ee3cd9c006322044146112d347"
+  },
+  "doc": "plans/FORGE-MERGEBATCH-1.md",
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-12T14:32:30.101251+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:43:53.349258+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-12T16:58:10.992157+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-12T18:35:50.032970+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Check ready pull requests together before merging",
+  "touch_ids": [
+    "2dfa8219c09ad198af5d42ad"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

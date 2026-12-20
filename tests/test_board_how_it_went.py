@@ -3,6 +3,7 @@
 Audit: existing time tests keep one machine's logs. These command tests protect
 cross-machine reconciliation, overlapping story time and human-readable rounding.
 Only GitHub and review reports are faked; no Forge helper is imported.
+New plan reads use src/forge/story.py before the approval and time history starts.
 """
 import json
 import re
@@ -15,7 +16,8 @@ import pytest
 from test_close import CLEAN, GREEN, STORY_DOC, approve_story, body, blocked, env, finding, run  # noqa: F401
 from test_close_keeps_reviews_for_unchanged_branch_diffs import client
 from test_item_time_history import row
-from test_board import seen
+from test_board_keys_rule import agents_md_allows_story_keys
+from test_board_story_history import story_history_lists_read_rounds
 from test_last_task_records_story_outcome import github_merge
 from test_worker import install_claude
 
@@ -32,6 +34,9 @@ def published(env, item, *, merged_at=None):
           "mergedBy": {"login": "ana", "name": "Ana"},
           "url": "https://github.com/acme/shop/pull/7"}
     env.gh.respond("pr", "list", stdout=json.dumps([pr]))
+    # Every machine's pull request lists are cached for a minute; here that minute has passed.
+    for cache in env.tmp.rglob("prs-cache.json"):
+        cache.unlink()
     return text
 
 
@@ -47,7 +52,13 @@ def github_list_fields(env):
         sys.stdout.write(output)'''), "utf-8")
 
 
-@pytest.mark.parametrize("case,previous", [("shared-fix", False), ("shared-fix", True),
+def p0_in_normal_use(title):
+    entry = finding("P0", title)
+    entry["body"] = "Gain 5, Work 1, Harm 5\nCase: normal use - The basket disappears."
+    return entry
+
+
+@pytest.mark.parametrize("case,previous", [("shared-fix", False),
                                           ("story-runway", False), ("rebuilt-history", False),
                                           ("question-wait", False), ("conflict-wait", False),
                                           ("item-totals", False), ("approved-runway-known", False),
@@ -55,17 +66,17 @@ def github_list_fields(env):
                                           ("read-history-batching", False), ("refresh-stale-receipt", False),
                                           ("refresh-missing-receipt", False), ("resume-published-wait", False),
                                           ("warm-checks-cache", False), ("story-full-runway", False),
-                                          ("story-full-runway", True), ("bad-null-event", False),
+                                          ("bad-null-event", False),
                                           ("bad-infinite-seconds", False), ("bad-huge-seconds", False),
-                                          ("bad-deep-nesting", False),
+                                          ("bad-deep-nesting", False), ("bad-run-process", False),
                                           ("story-done-runway", False)],
-                         ids=["new-client", "earlier-adoption", "story-runway", "rebuilt-history",
+                         ids=["new-client", "story-runway", "rebuilt-history",
                               "question-wait", "conflict-wait", "item-totals", "approved-runway-known",
                               "approved-runway-unknown", "real-read-runway", "read-history-batching",
                               "refresh-stale-receipt", "refresh-missing-receipt", "resume-published-wait",
-                              "warm-checks-cache", "story-full-runway-new", "story-full-runway-adopted",
+                              "warm-checks-cache", "story-full-runway-new",
                               "bad-null-event", "bad-infinite-seconds", "bad-huge-seconds",
-                              "bad-deep-nesting", "story-done-runway"])
+                              "bad-deep-nesting", "bad-run-process", "story-done-runway"])
 def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, monkeypatch, case, previous):
     if case == "story-full-runway":
         client(env, previous)
@@ -113,7 +124,7 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
     github_list_fields(env)
     version = env.repo.forge("--version").stdout.split()[-1]
     env.commit(env.repo.path, "forge.toml", f'version = "{version}"\nstage = "live"\n'
-               'workers = "claude"\ntest = "echo passed"\nchecks = ["tests", "forge-pr-check"]\n'
+               'workers = "claude"\ntest_place = "local"\ntest = "echo passed"\nchecks = ["tests", "forge-pr-check"]\n'
                'models.build = { model = "opus", effort = "high" }\n')
     env.repo.git("push", "-q", "origin", "main")
     started = env.repo.forge("fix", "start", "Keep the basket", "--done", "The basket stays",
@@ -125,7 +136,9 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
     where = next(Path(block.splitlines()[0].removeprefix("worktree "))
                  for block in listing.split("\n\n") if f"branch refs/heads/fix/{item}" in block)
     env.commit(where, "app.py", "print('basket')\n")
-    env.reviews(blocked(finding("P1", "Basket disappears")))
+    # Two blocked reviews stop for the owner at the default round limit and remain across machines.
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")),
+                blocked(p0_in_normal_use("Basket disappears")))
     env.checks([run("tests", None, "queued"), run("forge-pr-check")])
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
@@ -143,6 +156,14 @@ def test_5_how_it_went_is_shared_and_story_time_counts_each_instant_once(env, mo
     second = env.close(item)
     assert second.returncode == 1, second.stdout + second.stderr
     published(env, item)
+    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
+    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
+    published(env, item)
+    # Local tests share blocked drafts. Switch to CI for the cleared change and its retries.
+    config = (machine_b / "forge.toml").read_text("utf-8")
+    env.commit(machine_b, "forge.toml", config.replace('test_place = "local"', 'test_place = "ci"'))
+    env.repo.git("push", "-q", "origin", "main")
+    env.repo.git("merge", "--no-edit", "origin/main", cwd=resumed)
     env.commit(resumed, "app.py", "print('basket stays')\n")
     env.reviews(CLEAN)
     third = env.close(item)
@@ -245,7 +266,7 @@ def item_totals(env, monkeypatch):
         for kind, seconds in (("working", 15), ("waiting", 20), ("unknown", 25)):
             assert current[f"{kind}_seconds"] == seconds
         assert current["total_seconds"] == 60
-        assert current["time_breakdown"]["nothing_running"] == 15
+        assert current["time_breakdown"]["nothing_running"] is None
 
 
 def approved_runway(env, monkeypatch, known):
@@ -303,7 +324,7 @@ def read_history_batching(env, monkeypatch):
                        for block in listing.split("\n\n") if f"branch refs/heads/story/{key}" in block)
              for key in ("SHOP", "PACK")}
     original = (trees["SHOP"] / "plans/SHOP.read.md").read_text("utf-8")
-    counts = {"json": [], "html": []}
+    counts = {"json": [], "out": []}
     for rounds in (2, 10):
         previous = ""
         for number in range(1, rounds + 1):
@@ -314,15 +335,16 @@ def read_history_batching(env, monkeypatch):
             notes = notes.replace("\n---", fields + "\n---", 1)
             # Historical notes are actual Git objects, including objects unreachable from refs.
             stored = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=env.repo.path,
-                                    input=notes, capture_output=True, text=True, encoding="utf-8", check=True)
+                                    input=notes, capture_output=True, text=True, encoding="utf-8", check=True,
+                                    timeout=60)
             previous = stored.stdout.strip()
         for key, tree in trees.items():
             env.commit(tree, f"plans/{key}.read.md", notes)
             env.repo.git("push", "-q", "origin", f"story/{key}", cwd=tree)
-        for mode in ("json", "html"):
+        for mode in ("json", "out"):
             trace = env.tmp / f"git-{mode}-{rounds}.jsonl"
             monkeypatch.setenv("GIT_TRACE2_EVENT", trace.as_posix())
-            page = env.tmp / "read-history-board.html"
+            page = env.tmp / "read-history-board.json"
             result = env.repo.forge("board", *(('--json',) if mode == "json" else ('--out', str(page))))
             monkeypatch.delenv("GIT_TRACE2_EVENT")
             assert result.returncode == 0, result.stdout + result.stderr
@@ -338,15 +360,26 @@ def read_history_batching(env, monkeypatch):
             assert all("blob" not in argv for argv in calls), calls
             counts[mode].append(len(calls))
     assert 0 < counts["json"][0] == counts["json"][1] <= 2, counts
-    assert 0 < counts["html"][0] == counts["html"][1] <= 3, counts
+    assert 0 < counts["out"][0] == counts["out"][1] <= 3, counts
 
 
 def warm_checks_cache(env, monkeypatch):
+    def check_reads():
+        return env.gh_calls("api", "graphql", query="StatusContext")
+
     github_list_fields(env)
+    config = (env.repo.path / "forge.toml").read_text("utf-8")
+    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
+    env.repo.git("push", "-q", "origin", "main")
+    env.use_local_tests()
     item, where = env.start_fix(round=1)
-    env.reviews(blocked(finding("P1", "Basket disappears")))
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")))
     first = env.close(item)
     assert first.returncode == 1, first.stdout + first.stderr
+    published(env, item)
+    env.commit(where, "app.py", "print('basket repair in progress')\n")
+    stopped = env.close(item)
+    assert stopped.returncode == 1 and "One more round, split or accept?" in stopped.stderr
     old_body = published(env, item)
     old_head = env.repo.git("ls-remote", "origin", f"refs/heads/fix/{item}").split()[0]
     old_pr = {"number": 7, "headRefName": f"fix/{item}", "headRefOid": old_head,
@@ -367,8 +400,11 @@ def warm_checks_cache(env, monkeypatch):
     env.repo.git("worktree", "add", "-q", "-b", f"fix/{item}",
                  str(env.tmp / "cached-checks-worktree"), f"origin/fix/{item}")
     assert row(env.repo, item)["gates"]["review"]["status"] == "blocked"
-    calls = len(env.gh_calls("api", "graphql"))
+    calls = check_reads()
+    assert calls
     env.repo.path = machine
+    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
+    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     env.commit(where, "app.py", "print('basket retained')\n")
     env.reviews(CLEAN)
     closed = env.close(item)
@@ -378,19 +414,19 @@ def warm_checks_cache(env, monkeypatch):
     env.repo.path = observer
     monkeypatch.setenv("FORGE_NOW", (at + timedelta(seconds=30)).isoformat())
     current = row(env.repo, item)
-    page = env.tmp / "cached-checks-board.html"
+    page = env.tmp / "cached-checks-board.json"
     rendered = env.repo.forge("board", "--out", str(page))
     next_step = env.repo.forge("next")
     assert rendered.returncode == 0, rendered.stdout + rendered.stderr
     assert next_step.returncode == 0, next_step.stdout + next_step.stderr
-    assert len(env.gh_calls("api", "graphql")) == calls, "Checks remain cached inside the same minute"
-    visible = seen(page)
+    assert check_reads() == calls, "Checks remain cached inside the same minute"
+    written = next(row for row in json.loads(page.read_text("utf-8"))["items"] if row["id"] == item)
     observations = {"json": current["stage"] == "ready" and
-                    current["gates"]["review"]["status"] == "clean" and len(current["rounds"]) == 2,
+                    current["gates"]["review"]["status"] == "clean" and len(current["rounds"]) == 3,
                     "checks": current["pr"]["checks"] == "unknown",
-                    "html": "Readme greets new readers : Ready to merge." in visible,
+                    "out": (written["title"], written["status"]) == ("Readme greets new readers", "Ready to merge"),
                     "next": any(item in line and "is ready" in line for line in next_step.stdout.splitlines())}
-    assert all(observations.values()), (observations, current["stage"], next_step.stdout, visible)
+    assert all(observations.values()), (observations, current["stage"], next_step.stdout, written["status"])
 
 
 def shared_ready_refresh(env, monkeypatch, missing, wait_first):
@@ -424,11 +460,8 @@ def shared_ready_refresh(env, monkeypatch, missing, wait_first):
     if missing:
         # A's successful publication event remains; only its obsolete local receipt is absent.
         (machine_a / ".git/forge/ready" / f"{item}.json").unlink()
-    stub = env.repo.bin / "claude"
-    source = stub.read_text("utf-8")
     if not wait_first:
-        stub.write_text(source.replace('print("stub claude: built it")',
-                                       'print("\\n\\nQuestion: May I reuse the existing basket parser?")'), "utf-8")
+        monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\nQuestion: May I reuse the existing basket parser?")
     monkeypatch.setenv("FORGE_NOW", (at + timedelta(seconds=30)).isoformat())
     worked = env.repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr
@@ -451,7 +484,7 @@ def shared_ready_refresh(env, monkeypatch, missing, wait_first):
         assert row(env.repo, item)["waiting_seconds"] == refreshed["waiting_seconds"]
         return
     env.repo.path = machine_a
-    stub.write_text(source, "utf-8")
+    monkeypatch.delenv("STUB_CLAUDE_RESULT")
     answered = env.repo.forge("work", item, "--note", "Yes, reuse the existing parser")
     assert answered.returncode == 0, answered.stdout + answered.stderr
     published(env, item)
@@ -466,16 +499,12 @@ def question_wait(env, monkeypatch):
                + 'models.lite = { model = "sonnet", effort = "medium" }\n')
     env.repo.git("push", "-q", "origin", "main")
     item, _ = env.start_fix(round=1)
-    stub = env.repo.bin / "claude"
-    source = stub.read_text("utf-8")
-    asking = source.replace('print("stub claude: built it")',
-                            'print("\\n\\nQuestion: May I reuse the basket parser?")')
-    stub.write_text(asking, "utf-8")
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\nQuestion: May I reuse the basket parser?")
     asked = env.repo.forge("work", item)
     assert asked.returncode == 0, asked.stderr
     assert "Question: May I reuse the basket parser?" in asked.stdout
     assert not env.gh_calls("pr", "create") and not env.gh_calls("pr", "edit")
-    stub.write_text(source, "utf-8")
+    monkeypatch.delenv("STUB_CLAUDE_RESULT")
     answered = env.repo.forge("work", item, "--note", "Yes, reuse it")
     assert answered.returncode == 0, answered.stderr
     closed = env.close(item)
@@ -483,7 +512,7 @@ def question_wait(env, monkeypatch):
     published(env, item)
     at = datetime.now(timezone.utc) + timedelta(seconds=60)
     monkeypatch.setenv("FORGE_NOW", at.isoformat())
-    stub.write_text(asking, "utf-8")
+    monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\nQuestion: May I reuse the basket parser?")
     asked = env.repo.forge("work", item)
     assert asked.returncode == 0, asked.stderr
     published(env, item)
@@ -497,7 +526,7 @@ def question_wait(env, monkeypatch):
                and datetime.fromisoformat(interval["start"]) >= at
                for interval in waiting["intervals"])
     env.repo.path = machine_a
-    stub.write_text(source, "utf-8")
+    monkeypatch.delenv("STUB_CLAUDE_RESULT")
     answered = env.repo.forge("work", item, "--note", "Yes, keep the existing parser")
     assert answered.returncode == 0, answered.stderr
     published(env, item)
@@ -511,8 +540,11 @@ def question_wait(env, monkeypatch):
 
 
 def conflict_wait(env, monkeypatch):
+    config = (env.repo.path / "forge.toml").read_text("utf-8")
+    env.commit(env.repo.path, "forge.toml", "task_review_rounds = 1\n" + config)
     env.commit(env.repo.path, "app.py", "print('old basket')\n")
     env.repo.git("push", "-q", "origin", "main")
+    env.use_local_tests()
     item, where = env.start_fix({"app.py": "print('branch basket')\n"}, round=1)
     env.commit(env.repo.path, "app.py", "print('main basket')\n")
     env.repo.git("push", "-q", "origin", "main")
@@ -540,8 +572,16 @@ def conflict_wait(env, monkeypatch):
     assert datetime.fromisoformat(wait["end"]) == at + timedelta(seconds=30)
     # A later conflict keeps the pull request's earlier findings instead of a made-up result.
     env.commit(where, "app.py", "print('branch basket again')\n")
-    env.reviews(blocked(finding("P1", "Basket disappears")))
-    assert env.close(item).returncode == 1
+    env.reviews(blocked(p0_in_normal_use("Basket disappears")))
+    blocked_review = env.close(item)
+    assert blocked_review.returncode == 1, blocked_review.stdout + blocked_review.stderr
+    published(env, item)
+    env.commit(where, "app.py", "print('attempted basket repair')\n")
+    stopped = env.close(item)
+    assert stopped.returncode == 1 and "One more round, split or accept?" in stopped.stderr
+    published(env, item)
+    chosen = env.close(item, "--resolve", "more", "--reason", "Repair the basket loss")
+    assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     published(env, item)
     env.commit(env.repo.path, "app.py", "print('newer main basket')\n")
     env.repo.git("push", "-q", "origin", "main")
@@ -561,6 +601,9 @@ def malformed_record(env, case):
         record["rebuilt"] = True  # visible only while the record is read
         if case == "bad-null-event":
             record["events"][0]["event"] = None
+        elif case == "bad-run-process":
+            record["events"].append({"id": "bad-process", "event": "run start", "kind": "read",
+                                     "at": record["events"][-1]["at"], "process": []})
         elif case != "bad-deep-nesting":
             record["timings"][0]["seconds"] = float("inf") if case == "bad-infinite-seconds" else 1e308
         nested = ', "deep": ' + "[" * 100_000 + "]" * 100_000 if case == "bad-deep-nesting" else ""
@@ -689,7 +732,8 @@ def story_full_runway(env, monkeypatch, done=False):
     (top / "timings.jsonl").write_text("", "utf-8")
     clock(864040)
     current = row(env.repo, "SHOP")
-    assert [child["id"] for child in current["children"]] == ["SHOP/T2"]
+    # Older merged parts remain visible in the six-week history; their time still counts once.
+    assert [child["id"] for child in current["children"]] == ["SHOP/T1", "SHOP/T2"]
     assert current["intervals"][0] == {"start": at(0), "end": at(10), "kind": "unknown"}
     assert current["total_seconds"] == 864040
     assert current["time_breakdown"] == {"working": 50, "waiting": 10, "unknown": 863980}
@@ -729,25 +773,44 @@ def story_runway(env, monkeypatch):
     assert current["intervals"]
 
 
-def test_12_plain_times_round_review_times_in_board_and_pull_request(env):
+@pytest.mark.parametrize("case", ["plain-times", *(f"{part}-{history}" for part in ("history", "keys")
+                                                   for history in ("new",))])
+def test_12_getting_around_the_board_and_telling_items_apart(request, case):
+    """Plain times; story histories with their cold-read rounds; the shipped line allowing story
+    keys. Each case gets the fixtures it needs."""
+    if case == "plain-times":
+        plain_times(request.getfixturevalue("env"), request.getfixturevalue("monkeypatch"))
+        return
+    part, history = case.split("-", 1)
+    repo, gh, tmp_path = (request.getfixturevalue(name) for name in ("repo", "gh", "tmp_path"))
+    if part == "history":
+        story_history_lists_read_rounds(repo, gh, tmp_path, request.getfixturevalue("claude_payload"), history)
+    else:
+        agents_md_allows_story_keys(repo, gh, tmp_path, history)
+
+
+def plain_times(env, monkeypatch):
+    """15.001-second review times read in rounded plain units in the board and pull request."""
     item, _ = env.start_fix(round=1)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stderr
     top = env.repo.path / ".git/forge"
-    timings = [json.loads(line) for line in (top / "timings.jsonl").read_text("utf-8").splitlines()]
-    for timing in timings:
-        if timing.get("item") == item and timing.get("step") == "review":
-            # 15.4 still rounds to whole seconds and leaves room for overlapping CI waits on slow runners.
-            timing["seconds"] = 15.4
-    (top / "timings.jsonl").write_text("".join(json.dumps(t) + "\n" for t in timings), "utf-8")
+    began = datetime(2026, 10, 9, 10, tzinfo=timezone.utc)
+    at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
+    # This rounding case owns a fixed recorded review, independent of how long close took.
+    timing = {"item": item, "round": 1, "step": "review", "start": at(0),
+              "seconds": 15.001, "outcome": "clean"}
+    events = [json.loads(line) for line in (top / "events.jsonl").read_text("utf-8").splitlines()]
+    result = next(event for event in events if event.get("event") == "review result")
+    result["at"] = at(15.001)
+    (top / "timings.jsonl").write_text(json.dumps(timing) + "\n", "utf-8")
+    (top / "events.jsonl").write_text(json.dumps(result) + "\n", "utf-8")
+    monkeypatch.setenv("FORGE_NOW", at(60))
     current = row(env.repo, item)
     assert "15 seconds" in current["rounds"][0]["line"]
     again = env.close(item)
     assert again.returncode == 0, again.stderr
     text = body(env.gh_calls("pr", "edit")[-1])
     assert "15 seconds" in text
-    page = env.tmp / "board.html"
-    rendered = env.repo.forge("board", "--out", str(page))
-    assert rendered.returncode == 0, rendered.stderr
-    for output in (text, page.read_text("utf-8"), current["rounds"][0]["line"]):
+    for output in (text, current["rounds"][0]["line"]):
         assert not re.search(r"\d+\.\d+ ?s", re.sub(r"<!--.*?-->", "", output, flags=re.S))

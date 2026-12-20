@@ -1,0 +1,84 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/forge-stops-and-asks-the-owner-to-edit-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26ad9-37bd-7f53-adc2-49ffc6bea915",
+    "head": null,
+    "start": "909635f5ba12022b611696e52b1aa4e3d8331431"
+  },
+  "done_when": "After setup, adoption, or upgrade, a story cold read with this conflict uses the configured backup if it is installed, signed in, allowed by tools, and from a different family than the author. Otherwise Forge tries another reader that meets those conditions and explains what is missing if none qualifies.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 404,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "skill.md edit exceeds its 63,000-byte and 40-line Tools limits",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "340d1271e91565655537a2da57d6ceff9ba9f55baa06c2598db7b46d66e057e8",
+    "changed": "972672a37e1dccbd1b292cdd7d03cd9184dc28cf19321b6590926f37129d7284",
+    "commit": "7b2dffb37620fc92688e78a7a6e384f8e90cdc05",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d0d3fc90-d556-42e5-8b46-1a5fc98a3a14",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/roles.py",
+    "src/forge/story.py",
+    "tests/test_thinreview_family.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T12:49:31.790784+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:22:19.604659+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:38:36.500285+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-12T16:58:50.931755+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T17:07:12.478316+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e3340f74-38ce-41a9-bae5-d0d84e13d2f7",
+    "head": "2f165c80a35f053fe720a68b3ed8a639dd93bb45",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Forge stops and asks the owner to edit forge.local.toml when the configured reviewer belongs to the family that wrote the story plan, even when another reader is available.",
+  "worker": "codex"
+}

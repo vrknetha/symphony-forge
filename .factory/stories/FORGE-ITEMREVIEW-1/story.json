@@ -1,0 +1,36 @@
+{
+  "approval": {
+    "at": "2026-12-01T10:57:54.038177+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01WunQ6NhPQ85Ami5jmiK5PS",
+    "hash": "75995535077b68ccb486f327c8ccb3626abaec927c43eac5c33f6ddda705be8b",
+    "round": 1,
+    "runtime": "claude",
+    "session": "c8745298-216f-41d1-8625-bee80a12af2b"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23032-78bf-7601-9516-ad175eb9ad26",
+    "head": null,
+    "start": "2edb17ebec704d299deb3a9029d032efc89f35ba"
+  },
+  "doc": "plans/FORGE-ITEMREVIEW-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-01T02:48:22.183122+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T06:34:21.346148+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T10:57:54.038744+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Choose a reviewer for each item",
+  "touches": 1
+}
