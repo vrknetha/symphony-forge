@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tCheck module attributes in exception handlers and function annotations\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 872,
+      "text": "Check module attributes in exception handlers and function annotations",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tDo not let a later assignment suppress earlier module attribute checks\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 833,
+      "text": "Do not let a later assignment suppress earlier module attribute checks",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tExclude type-only declarations from runtime module exports\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 633,
+      "text": "Exclude type-only declarations from runtime module exports",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tKeep literal elif chains in __getattr__ statically checked\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 565,
+      "text": "Keep literal elif chains in __getattr__ statically checked",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tNot done: item 1 \u2014 imports from missing Forge modules escape the static check\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 841,
+      "text": "Not done: item 1 \u2014 imports from missing Forge modules escape the static check",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tscripts/check_forge_imports.py\tPreserve module identity through re-exports and qualified attribute chains\tFORGE-REALTEST-1/STATIC-CHECK",
+      "kind": "bug",
+      "path": "scripts/check_forge_imports.py",
+      "line": 739,
+      "text": "Preserve module identity through re-exports and qualified attribute chains",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tscripts/check_forge_imports.py\tFollow-up: respect Python's export filtering for wildcard re-exports",
+      "kind": "edge",
+      "path": "scripts/check_forge_imports.py",
+      "line": 698,
+      "text": "Follow-up: respect Python's export filtering for wildcard re-exports",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/STATIC-CHECK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

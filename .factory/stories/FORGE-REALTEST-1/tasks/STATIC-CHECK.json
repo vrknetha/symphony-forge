@@ -2,8 +2,201 @@
   "accounting_since": "2026-12-20T12:00:24.054703+00:00",
   "branch": "task/FORGE-REALTEST-1-STATIC-CHECK",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 841,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: item 1 \u2014 imports from missing Forge modules escape the static check",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 872,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Check module attributes in exception handlers and function annotations",
+      "work": 2
+    },
+    {
+      "area": "_collect_scope_bindings.walk() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 739,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve module identity through re-exports and qualified attribute chains",
+      "work": 2
+    },
+    {
+      "area": "_analyze_getattr() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 565,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep literal elif chains in __getattr__ statically checked",
+      "work": 2
+    },
+    {
+      "area": "_build_module_exports.walk_body() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 633,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Exclude type-only declarations from runtime module exports",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 833,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Do not let a later assignment suppress earlier module attribute checks",
+      "work": 2
+    },
+    {
+      "area": "_build_module_exports.resolve() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 698,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: respect Python's export filtering for wildcard re-exports",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3205da510d59982ce01a7cabc833a2ed39261296df7305c8523d6c0ce37c26a2",
+    "changed": "ff304abea0a88d119541fea749191b7c8297a52938af187e23101a560b57c8b6",
+    "commit": "c40cdf06a9063bd558c7e26868143dcc5505899e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done. The checker treats an absent source module exactly like a module with an unrestricted dynamic export list. At lines 841\u2013842, `from forge.state.deleted import load` bypasses validation entirely when `forge.state.deleted` is absent. Lines 727\u2013731 similarly discard direct imports of missing modules. Distinguish unresolved Forge modules from genuinely dynamic exports and report the broken imports.\nCase: normal use - a module is renamed or deleted while a workflow still imports its functions. Selective CI can stay green despite an immediate import failure.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 841,
+        "priority": "P1",
+        "title": "Not done: item 1 \u2014 imports from missing Forge modules escape the static check",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. The custom statement traversal skips exception handler types entirely. `_stmt_blocks` returns only handler bodies, and lines 859\u2013873 never visit `handler.type`. The function branch at line 847 also omits parameter and return annotations, and the lambda branch at line 792 skips defaults. Consequently `except repo.MissingError:` and `def run(value: repo.MissingType):` produce no missing-reference diagnostic. Visit these expressions in their enclosing scope and exercise them through the checker.\nCase: normal use - a renamed Forge exception remains in an error handler. The original error is masked by an AttributeError when the handler runs.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 872,
+        "priority": "P1",
+        "title": "Check module attributes in exception handlers and function annotations",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Line 739 recognizes a `from` binding as a module only when its full spelling is a file. If `workflows/reexports.py` contains `from forge.workflows import resources`, then `from forge.workflows.reexports import resources as sync` is accepted but `sync.FULL_ACCESS` is never checked. The exact receiver lookup at line 811 also misses `reexports.resources.FULL_ACCESS` through the same re-export. Retain statically known module targets alongside exported names and resolve them through these accesses.\nCase: normal use - a workflow imports a module through a package or compatibility facade and continues using a removed constant.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 739,
+        "priority": "P1",
+        "title": "Preserve module identity through re-exports and qualified attribute chains",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Python represents `elif` as another `ast.If` in `orelse`. Lines 558\u2013565 accept only an immediate AttributeError or delegation there, so a hook with `if name == 'a'`, `elif name == 'b'`, and an AttributeError fallback marks the entire module open. Both misspelled attribute reads and missing `from` imports then pass. Analyze the nested literal branches before granting the dynamic exemption. The new fixture uses two independent `if` statements and misses this failure.\nCase: normal use - a maintainer adds a second explicitly supported dynamic export using `elif`, silently disabling checks for ordinary attributes on that module.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 565,
+        "priority": "P1",
+        "title": "Keep literal elif chains in __getattr__ statically checked",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Line 633 adds a bare annotation such as `CONFIG: Config` even when it has no value. Lines 656\u2013658 also collect names inside `if TYPE_CHECKING:` as unconditional runtime exports. Neither construct creates the corresponding runtime binding on its own. A caller importing `CONFIG` or reading a type imported only under `TYPE_CHECKING` therefore passes the checker and fails at runtime. Distinguish these declarations from actual runtime bindings while retaining assigned annotations.\nCase: normal use - a refactor moves an import behind `TYPE_CHECKING` to avoid a cycle while another workflow still accesses it at runtime.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 633,
+        "priority": "P1",
+        "title": "Exclude type-only declarations from runtime module exports",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. The scope collector records every assignment as a non-module binding, and line 833 then disables the alias for the entire scope. For example, a function containing `from forge.workflows import resources` followed by `resources = resources.load_missing()` receives no diagnostic. The right-hand side still uses the imported module. Track rebinding in evaluation order for these straight-line cases while preserving shadowing of inherited aliases.\nCase: normal use - a workflow replaces an imported configuration or resource module name with the result of a loader whose name has changed.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 833,
+        "priority": "P1",
+        "title": "Do not let a later assignment suppress earlier module attribute checks",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nRaise: Functional. Lines 698\u2013704 merge every exported name from a wildcard import, including private names and names excluded by a literal `__all__`. For example, if `a.py` declares `__all__ = ['public']` and also defines `helper`, a wrapper containing `from forge.state.a import *` incorrectly makes `from forge.state.wrapper import helper` pass. Apply wildcard visibility rules separately from direct module delegation.\nCase: normal use - a compatibility wrapper uses a wildcard import and a caller relies on a helper that the canonical module excludes from its public exports.",
+        "file": "scripts/check_forge_imports.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 698,
+        "priority": "P2",
+        "title": "Follow-up: respect Python's export filtering for wildcard re-exports",
+        "work": 2
+      }
+    ],
+    "id": "f32283cc-31fb-4c08-8327-6ef31c4c49c5",
+    "last_finding_number": 7,
+    "review_inputs": {
+      "cited": "c74912d8216f9c5e51790c2af138ac22897bf3517c3ba5ee0a9316b6bead5d1e",
+      "product": "167134dcdf61ef566a3fe71f9eaff5852fd0b6eb72086aaa5a223dea6ed168d2",
+      "proof": "77d3912c7519b315e38d614514728576d776f0b235217bbd0c69c6b040f51ed2",
+      "requirements": "50119ec27ceca49d49f27e5944522e569ce70f343ec536f2ad836229a2eeb676",
+      "review_level": "P1",
+      "tests_workflows": "097263ed0c720f8db8f0853995049e74b3df50e3f5e30e6ef227e3a8aa5d952b"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T12:00:24.039908+00:00",
@@ -13,6 +206,10 @@
       "at": "2026-12-20T12:01:20.399853+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T12:10:06.033775+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
