@@ -75,7 +75,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -160,7 +160,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -180,13 +180,18 @@
     {
       "at": "2026-12-20T19:01:02.970526+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:01:10.202529+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "c9f19b37b7aaf76908ed67ba8303f4c20b1c9126",
+    "close": "167fcf3e-3ea1-47ab-8d10-4ac0dbdd3755",
+    "head": "9d1cf27716aa056238814045d7d7ecebc97d687f",
     "keys": {},
-    "round": null
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides",
