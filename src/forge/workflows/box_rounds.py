@@ -444,8 +444,6 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
 
     operation, files = request.operation, request.inputs["files"]
     label = TURN_NAMES[operation]
-    codex._record(path, box_round=None)
-    box_ssh_rounds.cleanup(saved)
     expected_receipt = _receipt(request)
     associated = (
         result is not None
@@ -481,6 +479,8 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
             "The plan, notes or story branch changed during the Linux turn. Forge kept the local version.", retry)
     for name, data in edits.items():
         _replace(top / name, data)
+    codex._record(path, box_round=None)
+    box_ssh_rounds.cleanup(saved)
     return result.output
 
 
@@ -534,14 +534,14 @@ def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any],
     with machine.agent_slot(top, "review", item, request.model, request.effort, remote=saved) as admission:
         launch(top, request, saved, admission, retry, log_path=log)
         result = box_ssh_rounds.prepared_result(saved, retry)
-    record(top, item, box_round=None)
-    box_ssh_rounds.cleanup(saved)
     if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
             or result.head != snapshot or result.files or result.uncommitted
             or not isinstance(result.review, dict)
             or repo.current_branch(top) != branch
             or repo.git("rev-parse", "HEAD", cwd=top) != source):
         raise repo.Refused("Forge received a review for an unexpected snapshot or branch.", retry)
+    record(top, item, box_round=None)
+    box_ssh_rounds.cleanup(saved)
     return result.review
 
 
