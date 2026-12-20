@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-20T11:35:01.850588+00:00
-seconds: 210.061
-read_hash: 83c68218e53b4e9c6beda733e1de9f2e0cc0fc9f
-round: 1
-passed: no
-doc_seen: 83c68218e53b4e9c6beda733e1de9f2e0cc0fc9f
+read_at: 2026-12-20T11:37:48.260338+00:00
+seconds: 56.591
+read_hash: 04ddaac4a13fc58a2d6c324f5064241d91308ce8
+round: 2
+passed: yes
+doc_seen: 04ddaac4a13fc58a2d6c324f5064241d91308ce8
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 1d71ee17f86867ec666d88f1529bc0db28569730
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a29338-ac95-7113-b870-2c3a63e7fe1d
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-20T11:31:31.664058+00:00
-run_ended_at: 2026-12-20T11:35:01.705734+00:00
+run_started_at: 2026-12-20T11:36:51.495899+00:00
+run_ended_at: 2026-12-20T11:37:48.068900+00:00
 ---
 # Cold read notes
 
@@ -76,3 +76,19 @@ Only a genuine trade-off goes to the human, as a question with options.
 7. Advisory: Trap: the test-audit guide has a pinned content hash: item 2.
    Raise: Plan gap. `tests/test_trim_skills.py:34–40,64–65` compares the canonical guide against a fixed SHA-256 value. Editing the guide and syncing its copies as directed at `plans/FORGE-REALTEST-1.md:46–49` necessarily fails that check before wheel installation begins. Explicitly include refreshing the approved guide hash while preserving the distribution check.
    Gain 3, Work 1, Harm 2
+
+## Round 2
+
+8. Disputed keep 5: The new smoke-check recording step triggers a mandatory review finding.
+   Raise: Gate. `plans/FORGE-REALTEST-1.md:49–51,73` now requires a `check:` proof entry for runtime changes. `src/forge/templates/review.md:119–126` explicitly requires reviewers to report such an entry as P1. `src/forge/templates/brief.md:684–685` restricts when `check:` can replace a test. The new builder step also requires a matching brief update under `AGENTS.md:53`.
+   Case: normal use - a builder changes app routing, runs the production smoke check and records it exactly as instructed. Review must reject the entry. Keep the named runtime test in the proof list, record the additional smoke result separately and align the builder brief.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+9. Advisory: Item 3 promises a client file that Forge does not sync.
+   Raise: Plan gap. `plans/FORGE-REALTEST-1.md:54–56` lists `conventions/testing.md` among files clients receive during setup. `src/forge/workflows/agent_tools.py:22–23` resolves conventions inside the installed package, and `src/forge/workflows/worker.py:845–847` supplies that location to builders. `src/forge/workflows/story_ships.py:12–25` copies the standards and planning guides separately. Describe the convention as packaged guidance and verify that delivery through the installed wheel.
+   Gain 3, Work 1, Harm 2
+
+10. Advisory: The testing convention still demonstrates the hollow assertions the new rule rejects.
+   Raise: Plan gap. `plans/FORGE-REALTEST-1.md:45–47` adds persisted-state and unchanged-on-failure requirements to the convention. Its existing example at `src/forge/templates/conventions/testing.md:53–63` checks only a non-null cancellation timestamp and describes refusals through status codes alone. The proposed text-presence test would pass with these contradictory examples intact. Update the example to re-query the order after cancellation and verify the refusal reason and unchanged order after failure.
+   Gain 3, Work 2, Harm 2
