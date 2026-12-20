@@ -181,23 +181,9 @@ def _folder(name: str) -> Path:
 def check_tool(top: Path, item: str, family: str, *, ref: str = "HEAD",
                allow_native: bool = True) -> None:
     """Check the selected builder before changing the item. Starts need the runner's SDK."""
-    from forge import agent_tools, antigravity, routing
+    from forge.workflows import agent_tools
 
-    config = repo.config(top) if ref == "HEAD" else repo._with_local(repo.default_config(top, ref), top)
-    config = routing.routed(top, config, ref)
-    tools = config["tools"]
-    if family != "antigravity" and tools not in ("both", family):
-        source = repo.LOCAL if "tools" in config.get("local", {}) else "forge.toml"
-        raise repo.Refused(f"{source}'s tools is {tools}, so this can't be built on {family}.",
-                           f"run it again with --tool {tools}, or without --tool")
-    if config["boxes"] == "ssh":
-        return
-    native = (allow_native and family != "antigravity" and repo.coordinator() == family
-              and os.environ.get("FORGE_RUNNER") != "1"
-              and (family != "codex" or config["codex_fast"] != "off"))
-    driver = agent_tools.tool(family, native=native)
-    if problem := driver.health():
-        raise repo.Refused(problem, antigravity.INSTALL if driver.route == "cli" else "forge doctor --fix")
+    agent_tools.check_tool(top, item, family, ref=ref, allow_native=allow_native)
 
 
 def pick_up(item: str, branches: list[str], *, allow_size: bool = False,
@@ -465,79 +451,10 @@ def start(args: argparse.Namespace) -> None:
     print(_task_next(item, path))
 
 
-def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
-              main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
-    """The shared waiting-part admission rule, returning its base or refusal."""
-    try:
-        key = item.split("/", 1)[0]
-        waiting = [dep for dep in waiting if not _merged(main, dep, top)]
-        blockers = waits_for(item, waiting, scope, started)
-        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
-            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
-                               "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
-        if waiting and not stacked:
-            refuse(REFUSALS["waiting"], item=item, deps=", ".join(waiting))
-        for other, theirs in started.items():
-            if stacked and other == blockers[0]:
-                continue
-            shared = [path for path in scope if any(_overlap(path, their) for their in theirs)]
-            if shared:
-                refuse(REFUSALS["overlap"], item=item, paths=", ".join(shared), other=other)
-        return stacked, None
-    except repo.Refused as error:
-        shared = []
-        for other, theirs in started.items():
-            if other == item:
-                continue
-            for a in scope:
-                for b in theirs:
-                    if _overlap(a, b):
-                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
-                        shared.append(a if not left else b if not right else max((left, right), key=len))
-        if shared:
-            problem, _, next_step = str(error).partition("\nNext: ")
-            error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",
-                                 next_step, error.code, error.entry)
-        return None, error
+from forge.workflows import dependency_time as _dependency_time
 
-
-def stack_base(item: str, blockers: list[str], main: str, top: Path | None = None) -> str | None:
-    """The single reviewed remote base for a new part; refuse before any start mutation."""
-    from forge import dependency_time
-
-    top = top or repo.root()
-    if not blockers or not all(dependency_time.allows_stack(top, item, base) for base in blockers):
-        return None
-    if len(blockers) != 1:
-        refuse(REFUSALS["two_bases"], item=item, deps=", ".join(blockers))
-    base = blockers[0]
-    ref = "origin/task/" + base.replace("/", "-")
-    state = json.loads(show(ref, repo.state_path(base), top) or "{}")
-    if not state or state.get("branch") != ref.removeprefix("origin/"):
-        local = ref.removeprefix("origin/")
-        local_state = json.loads(show(local, repo.state_path(base), top) or "{}")
-        if local_state.get("branch") == local:
-            refuse(REFUSALS["base_local"], item=item, base=base)
-        refuse(REFUSALS["base_not_started"], item=item, base=base)
-    if below := state.get("stacked_on"):
-        # A merge with GitHub's button has no trailer; the base containing that commit is the proof.
-        merged = _merge_commit(main, below, top)
-        if not merged:
-            refuse(REFUSALS["base_stacked"], item=item, base=base, below=below)
-        if run("git", "merge-base", "--is-ancestor", merged, ref, cwd=top).returncode:
-            refuse(REFUSALS["base_behind"], item=item, base=base, below=below,
-                   default=main.removeprefix("origin/"))
-    if repo._pin(show(ref, "forge.toml", top) or "") != repo._pin(show(main, "forge.toml", top) or ""):
-        refuse(REFUSALS["base_older"], item=item, base=base)
-    from forge.workflows import review_records as review
-    from forge.prcheck import _on_branch
-    result = state.get("review") or {}
-    if (result.get("status") != "clean" or not _on_branch(top, str(result.get("commit", "")), ref)
-            or review.blocking(result)
-            or result.get("changed") != review.fingerprint(ref, base, top, state, main)):
-        refuse(REFUSALS["base_not_built"], item=item, base=base)
-    return ref
+can_start = _dependency_time.can_start
+stack_base = _dependency_time.stack_base
 
 
 start_base = task_records.start_base

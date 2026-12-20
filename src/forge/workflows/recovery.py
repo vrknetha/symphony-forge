@@ -12,7 +12,7 @@ from typing import Any
 from forge import repo
 from forge.git.item_records import _item_file as _codex_item_file
 from forge.workflows import (
-    board_facts, board_reads, codex, journey, native, status_facts, stops, task,
+    agent_tools, board_facts, board_reads, codex, journey, native, status_facts, stops, task_records as task,
 )
 from forge.workflows import plan_records as story
 from forge.workflows.plan_records import unbuilt_fix
@@ -508,7 +508,7 @@ def pick_up_work(item: str, branches: list[str], *, allow_size: bool = False,
         if state and (state.get("branch") == branch
                       or branch in branches and branch.startswith("forge/") and not state.get("branch")):
             if tool:
-                task.check_tool(tree, item, tool)
+                agent_tools.check_tool(tree, item, tool)
             if not allow_size:
                 owner_choices.require_size(tree, state)
             return tree
@@ -523,7 +523,7 @@ def pick_up_work(item: str, branches: list[str], *, allow_size: bool = False,
         raise repo.Refused(f"More than one branch has {item}. Check these branches.", f"forge work {item}")
     branch, selected, local_head, remote_head, state = found[0]
     if tool:
-        task.check_tool(top, item, tool, ref=selected)
+        agent_tools.check_tool(top, item, tool, ref=selected)
     path = task._folder(item.replace("/", "-") if "/" in item else f"fix-{item}")
     _checkout_branch(top, item, branch, path, selected, local_head, remote_head, is_story=False)
     if not allow_size:

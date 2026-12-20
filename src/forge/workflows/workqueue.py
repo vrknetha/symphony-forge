@@ -16,7 +16,7 @@ from typing import Any
 from forge import repo
 from forge.adapters import codex
 from forge.git import transport
-from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, mainred, native, owner_choices, plan_scope, status_facts, stops, task, work_queue
+from forge.workflows import approval, board_reads as board, board_facts, ci_pools, dependency_time, githooks, mainred, native, owner_choices, plan_scope, status_facts, stops, task_records as task, work_queue
 from forge.workflows import lane_state as machine
 from forge.workflows import plan_records, read_notes
 from forge.workflows import review_records as review
@@ -406,7 +406,7 @@ def story_eligibility(
         spec = parts[part]
         after = spec["after"] if "after" in spec else plan_scope.after_parts(top, key, spec, parts, history)
         scope = spec["scope"] if "scope" in spec else task.cell_list(spec.get("Scope", ""))
-        pending = tuple(dep for dep in task.waits_for(item, after, scope, busy_map)
+        pending = tuple(dep for dep in plan_scope.waits_for(item, after, scope, busy_map)
                         if dep in active_children or not task._merged(main, dep, top))
         hold = (owner_stops.get(item) if owner_stops is not None
                 else (("Held", "You paused this work.") if stops.stopped(top, item) else None))
@@ -417,7 +417,7 @@ def story_eligibility(
         else:
             stacked_base, manual_error = repo.command_fact(
                 ("can start", item, tuple(after), tuple(scope), main), top,
-                lambda: task.can_start(item, after, scope, busy_map, main, top))
+                lambda: dependency_time.can_start(item, after, scope, busy_map, main, top))
         assignee = task.developer(spec) or story_owner
         who = assignee or "approver"
         manual_ready = hold is None and story_wait is None and manual_error is None
