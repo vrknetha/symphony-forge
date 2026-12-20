@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T17:22:45.573231+00:00",
+  "base": "1418d02a04e6dc91aad8df9cff0d25f0ff6a5935",
+  "branch": "fix/clean-up-ssh-box-rounds-and-disk-guard",
+  "done_when": "Completed or discarded remote SSH box rounds remove their remote run directory, linked worktree, and temporary branch after verified collection (preserving builds that left uncommitted changes), failed remote preparation cleans partial directories, Antigravity reviews remove their temporary review copy after finishing, SSH readiness sweeps safe completed review/read/abandoned remote artifacts and orphaned Antigravity review copies before checking a 5 GiB free-disk floor that falls back locally with a clear reason, and all behavior is verified with real filesystem/git tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T17:22:45.559689+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB"
+}
