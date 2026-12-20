@@ -666,12 +666,6 @@ def story_checkout(key: str, top: Path | None = None) -> Path:
     repo.refuse(REFUSALS["no_story"], key=key)
 
 
-def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
-    """Reuse a usable story checkout or create one from its verified source."""
-    from forge import recovery
-    return recovery.pick_up_plan(top, key, source)
-
-
 # --- helpers -------------------------------------------------------------------------------
 
 

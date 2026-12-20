@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from forge import (
-    codex, mainred, owner_choices, proof, repo, review, review_skip, story,
+    codex, owner_choices, proof, repo, review, review_skip, story,
 )
 from forge.workflows import checks, close_remote, land_outcome, merge_checks, refusals, task_records as task
 
@@ -521,8 +521,8 @@ def eligible(top: Path, item: str, state: dict[str, Any] | None = None) -> Repai
         return None
     if state.get("stop") or codex.record(top, item).get("question"):
         return None
-    fix = state.get(mainred.FIELD)
-    if fix and fix != mainred.RELEASED:
+    fix = state.get("main_red_fix")
+    if fix and fix != "released":
         return None
     saved = state.get("land") or {}
     rounds = (saved.get("rounds", 0)

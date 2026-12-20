@@ -211,7 +211,8 @@ def pick_up(top: Path, key: str, source: Any = None) -> Path:
         if not codex._try_lock(lock):
             raise repo.Refused("Forge is still checking the plan turn.", f"forge read {key}")
         try:
-            return story.pick_up_plan(top, key, source)
+            from forge.workflows import recovery
+            return recovery.pick_up_plan(top, key, source)
         finally:
             codex._unlock(lock)
 
@@ -279,7 +280,8 @@ def _locked_step(top: Path, key: str, folder: Path | None, *,
         try:
             if folder is None:
                 try:
-                    folder = story.pick_up_plan(top, key, source)
+                    from forge.workflows import recovery
+                    folder = recovery.pick_up_plan(top, key, source)
                 except repo.Refused as exc:
                     if exc.entry is story.REFUSALS["no_story"]:
                         return 3

@@ -279,7 +279,7 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
 
 
 def _runner_data(top: Path) -> Item:
-    from forge.workflows import stops
+    from forge.workflows import stop_records as stops
 
     return stops._read(repo._common_path(top) / "forge" / "runner.json")
 

@@ -526,11 +526,11 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
         print(f"Recorded the approval of {title}.")
     # A version mismatch warns only after the approval is recorded.
     if pinned.removeprefix("v") != __version__:
-        from forge import upgrade
+        from forge.workflows import release_notes
 
         installed, checkout = f"v{__version__}", machine.main_checkout(path)
         advice = (f"Ask your agent to install Forge {pinned}."
-                  if upgrade._numbers(pinned) > upgrade._numbers(installed)  # pyright: ignore[reportPrivateUsage] -- shared version tuple helper
+                  if release_notes._key(pinned) > release_notes._key(installed)
                   else f"Ask your agent to upgrade {checkout} to {installed}.")
         print(OTHER_VERSION.format(repo=checkout, pinned=pinned, installed=installed,
                                    advice=advice), file=sys.stderr)
