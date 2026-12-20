@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-20T20:31:07.343443+00:00",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-35",
+  "done_when": "These tests pass on the default branch: tests/test_antigravity_review.py::test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refused, tests/test_antigravity_review.py::test_9_direct_antigravity_signoff_uses_the_isolated_snapshot, tests/test_ssh_capacity.py::test_3_remote_slot_and_round_wake_waiters, tests/test_ssh_plan_round.py::test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-20T20:31:07.326347+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_antigravity_review.py::test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refused, tests/test_antigravity_review.py::test_9_direct_antigravity_signoff_uses_the_isolated_snapshot, tests/test_ssh_capacity.py::test_3_remote_slot_and_round_wake_waiters, tests/test_ssh_plan_round.py::test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit"
+}
