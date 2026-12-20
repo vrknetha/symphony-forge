@@ -20,9 +20,7 @@ FIELD = "main_red_fix"
 RELEASED = "released"
 
 
-def clean_log(text: str) -> str:
-    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "\n")
-    return re.sub(r"(?m)^(?:[^\t\n]*\t[^\t\n]*\t)?\d{4}-\d\d-\d\dT\S+[ \t]?", "", text)
+from forge.workflows.runner_log import clean_log as clean_log
 
 
 def _ids(text: str) -> set[str]:

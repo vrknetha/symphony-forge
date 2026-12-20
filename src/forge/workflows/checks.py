@@ -22,22 +22,13 @@ from typing import Any
 from forge import github_watch, repo
 from forge.git import github
 from forge.process_control import identity
-from forge.workflows import ci_pools, citime, merge_checks, owner_choices
+from forge.workflows import ci_pools, citime, close_remote, merge_checks
 from forge.workflows.merge_checks import (
     _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending, required,
     timeout_limit, write,
 )
 
-REFUSALS = {
-    "timeout": ("On the pull request, the tests ran out of time{duration}.",
-                "rerun the tests job, or split the suite, then forge close {item}"),
-    **merge_checks.REFUSALS,
-    "no_start": ("The review check failed to start on GitHub.",
-                 "push a new commit or reopen the pull request on GitHub, so the check starts again"),
-    "conflict": ("GitHub reports this pull request clashes with the default branch, so it runs no checks on it.",
-                 "forge close {item}, which brings the default branch in"),
-    "head_changed": ("The pull request has a new commit.", "forge close {item}, to check the new commit"),
-}
+from forge.workflows.refusals import CHECKS as REFUSALS
 PASS, PENDING, RED, SKIPPED, QUEUED = "pass", "pending", "red", "skipped", "queued"
 POLL = float(os.environ.get("FORGE_CHECKS_POLL", "60"))
 # One CLI process can wait before a push, after it, and again during merge.
@@ -348,7 +339,7 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
                    for path in paths)):
         return True
     remote, head = repo.git("rev-parse", f"origin/{branch}", "HEAD", cwd=top).splitlines()
-    if remote == head or owner_choices.branch_pr(top, {"branch": branch}) is None:
+    if remote == head or close_remote.branch_pr(top, {"branch": branch}) is None:
         return True
     if not wait:
         return _let_finish(top, item, remote, cfg["checks"], branch, None, lambda: None, wait=False)

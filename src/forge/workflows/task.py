@@ -591,16 +591,7 @@ def stack_base(item: str, blockers: list[str], main: str, top: Path | None = Non
     return ref
 
 
-def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
-               top: Path | None = None) -> str:
-    """Branch from the default once it has the story plan or the required work from another story."""
-    if (any("/" in dep for dep in cell_list(row.get("After", "")))
-            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
-            or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
-                else show(main, f"plans/{key}.md") is not None)):
-        return main
-    from forge import story
-    return plan_records.plan_ref(top or repo.root(), key, history)
+start_base = task_records.start_base
 
 
 _dropped = plan_records._dropped

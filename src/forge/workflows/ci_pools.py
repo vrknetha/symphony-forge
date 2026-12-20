@@ -9,7 +9,7 @@ from typing import Any
 
 from forge.git import transport
 from forge.state import locks
-from forge.workflows import mainred, merge_checks
+from forge.workflows import merge_checks, runner_log as mainred
 
 CI_POOLS_FILE = "ci-pools.json"
 _TEST_GROUP = re.compile(r"test group \d+ of \d+")

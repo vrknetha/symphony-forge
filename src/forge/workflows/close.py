@@ -33,39 +33,7 @@ from forge.workflows import stop_records as stops
 from forge.workflows import checks, merge_checks, merge_timings, merge_review
 
 SWITCH_WORKER = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
-REFUSALS = {
-    "not_started": ("Forge has not started {item} in any worktree of this repo.", "forge next"),
-    "no_checks": ("forge.toml runs change tests in CI but names no checks.",
-                  'name the checks in forge.toml or set test_place = "local"'),
-    **_REMOTE_REFUSALS,
-    "merge_failed": ("Merging {default} into {branch} failed; the merge was aborted: {problem}",
-                     "forge close {item}"),
-    "replay_remote": ("The remote branch has commits this checkout does not have, so Forge left it alone.",
-                      "fetch and reconcile {branch}, then forge close {item}"),
-    "base_merged_by_hand": ("{item} builds on {base}, which was merged on GitHub outside Forge, so its pull request still targets {base}'s branch.",
-                            "gh pr edit {number} --base {default}, then forge close {item}"),
-    "blocked": ("The review left serious findings open: {findings}.",
-                'forge work {item}, or forge close {item} --dismiss <n> --because '
-                '"<file:line> <reason>"'),
-    "hotspot": ("Review round {round} of {item} reached the round limit with open findings, so Forge stopped. {question}",
-                'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
-    "bad_choice": ("Record the human's choice only on a stopped review loop, with a non-empty "
-                   "--reason and no finding dismissals.",
-                   'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
-    "stuck": ("The worker can't get past the same problem, so Forge stopped sending it back. "
-              "Ask the human:\n{question}",
-              'forge close {item} --resolve <{choices}> --reason "<human\'s choice>"'),
-    "chosen": ("The owner's choice is recorded; the worker's next round follows it.", "forge work {item}"),
-    "unsynced": ("This {kind} changes Forge's version, but {files} {verb} what forge sync writes "
-                 "for it.", "{sync_cmd} in {path}, commit what it wrote, then forge close {item}"),
-    "unsynced_forge": ("This {kind} pins Forge {pinned}, but Forge {installed} is running close, "
-                       "so it can't tell whether the {kind}'s files are what {pinned} writes.",
-                       "uv tool install symphony-forge=={package_version}, "
-                       "then forge close {item}"),
-    "merge_switch": ("The merge switch must change only forge.toml's top-level merge setting to agent; "
-                     "it contains another change.",
-                     "the repo owner removes the extra change, then forge close {item}"),
-}
+from forge.workflows.refusals import CLOSE as REFUSALS
 REFUSALS.update(review_skip.REFUSALS)
 # forge merge enable's fix is known by these; only the repo owner merges it.
 WHY, DONE = "Let the agent merge this repo's ready pull requests.", 'The default branch\'s forge.toml sets merge = "agent".'

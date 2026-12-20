@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 @contextlib.contextmanager
 def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
     """Keep the reason from the current command for the owner and builder."""
-    from forge.workflows import checks, close, mainred, merge
+    from forge.workflows import refusals, runner_log as mainred
 
     path = _path(top)
     message = ""
@@ -50,16 +50,16 @@ def track_refusal(top: Path, item: str, tree: Path) -> Iterator[None]:
         yield
     except repo.Refused as error:
         logs = []
-        if error.entry in (close.REFUSALS["tests_failed"], close.REFUSALS["stuck"],
-                           close.REFUSALS["hotspot"]):
+        if error.entry in (refusals.CLOSE["tests_failed"], refusals.CLOSE["stuck"],
+                           refusals.CLOSE["hotspot"]):
             logs = [(repo.read_state(item, tree) or {}).get("tests", "")]
-        elif error.entry is checks.REFUSALS["red"]:
+        elif error.entry is refusals.CHECKS["red"]:
             logs = [log for _, log in stop_records._failing(repo.current_branch(tree))]
-        elif error.entry is merge.REFUSALS["retest_failed"]:
+        elif error.entry is refusals.MERGE["retest_failed"]:
             logs = [str(error).replace("The combined change failed its tests.", "Failed tests:", 1)]
         # Worker questions have their own record so answers on another machine can clear them.
-        if error.entry not in (checks.REFUSALS["wait_ended"], checks.REFUSALS["evidence_pending"],
-                               close.REFUSALS["question"],
+        if error.entry not in (refusals.CHECKS["wait_ended"], refusals.CHECKS["evidence_pending"],
+                               refusals.CLOSE["question"],
                                agent_tools.WORKER_REFUSALS["question"]):
             named = []
             proof = []

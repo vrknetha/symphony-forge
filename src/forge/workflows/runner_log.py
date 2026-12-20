@@ -24,6 +24,11 @@ class Changed(Exception):
     """The runner must check a different combination before continuing."""
 
 
+def clean_log(text: str) -> str:
+    text = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", text).replace("\r", "\n")
+    return re.sub(r"(?m)^(?:[^\t\n]*\t[^\t\n]*\t)?\d{4}-\d\d-\d\dT\S+[ \t]?", "", text)
+
+
 def _transient(text: str) -> bool:
     return (any(marker in text for marker in (*repo.NETWORK, repo.REFUSALS["no_github"][0], "cannot lock ref"))
             or bool(_TRANSIENT_HTTP.search(text)))

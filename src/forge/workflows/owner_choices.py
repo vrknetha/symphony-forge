@@ -114,33 +114,7 @@ def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
         accept=acceptance)
 
 
-def _pull_request(top: Path, branch: str) -> dict | None:
-    """The branch's open pull request, else its merged one, else None."""
-    from forge import release
-    from forge.workflows import close_remote
-
-    production = release.setting(top)
-    prs = json.loads(close_remote.gh(
-        top, "pr", "list", "--head", branch, "--state", "all",
-        "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
-    return next((pr for state in ("OPEN", "MERGED") for pr in prs
-                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
-                None)
-
-
-def branch_pr(top: Path, state: dict) -> dict | None:
-    """The item's open pull request, found on GitHub by its branch; None without one, without
-    GitHub or when the branch was never pushed."""
-    import contextlib
-    import subprocess
-
-    branch = state.get("branch") or repo.current_branch(top)
-    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", cwd=top).returncode:
-        return None
-    with contextlib.suppress(repo.Refused, subprocess.CalledProcessError, ValueError):
-        pr = _pull_request(top, branch)
-        return pr if pr and pr.get("state") == "OPEN" else None
-    return None
+from forge.workflows.close_remote import _pull_request as _pull_request, branch_pr as branch_pr
 
 
 def _refresh_record(top: Path, item: str, state: dict, pr: dict | None = None,

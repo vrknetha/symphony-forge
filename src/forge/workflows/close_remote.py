@@ -18,19 +18,7 @@ from forge.workflows.merge_checks import (
     write as write,
 )
 
-REFUSALS = {
-    "publish": ("GitHub refused to update this pull request, so this command stopped.\n{problem}",
-                "{action}, then retry this command"),
-    "conflict": ("Merging {default} into {branch} conflicts in {files}.",
-                 "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
-    "replay_conflict": ("Replaying this fix's own commits onto {default} conflicts in {files}.",
-                        "forge work {item} to merge the default branch and continue this work, then forge close {item}"),
-    "tests_failed": ("`{command}` failed on this machine; the "
-                     "next worker round gets its output.", "forge work {item}"),
-    "question": ("The worker is waiting for an answer:\n{question}",
-                 'forge work {item} --note "<answer>"'),
-    "empty_branch": ("The branch holds no work.{detail}", "forge work {item}"),
-}
+from forge.workflows.refusals import CLOSE_REMOTE as REFUSALS
 
 
 @contextmanager
@@ -207,6 +195,34 @@ def squash_replay(top: Path, baseline: str, original: str, target: str, tree: st
                      input="Replay the part's final changes\n\n" + "\n\n".join(reversed(messages)))
     saved.check_returncode()
     return saved.stdout.strip()
+
+
+def _pull_request(top: Path, branch: str) -> dict | None:
+    """The branch's open pull request, else its merged one, else None."""
+    from forge import release
+
+    production = release.setting(top)
+    prs = json.loads(gh(
+        top, "pr", "list", "--head", branch, "--state", "all",
+        "--json", "number,state,body,isDraft,mergeable,mergeStateStatus,baseRefName,mergedAt,mergeCommit,mergedBy,headRefOid"))
+    return next((pr for state in ("OPEN", "MERGED") for pr in prs
+                 if pr.get("state") == state and (production is None or pr.get("baseRefName") != production)),
+                None)
+
+
+def branch_pr(top: Path, state: dict) -> dict | None:
+    """The item's open pull request, found on GitHub by its branch; None without one, without
+    GitHub or when the branch was never pushed."""
+    import contextlib
+    import subprocess
+
+    branch = state.get("branch") or repo.current_branch(top)
+    if repo.run("git", "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branch}", cwd=top).returncode:
+        return None
+    with contextlib.suppress(repo.Refused, subprocess.CalledProcessError, ValueError):
+        pr = _pull_request(top, branch)
+        return pr if pr and pr.get("state") == "OPEN" else None
+    return None
 
 
 def push_ready(top: Path, branch: str, *, reviewed: bool = False, wait: bool = True,

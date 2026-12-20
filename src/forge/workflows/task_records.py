@@ -101,6 +101,17 @@ def _started(main: str, top: Path | None = None,
             if scope is not None}
 
 
+def start_base(main: str, key: str, row: dict[str, Any], history: dict[str, Any] | None = None,
+               top: Path | None = None) -> str:
+    """Branch from the default once it has the story plan or the required work from another story."""
+    if (any("/" in dep for dep in cell_list(row.get("After", "")))
+            or any(not dep.startswith(f"{key}/") for dep in row.get("after", []))
+            or (history["docs"].get(f"{main}:plans/{key}.md") is not None if history is not None
+                else show(main, f"plans/{key}.md") is not None)):
+        return main
+    return plan_records.plan_ref(top or repo.root(), key, history)
+
+
 def _merge_commit(main: str, item: str, top: Path | None = None) -> str:
     """The default branch commit that brought this item's state, however it was merged."""
     return git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%H", main,
