@@ -263,10 +263,10 @@ def _remove_run(run_dir, keep_metadata=False):
             else:
                 shutil.rmtree(wt, ignore_errors=True)
             removed = True
-        extra = run_dir / 'input.bundle'
-        if extra.exists() or extra.is_symlink():
-            extra.unlink(missing_ok=True)
-            removed = True
+        for extra in list(run_dir.glob('*.bundle')):
+            if extra.is_symlink() or extra.is_file():
+                extra.unlink(missing_ok=True)
+                removed = True
     else:
         shutil.rmtree(run_dir, ignore_errors=True)
         removed = True
