@@ -80,8 +80,14 @@ def test_1_completed_clean_build_removes_remote_run_worktree_and_branch(repo, mo
 
 def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch, sdk_data):
     host, clone, task, _ = _task(repo, monkeypatch, sdk_data)
+    before_head = repo.git("rev-parse", "HEAD", cwd=task)
     monkeypatch.setenv("STUB_CODEX_TOUCH", "left-uncommitted.txt")
-    monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "true")
+    monkeypatch.setenv(
+        "STUB_CODEX_TEST_COMMAND",
+        "if [ ! -f committed.txt ]; then "
+        "printf 'committed\\n' > committed.txt && git add committed.txt && git commit -qm 'Worker commit'; "
+        "fi",
+    )
 
     built = repo.forge("work", "BOARD/PAGE")
     output = built.stdout + built.stderr
@@ -91,13 +97,18 @@ def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch,
     runs_dir = clone.parent / "runs"
     remaining = sorted(p for p in runs_dir.iterdir() if p.is_dir()) if runs_dir.exists() else []
     assert len(remaining) == 1, f"Expected dirty build run dir to be preserved, found {remaining}"
-    run_dir = remaining[0]
-    wt = run_dir / "worktree"
+    dirty_run_dir = remaining[0]
+    wt = dirty_run_dir / "worktree"
     assert wt.is_dir()
     assert (wt / "left-uncommitted.txt").read_text(encoding="utf-8") == "changed by the reader\n"
+    remote_head = host.git("-C", str(wt), "rev-parse", "HEAD")
+    assert remote_head != before_head
+    assert repo.git("rev-parse", "HEAD", cwd=task) == remote_head
+    assert (task / "committed.txt").read_text(encoding="utf-8") == "committed\n"
+    assert not (task / "left-uncommitted.txt").exists()
     assert str(wt) in _remote_worktrees(host, clone) or "runs/" in _remote_worktrees(host, clone)
     branches = _remote_round_branches(host, clone)
-    assert any(b.startswith(f"forge-round/{run_dir.name}/") for b in branches), branches
+    assert any(b.startswith(f"forge-round/{dirty_run_dir.name}/") for b in branches), branches
 
     pending_check = _run_py(
         "import json\n"
@@ -108,6 +119,19 @@ def test_2_dirty_build_preserves_remote_worktree_for_recovery(repo, monkeypatch,
     )
     assert pending_check.returncode == 0, pending_check.stderr
     assert json.loads(pending_check.stdout) is None
+
+    # Clean-vs-dirty comparison: a subsequent clean build removes its own run dir, worktree,
+    # and temp branch while leaving the dirty build's recovery artifacts intact.
+    monkeypatch.delenv("STUB_CODEX_TOUCH", raising=False)
+    monkeypatch.setenv("STUB_CODEX_COMMIT", "1")
+    monkeypatch.setenv("STUB_CODEX_TEST_COMMAND", "forge test")
+    clean_built = repo.forge("work", "BOARD/PAGE")
+    assert clean_built.returncode == 0, clean_built.stdout + clean_built.stderr
+    after_clean = sorted(p for p in runs_dir.iterdir() if p.is_dir()) if runs_dir.exists() else []
+    assert after_clean == [dirty_run_dir], f"Expected only dirty run dir to remain, found {after_clean}"
+    assert repo.git("rev-parse", "HEAD", cwd=task) != remote_head
+    assert _remote_round_branches(host, clone) == branches
+    assert dirty_run_dir.name in _remote_worktrees(host, clone)
 
 
 def test_3_failed_remote_preparation_cleans_partial_remote_artifacts(repo, monkeypatch, sdk_data):
@@ -466,6 +490,7 @@ def test_7_failed_plan_and_review_collection_preserves_remote_artifacts(repo, mo
     # Failed plan verification and failed local application preserve the remote run and round record.
     plan_out = _run_py(
         "import json\n"
+        "from dataclasses import asdict\n"
         "from pathlib import Path\n"
         "from forge.adapters import box\n"
         "from forge.workflows import box_rounds, box_ssh_rounds, repo_runtime as rr\n"
@@ -482,32 +507,35 @@ def test_7_failed_plan_and_review_collection_preserves_remote_artifacts(repo, mo
         "(p_dir / '.done').write_text('0', encoding='utf-8')\n"
         "files = {n: box_rounds._file_bytes(task, n) for n in ('plans/BOARD.md', 'plans/BOARD.read.md')}\n"
         "req = box.Request('plan', 'BOARD', 'codex', 'm', 'low', source, p_saved['base'], {'round_id': p_id, 'prompt': 'p', 'files': files})\n"
+        "(p_dir / 'request.json').write_text(json.dumps(asdict(req)), encoding='utf-8')\n"
         "rec_path = repo_path / '.git/forge/plan.json'\n"
         "rec_path.parent.mkdir(parents=True, exist_ok=True)\n"
         "rec_path.write_text(json.dumps({'box_round': p_saved}), encoding='utf-8')\n"
-        # (a) Receipt mismatch must preserve the remote recovery copy and round record.
+        # (a) Receipt mismatch in persisted result.json must preserve the remote recovery copy and round record.
         "bad_res = box.Result('completed', 'ok', source, '', receipt='wrong-receipt', files={'plans/BOARD.md': updated_b64})\n"
+        "(p_dir / 'result.json').write_text(json.dumps(asdict(bad_res)), encoding='utf-8')\n"
         "try:\n"
-        "    box_rounds._finish_prepared(task, rec_path, p_saved, req, bad_res, 'retry')\n"
+        "    box_rounds.recover_plan(task, 'BOARD', rec_path, p_saved)\n"
         "    raise AssertionError('expected Refused for wrong receipt')\n"
         "except rr.Refused as exc:\n"
         "    assert 'unexpected result' in str(exc)\n"
         "assert p_dir.is_dir() and (p_dir / 'worktree').is_dir()\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') == p_saved\n"
-        # (b) Local edit conflict must keep the local plan, remote recovery copy, and round record.
+        # (b) Local edit conflict with valid persisted result.json must keep the local plan, remote copy, and round record.
         "good_res = box.Result('completed', 'ok', source, '', receipt=box_rounds._receipt(req), files={'plans/BOARD.md': updated_b64})\n"
+        "(p_dir / 'result.json').write_text(json.dumps(asdict(good_res)), encoding='utf-8')\n"
         "(task / 'plans/BOARD.md').write_text(original_plan + '\\nLocal owner edit.\\n', encoding='utf-8')\n"
         "try:\n"
-        "    box_rounds._finish_prepared(task, rec_path, p_saved, req, good_res, 'retry')\n"
+        "    box_rounds.recover_plan(task, 'BOARD', rec_path, p_saved)\n"
         "    raise AssertionError('expected Refused for changed local plan')\n"
         "except rr.Refused as exc:\n"
         "    assert 'changed during the Linux turn' in str(exc)\n"
         "assert (task / 'plans/BOARD.md').read_text(encoding='utf-8') == original_plan + '\\nLocal owner edit.\\n'\n"
         "assert p_dir.is_dir() and (p_dir / 'worktree').is_dir()\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') == p_saved\n"
-        # (c) Retrying once the conflict is cleared applies the file, clears box_round, and removes the remote run.
+        # (c) Retrying recovery once the conflict is cleared loads the persisted remote edit, applies it, clears box_round, and removes the remote run.
         "(task / 'plans/BOARD.md').write_text(original_plan, encoding='utf-8')\n"
-        "assert box_rounds._finish_prepared(task, rec_path, p_saved, req, good_res, 'retry') == 'ok'\n"
+        "assert box_rounds.recover_plan(task, 'BOARD', rec_path, p_saved) == 'ok'\n"
         "assert (task / 'plans/BOARD.md').read_text(encoding='utf-8') == updated_plan\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') is None\n"
         "assert not p_dir.exists()\n",

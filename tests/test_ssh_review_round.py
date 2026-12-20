@@ -66,7 +66,7 @@ printf '%s\n' '{"type":"thread.started","thread_id":"host-review"}' \\
     snapshot_check = json.loads((host.home / "snapshot-check.json").read_text("utf-8"))
     assert snapshot_check["retired_rc"] != 0
     assert snapshot_check["app"] == "reviewer edit"
-    assert list(host.home.glob("forge-host/*/runs/*/worktree")) == []
+    assert list(host.home.glob("forge-host/*/runs/*")) == []
     assert (fix / "app.py").read_text("utf-8") == "print('new greeting')\n"
     assert not repo.git("status", "--porcelain", cwd=fix)
     assert not close.review_calls()

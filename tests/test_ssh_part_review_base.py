@@ -67,5 +67,5 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     snapshot_check = json.loads((host.home / "snapshot-check.json").read_text("utf-8"))
     assert snapshot_check["base_default"] == "Current default content"
     assert snapshot_check["local_default_rc"] == 1
-    assert list(host.home.glob("forge-host/*/runs/*/worktree")) == []
+    assert list(host.home.glob("forge-host/*/runs/*")) == []
     assert host.git("-C", str(clone), "rev-parse", "refs/heads/main") == stale
