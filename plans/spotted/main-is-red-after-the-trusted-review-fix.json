@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_guide_loads_by_topic.py\tMain's generated guide exceeds the size limit by 403 characters.",
+      "kind": "bug",
+      "path": "tests/test_guide_loads_by_topic.py",
+      "line": 17,
+      "text": "Main's generated guide exceeds the size limit by 403 characters.",
+      "from": "worker",
+      "item": "main-is-red-after-the-trusted-review-fix",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

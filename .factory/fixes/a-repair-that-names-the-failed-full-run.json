@@ -1,0 +1,64 @@
+{
+  "base": "a2eb8cb50f414fdeb7afc6ad25cd64f0621a821e",
+  "branch": "fix/a-repair-that-names-the-failed-full-run",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23577-a2cd-7853-bfd8-70764e7552a6",
+    "head": null,
+    "start": "2282bcf1d9884361ba841b639e11c7e6d187b905"
+  },
+  "done_when": "When a repair that identifies the failed scheduled full run merges under any fix name, GitHub starts exactly one full run on the default branch without manual action, while unrelated fixes start none.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "dbbd482d4bd96c4433baa80951be31e626bec5d8af758fd3898860db705235f3",
+    "changed": "a5d8799ae37f46e1f080b52ef845e2375b25da34b0e48a3f0ec4b92489d6cce6",
+    "commit": "5038bef34ee49645544e6cc785075f15f319ee3f",
+    "dismissals": [],
+    "findings": [],
+    "id": "dfb8a009-c056-4ef3-a02a-9242ffbc358a",
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/prcheck.py",
+    "tests/test_main_has_only_nightly_tests.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-02T06:31:54.109372+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-02T06:35:57.479137+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T06:51:42.864772+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-02T06:56:31.724568+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-02T07:21:59.819912+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c88b6de6-e11f-4d9a-983f-35fb072d5175",
+    "head": "c1ef99734082ff27bb66466afb6ad107f7f101f0",
+    "keys": {},
+    "round": 1
+  },
+  "why": "A repair that names the failed full run in its own words can merge without starting a new run, leaving other merges on hold.",
+  "worker": "codex"
+}

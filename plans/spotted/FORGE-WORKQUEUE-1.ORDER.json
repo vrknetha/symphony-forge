@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tAdding move options to forge next breaks the CLI help golden tests\tFORGE-WORKQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 33,
+      "text": "Adding move options to forge next breaks the CLI help golden tests",
+      "from": "blocking",
+      "item": "FORGE-WORKQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/sync.py\tForge can crash when it reads a worker lock just after the worker removes it.",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 155,
+      "text": "Forge can crash when it reads a worker lock just after the worker removes it.",
+      "from": "worker",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pane_speed.py\tThe pane response time test exceeded its 0.30-second limit in Linux CI and passed locally.",
+      "kind": "bug",
+      "path": "tests/test_pane_speed.py",
+      "line": 91,
+      "text": "The pane response time test exceeded its 0.30-second limit in Linux CI and passed locally.",
+      "from": "worker",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/planrun.py\tA writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
+      "kind": "edge",
+      "path": "src/forge/planrun.py",
+      "line": 138,
+      "text": "A writer's question is relabelled as the owner's answer when the reply lacks the trailing Question: paragraph",
+      "from": "review",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/planrun.py\tFollow-up: the Codex writer and answerer path has no test",
+      "kind": "edge",
+      "path": "src/forge/planrun.py",
+      "line": 48,
+      "text": "Follow-up: the Codex writer and answerer path has no test",
+      "from": "review",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_plans_a_story_to_approval.py\tFollow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "kind": "edge",
+      "path": "tests/test_runner_plans_a_story_to_approval.py",
+      "line": 156,
+      "text": "Follow-up: _process_running uses os.kill(pid, 0), which is not a liveness check on Windows",
+      "from": "review",
+      "item": "FORGE-PLANQUEUE-1/PLAN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/land.py\tStop land when close returns a failure status\tFORGE-LAYERS-1/MERGE",
+      "kind": "bug",
+      "path": "src/forge/workflows/land.py",
+      "line": 381,
+      "text": "Stop land when close returns a failure status",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/MERGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/checks.py\tFollow-up: Move push and retry decisions out of check polling",
+      "kind": "edge",
+      "path": "src/forge/workflows/checks.py",
+      "line": 142,
+      "text": "Follow-up: Move push and retry decisions out of check polling",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/MERGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/close.py\tFollow-up: Break the remaining circular dependencies between close, land and merge",
+      "kind": "edge",
+      "path": "src/forge/workflows/close.py",
+      "line": 91,
+      "text": "Follow-up: Break the remaining circular dependencies between close, land and merge",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/MERGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/land.py\tWhen close.close returns nonzero without raising Refused, runner mode writes no outcome file so the runner may retry instead of surfacing the failure.",
+      "kind": "edge",
+      "path": "src/forge/workflows/land.py",
+      "line": 382,
+      "text": "When close.close returns nonzero without raising Refused, runner mode writes no outcome file so the runner may retry instead of surfacing the failure.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/MERGE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

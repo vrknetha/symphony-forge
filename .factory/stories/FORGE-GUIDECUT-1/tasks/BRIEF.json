@@ -1,0 +1,87 @@
+{
+  "branch": "task/FORGE-GUIDECUT-1-BRIEF",
+  "chat": {
+    "approval": "6d6e2dcf2d68151bfec54ed681e921aed7ac3f11da42f2407918a9d7697ef49a",
+    "claude": null,
+    "conversation": "01a226e6-9398-7ed2-8589-d94302653959",
+    "head": null,
+    "start": "262fba63dfd22ebf8d4ca987e1c3d21e8c4caef2"
+  },
+  "known": [
+    {
+      "area": "_brief() in src/forge/worker.py",
+      "file": "src/forge/worker.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 756,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Full brief omits the API-types move-over recipe when a fix or task writes 'API types' with a space or only in covered Done when",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d197b827341dd82edacfea811ee8776995230b94e31011bef439bed3f812b2c9",
+    "changed": "db1bbb99d9155a4f6bfedbbd9af986a656d7a3e0ef7255efdbe51529f4fa0c56",
+    "commit": "5dd390811850489f05bcea2dacf933b0a693ac17",
+    "dismissals": [],
+    "findings": [],
+    "id": "98e51253-d471-4069-8b29-25add59e46bb",
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-29T10:42:36.115529+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-29T10:42:53.519284+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T10:54:38.835870+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T10:55:06.751775+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T10:59:16.403403+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-29T12:31:51.043969+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T13:22:32.329122+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T13:55:39.449270+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-29T14:00:27.882755+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5633f23c-7681-4d9b-a50c-91bdc9d39227",
+    "head": "48c91ee52b2a0dc3d5eff17d7f0b7ac932c210e1",
+    "keys": {},
+    "round": 4
+  },
+  "worker": "codex"
+}

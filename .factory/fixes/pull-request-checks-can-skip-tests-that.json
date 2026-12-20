@@ -1,0 +1,94 @@
+{
+  "base": "c22762b6ad1e5ceab17f1a07adb57e9ba559acbb",
+  "branch": "fix/pull-request-checks-can-skip-tests-that",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a23bfe-4382-7103-9fcb-8121f358e40c",
+    "head": null,
+    "start": "fef513ae2a0a20b1dd44bed5c4ccb3c4cf660aa6"
+  },
+  "done_when": "In newly set up client repos and existing client repos after upgrade, changing the workflow generator or any Forge-generated workflow runs every pytest test that reads those workflows before merge.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "related() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 435,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Workflow reader substring match pulls in test_close.py and most of the suite, breaking release picker test",
+      "work": 2
+    },
+    {
+      "area": "related() in src/forge/fasttest.py",
+      "file": "src/forge/fasttest.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 435,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: workflow/generator changes still skip pytest tests that read generated workflows via .parent.glob or repo-relative paths",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ae96bd04f4b1747c6a02488d9dbe88d107a57339f6e1fefb1f37a863094dfd48",
+    "changed": "4dc178500a4c0f8112193f34594f33d27d9bbc8a1eaecbccacb272c043f94ee6",
+    "commit": "87a70b359273d658efc39468e2e8594a52d952b7",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "83515555-0752-4392-afee-b3ea4aecfecf",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/fasttest.py",
+    "tests/test_fast_test_selects_tests_that_read_a_changed_folder.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-03T13:00:15.544020+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-03T13:00:45.878411+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T13:13:25.302111+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-03T13:13:49.309335+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-03T13:18:44.237457+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6f57b872-4cb4-4475-906f-66623575bb65",
+    "head": "d25041297eb02bc90fc7e9cfd3ec06a7cdeebb5e",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Pull request checks can skip tests that read another generated workflow, so moving a job between workflow files can leave a failure undetected until after merge.",
+  "worker": "codex"
+}

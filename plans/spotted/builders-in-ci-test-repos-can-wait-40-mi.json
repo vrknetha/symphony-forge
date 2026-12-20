@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_builders_check_exact_repair_tests.py\tFollow-up: update stale CI-mode wording in test-audit skill and handover template",
+      "kind": "edge",
+      "path": "tests/test_builders_check_exact_repair_tests.py",
+      "line": 50,
+      "text": "Follow-up: update stale CI-mode wording in test-audit skill and handover template",
+      "from": "review",
+      "item": "builders-in-ci-test-repos-can-wait-40-mi",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

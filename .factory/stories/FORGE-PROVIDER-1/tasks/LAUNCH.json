@@ -1,0 +1,191 @@
+{
+  "accounting_since": "2026-12-14T11:24:34.919261+00:00",
+  "branch": "task/FORGE-PROVIDER-1-LAUNCH",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "src/forge/templates/aws/admit.mjs",
+      "file": "src/forge/templates/aws/admit.mjs",
+      "gain": 5,
+      "harm": 4,
+      "line": 121,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: each machine takes one job",
+      "work": 3
+    },
+    {
+      "area": "src/forge/templates/aws/admit.mjs",
+      "file": "src/forge/templates/aws/admit.mjs",
+      "gain": 5,
+      "harm": 4,
+      "line": 55,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: a third starts only after AWS confirms that a machine is gone",
+      "work": 3
+    },
+    {
+      "area": "src/forge/templates/aws/admit.mjs",
+      "file": "src/forge/templates/aws/admit.mjs",
+      "gain": 5,
+      "harm": 4,
+      "line": 128,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Failed launches permanently consume capacity and can leave paid instances running",
+      "work": 3
+    },
+    {
+      "area": "src/forge/templates/aws/admit.mjs",
+      "file": "src/forge/templates/aws/admit.mjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 74,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "An unreadable queued job blocks every later job on each timer invocation",
+      "work": 2
+    },
+    {
+      "area": "test_4_the_machine_limit_holds() in tests/test_aws_capacity.py",
+      "file": "tests/test_aws_capacity.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 35,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: With the limit at 2, six queued jobs and a repeated delivery start at most two machines",
+      "work": 3
+    },
+    {
+      "area": "test_6_third_party_contracts() in tests/test_contracts.py",
+      "file": "tests/test_contracts.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 354,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: a job event from GitHub starts nothing unless its signature is right, its repo is this private repo and it asks for the AWS label",
+      "work": 2
+    },
+    {
+      "area": "test_4_the_machine_limit_holds() in tests/test_aws_capacity.py",
+      "file": "tests/test_aws_capacity.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 75,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches, never internal record formats or private calls",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3f596344073a46151c375985e3f9cdfd007edc8c00b9e1ac7cf08a0e0ab1ff48",
+    "changed": "4e5d49d4b18be86578a3d000e257c8e3417a614609373a699f2ed5d904fdbc0c",
+    "commit": "0796ca4d16cc47068bb342f070deff9e2eabcf49",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c14ed3d0-67c2-49b9-8269-6dd709b89a65",
+    "last_finding_number": 7,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-14T11:24:34.906172+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-14T11:58:58.363700+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T12:20:26.948366+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T12:23:40.276258+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T13:53:46.613189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T13:53:46.616273+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-14T18:03:14.120261+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-14T18:10:37.032638+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-14T18:49:28.531186+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-14T19:32:11.672118+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-26",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-14T19:53:14.972438+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-26",
+      "step": "default branch release"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-14T13:53:46.616273+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/templates/aws/admit.mjs",
+    "reason": "Owner chose one more round to update the expired GitHub runner pin and fix the 2 test gaps",
+    "wait_id": "d17ab0ec-94ba-4696-a446-83889890d130",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "d4fe7e38-8cbc-4fa8-a7a4-95ac1d0eae02",
+    "head": "283879b199179d48047b06272ce13eeda304d718",
+    "keys": {
+      "the open P0 not done: each machine takes one job in src/forge/templates/aws/admit.mjs": 2
+    },
+    "round": 2
+  },
+  "touch_ids": [
+    "585624175c538f12f3164deb"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

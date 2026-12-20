@@ -1,0 +1,60 @@
+{
+  "base": "fcc4a828feba671d67730aa5ebdd0e801689cba1",
+  "branch": "fix/the-suppression-check-compares-staged-ch",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26adf-fa3f-7d83-8770-425c322206da",
+    "head": null,
+    "start": "cda73d73075b9d84cd3ee17a36d61b5e2c6ce45c"
+  },
+  "done_when": "After setup or upgrade, a resolved merge from the default branch commits with existing ignore comments intact, while a new ignore comment without a reason added during resolution still blocks the commit.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d070638450344993cfbaffb61b8789de21ef5b8c913100325f3dd74017b4f280",
+    "changed": "ac9c0f653441a9a864dfe6f50fec35aebed69c00f3cd0573d043f3dd4f09da33",
+    "commit": "13d5e9cc740e93139285b3a1c5f3faa2a83f1483",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "46032b26-15e1-4211-b711-e47ec8c42f97",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/githooks.py",
+    "tests/test_staged_suppressions.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T12:29:13.453518+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-12T15:29:40.325431+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-12T15:36:08.317785+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "66b49120a97ec186ca873a5bf2c410fccc51c3a6",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The suppression check compares staged changes only with the work branch, so it treats existing ignore comments brought in from the default branch as new.",
+  "worker": "codex"
+}

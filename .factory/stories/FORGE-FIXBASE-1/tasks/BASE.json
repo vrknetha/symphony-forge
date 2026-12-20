@@ -1,0 +1,91 @@
+{
+  "branch": "task/FORGE-FIXBASE-1-BASE",
+  "chat": {
+    "approval": "f1ff38990c6bcd953ba8f5ae4c19469f74c1b8105fa809394b78fa54bbfb18b2",
+    "claude": null,
+    "conversation": "01a23fe5-8ec6-7421-9181-974cc4701b20",
+    "head": null,
+    "start": "bce456a0e7ef0aa68b6c0e90699ae231bae57b3f"
+  },
+  "known": [
+    {
+      "area": "_signoff_review() in src/forge/records.py",
+      "file": "src/forge/records.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 597,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: shipped prototype guide still says the refusal names the sign-off checkout",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d23a9f07dcc5fab1b07a9c3bb43e5e5cad2e0a6efd9f6a9cadd236a8eef8732f",
+    "changed": "f4baff4c60d71d17aeb24d1bade8a8b7133d73545b095d5def14dd6ac76af929",
+    "commit": "13653349e83a14d88b0dd02cb1fb634f3859f829",
+    "dismissals": [
+      {
+        "because": "known: below the bar (live with)",
+        "carried": true,
+        "finding": 1
+      }
+    ],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nNot fixed since the previous round. It stays settled as live-with. `src/forge/records.py:594-597` now prints `--parent <branch>` in the repair command and no longer prints the sign-off checkout path. The shipped `src/forge/templates/prototype-reference.md:385` still says \"printed repair command from the sign-off checkout that the refusal names.\" The command still works from that checkout, so nothing breaks.\nAdds work: one guide sentence; F 1 x H 1 = 1; 2 x C = 2\nCase: rare - a coordinator searches the refusal for a checkout path that is no longer printed.",
+        "file": "src/forge/records.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 1,
+        "line": 597,
+        "priority": "P2",
+        "title": "Follow-up: shipped prototype guide still says the refusal names the sign-off checkout",
+        "work": 1
+      }
+    ],
+    "id": "376b4f33-daff-46cb-9dbf-e15452b58f80",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-04T07:11:33.288125+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T07:12:16.487064+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T07:28:49.000628+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-04T15:47:17.656911+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-04T16:05:40.644110+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "463abd93-5ae2-455c-9ebc-0520b8f2d0ea",
+    "head": "67d8854831ca27608c19ca8e80fe7277ac2d8d47",
+    "keys": {},
+    "round": 1
+  },
+  "worker": "codex"
+}

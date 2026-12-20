@@ -1,0 +1,71 @@
+{
+  "base": "4be91edf04278d13e1892743e0317e187edb3a0f",
+  "branch": "fix/codex-reviews-on-linux-ssh-machines-can",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a26580-9ac1-7bf3-acb0-71e14a025732",
+    "head": null,
+    "start": "d98e3a3fef816d040367068154021fbc770da395"
+  },
+  "done_when": "After upgrading Forge, a Linux SSH review can read and cite an unchanged file inside the read-only sandbox, and close names the verified cause if the same launch failure recurs.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d0d21f6f599858443a42afb0527556aba21a617209e5540a216bd3abcc8980d9",
+    "changed": "c165c75b05739edbe1617dc693c820e36c9e3741c4e858bed260bb688ad90c3e",
+    "commit": "42b712018475bae5508d1fa6b3e13f6057821c0c",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d85c4c01-f7e1-47a8-9492-91b04c2383e9",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "tests/test_ssh_review_round.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T14:26:13.881652+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T14:27:25.650967+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T15:02:47.923331+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T15:46:39.438168+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T16:03:16.710034+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "8532f5e8-918d-4f14-b8f7-0285b4a58b6d",
+    "head": "5f8be5bf41ec00b9d7f4889419002e29840a4972",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Codex reviews on Linux SSH machines can stop before reading unchanged files, and close can report an incomplete review without naming the cause.",
+  "worker": "codex"
+}

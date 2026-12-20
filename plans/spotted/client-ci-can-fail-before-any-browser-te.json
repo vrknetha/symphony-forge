@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/templates/conventions/testing.md\tFunctional: testing.md edit removes \"the one `tests` check\" and breaks an existing convention test",
+      "kind": "edge",
+      "path": "src/forge/templates/conventions/testing.md",
+      "line": 26,
+      "text": "Functional: testing.md edit removes \"the one `tests` check\" and breaks an existing convention test",
+      "from": "review",
+      "item": "client-ci-can-fail-before-any-browser-te",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/starter/scripts/test.mjs\tFunctional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+      "kind": "edge",
+      "path": "src/forge/templates/starter/scripts/test.mjs",
+      "line": 106,
+      "text": "Functional: starter test.mjs runs real host sudo apt-get update during test_starter_timed_groups.py on Ubuntu",
+      "from": "review",
+      "item": "client-ci-can-fail-before-any-browser-te",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_chromium_package_refresh.py\tTest: test_1_ubuntu_refreshes_packages_before_chromium_setup runs forge sync on main and always fails",
+      "kind": "edge",
+      "path": "tests/test_chromium_package_refresh.py",
+      "line": 43,
+      "text": "Test: test_1_ubuntu_refreshes_packages_before_chromium_setup runs forge sync on main and always fails",
+      "from": "review",
+      "item": "client-ci-can-fail-before-any-browser-te",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

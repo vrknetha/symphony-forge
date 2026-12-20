@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tskill.md exceeds the 63,000-byte template limit and breaks required CI tests\tFORGE-HEAVYMERGES-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 97,
+      "text": "skill.md exceeds the 63,000-byte template limit and breaks required CI tests",
+      "from": "blocking",
+      "item": "FORGE-HEAVYMERGES-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

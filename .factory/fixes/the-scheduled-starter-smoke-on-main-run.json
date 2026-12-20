@@ -1,0 +1,102 @@
+{
+  "base": "e61d00cf5870a41306eb801e2a42c747a1845ab9",
+  "branch": "fix/the-scheduled-starter-smoke-on-main-run",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24bc7-4531-7193-b056-608ff882ad19",
+    "head": null,
+    "start": "4b86b9ce14b4b63e062d6032958af34becd90896"
+  },
+  "done_when": "The generated TypeScript feature test files pass the app's lint, and tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in the starter-smoke job of the Starter smoke workflow",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "render_mcp_cases() in src/forge/feature_tests.py",
+      "file": "src/forge/feature_tests.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 324,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The generated TypeScript feature test files pass the app's lint",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "3836061fdb4a24a52596ebb18b380a7061e1a99c5d5df0c8baec2e62734532ae",
+    "changed": "fbc6e4732304a5171afcd30da3cd566a96e8ad6d0b0dc4dee1b3edd09124b247",
+    "commit": "670617c2e47594d96357714e65a9393e6d6df154",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: Run or read the starter-smoke job of .github/workflows/starter-smoke.yml on main and confirm tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes with FORGE_STARTER_LIVE=1.\nOwner: Repo maintainer\n\nThe Starter smoke workflow (.github/workflows/starter-smoke.yml:3-6) runs only on `schedule` and `workflow_dispatch`, not on pull requests, and tests/test_database_kinds.py:328 skips `_assert_live_run` (which runs `pnpm run lint` via `oxlint`) unless `FORGE_STARTER_LIVE=1`. Verification of the second clause of the Done-when line can only complete after merge.",
+        "file": "src/forge/feature_tests.py",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 324,
+        "priority": "P2",
+        "title": "After merge: tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript] passes in starter-smoke",
+        "work": 1
+      }
+    ],
+    "id": "0e9cc66d-56b1-4c8d-af5c-aab4e5ae97ed",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T14:34:17.857556+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T14:34:38.342970+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:45:30.200945+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T14:45:49.715158+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T14:48:48.153260+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-06T15:50:38.586757+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T15:54:32.713297+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0a08fc84-234c-4b78-89f4-1dbcbd9aaad0",
+    "head": "3b9a3fd44b1328625ab1927e1e77059adad8a693",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "The scheduled starter smoke on main (run 47658748666 on e61d00cf5) still fails one job: tests/test_database_kinds.py::test_5_feature_columns_come_from_the_kind_table[typescript]. The TypeScript feature test files Forge generates (apps/api/test/customers.e2e-spec.ts, invoices.e2e-spec.ts) fail the app's own lint (dot-notation, prefer-spread, no-useless-assignment, new-for-builtins, prefer-set-has, non-nullable-type-assertion-style). It also failed on 4 Dec, so v1.2.57 shipped it.",
+  "worker": "codex"
+}

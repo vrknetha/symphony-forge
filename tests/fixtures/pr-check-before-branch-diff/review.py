@@ -273,8 +273,8 @@ def test_run(top: Path, command: str, base: str) -> tuple[int, str]:
         print(skipped, flush=True)
         return 0, skipped
     folder.mkdir(parents=True, exist_ok=True)
-    # ponytail: one test run per machine, whatever the repo; a per-repo line if that proves slow.
-    with codex.in_line(folder / "test-runs", WAITING):
+    # This fixture runs with current Forge, so use its shared file lock.
+    with codex._one_at_a_time(folder / "test-runs"):
         if passed and passed.exists():  # the close this one waited for passed the same files
             print(skipped, flush=True)
             return 0, skipped
@@ -296,9 +296,6 @@ def test_run(top: Path, command: str, base: str) -> tuple[int, str]:
                       "forge close.", *lines])
 
 
-WAITING = lambda ahead: (  # noqa: E731
-    "Waiting for 1 other close's test run on this machine." if ahead == 1
-    else f"Waiting for {ahead} other closes' test runs on this machine.")
 DOCS = ("docs/", "plans/", ".factory/")
 DOCS_ONLY = ("This change touches only forge.toml, docs, plans, Markdown or Forge's records, so close "
              "did not run `{command}`.")

@@ -1,0 +1,65 @@
+// Temporary pre-authentication state also covers emails with no account.
+model SignInAttempt {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email        String   @unique
+  failures     Int      @default(0)
+  expiresAtUtc DateTime @db.Timestamptz(3)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(3)
+  updatedAtUtc DateTime @updatedAt @db.Timestamptz(3)
+
+  @@schema("core")
+}
+
+model Account {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email               String   @unique
+  passwordHash        String
+  createdAtUtc        DateTime @default(now()) @db.Timestamptz(3)
+  updatedAtUtc        DateTime @updatedAt @db.Timestamptz(3)
+  createdByAccountId  String   @db.Uuid
+  modifiedByAccountId String   @db.Uuid
+
+  createdByAccount  Account @relation("AccountCreatedBy", fields: [createdByAccountId], references: [id], onDelete: NoAction)
+  modifiedByAccount Account @relation("AccountModifiedBy", fields: [modifiedByAccountId], references: [id], onDelete: NoAction)
+  accountsCreated   Account[] @relation("AccountCreatedBy")
+  accountsModified  Account[] @relation("AccountModifiedBy")
+  sessions          Session[]
+  passwordResetTokens PasswordResetToken[]
+  membership        Membership?
+  createdProjects   Project[] @relation("ProjectCreatedBy")
+  modifiedProjects  Project[] @relation("ProjectModifiedBy")
+  deletedProjects   Project[] @relation("ProjectDeletedBy")
+  idempotencyKeys   IdempotencyKey[]
+  notifications     Notification[]
+
+  @@index([createdByAccountId], map: "idx_Account_createdByAccountId")
+  @@index([modifiedByAccountId], map: "idx_Account_modifiedByAccountId")
+  @@schema("core")
+}
+
+model Session {
+  id                  String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  accountId           String   @db.Uuid
+  tokenHash           String   @unique
+  csrfTokenHash       String
+  expiresAtUtc        DateTime @db.Timestamptz(3)
+  createdAtUtc        DateTime @default(now()) @db.Timestamptz(3)
+  account             Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId], map: "idx_Session_accountId")
+  @@index([expiresAtUtc], map: "idx_Session_expiresAtUtc")
+  @@schema("core")
+}
+
+model PasswordResetToken {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  accountId    String   @db.Uuid
+  tokenHash    String   @unique
+  expiresAtUtc DateTime @db.Timestamptz(3)
+  createdAtUtc DateTime @default(now()) @db.Timestamptz(3)
+  account      Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId], map: "idx_PasswordResetToken_accountId")
+  @@index([expiresAtUtc], map: "idx_PasswordResetToken_expiresAtUtc")
+  @@schema("core")
+}

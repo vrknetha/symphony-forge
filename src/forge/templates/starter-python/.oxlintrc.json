@@ -1,0 +1,365 @@
+{
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "pedantic": "error",
+    "perf": "error",
+    "style": "error",
+    "restriction": "error",
+    "nursery": "error"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "jsx-a11y",
+    "vitest",
+    "promise",
+    "node"
+  ],
+  "jsPlugins": [
+    { "name": "playwright", "specifier": "eslint-plugin-playwright" },
+    {
+      "name": "landmines-testing",
+      "specifier": "@interfere/landmines/testing"
+    }
+  ],
+  "env": {
+    "browser": true,
+    "node": true
+  },
+  "ignorePatterns": [
+    "node_modules/**",
+    "**/dist/**",
+    "**/.venv/**",
+    "**/__pycache__/**",
+    ".pytest_cache/**",
+    ".nx/**",
+    "test-results/**",
+    "playwright-report/**",
+    ".forge/design/**",
+    ".claude/**",
+    ".codex/**"
+  ],
+  "rules": {
+    "eslint/arrow-body-style": "off", // Preserve braces where callbacks read more clearly with a block.
+    "eslint/capitalized-comments": "off", // Keep inline explanations and tool directives in their original case.
+    "eslint/class-methods-use-this": "off", // Framework callbacks and service interfaces can require instance methods without instance state.
+    "eslint/complexity": "off", // Validation routines combine cases without splitting their decision logic.
+    "eslint/curly": "off", // Single-line guard clauses use the existing compact style.
+    "eslint/func-style": "off", // Framework factories and helpers use named function declarations.
+    "eslint/id-length": "off", // Short indices, coordinates and protocol names are meaningful in context.
+    "eslint/init-declarations": "off", // Some variables are assigned after a guarded setup step.
+    "eslint/max-classes-per-file": "off", // Keep related DTOs and small framework adapters together.
+    "eslint/max-depth": "off", // Keep validation and cleanup next to the operations they protect.
+    "eslint/max-lines": "off", // Keep the relevant service behavior together.
+    "eslint/max-lines-per-function": "off", // Service operations and integration tests keep one workflow together.
+    "eslint/max-params": "off", // Existing service and framework signatures take separate named arguments.
+    "eslint/max-statements": "off", // Keep sequential setup and workflow operations together.
+    "eslint/new-cap": "off", // NestJS decorators use PascalCase names.
+    "eslint/no-await-in-loop": "off", // Setup and database work can require sequential operations.
+    "eslint/no-continue": "off", // Guard clauses in loops may skip invalid entries early.
+    "eslint/no-duplicate-imports": "off", // Separate type-only imports from runtime imports where needed.
+    "eslint/no-empty-function": "off", // Some tests need a callback that deliberately does nothing.
+    "eslint/no-implicit-coercion": "off", // Use explicit truthiness via !! in copied shadcn code.
+    "eslint/no-magic-numbers": "off", // Status codes, fixtures and numeric defaults are normally written inline.
+    "eslint/no-negated-condition": "off", // Use early negative checks where they make a guard easier to read.
+    "eslint/no-nested-ternary": "off", // Some response and UI values use compact conditional expressions.
+    "eslint/no-param-reassign": "off", // Copied shadcn handlers may update object properties.
+    "eslint/no-shadow": "off", // Keep closure-local names when they describe the same concept.
+    "eslint/no-ternary": "off", // Use conditional expressions for short value selection.
+    "eslint/no-undefined": "off", // The starter explicitly passes or compares undefined in optional APIs.
+    "eslint/no-use-before-define": "off", // Copied shadcn components can reference hoisted declarations.
+    "eslint/no-void": "off", // The void operator marks promises that intentionally run without awaiting.
+    "eslint/one-var": "off", // Use one declaration per local binding.
+    "eslint/prefer-destructuring": "off", // Direct property access can keep the owning object visible.
+    "eslint/prefer-named-capture-group": "off", // Positional groups suit short regular expressions and existing test helpers.
+    "eslint/prefer-template": "off", // Short string joins can use concatenation.
+    "eslint/require-await": "off", // Some implementations use async to match framework contracts.
+    "eslint/require-unicode-regexp": "off", // Keep the matching semantics of existing ASCII patterns.
+    "eslint/sort-imports": "off", // Keep imports grouped by purpose rather than alphabetically.
+    "eslint/sort-keys": "off", // Keep DTO and config fields in their domain order.
+    "import/consistent-type-specifier-style": "off", // Both inline and separate type imports occur in the starter.
+    "import/exports-last": "off", // Keep exports next to the declarations they expose.
+    "import/group-exports": "off", // Export public declarations at their definitions.
+    "import/max-dependencies": "off", // Framework integration files combine several related dependencies.
+    "import/no-default-export": "off", // Vite and Playwright configuration require default exports.
+    "import/no-duplicates": "off", // Allow separate runtime and type imports from a package.
+    "import/no-named-as-default": "off", // CommonJS interop may expose both shapes of a dependency.
+    "import/no-named-export": "off", // The starter uses named exports for module contracts.
+    "import/no-namespace": "off", // React and shadcn use namespace imports.
+    "import/no-nodejs-modules": "off", // The API and build scripts run on Node.
+    "import/no-relative-parent-imports": "off", // Relative imports within a project are allowed by its Nx boundary.
+    "import/no-unassigned-import": "off", // Framework startup and tooling use intentional side-effect imports.
+    "import/prefer-default-export": "off", // Stable named exports let importers use the same spelling.
+    "node/no-process-env": "off", // Startup and test scripts read their environment.
+    "node/no-sync": "off", // Startup and short-lived scripts use synchronous setup and subprocesses.
+    "node/no-top-level-await": "off", // Starter scripts use ESM and run directly in Node.
+    "oxc/no-async-await": "off", // Use async and await for sequential operations and error handling.
+    "oxc/no-map-spread": "off", // Keep immutable result shaping where there is no measured bottleneck.
+    "oxc/no-optional-chaining": "off", // Use optional chains for nullable records and configuration.
+    "oxc/no-rest-spread-properties": "off", // Use object spread to copy or narrow request and response fields.
+    "promise/avoid-new": "off", // Callback-based Node APIs need Promise wrappers.
+    "promise/prefer-await-to-callbacks": "off", // Node streams and server lifecycle still expose callback APIs.
+    "promise/prefer-await-to-then": "off", // Keep promise chains when forwarding or registering completion handlers.
+    "typescript/await-thenable": "off", // Some Playwright interaction types resolve only in a full browser installation.
+    "typescript/consistent-return": "off", // Script cleanup callbacks may exit early without a value.
+    "typescript/consistent-type-definitions": "off", // Both interfaces and type aliases describe starter contracts.
+    "typescript/consistent-type-imports": "off", // NestJS runtime metadata requires value imports for injected services.
+    "typescript/explicit-function-return-type": "off", // Let the compiler infer local return types.
+    "typescript/explicit-member-accessibility": "off", // Public methods use the language default.
+    "typescript/explicit-module-boundary-types": "off", // Let the compiler infer framework handler return types.
+    "typescript/method-signature-style": "off", // Framework-facing interfaces use ordinary method signatures.
+    "typescript/no-base-to-string": "off", // Protocol and diagnostic code converts values to strings at the boundary.
+    "typescript/no-confusing-void-expression": "off", // Callbacks may directly forward a void result.
+    "typescript/no-deprecated": "off", // Keep existing compatibility APIs until their callers migrate.
+    "typescript/no-extraneous-class": "off", // NestJS uses decorated classes without members for modules.
+    "typescript/no-import-type-side-effects": "off", // Preserve the starter’s inline type imports and emitted module semantics.
+    "typescript/no-misused-spread": "off", // Generated Prisma results are spread into response records.
+    "typescript/no-non-null-assertion": "off", // Validated entries and fixtures can use an assertion at lookup.
+    "typescript/no-unnecessary-condition": "off", // The same code lints before and after generation of Prisma types.
+    "typescript/no-unnecessary-template-expression": "off", // Template expressions can keep fixture and message text consistent.
+    "typescript/no-unnecessary-type-assertion": "off", // Copied shadcn components retain their upstream assertions.
+    "typescript/no-unnecessary-type-conversion": "off", // Copied components retain explicit conversions at UI boundaries.
+    "typescript/no-unnecessary-type-parameters": "off", // Generic framework helpers preserve call-site inference.
+    "typescript/no-unsafe-argument": "off", // External responses and generated Prisma types can be unresolved before code generation.
+    "typescript/no-unsafe-assignment": "off", // External response payloads and generated Prisma types can be unresolved before code generation.
+    "typescript/no-unsafe-call": "off", // External response APIs and generated Prisma types can be unresolved before code generation.
+    "typescript/no-unsafe-member-access": "off", // Express request data, Supertest responses and unresolved generated Prisma types contain any.
+    "typescript/no-unsafe-return": "off", // External responses and generated Prisma types can be unresolved before code generation.
+    "typescript/no-unsafe-type-assertion": "off", // Framework and test adapters narrow external values using assertions.
+    "typescript/no-useless-default-assignment": "off", // Copied shadcn components retain upstream defaults.
+    "typescript/parameter-properties": "off", // NestJS constructors use parameter properties for injection.
+    "typescript/prefer-nullish-coalescing": "off", // Some fallbacks also apply to empty strings.
+    "typescript/prefer-readonly-parameter-types": "off", // Framework and ORM interfaces allow mutable parameter types.
+    "typescript/prefer-regexp-exec": "off", // String matching is sufficient for direct fixture assertions.
+    "typescript/promise-function-async": "off", // Controllers can return an existing promise directly.
+    "typescript/require-array-sort-compare": "off", // Default string sorting is intentional for timing keys.
+    "typescript/require-await": "off", // Some implementations use async to match framework contracts.
+    "typescript/restrict-template-expressions": "off", // Fixture messages interpolate IDs and response values.
+    "typescript/strict-boolean-expressions": "off", // The starter uses ordinary truthiness for guards and optional values.
+    "typescript/strict-void-return": "off", // Test and UI event callbacks may return ignored values.
+    "unicorn/consistent-existence-index-check": "off", // Keep the existing index check idiom in API helpers.
+    "unicorn/consistent-function-scoping": "off", // Keep small closures next to their callers.
+    "unicorn/custom-error-definition": "off", // Custom error classes follow the starter’s existing error contract.
+    "unicorn/error-message": "off", // Some startup errors already carry details in the surrounding report.
+    "unicorn/explicit-length-check": "off", // Use array length as a condition where its purpose is clear.
+    "unicorn/import-style": "off", // Node and UI modules use the imports their APIs document.
+    "unicorn/max-nested-calls": "off", // Keep value transformations together where the result is clearer.
+    "unicorn/no-array-callback-reference": "off", // Existing array mappers are valid direct callbacks.
+    "unicorn/no-array-reduce": "off", // Timing aggregation uses reduce for one accumulator.
+    "unicorn/no-array-reverse": "off", // Fixture arrays are local and can be reversed in place.
+    "unicorn/no-array-sort": "off", // Test fixtures can be sorted in place.
+    "unicorn/no-await-expression-member": "off", // Controllers can read one field of an awaited result.
+    "unicorn/no-document-cookie": "off", // The copied shadcn sidebar persists its state in a cookie.
+    "unicorn/no-negated-condition": "off", // Negative guards are useful when handling missing state.
+    "unicorn/no-nested-ternary": "off", // Keep compact multi-case response selection.
+    "unicorn/no-null": "off", // Prisma, JSON and React use null as part of their contracts.
+    "unicorn/no-useless-undefined": "off", // Some APIs use explicit undefined to show an omitted argument.
+    "unicorn/numeric-separators-style": "off", // Preserve conventional constants without enforcing separators.
+    "unicorn/prefer-global-this": "off", // Browser code uses window when it needs the browser object.
+    "unicorn/prefer-import-meta-properties": "off", // Keep URL-based path resolution in Vite and test tooling.
+    "unicorn/prefer-module": "off", // Nx and NestJS build config includes CommonJS entry points.
+    "unicorn/prefer-query-selector": "off", // Browser tests can look up elements by ID.
+    "unicorn/prefer-string-raw": "off", // Keep established escaping for Prisma patterns.
+    "unicorn/prefer-string-replace-all": "off", // Global regular expression replacements already replace all matches.
+    "unicorn/prefer-ternary": "off", // Use if statements where their branches are easier to read.
+    "unicorn/prefer-top-level-await": "off", // Entrypoints can call a named async startup function.
+    "unicorn/prefer-type-error": "off", // Startup uses its existing config errors for invalid values.
+    "unicorn/relative-url-style": "off", // Test tooling accepts either valid relative URL spelling.
+    "vitest/consistent-test-filename": "off", // Keep separate Vitest and Playwright filename conventions.
+    "vitest/consistent-test-it": "off", // Both test and it are used in existing suites.
+    "vitest/expect-expect": ["error", { "assertFunctionNames": ["expect", "expectTypeOf", "assert", "assertType", "expectInvalidCredentials", "**.expect"] }], // Count test helpers and Supertest assertions.
+    "vitest/max-expects": "off", // End-to-end tests check each visible result of one operation.
+    "vitest/no-conditional-expect": "off", // Integration tests narrow response unions before checking their fields.
+    "vitest/no-conditional-in-test": "off", // Integration fixtures can branch for optional features and platforms.
+    "vitest/no-hooks": "off", // Integration tests use lifecycle hooks to manage their own resources.
+    "vitest/no-importing-vitest-globals": "off", // The test config uses explicit Vitest imports.
+    "vitest/no-standalone-expect": "off", // Assertion helpers are called from tests.
+    "vitest/prefer-called-once": "off", // Keep the existing call-count assertions.
+    "vitest/prefer-describe-function-title": "off", // Suite titles describe behavior rather than function names.
+    "vitest/prefer-expect-assertions": "off", // Existing tests await their assertion paths without a separate count.
+    "vitest/prefer-expect-resolves": "off", // Some tests inspect an awaited result more than once.
+    "vitest/prefer-expect-type-of": "off", // Runtime schema checks verify actual API responses.
+    "vitest/prefer-lowercase-title": "off", // Playwright and Vitest titles can name standard acronyms.
+    "vitest/prefer-mock-return-shorthand": "off", // Landmines controls when test doubles are allowed.
+    "vitest/prefer-strict-boolean-matchers": "off", // Tests may intentionally distinguish truthiness from strict equality.
+    "vitest/prefer-strict-equal": "off", // Partial API shape checks keep their existing equality semantics.
+    "vitest/prefer-to-be-falsy": "off", // Keep assertions that explicitly describe null or undefined.
+    "vitest/prefer-to-be-truthy": "off", // Keep assertions that explicitly describe defined values.
+    "vitest/require-hook": "off", // Shared setup modules can export fixtures to suites.
+    "vitest/require-mock-type-parameters": "off", // Spy argument types are inferred from the watched function.
+    "vitest/require-test-timeout": "off", // Landmines disallows per-test timeouts that hide flakes.
+    "vitest/require-top-level-describe": "off", // Small test files can use top-level tests.
+    "vitest/valid-expect": "off", // Vitest rules also see Playwright matchers and custom response assertions.
+    "landmines-testing/no-test-doubles": "error",
+    "landmines-testing/strict-msw": "error",
+    "landmines-testing/no-fixed-sleep": "error",
+    "landmines-testing/no-unsignaled-poll": "error",
+    "landmines-testing/no-flake-masking": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "scripts/**/*.mjs"
+      ],
+      "rules": {
+        "eslint/max-statements": "off", // The test runner is one orchestration entry point.
+        "import/no-nodejs-modules": "off", // The test scripts call Node's process and filesystem APIs.
+        "node/no-process-env": "off", // The test scripts pass process settings to child tools.
+        "node/no-sync": "off", // Synchronous child calls keep the test runner's order explicit.
+        "node/no-top-level-await": "off", // These Node ESM entry points use top-level await.
+        "oxc/no-async-await": "off", // The browser runner awaits its subprocesses and ports.
+        "promise/avoid-new": "off" // Callback-based Node APIs need small Promise wrappers.
+      }
+    },
+    {
+      "files": [
+        "apps/web/vitest.config.ts"
+      ],
+      "rules": {
+        "import/no-nodejs-modules": "off" // The test config runs in Node and imports node:url.
+      }
+    },
+    {
+      "files": ["libs/history/server/src/history.service.ts", "libs/notifications/server/src/notifications.service.ts"],
+      "rules": {
+        "typescript/no-redundant-type-constituents": "off" // Prisma transaction types are unresolved until the client is generated.
+      }
+    },
+    {
+      "files": [
+        "apps/*/src/**",
+        "libs/*/*/src/**"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "Intl",
+            "message": "Format dates, times, numbers and money with the helpers in @app/shared-util."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "toLocaleString",
+            "message": "Format dates, times, numbers and money with the helpers in @app/shared-util."
+          },
+          {
+            "property": "toLocaleDateString",
+            "message": "Format dates, times, numbers and money with the helpers in @app/shared-util."
+          },
+          {
+            "property": "toLocaleTimeString",
+            "message": "Format dates, times, numbers and money with the helpers in @app/shared-util."
+          },
+          {
+            "property": "toFixed",
+            "message": "Format dates, times, numbers and money with the helpers in @app/shared-util."
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "libs/shared/util/src/format.ts"
+      ],
+      "rules": {
+        "no-restricted-globals": "off", // Shared formatting implementation.
+        "no-restricted-properties": "off", // Shared formatting implementation.
+        "typescript/unbound-method": "off" // Intl formatter methods are bound by their accessors.
+      }
+    },
+    {
+      "files": [
+        "apps/web/src/**",
+        "libs/*/web/src/**",
+        "libs/shared/ui/src/**"
+      ],
+      // Copied shadcn components and their mobile hook stay as shipped.
+      "excludeFiles": ["libs/shared/ui/src/components/ui/**", "libs/shared/ui/src/hooks/use-mobile.ts"],
+      "plugins": [
+        "eslint",
+        "typescript",
+        "unicorn",
+        "oxc",
+        "import",
+        "jsx-a11y",
+        "vitest",
+        "promise",
+        "node",
+        "react"
+      ],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/error-boundaries": "error",
+        "react/globals": "error",
+        "react/immutability": "error",
+        "react/incompatible-library": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/purity": "error",
+        "react/refs": "error",
+        "react/set-state-in-effect": "error",
+        "react/set-state-in-render": "error",
+        "react/static-components": "error",
+        "react/unsupported-syntax": "error"
+      }
+    },
+    {
+      "files": [
+        "libs/shared/ui/src/components/ui/**",
+        "libs/shared/ui/src/components/states.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/prefer-tag-over-role": "off" // Keep shadcn breadcrumbs and the live region that contains loading skeletons.
+      }
+    },
+    {
+      "files": [
+        "libs/shared/ui/src/components/ui/**"
+      ],
+      "rules": {
+        "typescript/no-empty-object-type": "off" // Keep copied shadcn components as shipped.
+      }
+    },
+    {
+      "files": [
+        "libs/*/web/src/**"
+      ],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@app/*-web",
+                  "!@app/core-web",
+                  "@app/*-server"
+                ],
+                "message": "A module web library uses another module only through its contracts."
+              },
+              {
+                "regex": "^(?:\\.\\./){3,}[^/]+/(?:web|server)/",
+                "message": "A module web library uses another module only through its contracts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/e2e/**/*.spec.ts"],
+      "rules": {
+        "playwright/expect-expect": ["error", { "assertFunctionNames": ["expect", "expect.poll", "checkScreen"] }]
+      }
+    }
+  ]
+}

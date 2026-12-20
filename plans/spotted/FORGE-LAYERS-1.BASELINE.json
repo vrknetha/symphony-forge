@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tdocs/notes/forge-import-layers.md\tFollow-up: brace $revision in the git ls-tree check so it works in zsh",
+      "kind": "edge",
+      "path": "docs/notes/forge-import-layers.md",
+      "line": 40,
+      "text": "Follow-up: brace $revision in the git ls-tree check so it works in zsh",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/BASELINE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

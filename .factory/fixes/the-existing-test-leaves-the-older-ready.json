@@ -1,0 +1,60 @@
+{
+  "base": "7a81cab0a4b8b592b3c324921cc7f8eb67e497ab",
+  "branch": "fix/the-existing-test-leaves-the-older-ready",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a263cb-6ba8-7462-bdb5-3331736ea1b8",
+    "head": null,
+    "start": "70dff2efca036aec3ae72b1a80d6bde93614a2b6"
+  },
+  "done_when": "The test pauses the older ready item during catch-up, forces another runner pass, and verifies that unready work starts only after the ready item finishes merging.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7d24af9239d577c6c93215db4b2cce8b5275ebfbdb5f67bc8fe34c8232feb7c7",
+    "changed": "516d76b4ba0613c1584a9117dc8b2bd726f4cd8f7696cd0a540d0a15dd793f4f",
+    "commit": "d0bee7a141ced7ba219cf37fbb7bb77845cd288f",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "17c25994-5389-4493-b10d-b9444b94859e",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/runner.py",
+    "tests/test_runner_moves_approved_work_to_merge.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T06:29:27.147911+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T06:30:02.486104+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T06:35:29.025275+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "1600ff6288debd0915571052feef67bb2bc0034e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The existing test leaves the older ready item idle, so it never checks whether the runner starts unready work while that item is catching up.",
+  "worker": "codex"
+}

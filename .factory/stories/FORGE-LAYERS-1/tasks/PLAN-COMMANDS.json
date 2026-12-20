@@ -1,0 +1,104 @@
+{
+  "accounting_since": "2026-12-19T12:03:52.469945+00:00",
+  "branch": "task/FORGE-LAYERS-1-PLAN-COMMANDS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "run_read() in src/forge/workflows/planrun.py",
+      "file": "src/forge/workflows/planrun.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 224,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f42582c68a7868ca951e378eba900c63410abf6aa0ea395fdc6c136792636b5a",
+    "changed": "b08873ffef597014b3a8296758233734137e6d20c6fe435d871a1b6960f2c4c0",
+    "commit": "00d9d16fe4240a00b36dc912633a18ef52d2960f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "chunk 2/2:\n\nGain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing Python caller imports or invokes forge.story.read.\nThe read command moved to planrun.run_read, and line 235 explicitly identifies story.read as its previous owner. The new story module exposes only _read, which requires additional arguments, and provides no compatible read entry point. Forward the former public function to the new command owner while preserving the original calling convention.",
+        "file": "src/forge/workflows/planrun.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 224,
+        "priority": "P1",
+        "title": "Not done: Keep existing import paths working through thin re-exports.",
+        "work": 2
+      }
+    ],
+    "id": "76242ffb-d200-4b8f-b64f-f03c307d216a",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "79e5392b443c5f1c445f4cd67557a80eafd8406815096277fd9fa7cd76f9e2d3",
+      "product": "994a8993e2c3a688296c1f9b520d4b45abb2e75e58ffeddcaf56d8ab02585135",
+      "proof": "0ee57f794d81a0d105909e49727b70f0b0a7e247e3865c8e93d1b58d08b7ca6d",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c88e28b5-0dd1-49ed-a603-d2402e57d5c2"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512580+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "152059fe-9124-4506-be3d-862daa412013"
+    },
+    {
+      "at": "2026-12-19T01:49:35.512606+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "26c912e6-d337-487a-b3a7-4d2c49c1d855"
+    },
+    {
+      "at": "2026-12-19T12:03:52.455510+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T12:04:17.095747+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T12:47:57.046902+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "ff3e4cfd517cc1bc4f0495ee3fa0b0595cc6a16f",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

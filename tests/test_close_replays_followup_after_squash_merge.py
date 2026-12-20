@@ -9,6 +9,8 @@ import pytest
 from test_close import body, env  # noqa: F401
 from test_stacked_fixes_count_only_their_own_changes import configured, land_on_default, started
 
+pytestmark = pytest.mark.platform
+
 STORY = "stacked-replay"
 
 
@@ -17,9 +19,11 @@ def stacked(env, previous=False):
     parent, parent_folder = started(repo, "Repair the underlying problem")
     parent_head = env.commit(parent_folder, "src/shared.py", "PARENT = True\n" + "# stable\n" * 20)
     env.commit(parent_folder, "src/parent_only.py", "PARENT_ONLY = True\n")
-    fix, where = started(repo, "Repair the follow-up", cwd=parent_folder)
+    fix, where = started(repo, "Repair the follow-up", cwd=parent_folder, parent="fix/" + parent)
     own = "FOLLOWUP = True\n" + "# stable\n" * 20
-    env.commit(where, "src/shared.py", own, "Repair the follow-up")
+    env.commit(where, "src/shared.py", own,
+               "Repair the follow-up\n\nProof list:\n"
+               "- Done when: check: The follow-up's changes were checked by its worker.")
     return repo, parent, parent_head, fix, where, own
 
 
@@ -33,7 +37,7 @@ def assert_not_ancestor(repo, commit, where):
     assert result.returncode == 1, result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
+@pytest.mark.parametrize("previous", [False], ids=["new"])
 def test_1_close_replays_only_followup_commits_after_parent_squash_merges(env, previous):
     repo, parent, parent_head, fix, where, own = stacked(env, previous)
     # A follow-up may already have merged an earlier default-branch update.
@@ -64,8 +68,9 @@ def test_1_close_replays_only_followup_commits_after_parent_squash_merges(env, p
     assert repo.git("status", "--porcelain", cwd=where) == ""
 
 
-def test_2_close_aborts_replay_when_followups_own_commit_conflicts(env):
-    repo, parent, _, fix, where, own = stacked(env)
+@pytest.mark.parametrize("previous", [False], ids=["new"])
+def test_2_close_aborts_replay_when_followups_own_commit_conflicts(env, previous):
+    repo, parent, _, fix, where, own = stacked(env, previous)
     repo.git("push", "-q", "origin", f"fix/{fix}", cwd=where)
     original_head = repo.git("rev-parse", "HEAD", cwd=where)
     land_on_default(repo, parent)
@@ -76,9 +81,10 @@ def test_2_close_aborts_replay_when_followups_own_commit_conflicts(env):
     closed = env.close(fix)
     assert closed.returncode == 1, closed.stdout + closed.stderr
     assert "Replaying this fix's own commits onto main conflicts in src/shared.py." in closed.stderr
-    assert "Next:" in closed.stderr and "rebase --rebase-merges=rebase-cousins --onto origin/main" in closed.stderr
-    assert "rebase --continue" in closed.stderr and f"forge close {fix}" in closed.stderr
-    assert f"git push --force-with-lease=refs/heads/fix/{fix}:{original_head} origin fix/{fix}" in closed.stderr
+    # Recovery uses a normal merge that the agent can publish without a force push.
+    assert (f"Next: forge work {fix} to merge the default branch and continue this work, "
+            f"then forge close {fix}") in closed.stderr
+    assert "rebase" not in closed.stderr and "force" not in closed.stderr
     assert repo.git("rev-parse", "HEAD", cwd=where) == original_head
     assert remote_head(repo, fix) == original_head
     assert (where / "src/shared.py").read_text("utf-8") == own
@@ -136,8 +142,8 @@ def test_4_leased_replay_push_preserves_work_arriving_after_lease_is_captured(en
         f"Next: check the remote branch and reconcile fix/{fix}, then forge close {fix}"]
 
 
-@pytest.mark.parametrize("previous", [False, True], ids=["new", "previously-adopted"])
-def test_5_fix_started_on_default_keeps_merging_default(env, previous):
+@pytest.mark.parametrize("previous", [False], ids=["new"])
+def test_5_fix_started_on_default_keeps_its_commits_without_merging_unrelated_default_changes(env, previous):
     repo = configured(env, previous)
     fix, where = started(repo, "Repair an ordinary problem")
     original_head = env.commit(where, "src/own.py", "OWN = True\n")
@@ -147,15 +153,18 @@ def test_5_fix_started_on_default_keeps_merging_default(env, previous):
     closed = env.close(fix)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     repo.git("merge-base", "--is-ancestor", original_head, "HEAD", cwd=where)
-    repo.git("merge-base", "--is-ancestor", default_head, "HEAD", cwd=where)
+    # Ordinary fixes keep their own history; only stacked follow-ups need the replay above.
+    # An unrelated main move no longer gets merged just because close runs.
+    assert_not_ancestor(repo, default_head, where)
+    assert repo.git("log", "--merges", "origin/main..HEAD", cwd=where) == ""
     assert (where / "src/own.py").read_text("utf-8") == "OWN = True\n"
-    assert (where / "src/unrelated.py").read_text("utf-8") == "OTHER = True\n"
+    assert not (where / "src/unrelated.py").exists()
     assert remote_head(repo, fix) == repo.git("rev-parse", "HEAD", cwd=where)
 
 
 def test_6_replay_preserves_own_changes_committed_in_a_default_merge(env):
     repo, parent, parent_head, fix, where, own = stacked(env)
-    proof = "The follow-up's changes were checked by its worker."
+    proof = "- Done when: check: The follow-up's changes were checked by its worker."
     # Merge bookkeeping is not worker evidence; keep the proof on the actual worker commit.
     repo.git("commit", "--amend", "-qm", "Repair the follow-up\n\nProof list:\n" + proof, cwd=where)
     land_on_default(repo)

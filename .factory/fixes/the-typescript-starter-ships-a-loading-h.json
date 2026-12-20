@@ -1,0 +1,99 @@
+{
+  "base": "a5fe018692d95d5ad0b0233ad00f110d60ebf4e4",
+  "branch": "fix/the-typescript-starter-ships-a-loading-h",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24b82-1c2c-70f1-8c98-1e5124e79ea3",
+    "head": null,
+    "start": "e77e719b85bedebf2f533afb2da85d4bb725fd8f"
+  },
+  "done_when": "A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx",
+      "file": "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx",
+      "gain": 3,
+      "harm": 1,
+      "line": 23,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e4f766f058dee2b6f799be9edd93d10548e6589778a6734bdef8555d9f5e6043",
+    "changed": "b92c34e4fe24c9cc2caa455609d5c8af8f3f8ac4543849c31b3055cba1251035",
+    "commit": "553c09c2817a5334c0723b551be72de171dc69e0",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 1\nRaise: Test\nCase: normal use - the proof-list test cited for the Done-when line still passes if react/set-state-in-effect is disabled or if the starter fails lint.\n\nThe Done-when proof-list entry names `tests/test_starter_lint_settings.py::test_1_new_starters_lint_with_every_oxlint_group_as_errors[typescript]` (`tests/test_starter_lint_settings.py:24-76`). That test checks oxlint categories, `typeAware`, inline comments on `\"off\"` rules, `landmines-testing`, formatting restrictions, and module boundaries, but it never inspects the `react` override in `.oxlintrc.json` (`src/forge/templates/starter/.oxlintrc.json:289-323`) to assert `\"react/set-state-in-effect\": \"error\"`\u2014nor do `tests/test_starter_lint_settings.py:79-137` or `tests/test_react_starter.py:23` (which checks only `react/rules-of-hooks` and `react/exhaustive-deps`)\u2014and it never runs `oxlint`. Disabling `react/set-state-in-effect` with a comment in `.oxlintrc.json`, or leaving `states.tsx` unfixed, would still leave `test_1` passing. Extend `test_1_new_starters_lint_with_every_oxlint_group_as_errors` to assert `\"react/set-state-in-effect\": \"error\"` on the React override.",
+        "file": "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx",
+        "gain": 3,
+        "harm": 1,
+        "line": 23,
+        "priority": "P1",
+        "title": "Test: A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\n\nThe automated test that runs `corepack pnpm run lint` on a freshly generated TypeScript app (`tests/test_starter_lint_settings.py::test_2_a_module_mock_in_a_test_fails_lint[typescript]`, `tests/test_starter_lint_settings.py:79-110`) is skipped unless `FORGE_STARTER_LIVE=1`. Pull-request CI (`.github/workflows/forge.yml`) intentionally omits `FORGE_STARTER_LIVE` (enforced by `tests/test_live_starter_nightly.py:31-32`), so its CI run happens only after merge in the nightly `Starter smoke` workflow (`.github/workflows/starter-smoke.yml:3-6`, `53-69`).\nCheck: Confirm the `starter-smoke` job in `.github/workflows/starter-smoke.yml` passes `tests/test_starter_lint_settings.py::test_2_a_module_mock_in_a_test_fails_lint[typescript]` on the default branch after merge (via the nightly run or `workflow_dispatch`).\nOwner: repo maintainer",
+        "file": "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 23,
+        "priority": "P2",
+        "title": "After merge: A freshly generated TypeScript app passes its own lint with the React rule still enabled.",
+        "work": 1
+      }
+    ],
+    "id": "fab2a732-a2f8-47d1-bb0e-7e4def4107fa",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/templates/starter/apps/web/src/calm-parts.test.tsx",
+    "src/forge/templates/starter/libs/shared/ui/src/components/states.tsx"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-06T13:18:45.470220+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-06T13:19:05.593247+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-06T13:34:20.033593+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "32526eb47bba57ea6e156d6019b663ac4d58ee9c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The TypeScript starter ships a loading hook that updates React state synchronously inside a layout effect, so freshly generated apps fail lint.",
+  "worker": "codex"
+}

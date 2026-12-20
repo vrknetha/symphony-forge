@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tpyproject.toml\tStandard: Fewest moving parts",
+      "kind": "edge",
+      "path": "pyproject.toml",
+      "line": 11,
+      "text": "Standard: Fewest moving parts",
+      "from": "review",
+      "item": "a-forge-upgrade-silently-removed-the-cli",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "approval": {
+    "at": "2026-12-01T10:56:31.026222+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01PnUZ4CSmiB8hpkUp51LojG",
+    "hash": "80f79e49921c34f047c49d0aed46e77d486d798eb3f4b1c4c526c9756aac9266",
+    "round": 2,
+    "runtime": "claude",
+    "session": "c8745298-216f-41d1-8625-bee80a12af2b"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a230ec-c46d-7b63-be04-eb09ae25d914",
+    "head": null,
+    "start": "66d903fe1c5542b4d3782dd406fb7f735a2c9db9"
+  },
+  "doc": "plans/FORGE-REPAIRRUN-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-01T08:53:19.864034+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-01T09:20:28.361078+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T09:42:46.141042+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-01T10:56:31.026596+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Run the full test suite after a default branch repair",
+  "touches": 1
+}

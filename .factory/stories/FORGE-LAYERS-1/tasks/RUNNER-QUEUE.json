@@ -1,0 +1,109 @@
+{
+  "accounting_since": "2026-12-19T17:49:47.348458+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUNNER-QUEUE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_blob_bytes() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 788,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restore the shutil import so interrupted task starts can resume",
+      "work": 1
+    },
+    {
+      "area": "src/forge/runner_claim.py",
+      "file": "src/forge/runner_claim.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 6,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    },
+    {
+      "area": "src/forge/work_queue.py",
+      "file": "src/forge/work_queue.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 6,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Keep existing import paths working through thin re-exports.",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a18a2dc472c46fea6a2512379c440f7ccd01687d475ed2d52cd91256752a5566",
+    "changed": "5a149955db1503523be215b76cc8280f272633700aa68b0a3eee396660851c96",
+    "commit": "179a74ba23f6a2fd616db98478e02009fc42bc60",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "648ca985-ffba-415f-94ac-505ff2bfb24b",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "689f94ed2d6684ff4bea4d73d8d7801096766dc1d0a3c6a773ec0db01e551a41",
+      "proof": "c5a83601f520d3e271fb0c294c5d68e9d40c0a5b1b18dae0a4336fe812af5e46",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "f3b36488c5b5e222f015a6e1857d9724c56b3d0d7313e46ab946adf78b562f6b"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUNNER-SUPPORT",
+      "ended_at": "2026-12-19T17:41:41.407501+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0060502a-eadb-445e-aa0d-49afac9723d9"
+    },
+    {
+      "at": "2026-12-19T17:49:47.331971+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T17:50:10.902366+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:58:55.555679+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T17:59:03.219829+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:04:46.992634+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "66bbf4aa-1288-4466-9be7-b8b16de1f8bb",
+    "head": "c7ca9259b2f13d77fa48c72c5dfdd5e8c824a515",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

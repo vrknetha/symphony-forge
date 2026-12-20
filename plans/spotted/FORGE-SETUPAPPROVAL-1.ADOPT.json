@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tThe worker reads pull request checks before admission on a published branch, which also raises effort on the first round in the required check cases.",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 743,
+      "text": "The worker reads pull request checks before admission on a published branch, which also raises effort on the first round in the required check cases.",
+      "from": "worker",
+      "item": "FORGE-SETUPAPPROVAL-1/ADOPT",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close.py\tThe shared close fixture returns no workflow runs, so screen reviews stop before the design checks can be verified.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 215,
+      "text": "The shared close fixture returns no workflow runs, so screen reviews stop before the design checks can be verified.",
+      "from": "worker",
+      "item": "FORGE-SETUPAPPROVAL-1/ADOPT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

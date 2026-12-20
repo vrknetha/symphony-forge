@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tBuffered channel messages receive eyes before the channel writer delivers them\tFORGE-SLACK-UX-1/REACT-ROUTE",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 470,
+      "text": "Buffered channel messages receive eyes before the channel writer delivers them",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_post.py\tReaction network failures can delay or fail an already successful send\tFORGE-SLACK-UX-1/REACT-ROUTE",
+      "kind": "bug",
+      "path": "src/forge/slack_post.py",
+      "line": 249,
+      "text": "Reaction network failures can delay or fail an already successful send",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tStandard: Isolate host-side configuration during the new Slack test's Git setup\tFORGE-SLACK-UX-1/REACT-ROUTE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 403,
+      "text": "Standard: Isolate host-side configuration during the new Slack test's Git setup",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux.py\tTest: One consistent reaction across immediate and buffered broadcast deliveries\tFORGE-SLACK-UX-1/REACT-ROUTE",
+      "kind": "bug",
+      "path": "tests/test_slack_ux.py",
+      "line": 694,
+      "text": "Test: One consistent reaction across immediate and buffered broadcast deliveries",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_inbox.py\tNot done: warning only when every matched local session fails or is unarmed",
+      "kind": "edge",
+      "path": "src/forge/slack_inbox.py",
+      "line": 338,
+      "text": "Not done: warning only when every matched local session fails or is unarmed",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_transport.py\tNot done: Slack listeners add one consistent reaction per bot per addressed message",
+      "kind": "edge",
+      "path": "src/forge/slack_transport.py",
+      "line": 39,
+      "text": "Not done: Slack listeners add one consistent reaction per bot per addressed message",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/REACT-ROUTE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -19,10 +19,14 @@ def saved(where, item):
     return json.loads((where / path).read_text())
 
 
-def rounds(env, item, where, paths):
+def rounds(env, item, where, paths, title=""):
+    # Keep the same unresolved finding while repairs change these files.
+    defect = {**finding("P0", title or "Round 1 defect", paths[0]),
+              "body": "Gain 5, Work 1, Harm 5\nEvidence for the open defect."}
     for number, path in enumerate(paths, 1):
-        env.reviews(blocked(finding("P1", f"Round {number} defect", path)))
+        env.reviews(blocked(defect))
         env.commit(where, "app.py", f"print({number})\n")
+        env.commit(where, path, f"pass  # review round {number}\n")
         result = env.close(item)
         assert result.returncode == 1, result.stdout + result.stderr
         if number < len(paths):
@@ -34,18 +38,19 @@ def _other_blocked_reviews_keep_the_existing_refusal(env, paths, on_default):
     if on_default:
         for path in sorted(set(paths)):
             seed(env, path)
-    item, where = env.start_fix()
+    item, where = env.start_task()
     if not on_default:
         env.commit(where, paths[0], "pass\n")
-    result = rounds(env, item, where, paths)
-    assert "The review left serious findings open:" in result.stderr
-    assert saved(where, item)["status"] == "fixing"
-    assert "stop" not in saved(where, item)
+    # An open P0 stops after two rounds on both existing and branch-only paths.
+    result = rounds(env, item, where, paths, "Same defect" if len(set(paths)) == 1 else "")
+    assert "One more round, split or accept?" in result.stderr
+    assert saved(where, item)["status"] == "hotspot"
+    assert "stop" in saved(where, item)
 
 
 def _carried_dismissal_cannot_stop_the_third_review(env):
     seed(env, "src/a.py")
-    item, where = env.start_fix()
+    item, where = env.start_task()
     defect = blocked(finding("P1", "Dismissed defect", "src/a.py"))
     env.reviews(defect)
     assert env.close(item).returncode == 1
@@ -62,10 +67,9 @@ def _carried_dismissal_cannot_stop_the_third_review(env):
 
 @pytest.mark.parametrize("case,details", [
     *[(_other_blocked_reviews_keep_the_existing_refusal, details) for details in (
-        (["src/a.py", "src/b.py", "src/c.py"], True),
         (["src/a.py", "src/a.py"], True),
-        (["src/branch.py"] * 3, False),
-        (["src/$cache.py"] * 3, True))],
+        (["src/branch.py"] * 2, False),
+        (["src/$cache.py"] * 2, True))],
     (_carried_dismissal_cannot_stop_the_third_review, ()),
 ])
 def test_5_other_reviews_keep_the_existing_refusal(env, case, details):

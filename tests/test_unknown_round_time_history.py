@@ -8,6 +8,8 @@ Only GitHub and reviewer edges are faked, with no production test seam.
 import re
 from datetime import datetime
 
+import pytest
+
 from test_close import body, env  # noqa: F401
 from test_close_test_runs_wait_in_line import Close, ONE, _fix, _release, _running, _with_test_command
 from test_item_time_history import records, row
@@ -73,7 +75,8 @@ def test_21_first_close_without_a_worker_round_keeps_its_real_lane_wait_in_round
     seconds = sum((b - a).total_seconds() for a, b in zip(points, points[1:])
                   if any(x <= a and b <= y for x, y in waits) and not any(x <= a and b <= y for x, y in tests))
     assert seconds > 0
-    assert current["time_breakdown"]["waiting_in_line"] == round(seconds, 3)
+    # Different interval boundaries can put the same sum on either side of a half-millisecond tie.
+    assert current["time_breakdown"]["waiting_in_line"] == pytest.approx(seconds, abs=0.000501)
     # Publication and board derive from the same recorded attempt rather than reclassifying it.
     edits = env.gh_calls("pr", "edit")
     published = next(body(edit) for edit in reversed(edits) if "waiting is done" in body(edit))

@@ -298,6 +298,17 @@
       "closed_by": "simplify-ci-workflow"
     },
     {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: The session-rounds test reads Forge's output the same on Windows as on Linux, and every Windows full-suite group finishes within5d\twindows-green-4",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 80,
+      "text": "Not done: The session-rounds test reads Forge's output the same on Windows as on Linux, and every Windows full-suite group finishes within5d",
+      "from": "blocking",
+      "item": "windows-green-4",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\t.github/workflows/forge-next.yml\tNot done: proof list\twindows-test-stubs",
       "kind": "bug",
       "path": ".github/workflows/forge-next.yml",
@@ -331,6 +342,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\t.github/workflows/forge.yml\tNot done: Forge's own pull request checks keep npm's download cache between runs\tci-npm-and-scan-flakes",
+      "kind": "bug",
+      "path": ".github/workflows/forge.yml",
+      "line": 42,
+      "text": "Not done: Forge's own pull request checks keep npm's download cache between runs",
+      "from": "blocking",
+      "item": "ci-npm-and-scan-flakes",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\t.test_durations\tNot done: timing file does not cover today's suite\tmain-run-faster",
       "kind": "bug",
       "path": ".test_durations",
@@ -353,6 +375,28 @@
       "closed_by": "the-rules-that-stop-reviews-and-plan-rea"
     },
     {
+      "key": "bug\tPRODUCT.md\tNot done: PRODUCT.md omits releases from the owner's 14 October board requirements\tboard-product-record",
+      "kind": "bug",
+      "path": "PRODUCT.md",
+      "line": 59,
+      "text": "Not done: PRODUCT.md omits releases from the owner's 14 October board requirements",
+      "from": "blocking",
+      "item": "board-product-record",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tPRODUCT.md\tNot done: PRODUCT.md records the owner's answers: the board serves the engineering manager and the developer, forge board serves a live\u5c40e\u5c40e\u5c40\tboard-product-record",
+      "kind": "bug",
+      "path": "PRODUCT.md",
+      "line": 59,
+      "text": "Not done: PRODUCT.md records the owner's answers: the board serves the engineering manager and the developer, forge board serves a live\u5c40e\u5c40e\u5c40",
+      "from": "blocking",
+      "item": "board-product-record",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tREADME.md\tNot done: Forge's own CI splits its test groups by recorded test time (a committed .test_durations file that pytest-split reads, with a save\tforge-s-ci-splits-tests-into-groups-by-c",
       "kind": "bug",
       "path": "README.md",
@@ -371,6 +415,39 @@
       "text": "Not done: Verify every CI group finishes within 70% of its time limit",
       "from": "blocking",
       "item": "forge-s-ci-splits-tests-into-groups-by-c",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/board-screens/page/page-client-390-light-rows.png\tNot done: client mobile rows browser proof\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "docs/board-screens/page/page-client-390-light-rows.png",
+      "line": 1,
+      "text": "Not done: client mobile rows browser proof",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/board-screens/page/page-forge-1440-light.png\tNot done: proof list\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "docs/board-screens/page/page-forge-1440-light.png",
+      "line": 1,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/commands.md\tNot done: guide's land row and paragraph\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "docs/commands.md",
+      "line": 27,
+      "text": "Not done: guide's land row and paragraph",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
       "status": "open",
       "closed_by": null
     },
@@ -463,6 +540,105 @@
       "closed_by": null
     },
     {
+      "key": "bug\tdocs/specs/codex-chat-view.read.md\tGate: unrelated cold-read notes changed outside Scope\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "docs/specs/codex-chat-view.read.md",
+      "line": 5,
+      "text": "Gate: unrelated cold-read notes changed outside Scope",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/specs/item-cost.md\tNot done: measured run coverage mixes rounds, attempts and items\titem-cost-spec",
+      "kind": "bug",
+      "path": "docs/specs/item-cost.md",
+      "line": 41,
+      "text": "Not done: measured run coverage mixes rounds, attempts and items",
+      "from": "blocking",
+      "item": "item-cost-spec",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/specs/live-notes.md\tRoadmap key FORGE-LIVE-1 already belongs to another story\tlive-notes-spec",
+      "kind": "bug",
+      "path": "docs/specs/live-notes.md",
+      "line": 169,
+      "text": "Roadmap key FORGE-LIVE-1 already belongs to another story",
+      "from": "blocking",
+      "item": "live-notes-spec",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tClaude project settings can override the personal-token boundary\tsandbox-claude-plan",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 80,
+      "text": "Claude project settings can override the personal-token boundary",
+      "from": "blocking",
+      "item": "sandbox-claude-plan",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tIsolate the developer\u2019s Claude token from sandbox commands and app API keys\tsandbox-claude-plan",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 72,
+      "text": "Isolate the developer\u2019s Claude token from sandbox commands and app API keys",
+      "from": "blocking",
+      "item": "sandbox-claude-plan",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tNot done: proof list\tsandbox-runs-spec",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 237,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "sandbox-runs-spec",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tNot done: sandbox-runs.md is confirmed instead of draft\tsandbox-runs-spec",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 4,
+      "text": "Not done: sandbox-runs.md is confirmed instead of draft",
+      "from": "blocking",
+      "item": "sandbox-runs-spec",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tOverload payback contradicts the stated build effort\tsandbox-runs-spec",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 44,
+      "text": "Overload payback contradicts the stated build effort",
+      "from": "blocking",
+      "item": "sandbox-runs-spec",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tdocs/specs/sandbox-runs.md\tWritable user settings can switch Claude from the developer\u2019s token to an API key\tsandbox-claude-plan",
+      "kind": "bug",
+      "path": "docs/specs/sandbox-runs.md",
+      "line": 89,
+      "text": "Writable user settings can switch Claude from the developer\u2019s token to an API key",
+      "from": "blocking",
+      "item": "sandbox-claude-plan",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tforge.toml\tNot done: forge.toml sets workers = \"split\", so user-facing story parts are built by Claude with the design model's Claude entry (claude-op\tworkers-split",
       "kind": "bug",
       "path": "forge.toml",
@@ -496,6 +672,28 @@
       "closed_by": "worker-no-settings"
     },
     {
+      "key": "bug\tplans/FORGE-BOARD-2.md\tNot done: 9. The pane's first screen matches the board\tFORGE-BOARD-2/PANE",
+      "kind": "bug",
+      "path": "plans/FORGE-BOARD-2.md",
+      "line": 578,
+      "text": "Not done: 9. The pane's first screen matches the board",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PANE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tplans/spotted.json\tAn unrelated test-audit finding edits the shared spotted list\tFORGE-MAINONCE-1/ONCLASH",
+      "kind": "bug",
+      "path": "plans/spotted.json",
+      "line": 8440,
+      "text": "An unrelated test-audit finding edits the shared spotted list",
+      "from": "blocking",
+      "item": "FORGE-MAINONCE-1/ONCLASH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tplans/spotted.json\tStandard: Touch only what the task needs\tclaude-sonnet-default",
       "kind": "bug",
       "path": "plans/spotted.json",
@@ -505,6 +703,83 @@
       "item": "claude-sonnet-default",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tpyproject.toml\tStandard: Fewest moving parts\treview-images",
+      "kind": "bug",
+      "path": "pyproject.toml",
+      "line": 10,
+      "text": "Standard: Fewest moving parts",
+      "from": "blocking",
+      "item": "review-images",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/backfill.py\tAn unrelated fix-prefixed PR prevents the backfill from finishing\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/backfill.py",
+      "line": 167,
+      "text": "An unrelated fix-prefixed PR prevents the backfill from finishing",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/backfill.py\tNot done: CI waits for every pushed head\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/backfill.py",
+      "line": 88,
+      "text": "Not done: CI waits for every pushed head",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/backfill.py\tNot done: backfill shares the merged history on PR bodies without a history section\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/backfill.py",
+      "line": 141,
+      "text": "Not done: backfill shares the merged history on PR bodies without a history section",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/backfill.py\tNot done: rebuilt story history reaches the board\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/backfill.py",
+      "line": 114,
+      "text": "Not done: rebuilt story history reaches the board",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/backfill.py\tNot done: the exact 42-day cut\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/backfill.py",
+      "line": 164,
+      "text": "Not done: the exact 42-day cut",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.html\tMobile time-axis labels overlap\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "src/forge/board.html",
+      "line": 90,
+      "text": "Mobile time-axis labels overlap",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/board.html\tNot done: Designed for a project manager who opens the page cold, solo or with a team, and must see within seconds what is happening\tboard-visuals",
@@ -525,6 +800,28 @@
       "text": "An ongoing story loses older parts from its time runway",
       "from": "blocking",
       "item": "FORGE-BOARD-2/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tBlocked plans disagree with the row-level Needs you flag\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 512,
+      "text": "Blocked plans disagree with the row-level Needs you flag",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tBoard crashes whenever a fix is present\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 683,
+      "text": "Board crashes whenever a fix is present",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
       "status": "open",
       "closed_by": null
     },
@@ -650,6 +947,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board.py\tNot done: HTML item states and times match board JSON\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 63,
+      "text": "Not done: HTML item states and times match board JSON",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tNot done: a login-only pull request hides the starter's recorded name\tFORGE-BOARD-3/OWNERS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 535,
+      "text": "Not done: a login-only pull request hides the starter's recorded name",
+      "from": "blocking",
+      "item": "FORGE-BOARD-3/OWNERS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board.py\tNot done: a running plan reader's actual round\tFORGE-MOD-1/LIVE",
       "kind": "bug",
       "path": "src/forge/board.py",
@@ -657,6 +976,17 @@
       "text": "Not done: a running plan reader's actual round",
       "from": "blocking",
       "item": "FORGE-MOD-1/LIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tNot done: completed stories retain older parts in their runway\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 573,
+      "text": "Not done: completed stories retain older parts in their runway",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
       "status": "open",
       "closed_by": null
     },
@@ -716,6 +1046,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board.py\tNot done: forge board --json and forge next --json still make calls per story\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 290,
+      "text": "Not done: forge board --json and forge next --json still make calls per story",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board.py\tNot done: identify jobs cancelled at their time limit\tFORGE-MOD-1/LIVE",
       "kind": "bug",
       "path": "src/forge/board.py",
@@ -749,6 +1090,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board.py\tNot done: no-plan box for a newly started story\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 651,
+      "text": "Not done: no-plan box for a newly started story",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board.py\tNot done: plan_read from the story's current read record\tFORGE-MOD-1/LIVE",
       "kind": "bug",
       "path": "src/forge/board.py",
@@ -756,6 +1108,17 @@
       "text": "Not done: plan_read from the story's current read record",
       "from": "blocking",
       "item": "FORGE-MOD-1/LIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tNot done: planned stories in roadmap order\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 650,
+      "text": "Not done: planned stories in roadmap order",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
       "status": "open",
       "closed_by": null
     },
@@ -826,6 +1189,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board.py\tNot done: show finished-last-seven-days counts on the page\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 1168,
+      "text": "Not done: show finished-last-seven-days counts on the page",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board.py\tNot done: story runway counts its full elapsed history\tFORGE-BOARD-2/RECORD",
       "kind": "bug",
       "path": "src/forge/board.py",
@@ -844,6 +1218,17 @@
       "text": "Not done: teammates see the current PR time record",
       "from": "blocking",
       "item": "FORGE-BOARD-2/RECORD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board.py\tNot done: the exact-cut item's rebuilt time is visible on the board\tFORGE-BOARD-2/BACKFILL",
+      "kind": "bug",
+      "path": "src/forge/board.py",
+      "line": 255,
+      "text": "Not done: the exact-cut item's rebuilt time is visible on the board",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/BACKFILL",
       "status": "open",
       "closed_by": null
     },
@@ -903,6 +1288,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board_facts.py\tChecking every workflow serially slows forge next in larger repos\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 125,
+      "text": "Checking every workflow serially slows forge next in larger repos",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tDisputed keep 6: a choice made on another machine remains in Needs you\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 181,
+      "text": "Disputed keep 6: a choice made on another machine remains in Needs you",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: When the latest scheduled run of a workflow failed, forge next names its failed jobs and every failing test, and gives one forge f\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 134,
+      "text": "Not done: When the latest scheduled run of a workflow failed, forge next names its failed jobs and every failing test, and gives one forge f",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: a frequent scheduled workflow hides a failed daily run\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 112,
+      "text": "Not done: a frequent scheduled workflow hides a failed daily run",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: another scheduled workflow can hide the failed nightly full run\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 112,
+      "text": "Not done: another scheduled workflow can hide the failed nightly full run",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board_facts.py\tNot done: approval counting must honor a stale cold read\tFORGE-BOARD-2/COUNTS",
       "kind": "bug",
       "path": "src/forge/board_facts.py",
@@ -925,6 +1365,50 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: connect the go-live clause to the team sentence\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 179,
+      "text": "Not done: connect the go-live clause to the team sentence",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: failing parametrized tests lose their full IDs\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 127,
+      "text": "Not done: failing parametrized tests lose their full IDs",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: join the go-live clause into the team sentence\tFORGE-BOARD-2/TRENDS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 180,
+      "text": "Not done: join the go-live clause into the team sentence",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/TRENDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: known logins disappear when past work is compacted\tFORGE-BOARD-3/OWNERS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 172,
+      "text": "Not done: known logins disappear when past work is compacted",
+      "from": "blocking",
+      "item": "FORGE-BOARD-3/OWNERS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/board_facts.py\tNot done: older merged parts lose their shared runway\tFORGE-BOARD-2/COUNTS",
       "kind": "bug",
       "path": "src/forge/board_facts.py",
@@ -932,6 +1416,138 @@
       "text": "Not done: older merged parts lose their shared runway",
       "from": "blocking",
       "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tNot done: parameter IDs containing spaced hyphens are truncated\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 138,
+      "text": "Not done: parameter IDs containing spaced hyphens are truncated",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tOlder merged parts cause unbounded GitHub requests\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 102,
+      "text": "Older merged parts cause unbounded GitHub requests",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_facts.py\tSerial commit lookups make board reads slow as the team grows\tFORGE-BOARD-3/OWNERS",
+      "kind": "bug",
+      "path": "src/forge/board_facts.py",
+      "line": 138,
+      "text": "Serial commit lookups make board reads slow as the team grows",
+      "from": "blocking",
+      "item": "FORGE-BOARD-3/OWNERS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_graph.py\tNot done: finished planned stories remain in roadmap order\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board_graph.py",
+      "line": 71,
+      "text": "Not done: finished planned stories remain in roadmap order",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/board_graph.py\tNot done: functional check\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board_graph.py",
+      "line": 67,
+      "text": "Not done: functional check",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_graph.py\tNot done: stacked fixes lose the part name in their visible label\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "src/forge/board_graph.py",
+      "line": 104,
+      "text": "Not done: stacked fixes lose the part name in their visible label",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_trends.py\tPeople with the same GitHub name are merged into one trend row\tFORGE-BOARD-2/TRENDS",
+      "kind": "bug",
+      "path": "src/forge/board_trends.py",
+      "line": 87,
+      "text": "People with the same GitHub name are merged into one trend row",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/TRENDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_visuals.py\tNot done: functional check\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "src/forge/board_visuals.py",
+      "line": 73,
+      "text": "Not done: functional check",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_visuals.py\tNot done: in-place story details omit round lines\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "src/forge/board_visuals.py",
+      "line": 130,
+      "text": "Not done: in-place story details omit round lines",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_visuals.py\tNot done: one-line graph key\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "src/forge/board_visuals.py",
+      "line": 11,
+      "text": "Not done: one-line graph key",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_visuals.py\tNot done: the first screen fits at 1440 by 900\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "src/forge/board_visuals.py",
+      "line": 192,
+      "text": "Not done: the first screen fits at 1440 by 900",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_visuals.py\tRoadmap map is fixed at 260 pixels on laptop\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "src/forge/board_visuals.py",
+      "line": 19,
+      "text": "Roadmap map is fixed at 260 pixels on laptop",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
       "status": "open",
       "closed_by": null
     },
@@ -1002,6 +1618,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/claude_turn.py\tAn SDK result without text or errors crashes Forge's result handling\tFORGE-TOOLS-1/SDK",
+      "kind": "bug",
+      "path": "src/forge/claude_turn.py",
+      "line": 26,
+      "text": "An SDK result without text or errors crashes Forge's result handling",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tA blocked review is shown as waiting for checks when its tests pass on retry\treview-alongside-tests",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -1057,6 +1684,17 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\tsrc/forge/close.py\tA new ready pull request has no dated merge wait on other machines\tno-wasted-rounds",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 435,
+      "text": "A new ready pull request has no dated merge wait on other machines",
+      "from": "blocking",
+      "item": "no-wasted-rounds",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tA red local test can leave an existing pull request mergeable\treview-alongside-tests",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -1088,6 +1726,17 @@
       "item": "stuck-worker-asks",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tAutomatic narrow starts another review before the worker uses the updated plan\tno-wasted-rounds",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 509,
+      "text": "Automatic narrow starts another review before the worker uses the updated plan",
+      "from": "blocking",
+      "item": "no-wasted-rounds",
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\tsrc/forge/close.py\tCI waits record their start only when the wait finishes, so machine views cannot time a live CI wait yet.",
@@ -1134,6 +1783,17 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\tsrc/forge/close.py\tDisputed keep settled-context carry-forward: same-commit backfill loses durable known findings\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 464,
+      "text": "Disputed keep settled-context carry-forward: same-commit backfill loses durable known findings",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tEarlier-release choices can trigger another stop before three new rounds\tsecond-stop-choice",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -1178,6 +1838,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/close.py\tNot done: 2 and 3 \u2014 accepting a stop loses known history or the owner's reason\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 118,
+      "text": "Not done: 2 and 3 \u2014 accepting a stop loses known history or the owner's reason",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: 2 \u2014 below-bar findings can lose their scores in the pull request\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 977,
+      "text": "Not done: 2 \u2014 below-bar findings can lose their scores in the pull request",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: 4 \u2014 earlier scored rounds are missed by the pre-fourth stop\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 250,
+      "text": "Not done: 4 \u2014 earlier scored rounds are missed by the pre-fourth stop",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: A pull request's title is the first sentence of the item's why\tpr-title-whole-sentence",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 964,
+      "text": "Not done: A pull request's title is the first sentence of the item's why",
+      "from": "blocking",
+      "item": "pr-title-whole-sentence",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: A version-led second sentence remains in the PR title\tpr-title-whole-sentence",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 964,
+      "text": "Not done: A version-led second sentence remains in the PR title",
+      "from": "blocking",
+      "item": "pr-title-whole-sentence",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tNot done: An upgrade close syncs Forge's files without rewriting the repo's git hooks\tskipped-close",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -1196,6 +1911,17 @@
       "text": "Not done: An upgrade close syncs Forge's files without rewriting the repo's git hooks; close replaces the pull request's Done when line",
       "from": "blocking",
       "item": "skipped-close",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u05d2ves\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 251,
+      "text": "Not done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u05d2ves",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
       "status": "open",
       "closed_by": null
     },
@@ -1222,6 +1948,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/close.py\tNot done: PR titles can include a second sentence or exceed 70 characters\tpr-title-whole-sentence",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 963,
+      "text": "Not done: PR titles can include a second sentence or exceed 70 characters",
+      "from": "blocking",
+      "item": "pr-title-whole-sentence",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/close.py\tNot done: The owner cannot reverse the default after automatic merge\tstop-default-answer",
       "kind": "bug",
       "path": "src/forge/close.py",
@@ -1240,6 +1977,28 @@
       "text": "Not done: The stop does not resume unattended after 30 minutes",
       "from": "blocking",
       "item": "stop-default-answer",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: Timed narrow on a fix does not name the fix amend step\tno-wasted-rounds",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 500,
+      "text": "Not done: Timed narrow on a fix does not name the fix amend step",
+      "from": "blocking",
+      "item": "no-wasted-rounds",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: When taking in main clashes in any file Forge does not generate, close names the clashing files and the next step, and never re\tmerge-clash-names-files",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 639,
+      "text": "Not done: When taking in main clashes in any file Forge does not generate, close names the clashing files and the next step, and never re",
+      "from": "blocking",
+      "item": "merge-clash-names-files",
       "status": "open",
       "closed_by": null
     },
@@ -1418,6 +2177,28 @@
       "item": "stuck-worker-asks",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: publish a size choice on the first close\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 568,
+      "text": "Not done: publish a size choice on the first close",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/close.py\tNot done: publish waits from a teammate's worktree\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/close.py",
+      "line": 549,
+      "text": "Not done: publish waits from a teammate's worktree",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/close.py\tNot done: repeated close calls count one worker round twice\tstuck-worker-asks",
@@ -1805,6 +2586,17 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\tsrc/forge/codex.py\tNot done: forge sync writes every generated file in any worktree, whatever other worktrees hold, and never refuses for another worktree's\tsync-in-any-worktree",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 296,
+      "text": "Not done: forge sync writes every generated file in any worktree, whatever other worktrees hold, and never refuses for another worktree's",
+      "from": "blocking",
+      "item": "sync-in-any-worktree",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/codex.py\tNot done: the latest step through every worker path\tFORGE-MOD-1/LIVE",
       "kind": "bug",
       "path": "src/forge/codex.py",
@@ -1812,6 +2604,17 @@
       "text": "Not done: the latest step through every worker path",
       "from": "blocking",
       "item": "FORGE-MOD-1/LIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/codex.py\tNot done: update the shipped coordinator guidance for exact Codex trust\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 458,
+      "text": "Not done: update the shipped coordinator guidance for exact Codex trust",
+      "from": "blocking",
+      "item": "codex-trust-parent",
       "status": "open",
       "closed_by": null
     },
@@ -1834,6 +2637,28 @@
       "text": "Skip stale spec-reader records before resolving their document paths",
       "from": "blocking",
       "item": "reuse-worker-chats",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/codex.py\tStandard: each commit leaves the build working\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 82,
+      "text": "Standard: each commit leaves the build working",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/codex.py\tSuccessful sync can leave the only reader binding in disposable local records\tsync-in-any-worktree",
+      "kind": "bug",
+      "path": "src/forge/codex.py",
+      "line": 296,
+      "text": "Successful sync can leave the only reader binding in disposable local records",
+      "from": "blocking",
+      "item": "sync-in-any-worktree",
       "status": "open",
       "closed_by": null
     },
@@ -2025,6 +2850,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/doctor.py\tNot done: Forge counts a project as trusted by Codex only on an exact trusted entry for its own folder or main checkout, refuses otherwise,\u53d9\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 52,
+      "text": "Not done: Forge counts a project as trusted by Codex only on an exact trusted entry for its own folder or main checkout, refuses otherwise,\u53d9",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/doctor.py\tNot done: Forge's Codex trust check accepts a project inside a trusted folder whenever Codex trusts it, and asks only when Codex would ask\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 46,
+      "text": "Not done: Forge's Codex trust check accepts a project inside a trusted folder whenever Codex trusts it, and asks only when Codex would ask",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/doctor.py\tNot done: doctor --fix enables spotted-list merging in repos adopted on the previous release\tforge-sync-points-git-s-merge-rule-for-t",
       "kind": "bug",
       "path": "src/forge/doctor.py",
@@ -2179,6 +3026,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/doctor.py\tNot done: untrusted-entry refusals omit the parent-folder warning and offer an ineffective fix\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 51,
+      "text": "Not done: untrusted-entry refusals omit the parent-folder warning and offer an ineffective fix",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/doctor.py\tOnly remove a fix created by this doctor run\tFORGE-DOCTORFIX-1/FILES",
       "kind": "bug",
       "path": "src/forge/doctor.py",
@@ -2190,6 +3048,72 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/doctor.py\tTrust lookup can authorize turns that Codex treats as untrusted\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 48,
+      "text": "Trust lookup can authorize turns that Codex treats as untrusted",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose can pass without running tests when always_test contains a pytest help option\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 75,
+      "text": "Close can pass without running tests when always_test contains a pytest help option",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose can succeed after pytest filters out an always_test entry\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 320,
+      "text": "Close can succeed after pytest filters out an always_test entry",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose can succeed without running a listed pytest node\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 341,
+      "text": "Close can succeed without running a listed pytest node",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose loses results from the first pytest run in a compound test command\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 360,
+      "text": "Close loses results from the first pytest run in a compound test command",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose merges results from identically named tests in sibling packages\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 372,
+      "text": "Close merges results from identically named tests in sibling packages",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tsrc/forge/fasttest.py\tClose passes test filenames to Python setup commands\ttests-once-per-round",
       "kind": "bug",
       "path": "src/forge/fasttest.py",
@@ -2197,6 +3121,28 @@
       "text": "Close passes test filenames to Python setup commands",
       "from": "blocking",
       "item": "tests-once-per-round",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose runs listed tests twice when they are inside pytest's collection root\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 75,
+      "text": "Close runs listed tests twice when they are inside pytest's collection root",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tClose skips listed test files outside pytest's collection roots\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 366,
+      "text": "Close skips listed test files outside pytest's collection roots",
+      "from": "blocking",
+      "item": "close-always-tests",
       "status": "open",
       "closed_by": null
     },
@@ -2300,6 +3246,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/fasttest.py\tNot done: close skips always_test when the picked selection is large\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 363,
+      "text": "Not done: close skips always_test when the picked selection is large",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/fasttest.py\tNot done: forge test --pytest runs the whole suite for a pyproject.toml change only when its dependency or pytest settings change\tany-pyproject-toml-change-makes-forge-te",
       "kind": "bug",
       "path": "src/forge/fasttest.py",
@@ -2366,6 +3323,72 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/land.py\tLand can close an unreturned fix round after its session ends\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 42,
+      "text": "Land can close an unreturned fix round after its session ends",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tLand can close while a native fix round is still running\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 45,
+      "text": "Land can close while a native fix round is still running",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNative land handouts reset the three-round fix limit\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 98,
+      "text": "Native land handouts reset the three-round fix limit",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: a killed close does not keep its change busy\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 291,
+      "text": "Not done: a killed close does not keep its change busy",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: failed checks on older pull requests prevent the ready overlap bypass\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 304,
+      "text": "Not done: failed checks on older pull requests prevent the ready overlap bypass",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: failing required skipped checks route to forge land\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 98,
+      "text": "Not done: failing required skipped checks route to forge land",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/land.py\tNot done: forge land keeps waiting while the pushed head's checks are still running and stops only when they finish, fail, or GitHub has NO\tland-waits-ci",
       "kind": "bug",
       "path": "src/forge/land.py",
@@ -2384,6 +3407,94 @@
       "text": "Not done: forge land omits the question during a review hold with the default setting",
       "from": "blocking",
       "item": "stop-question-plain",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: land --all starts from an in-flight older-release worktree\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 256,
+      "text": "Not done: land --all starts from an in-flight older-release worktree",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: land proceeds to close after a handed-back round with no commit\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 47,
+      "text": "Not done: land proceeds to close after a handed-back round with no commit",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: merge-time close failures route to fix rounds\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 143,
+      "text": "Not done: merge-time close failures route to fix rounds",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: only one land run works in a repo at a time\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 264,
+      "text": "Not done: only one land run works in a repo at a time",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: readiness checks are not failing before the overlap bypass\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 300,
+      "text": "Not done: readiness checks are not failing before the overlap bypass",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: stale lock takeover permits two land runs\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 269,
+      "text": "Not done: stale lock takeover permits two land runs",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: stopped changes retain close's decision and default rules\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 295,
+      "text": "Not done: stopped changes retain close's decision and default rules",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/land.py\tNot done: use Forge's check status for the overlap bypass\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "src/forge/land.py",
+      "line": 304,
+      "text": "Not done: use Forge's check status for the overlap bypass",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
       "status": "open",
       "closed_by": null
     },
@@ -2538,6 +3649,17 @@
       "text": "Not done: add How it went when merging a pre-upgrade pull request",
       "from": "blocking",
       "item": "where-time-went",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/merge.py\tNot done: retain the Forge-merged trailer in bounded merge bodies\tFORGE-STACK-1/START",
+      "kind": "bug",
+      "path": "src/forge/merge.py",
+      "line": 106,
+      "text": "Not done: retain the Forge-merged trailer in bounded merge bodies",
+      "from": "blocking",
+      "item": "FORGE-STACK-1/START",
       "status": "open",
       "closed_by": null
     },
@@ -2773,6 +3895,39 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/mod/hooks/pane.test.ts\tNot done: Test Moving rows' next steps through the Board tab\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/pane.test.ts",
+      "line": 306,
+      "text": "Not done: Test Moving rows' next steps through the Board tab",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/pane.test.ts\tNot done: Test expanded waiting rows through the Board tab\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/pane.test.ts",
+      "line": 81,
+      "text": "Not done: Test expanded waiting rows through the Board tab",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/pane.test.ts\tNot done: Test the Board summary when only ready or waiting items remain\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/pane.test.ts",
+      "line": 303,
+      "text": "Not done: Test the Board summary when only ready or waiting items remain",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tsrc/forge/mod/hooks/pane.test.ts\tNot done: older-Forge hotkey submits the next step\tFORGE-MOD-1/PANE",
       "kind": "bug",
       "path": "src/forge/mod/hooks/pane.test.ts",
@@ -2791,6 +3946,17 @@
       "text": "Not done: proof list",
       "from": "blocking",
       "item": "FORGE-MOD-1/PANE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/pane.ts\tNot done: Expanded waiting rows omit their state and next step\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/pane.ts",
+      "line": 64,
+      "text": "Not done: Expanded waiting rows omit their state and next step",
+      "from": "blocking",
+      "item": "pane-grouped-board",
       "status": "open",
       "closed_by": null
     },
@@ -2850,6 +4016,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNeeds you gives worker questions a command that refuses the answerless call\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 117,
+      "text": "Needs you gives worker questions a command that refuses the answerless call",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: /forge returns the summary of detail 2\tFORGE-MOD-1/CORE",
       "kind": "bug",
       "path": "src/forge/mod/hooks/summary.ts",
@@ -2857,6 +4034,94 @@
       "text": "Not done: /forge returns the summary of detail 2",
       "from": "blocking",
       "item": "FORGE-MOD-1/CORE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: 9's sentence, totals and In progress lines\tFORGE-BOARD-2/PANE",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 162,
+      "text": "Not done: 9's sentence, totals and In progress lines",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PANE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: Board rows do not show the actual next step\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 106,
+      "text": "Not done: Board rows do not show the actual next step",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: Moving Board rows omit their next step\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 129,
+      "text": "Not done: Moving Board rows omit their next step",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: Ready-to-merge rows can omit their state and next step\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 131,
+      "text": "Not done: Ready-to-merge rows can omit their state and next step",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: Review stops and worker questions are missing from Needs you\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 108,
+      "text": "Not done: Review stops and worker questions are missing from Needs you",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: The Board tab shows its summary line for every board that has active work, including one where every item is ready to merge or in2\tpane-summary-always",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 156,
+      "text": "Not done: The Board tab shows its summary line for every board that has active work, including one where every item is ready to merge or in2",
+      "from": "blocking",
+      "item": "pane-summary-always",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tNot done: The Board tab shows its summary line for every board that has active work, including one where every item is ready to merge or inn\tpane-summary-always",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 152,
+      "text": "Not done: The Board tab shows its summary line for every board that has active work, including one where every item is ready to merge or inn",
+      "from": "blocking",
+      "item": "pane-summary-always",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/mod/hooks/summary.ts\tReady rows on another machine suggest the wrong merge action\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/mod/hooks/summary.ts",
+      "line": 133,
+      "text": "Ready rows on another machine suggest the wrong merge action",
+      "from": "blocking",
+      "item": "pane-grouped-board",
       "status": "open",
       "closed_by": null
     },
@@ -2872,6 +4137,50 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/native.py\tNot done: record the native build run end\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/native.py",
+      "line": 236,
+      "text": "Not done: record the native build run end",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native.py\tPublished pull requests miss native worker questions\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/native.py",
+      "line": 231,
+      "text": "Published pull requests miss native worker questions",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native.py\tSuccessful handback makes forge next say the worker stopped\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/native.py",
+      "line": 203,
+      "text": "Successful handback makes forge next say the worker stopped",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tA newer shared worker question is hidden and cannot be cleared from a machine with an older question\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 790,
+      "text": "A newer shared worker question is hidden and cannot be cleared from a machine with an older question",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tA repo setting change does not reach an already stopped item\tstop-default-answer",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -2879,6 +4188,39 @@
       "text": "A repo setting change does not reach an already stopped item",
       "from": "blocking",
       "item": "stop-default-answer",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tA started fix can be given the wrong next command\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 276,
+      "text": "A started fix can be given the wrong next command",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tAllowance mismatch: forge next --json can use stale pull request state\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 201,
+      "text": "Allowance mismatch: forge next --json can use stale pull request state",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tAnswered pre-upgrade questions can block work\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 805,
+      "text": "Answered pre-upgrade questions can block work",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
       "status": "open",
       "closed_by": null
     },
@@ -2927,6 +4269,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNeeds you drops a review choice before its ending is recorded\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 827,
+      "text": "Needs you drops a review choice before its ending is recorded",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tNot done: A git-ignored forge.local.toml beside forge.toml, read from the main checkout so every task and fix worktree of that clone uses it\tpersonal-worker-choice",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -2960,6 +4313,94 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an\twindows-green-5",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 802,
+      "text": "Not done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an",
+      "from": "blocking",
+      "item": "windows-green-5",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: When the latest nightly full run failed, forge next names the platforms and failing tests and gives the forge fix start command\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 270,
+      "text": "Not done: When the latest nightly full run failed, forge next names the platforms and failing tests and gives the forge fix start command",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: When the latest scheduled run of a workflow failed, forge next names its failed jobs and every failing test, and gives one forge f\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 279,
+      "text": "Not done: When the latest scheduled run of a workflow failed, forge next names its failed jobs and every failing test, and gives one forge f",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: a fix started on another machine gets a command that cannot run\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 275,
+      "text": "Not done: a fix started on another machine gets a command that cannot run",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: a fix started on another machine is offered again\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 271,
+      "text": "Not done: a fix started on another machine is offered again",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: a later workflow-name collision loses the started fix's next step\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 278,
+      "text": "Not done: a later workflow-name collision loses the started fix's next step",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: a nightly run with more than ten failures does not name every failing test\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 265,
+      "text": "Not done: a nightly run with more than ten failures does not name every failing test",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: forge board --json and forge next --json make a bounded number of git and GitHub calls, so on Forge's own repo they run about 3x (\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 214,
+      "text": "Not done: forge board --json and forge next --json make a bounded number of git and GitHub calls, so on Forge's own repo they run about 3x (",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tNot done: forge next does not repeat every stopped question\tstop-question-plain",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -2982,6 +4423,17 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: forge next loses started remote items before a pull request exists\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 605,
+      "text": "Not done: forge next loses started remote items before a pull request exists",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tNot done: forge next misidentifies prototype fix workers and Claude retry model sources\tpersonal-worker-choice",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -3000,6 +4452,17 @@
       "text": "Not done: forge next must fetch a newer review head before reading it",
       "from": "blocking",
       "item": "FORGE-BOARD-2/COUNTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: forge next never lists an item as waiting for itself; a part waits only for other items\tnext-no-self-wait",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 522,
+      "text": "Not done: forge next never lists an item as waiting for itself; a part waits only for other items",
+      "from": "blocking",
+      "item": "next-no-self-wait",
       "status": "open",
       "closed_by": null
     },
@@ -3048,6 +4511,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: next --json makes an unnecessary GitHub search with no work in progress\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 209,
+      "text": "Not done: next --json makes an unnecessary GitHub search with no work in progress",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tNot done: older blocked reads lose their question in forge next after upgrade\tstop-question-plain",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -3081,6 +4555,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: shared clean reviews grant readiness\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 632,
+      "text": "Not done: shared clean reviews grant readiness",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tNot done: shared readiness needs a valid next step when the worktree is behind\tFORGE-BOARD-2/COUNTS",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -3103,6 +4588,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/nextstep.py\tNot done: the fix start command omits failures after the tenth\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 279,
+      "text": "Not done: the fix start command omits failures after the tenth",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/nextstep.py\tPublished story state can hide locally recorded question touches in the context hook.",
       "kind": "bug",
       "path": "src/forge/nextstep.py",
@@ -3110,6 +4606,39 @@
       "text": "Published story state can hide locally recorded question touches in the context hook.",
       "from": "worker",
       "item": "skipped-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tRecorded allowance covers multiple problems and interface changes\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 158,
+      "text": "Recorded allowance covers multiple problems and interface changes",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tRecorded allowance does not match the interface and timeout changes\tpane-grouped-board",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 158,
+      "text": "Recorded allowance does not match the interface and timeout changes",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/nextstep.py\tRemote started items offer a command that cannot run here\tFORGE-BOARD-2/COUNTS",
+      "kind": "bug",
+      "path": "src/forge/nextstep.py",
+      "line": 609,
+      "text": "Remote started items offer a command that cannot run here",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/COUNTS",
       "status": "open",
       "closed_by": null
     },
@@ -3132,6 +4661,17 @@
       "text": "forge next gives an unusable resolve command for a stopped spec in another worktree",
       "from": "blocking",
       "item": "stop-question-plain",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/prcheck.py\tGenerated Windows gate steps use Bash commands without selecting Bash.",
+      "kind": "bug",
+      "path": "src/forge/prcheck.py",
+      "line": 99,
+      "text": "Generated Windows gate steps use Bash commands without selecting Bash.",
+      "from": "worker",
+      "item": "windows-rerun-flakes",
       "status": "open",
       "closed_by": null
     },
@@ -3246,6 +4786,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/repo.py\tNot done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an\twindows-green-5",
+      "kind": "bug",
+      "path": "src/forge/repo.py",
+      "line": 212,
+      "text": "Not done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an",
+      "from": "blocking",
+      "item": "windows-green-5",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/repo.py\tNot done: Within one forge command the default branch, landed ref and git common folder are looked up once, and close reads the commits it\tone-forge-close-looks-up-the-same-git-fa",
       "kind": "bug",
       "path": "src/forge/repo.py",
@@ -3290,6 +4841,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/repo.py\tNot done: handback restores an invalid forge.toml edit\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/repo.py",
+      "line": 669,
+      "text": "Not done: handback restores an invalid forge.toml edit",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/repo.py\tNot done: model sources are misidentified after a local tool switch\tpersonal-worker-choice",
       "kind": "bug",
       "path": "src/forge/repo.py",
@@ -3319,6 +4881,94 @@
       "text": "Chunked reviews record only the last pass's token use",
       "from": "blocking",
       "item": "record-review-usage",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose copies Jest __tests__ filenames without checking them\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 624,
+      "text": "Close copies Jest __tests__ filenames without checking them",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose counts a failed teardown as a second test case\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 663,
+      "text": "Close counts a failed teardown as a second test case",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose credits a different nested test file as passed\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 618,
+      "text": "Close credits a different nested test file as passed",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose labels inherited pytest methods not run despite matching run results\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 664,
+      "text": "Close labels inherited pytest methods not run despite matching run results",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose leaves JavaScript test names unchecked in client proof lists\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 624,
+      "text": "Close leaves JavaScript test names unchecked in client proof lists",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose loses results for pytest parameter IDs containing spaces\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 631,
+      "text": "Close loses results for pytest parameter IDs containing spaces",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose marks a partly run test file as passed\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 656,
+      "text": "Close marks a partly run test file as passed",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tClose mislabels tests that ran under common pytest reporting options\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 414,
+      "text": "Close mislabels tests that ran under common pytest reporting options",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
       "status": "open",
       "closed_by": null
     },
@@ -3356,6 +5006,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/review.py\tDisputed keep settled-context carry-forward: same-commit rereviews lose earlier accepted findings\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 327,
+      "text": "Disputed keep settled-context carry-forward: same-commit rereviews lose earlier accepted findings",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/review.py\tExplicit nonstandard pytest files bypass the test place\treviews-skip-agent-line",
       "kind": "bug",
       "path": "src/forge/review.py",
@@ -3378,6 +5039,116 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/review.py\tNot done: 2 and 3 \u2014 a case-only repeat is treated as fixed and dropped\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 787,
+      "text": "Not done: 2 and 3 \u2014 a case-only repeat is treated as fixed and dropped",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: 3 \u2014 a dismissed below-bar finding leaves Known and accepted\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 557,
+      "text": "Not done: 3 \u2014 a dismissed below-bar finding leaves Known and accepted",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: 3 \u2014 light-review findings settled by Forge disappear from later accepted context\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 624,
+      "text": "Not done: 3 \u2014 light-review findings settled by Forge disappear from later accepted context",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: 3 \u2014 settled findings disappear from later accepted context\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 618,
+      "text": "Not done: 3 \u2014 settled findings disappear from later accepted context",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: 4 \u2014 same-named methods collapse into one area\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 233,
+      "text": "Not done: 4 \u2014 same-named methods collapse into one area",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A deliberately skipped close run marks named tests not checked\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 661,
+      "text": "Not done: A deliberately skipped close run marks named tests not checked",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A dismissed finding stays dismissed in later rounds while the code its reason cites is unchanged, and returns only when that code\tdismissals-carry-forward",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 661,
+      "text": "Not done: A dismissed finding stays dismissed in later rounds while the code its reason cites is unchanged, and returns only when that code",
+      "from": "blocking",
+      "item": "dismissals-carry-forward",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A mixed-language proof line leaves an unmatched test unmarked\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 685,
+      "text": "Not done: A mixed-language proof line leaves an unmatched test unmarked",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: A partially run parameterized test is reported as passed\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 663,
+      "text": "Not done: A partially run parameterized test is reported as passed",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close cannot match Markdown-wrapped pytest node IDs\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 610,
+      "text": "Not done: Close cannot match Markdown-wrapped pytest node IDs",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/review.py\tNot done: Close names each changed source file that no test mentions, saying GitHub's checks will cover it\ttest-gap-warning",
       "kind": "bug",
       "path": "src/forge/review.py",
@@ -3387,6 +5158,61 @@
       "item": "test-gap-warning",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close writes the proof list from tests it ran, with their results, and names no test that did not run\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 608,
+      "text": "Not done: Close writes the proof list from tests it ran, with their results, and names no test that did not run",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u0553ves\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 600,
+      "text": "Not done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u0553ves",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u062fves\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 686,
+      "text": "Not done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u062fves",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u0631\u0648\u0627s\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 670,
+      "text": "Not done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u0631\u0648\u0627s",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u5177es,\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 634,
+      "text": "Not done: Close writes the proof list from the tests it ran and their results, and the worker only names which Done-when item each test \u5177es,",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/review.py\tNot done: Every review and plan read records its model, effort, chat id and token use in Forge's run records, the same way worker rounds do\trecord-review-usage",
@@ -3409,6 +5235,17 @@
       "item": "admit-by-load",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: Proof lists retain names of tests Close did not run\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 677,
+      "text": "Not done: Proof lists retain names of tests Close did not run",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/review.py\tNot done: When a cold read or review loop stops, forge read, forge close, forge land and forge next print a ready-to-ask question that names\tstop-question-plain",
@@ -3466,6 +5303,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/review.py\tNot done: every stop question shows the open notes\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 295,
+      "text": "Not done: every stop question shows the open notes",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/review.py\tNot done: follow-up fixes describe a review record instead of the item\tstop-question-plain",
       "kind": "bug",
       "path": "src/forge/review.py",
@@ -3484,6 +5332,17 @@
       "text": "Not done: keep timing-only legacy review ordinals and finding counts unknown",
       "from": "blocking",
       "item": "where-time-went",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/review.py\tNot done: proof list drops Done-when details written after a test name\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 648,
+      "text": "Not done: proof list drops Done-when details written after a test name",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
       "status": "open",
       "closed_by": null
     },
@@ -3565,6 +5424,83 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/review.py\tStop question hides an open Harm 3 finding that caused the stop\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/review.py",
+      "line": 291,
+      "text": "Stop question hides an open Harm 3 finding that caused the stop",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tDisputed keep disposed Harm 3 read stop: an at-bar disposition still holds the loop\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 104,
+      "text": "Disputed keep disposed Harm 3 read stop: an at-bar disposition still holds the loop",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tNot done: 2 and 3 \u2014 coordinator dismissal reasons are lost from known findings\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 150,
+      "text": "Not done: 2 and 3 \u2014 coordinator dismissal reasons are lost from known findings",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tNot done: 4 \u2014 a disposed Harm 3 read note triggers the three-round stop\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 104,
+      "text": "Not done: 4 \u2014 a disposed Harm 3 read note triggers the three-round stop",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tNot done: 4 \u2014 a scored security finding leaves fail closed last\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 173,
+      "text": "Not done: 4 \u2014 a scored security finding leaves fail closed last",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tNot done: 4 \u2014 earlier security findings do not put fail closed first\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 173,
+      "text": "Not done: 4 \u2014 earlier security findings do not put fail closed first",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/score.py\tNot done: scores must be integers from 1 to 5\tFORGE-SCORE-1/SCORES",
+      "kind": "bug",
+      "path": "src/forge/score.py",
+      "line": 11,
+      "text": "Not done: scores must be integers from 1 to 5",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/SCORES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/story.py\tA dependent story's roadmap entry never reaches the default branch\tstory-from-goal",
       "kind": "bug",
       "path": "src/forge/story.py",
@@ -3594,6 +5530,17 @@
       "text": "New cold-read notes can be lost when a settled note repeats",
       "from": "blocking",
       "item": "settled-stays-settled",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/story.py\tNot done: 3 \u2014 unchanged settled notes leave later $dispositions blocks\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 288,
+      "text": "Not done: 3 \u2014 unchanged settled notes leave later $dispositions blocks",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
       "status": "open",
       "closed_by": null
     },
@@ -3660,6 +5607,28 @@
       "text": "Not done: When a cold read or review loop stops, forge read, forge close, forge land and forge next print a ready-to-ask question that names",
       "from": "blocking",
       "item": "stop-question-plain",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/story.py\tNot done: forge board --json and forge next --json make a bounded number of git and GitHub calls however many stories and fixes there are,\u2060\u2060\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 550,
+      "text": "Not done: forge board --json and forge next --json make a bounded number of git and GitHub calls however many stories and fixes there are,\u2060\u2060",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/story.py\tNot done: forge board --json and forge next --json make no extra git or GitHub calls for finished stories and fixes, and a fixed small few\tboard-json-fast",
+      "kind": "bug",
+      "path": "src/forge/story.py",
+      "line": 549,
+      "text": "Not done: forge board --json and forge next --json make no extra git or GitHub calls for finished stories and fixes, and a fixed small few",
+      "from": "blocking",
+      "item": "board-json-fast",
       "status": "open",
       "closed_by": null
     },
@@ -3928,6 +5897,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/sync.py\tSync deletes client-owned Codex config comments\tupgrade-files-agree",
+      "kind": "bug",
+      "path": "src/forge/sync.py",
+      "line": 325,
+      "text": "Sync deletes client-owned Codex config comments",
+      "from": "blocking",
+      "item": "upgrade-files-agree",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/task.py\tNot done: forge task start, when the story branch pins an older Forge release than the default branch as last fetched, first merges the task\ttask-start-pin",
       "kind": "bug",
       "path": "src/forge/task.py",
@@ -3935,6 +5915,28 @@
       "text": "Not done: forge task start, when the story branch pins an older Forge release than the default branch as last fetched, first merges the task",
       "from": "blocking",
       "item": "task-start-pin",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/task.py\tNot done: narrow and split choices leave a fix's builder plan unchanged\tno-wasted-rounds",
+      "kind": "bug",
+      "path": "src/forge/task.py",
+      "line": 88,
+      "text": "Not done: narrow and split choices leave a fix's builder plan unchanged",
+      "from": "blocking",
+      "item": "no-wasted-rounds",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/task.py\tNot done: start refusals leave branches and worktrees untouched\tFORGE-STACK-1/START",
+      "kind": "bug",
+      "path": "src/forge/task.py",
+      "line": 282,
+      "text": "Not done: start refusals leave branches and worktrees untouched",
+      "from": "blocking",
+      "item": "FORGE-STACK-1/START",
       "status": "open",
       "closed_by": null
     },
@@ -4071,6 +6073,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/templates/review.md\tNot done: Review guidance falsely says every named test exists in the branch\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "src/forge/templates/review.md",
+      "line": 76,
+      "text": "Not done: Review guidance falsely says every named test exists in the branch",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/templates/review.md\tNot done: one identical written boundary in review and cold read\tlean-review-prompts",
       "kind": "bug",
       "path": "src/forge/templates/review.md",
@@ -4078,6 +6091,50 @@
       "text": "Not done: one identical written boundary in review and cold read",
       "from": "blocking",
       "item": "lean-review-prompts",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tForge bug filing fails for reporters without Forge triage access\treport-forge-bugs",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 197,
+      "text": "Forge bug filing fails for reporters without Forge triage access",
+      "from": "blocking",
+      "item": "report-forge-bugs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tForge bug template command fails in Windows PowerShell\treport-forge-bugs",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 179,
+      "text": "Forge bug template command fails in Windows PowerShell",
+      "from": "blocking",
+      "item": "report-forge-bugs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: 4 \u2014 shipped loop guidance still describes unconditional three-round stops\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1342,
+      "text": "Not done: 4 \u2014 shipped loop guidance still describes unconditional three-round stops",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: Forge bug reports do not use the bug template\treport-forge-bugs",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 184,
+      "text": "Not done: Forge bug reports do not use the bug template",
+      "from": "blocking",
+      "item": "report-forge-bugs",
       "status": "open",
       "closed_by": null
     },
@@ -4104,6 +6161,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: The guide tells agents to add overlapping story parts\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 391,
+      "text": "Not done: The guide tells agents to add overlapping story parts",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: close skips always_test for settings and docs changes\tclose-always-tests",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1145,
+      "text": "Not done: close skips always_test for settings and docs changes",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: coordinator asks the owner only for the named decisions\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1423,
+      "text": "Not done: coordinator asks the owner only for the named decisions",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: coordinator settles reversible Harm 1 and 2 notes itself\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1397,
+      "text": "Not done: coordinator settles reversible Harm 1 and 2 notes itself",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: low-Harm stops still direct the coordinator to ask the owner\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 1421,
+      "text": "Not done: low-Harm stops still direct the coordinator to ask the owner",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/templates/skill.md\tNot done: proof list\tpin-switch-leaves-worktree",
       "kind": "bug",
       "path": "src/forge/templates/skill.md",
@@ -4113,6 +6225,17 @@
       "item": "pin-switch-leaves-worktree",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: shipped guidance contradicts the new dismissal rule\tdismissals-carry-forward",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 925,
+      "text": "Not done: shipped guidance contradicts the new dismissal rule",
+      "from": "blocking",
+      "item": "dismissals-carry-forward",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/templates/skill.md\tNot done: stop guidance for native reads\tFORGE-TOOLS-1/HOLD",
@@ -4181,6 +6304,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/time_records.py\tClean review snapshots still grow without bound\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 420,
+      "text": "Clean review snapshots still grow without bound",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tCompacted rounds expose aggregate findings as individual round data\tFORGE-BOARD-3/ROUNDS",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 660,
+      "text": "Compacted rounds expose aggregate findings as individual round data",
+      "from": "blocking",
+      "item": "FORGE-BOARD-3/ROUNDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/time_records.py\tDeeply nested pull request records can crash board and next\tFORGE-BOARD-2/RECORD",
       "kind": "bug",
       "path": "src/forge/time_records.py",
@@ -4192,6 +6337,28 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\tsrc/forge/time_records.py\tFolding an open owner wait loses its remaining waiting time\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 558,
+      "text": "Folding an open owner wait loses its remaining waiting time",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tFolding intervals makes recorded story work appear as unknown time\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 514,
+      "text": "Folding intervals makes recorded story work appear as unknown time",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/time_records.py\tMalformed pull request records can crash board and next\tFORGE-BOARD-2/RECORD",
       "kind": "bug",
       "path": "src/forge/time_records.py",
@@ -4201,6 +6368,94 @@
       "item": "FORGE-BOARD-2/RECORD",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: A large latest review escapes the fixed time record limit\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 540,
+      "text": "Not done: A large latest review escapes the fixed time record limit",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: Current-round progress leaves the time record unbounded\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 497,
+      "text": "Not done: Current-round progress leaves the time record unbounded",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: Each round records its full duration in the four time groups\tFORGE-BOARD-3/ROUNDS",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 24,
+      "text": "Not done: Each round records its full duration in the four time groups",
+      "from": "blocking",
+      "item": "FORGE-BOARD-3/ROUNDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: Large clean reviews bypass the fixed time-record limit\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 427,
+      "text": "Not done: Large clean reviews bypass the fixed time-record limit",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: Legacy Unicode history can exceed the pull request body limit\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 407,
+      "text": "Not done: Legacy Unicode history can exceed the pull request body limit",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: The pull request keeps per-round time summaries rather than every event, so a long item never reaches the body limit and keeps its\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 478,
+      "text": "Not done: The pull request keeps per-round time summaries rather than every event, so a long item never reaches the body limit and keeps its",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: The pull request time record has a fixed size limit\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 496,
+      "text": "Not done: The pull request time record has a fixed size limit",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tNot done: The pull request time record has a fixed size limit: it keeps a time summary for each of the recent rounds and folds older rounds\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 497,
+      "text": "Not done: The pull request time record has a fixed size limit: it keeps a time summary for each of the recent rounds and folds older rounds",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/time_records.py\tNot done: item time is not split into working, waiting and unknown seconds\tFORGE-BOARD-2/RECORD",
@@ -4324,6 +6579,28 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/time_records.py\tStandard: Input is checked where it enters\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 645,
+      "text": "Standard: Input is checked where it enters",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/time_records.py\tStory breakdown miscounts overlapping folded task time\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "src/forge/time_records.py",
+      "line": 659,
+      "text": "Story breakdown miscounts overlapping folded task time",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/upgrade.py\tStandard: data is protected against loss\tupgrade-stale-fix",
       "kind": "bug",
       "path": "src/forge/upgrade.py",
@@ -4357,6 +6634,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/worker.py\tAn answer from another machine still blocks close on the asking machine\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 107,
+      "text": "An answer from another machine still blocks close on the asking machine",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tAn answered question still prevents work on the asking machine\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 143,
+      "text": "An answered question still prevents work on the asking machine",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tAnswering a shared worker question omits the question from the worker brief\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 142,
+      "text": "Answering a shared worker question omits the question from the worker brief",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tClaude SDK workers still require a separate claude executable\tFORGE-TOOLS-1/SDK",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 625,
+      "text": "Claude SDK workers still require a separate claude executable",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tCoordinator guidance omits the new Claude recovery step\twork-fails-without-worker",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 60,
+      "text": "Coordinator guidance omits the new Claude recovery step",
+      "from": "blocking",
+      "item": "work-fails-without-worker",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/worker.py\tCross-machine rework leaves a published owner wait open\tFORGE-BOARD-2/RECORD",
       "kind": "bug",
       "path": "src/forge/worker.py",
@@ -4386,6 +6718,17 @@
       "text": "Narrowing instruction expires after one worker round",
       "from": "blocking",
       "item": "stop-default-answer",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNative rounds ignore local model overrides when selecting a subagent role\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 125,
+      "text": "Native rounds ignore local model overrides when selecting a subagent role",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
       "status": "open",
       "closed_by": null
     },
@@ -4465,6 +6808,61 @@
       "item": "stuck-worker-asks",
       "status": "done",
       "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: forge work exits with an error and names the reason and the next step whenever it starts no worker\twork-fails-without-worker",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 651,
+      "text": "Not done: forge work exits with an error and names the reason and the next step whenever it starts no worker",
+      "from": "blocking",
+      "item": "work-fails-without-worker",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: missing-SDK refusal before state changes\tFORGE-TOOLS-1/SDK",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 628,
+      "text": "Not done: missing-SDK refusal before state changes",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/SDK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: printed model matches the native Codex role\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 118,
+      "text": "Not done: printed model matches the native Codex role",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: publish stuck-worker choice waits\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 347,
+      "text": "Not done: publish stuck-worker choice waits",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/worker.py\tNot done: split fallback uses the Codex kit inside a Codex session\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 104,
+      "text": "Not done: split fallback uses the Codex kit inside a Codex session",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
     },
     {
       "key": "bug\tsrc/forge/worker.py\tNot done: switching a design item to Claude can run Codex again\tstuck-worker-asks",
@@ -4566,6 +6964,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/worker.py\tUnanswered shared worker question can be bypassed on another machine\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 102,
+      "text": "Unanswered shared worker question can be bypassed on another machine",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\tsrc/forge/worker.py\t[P1] Make the fast command include uncommitted changes before testing\tworker-fast-tests",
       "kind": "bug",
       "path": "src/forge/worker.py",
@@ -4573,6 +6982,50 @@
       "text": "[P1] Make the fast command include uncommitted changes before testing",
       "from": "blocking",
       "item": "worker-fast-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tNot done: a suite regression test for inherited coordinator and Forge defaults\tpin-test-defaults",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 303,
+      "text": "Not done: a suite regression test for inherited coordinator and Forge defaults",
+      "from": "blocking",
+      "item": "pin-test-defaults",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tNot done: the disappearing-file scan test\tci-npm-and-scan-flakes",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 217,
+      "text": "Not done: the disappearing-file scan test",
+      "from": "blocking",
+      "item": "ci-npm-and-scan-flakes",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tProcess cleanup can print secret environment values when it reports a leaked process.",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 299,
+      "text": "Process cleanup can print secret environment values when it reports a leaked process.",
+      "from": "worker",
+      "item": "windows-rerun-flakes",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tThe live Codex smoke test loses its opt-in in a nested pytest run\tpin-test-defaults",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 306,
+      "text": "The live Codex smoke test loses its opt-in in a nested pytest run",
+      "from": "blocking",
+      "item": "pin-test-defaults",
       "status": "open",
       "closed_by": null
     },
@@ -4606,6 +7059,61 @@
       "text": "Not done: scope-only blocker admission test",
       "from": "blocking",
       "item": "unblockers-first",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_agents_file_forge_bugs.py\tNot done: proof that the bug template retains required prompts\treport-forge-bugs",
+      "kind": "bug",
+      "path": "tests/test_agents_file_forge_bugs.py",
+      "line": 50,
+      "text": "Not done: proof that the bug template retains required prompts",
+      "from": "blocking",
+      "item": "report-forge-bugs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_agents_file_forge_bugs.py\tNot done: test_1_clients_are_told_to_file_forge_bugs does not prove template use\treport-forge-bugs",
+      "kind": "bug",
+      "path": "tests/test_agents_file_forge_bugs.py",
+      "line": 42,
+      "text": "Not done: test_1_clients_are_told_to_file_forge_bugs does not prove template use",
+      "from": "blocking",
+      "item": "report-forge-bugs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_blocked.py\tNot done: proof list\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "tests/test_board_blocked.py",
+      "line": 50,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_blocked.py\tNot done: test_board_blocked.py\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "tests/test_board_blocked.py",
+      "line": 90,
+      "text": "Not done: test_board_blocked.py",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_counts.py\tNot done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an\twindows-green-5",
+      "kind": "bug",
+      "path": "tests/test_board_counts.py",
+      "line": 317,
+      "text": "Not done: The board counts, dependency map and merge queue tests pass on Windows as they do on Linux and macOS, with any real Windows bug an",
+      "from": "blocking",
+      "item": "windows-green-5",
       "status": "open",
       "closed_by": null
     },
@@ -4654,6 +7162,149 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_board_graph.py\tNot done: missing-reference graph test\tFORGE-BOARD-2/GRAPH",
+      "kind": "bug",
+      "path": "tests/test_board_graph.py",
+      "line": 65,
+      "text": "Not done: missing-reference graph test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/GRAPH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_needs_you.py\tNot done: test_board_needs_you.py\tFORGE-BOARD-2/WAITS",
+      "kind": "bug",
+      "path": "tests/test_board_needs_you.py",
+      "line": 155,
+      "text": "Not done: test_board_needs_you.py",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/WAITS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_pace.py\tNot done: proof list\tteam-sentence-short",
+      "kind": "bug",
+      "path": "tests/test_board_pace.py",
+      "line": 109,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "team-sentence-short",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_pane_lines.py\tNot done: test the first-screen facts and overflow parity\tFORGE-BOARD-2/PANE",
+      "kind": "bug",
+      "path": "tests/test_board_pane_lines.py",
+      "line": 84,
+      "text": "Not done: test the first-screen facts and overflow parity",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PANE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_pane_lines.py\tNot done: the pane first-screen parity test\tFORGE-BOARD-2/PANE",
+      "kind": "bug",
+      "path": "tests/test_board_pane_lines.py",
+      "line": 40,
+      "text": "Not done: the pane first-screen parity test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PANE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: below-the-fold row test\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 87,
+      "text": "Not done: below-the-fold row test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: browser proof for team trends and around-list details\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 378,
+      "text": "Not done: browser proof for team trends and around-list details",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: browser proof that \u201cand N more\u201d reveals the remaining rows\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 352,
+      "text": "Not done: browser proof that \u201cand N more\u201d reveals the remaining rows",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: test needs-you and blocked row ordering\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 78,
+      "text": "Not done: test needs-you and blocked row ordering",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: tests/test_board_runway.py::test_8_below_the_fold\tteam-sentence-short",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 96,
+      "text": "Not done: tests/test_board_runway.py::test_8_below_the_fold",
+      "from": "blocking",
+      "item": "team-sentence-short",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tNot done: trends browser test\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 374,
+      "text": "Not done: trends browser test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_runway.py\tStandard: Add a Playwright browser test for the board page\tFORGE-BOARD-2/PAGE",
+      "kind": "bug",
+      "path": "tests/test_board_runway.py",
+      "line": 109,
+      "text": "Standard: Add a Playwright browser test for the board page",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/PAGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_sections.py\tNot done: prove Overview and Roadmap open by default\tFORGE-BOARD-2/NAV",
+      "kind": "bug",
+      "path": "tests/test_board_sections.py",
+      "line": 48,
+      "text": "Not done: prove Overview and Roadmap open by default",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/NAV",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_board_status_and_times.py\tNot done: required tests check\tboard-data-truth",
       "kind": "bug",
       "path": "tests/test_board_status_and_times.py",
@@ -4687,6 +7338,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_board_story_history.py\tNot done: prove merged parts in story history\tFORGE-BOARD-2/NAV",
+      "kind": "bug",
+      "path": "tests/test_board_story_history.py",
+      "line": 67,
+      "text": "Not done: prove merged parts in story history",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/NAV",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_board_tests_after_worker.py\tNot done: The board test accepts the review running alongside close's tests while still checking that no build worker is shown and that the\tboard-test-review-row",
       "kind": "bug",
       "path": "tests/test_board_tests_after_worker.py",
@@ -4716,6 +7378,17 @@
       "text": "Not done: board test still rejects a review running alongside tests",
       "from": "blocking",
       "item": "board-test-review-row",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_trends.py\tNot done: trends browser test\tFORGE-BOARD-2/RUNWAY",
+      "kind": "bug",
+      "path": "tests/test_board_trends.py",
+      "line": 69,
+      "text": "Not done: trends browser test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-2/RUNWAY",
       "status": "open",
       "closed_by": null
     },
@@ -4797,6 +7470,50 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_close_always_tests.py\tNot done: the guide proof does not check the always_test instructions\tclose-always-tests",
+      "kind": "bug",
+      "path": "tests/test_close_always_tests.py",
+      "line": 87,
+      "text": "Not done: the guide proof does not check the always_test instructions",
+      "from": "blocking",
+      "item": "close-always-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_checks_named_tests.py\tNot done: a failed named test is published as failed\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "tests/test_close_checks_named_tests.py",
+      "line": 52,
+      "text": "Not done: a failed named test is published as failed",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_checks_named_tests.py\tNot done: test_1_a_named_test_that_did_not_run_shows_as_not_run\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "tests/test_close_checks_named_tests.py",
+      "line": 44,
+      "text": "Not done: test_1_a_named_test_that_did_not_run_shows_as_not_run",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_checks_named_tests.py\tNot done: test_1_close_writes_the_proof_list_from_the_tests_it_ran\tforge-writes-proof-list",
+      "kind": "bug",
+      "path": "tests/test_close_checks_named_tests.py",
+      "line": 37,
+      "text": "Not done: test_1_close_writes_the_proof_list_from_the_tests_it_ran",
+      "from": "blocking",
+      "item": "forge-writes-proof-list",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_close_holds_after_three_blocked_reviews.py\tNot done: proof list\tstop-question-plain",
       "kind": "bug",
       "path": "tests/test_close_holds_after_three_blocked_reviews.py",
@@ -4826,6 +7543,17 @@
       "text": "Not done: init and upgrade plus sync local-selection test",
       "from": "blocking",
       "item": "tests-once-per-round",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_keeps_full_tests_in_ci.py\tNot done: the cold Node download timeout test\tci-npm-and-scan-flakes",
+      "kind": "bug",
+      "path": "tests/test_close_keeps_full_tests_in_ci.py",
+      "line": 133,
+      "text": "Not done: the cold Node download timeout test",
+      "from": "blocking",
+      "item": "ci-npm-and-scan-flakes",
       "status": "open",
       "closed_by": null
     },
@@ -5050,6 +7778,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_codex_trust_parent.py\tNot done: test that parent-only trust stops a Codex turn\tcodex-trust-parent",
+      "kind": "bug",
+      "path": "tests/test_codex_trust_parent.py",
+      "line": 44,
+      "text": "Not done: test that parent-only trust stops a Codex turn",
+      "from": "blocking",
+      "item": "codex-trust-parent",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_codex_turn_speed_receipts.py\tNot done: proof list\tfast-mode-visible",
       "kind": "bug",
       "path": "tests/test_codex_turn_speed_receipts.py",
@@ -5068,6 +7807,17 @@
       "text": "Not done: Hook trust in new and upgraded client repos",
       "from": "blocking",
       "item": "codex-hook-trust",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_codex_worker.py\tThe cached SDK interpreter can point into a deleted test folder.",
+      "kind": "bug",
+      "path": "tests/test_codex_worker.py",
+      "line": 84,
+      "text": "The cached SDK interpreter can point into a deleted test folder.",
+      "from": "worker",
+      "item": "no-wasted-rounds",
       "status": "open",
       "closed_by": null
     },
@@ -5259,6 +8009,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_fix_gate_on_split_checks.py\tNot done: proof list\tci-npm-and-scan-flakes",
+      "kind": "bug",
+      "path": "tests/test_fix_gate_on_split_checks.py",
+      "line": 94,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "ci-npm-and-scan-flakes",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_fix_gate_on_split_checks.py\tNot done: proof list\tgate-on-split-checks",
       "kind": "bug",
       "path": "tests/test_fix_gate_on_split_checks.py",
@@ -5310,6 +8071,28 @@
       "text": "The orphan-server setup failed in the full suite but passed alone; this flaky failure remains unresolved.",
       "from": "worker",
       "item": "one-forge-close-looks-up-the-same-git-fa",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_pane_grouped_board.py\tNot done: End-to-end proof for grouped pane and first refresh error\tpane-grouped-board",
+      "kind": "bug",
+      "path": "tests/test_fix_pane_grouped_board.py",
+      "line": 25,
+      "text": "Not done: End-to-end proof for grouped pane and first refresh error",
+      "from": "blocking",
+      "item": "pane-grouped-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_pane_grouped_board.py\tNot done: Test the worker-question and ready-row paths through the Board tab\tpane-grouped-board",
+      "kind": "bug",
+      "path": "tests/test_fix_pane_grouped_board.py",
+      "line": 119,
+      "text": "Not done: Test the worker-question and ready-row paths through the Board tab",
+      "from": "blocking",
+      "item": "pane-grouped-board",
       "status": "open",
       "closed_by": null
     },
@@ -5743,6 +8526,72 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: proof that machine-view calls stay bounded as stories grow\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 31,
+      "text": "Not done: proof that machine-view calls stay bounded as stories grow",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test bounded calls for active fixes and diverged story branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 46,
+      "text": "Not done: test bounded calls for active fixes and diverged story branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test bounded calls for read stories and local branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 36,
+      "text": "Not done: test bounded calls for read stories and local branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test shared GitHub caching and calls per active item\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 76,
+      "text": "Not done: test shared GitHub caching and calls per active item",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: test zero git calls for finished stories with retained branches\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 27,
+      "text": "Not done: test zero git calls for finished stories with retained branches",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_machine_views_stay_fast.py\tNot done: the shared-cache test misses next's extra GitHub search\tboard-json-fast",
+      "kind": "bug",
+      "path": "tests/test_machine_views_stay_fast.py",
+      "line": 24,
+      "text": "Not done: the shared-cache test misses next's extra GitHub search",
+      "from": "blocking",
+      "item": "board-json-fast",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\ttests/test_merge_command.py\tNot done: test a worktree held open by another process\tpin-switch-leaves-worktree",
       "kind": "bug",
       "path": "tests/test_merge_command.py",
@@ -5787,6 +8636,17 @@
       "closed_by": "dismissed"
     },
     {
+      "key": "bug\ttests/test_mod_guide.py\tNot done: proof list\ttest-audit-followups",
+      "kind": "bug",
+      "path": "tests/test_mod_guide.py",
+      "line": 37,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "test-audit-followups",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_mod_install.py\tNot done: real installation, reload, and native-pane integration proof\tFORGE-MOD-1/SHIP",
       "kind": "bug",
       "path": "tests/test_mod_install.py",
@@ -5794,6 +8654,17 @@
       "text": "Not done: real installation, reload, and native-pane integration proof",
       "from": "blocking",
       "item": "FORGE-MOD-1/SHIP",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_mod_install.py\tThe real Claude session misses its expected API-key prompt in the full suite but the focused run passes.",
+      "kind": "bug",
+      "path": "tests/test_mod_install.py",
+      "line": 167,
+      "text": "The real Claude session misses its expected API-key prompt in the full suite but the focused run passes.",
+      "from": "worker",
+      "item": "windows-nightly-red",
       "status": "open",
       "closed_by": null
     },
@@ -5827,6 +8698,28 @@
       "text": "Number all three new tests to satisfy the full-suite gate",
       "from": "blocking",
       "item": "skipped-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_next_names_a_failed_scheduled_run.py\tNot done: prove the scheduled default-branch query\tnightly-red-shows-in-next",
+      "kind": "bug",
+      "path": "tests/test_next_names_a_failed_scheduled_run.py",
+      "line": 76,
+      "text": "Not done: prove the scheduled default-branch query",
+      "from": "blocking",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_next_never_waits_for_itself.py\tNot done: test_1_a_part_started_here_and_not_pushed_waits_for_nothing\tnext-no-self-wait",
+      "kind": "bug",
+      "path": "tests/test_next_never_waits_for_itself.py",
+      "line": 25,
+      "text": "Not done: test_1_a_part_started_here_and_not_pushed_waits_for_nothing",
+      "from": "blocking",
+      "item": "next-no-self-wait",
       "status": "open",
       "closed_by": null
     },
@@ -5886,6 +8779,83 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: proof list\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 56,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: prove a large latest review stays within the fixed record size\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 43,
+      "text": "Not done: prove a large latest review stays within the fixed record size",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: prove repeated close retries stay bounded\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 51,
+      "text": "Not done: prove repeated close retries stay bounded",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: prove the board's total time after old rounds fold\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 140,
+      "text": "Not done: prove the board's total time after old rounds fold",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: test_1_long_item_keeps_every_round_time_within_a_fixed_body_size\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 98,
+      "text": "Not done: test_1_long_item_keeps_every_round_time_within_a_fixed_body_size",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: test_1_long_item_keeps_recent_round_times_and_older_totals_within_a_fixed_body_size\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 104,
+      "text": "Not done: test_1_long_item_keeps_recent_round_times_and_older_totals_within_a_fixed_body_size",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pull_request_time_summaries.py\tNot done: test_3_one_huge_review_keeps_its_counts_and_round_line_within_the_record_budget\tpr-time-record-summaries",
+      "kind": "bug",
+      "path": "tests/test_pull_request_time_summaries.py",
+      "line": 255,
+      "text": "Not done: test_3_one_huge_review_keeps_its_counts_and_round_line_within_the_record_budget",
+      "from": "blocking",
+      "item": "pr-time-record-summaries",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_pyproject_changes_keep_tests_related_and_locks_frozen.py\tThe adopted upgrade timed out in the suite and passed in the focused rerun; the failure remains unresolved.",
       "kind": "bug",
       "path": "tests/test_pyproject_changes_keep_tests_related_and_locks_frozen.py",
@@ -5904,6 +8874,72 @@
       "text": "Not done: New and previously adopted clients run the proposed picker through close",
       "from": "blocking",
       "item": "the-shipped-python-test-picker-uv-run-py",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: Every Windows full-suite group passes in an all-platform run of this branch, and each failing test passes on Windows for its real8\twindows-nightly-red",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 146,
+      "text": "Not done: Every Windows full-suite group passes in an all-platform run of this branch, and each failing test passes on Windows for its real8",
+      "from": "blocking",
+      "item": "windows-nightly-red",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: The scheduled forge-next run passes every Windows full-suite group on main, and each failing test passes on Windows for the real\u539f\u56e0\twindows-nightly-red",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 146,
+      "text": "Not done: The scheduled forge-next run passes every Windows full-suite group on main, and each failing test passes on Windows for the real\u539f\u56e0",
+      "from": "blocking",
+      "item": "windows-nightly-red",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: test_1 proves concurrent closes\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 194,
+      "text": "Not done: test_1 proves concurrent closes",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: test_1 proves the closes start oldest first\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 285,
+      "text": "Not done: test_1 proves the closes start oldest first",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: test_1 proves the selection and start-order details\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 270,
+      "text": "Not done: test_1 proves the selection and start-order details",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_queue_land_all.py\tNot done: test_4 proves the later default and worker-stuck stops\tFORGE-QUEUE-1/QUEUE",
+      "kind": "bug",
+      "path": "tests/test_queue_land_all.py",
+      "line": 354,
+      "text": "Not done: test_4 proves the later default and worker-stuck stops",
+      "from": "blocking",
+      "item": "FORGE-QUEUE-1/QUEUE",
       "status": "open",
       "closed_by": null
     },
@@ -6040,6 +9076,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_score_bar.py\tNot done: 4's multiline-signature area proof\tFORGE-SCORE-1/BAR",
+      "kind": "bug",
+      "path": "tests/test_score_bar.py",
+      "line": 282,
+      "text": "Not done: 4's multiline-signature area proof",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/BAR",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_score_notes.py\tNot done: test the data-loss Harm floor\tFORGE-SCORE-1/SCORES",
+      "kind": "bug",
+      "path": "tests/test_score_notes.py",
+      "line": 99,
+      "text": "Not done: test the data-loss Harm floor",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/SCORES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_score_table.py\tNot done: functional check\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "tests/test_score_table.py",
+      "line": 26,
+      "text": "Not done: functional check",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_score_table.py\tNot done: tests/test_score_table.py\tFORGE-SCORE-1/GUIDE",
+      "kind": "bug",
+      "path": "tests/test_score_table.py",
+      "line": 50,
+      "text": "Not done: tests/test_score_table.py",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/GUIDE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_score_upgrade.py\tNot done: prove saved unscored notes hold work after upgrade\tFORGE-SCORE-1/README",
+      "kind": "bug",
+      "path": "tests/test_score_upgrade.py",
+      "line": 26,
+      "text": "Not done: prove saved unscored notes hold work after upgrade",
+      "from": "blocking",
+      "item": "FORGE-SCORE-1/README",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_small_test_runs_skip_the_test_line.py\tNot done: the five-file picker boundary has an end-to-end lane test\treviews-skip-agent-line",
       "kind": "bug",
       "path": "tests/test_small_test_runs_skip_the_test_line.py",
@@ -6139,6 +9230,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_sync_in_any_worktree.py\tNot done: the command-level sync proof\tsync-in-any-worktree",
+      "kind": "bug",
+      "path": "tests/test_sync_in_any_worktree.py",
+      "line": 35,
+      "text": "Not done: the command-level sync proof",
+      "from": "blocking",
+      "item": "sync-in-any-worktree",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\ttests/test_sync_not_blocked_by_other_runs.py\tNot done: concurrent sync in new and adopted client repos\tsync-not-blocked",
       "kind": "bug",
       "path": "tests/test_sync_not_blocked_by_other_runs.py",
@@ -6183,6 +9285,61 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_sync_preserves_task_pin.py\tNot done: test that task-worktree sync preserves an older Forge pin\tno-wasted-rounds",
+      "kind": "bug",
+      "path": "tests/test_sync_preserves_task_pin.py",
+      "line": 18,
+      "text": "Not done: test that task-worktree sync preserves an older Forge pin",
+      "from": "blocking",
+      "item": "no-wasted-rounds",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tNot done: Codex fixer handout and land proof\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 208,
+      "text": "Not done: Codex fixer handout and land proof",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tNot done: native work in new and earlier-adopted client repos\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 40,
+      "text": "Not done: native work in new and earlier-adopted client repos",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tNot done: native work's named handout and failure outcomes have proof\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 68,
+      "text": "Not done: native work's named handout and failure outcomes have proof",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tNot done: prove settings restoration and the post-nudge handback\tFORGE-TOOLS-1/WORK",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 155,
+      "text": "Not done: prove settings restoration and the post-nudge handback",
+      "from": "blocking",
+      "item": "FORGE-TOOLS-1/WORK",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
       "key": "bug\ttests/test_tools_session_hold.py\tNot done: proof list\tFORGE-TOOLS-1/HOLD",
       "kind": "bug",
       "path": "tests/test_tools_session_hold.py",
@@ -6212,6 +9369,17 @@
       "text": "Not done: upgrade coverage for a repo adopted on the previous release",
       "from": "blocking",
       "item": "FORGE-UPGRADECMD-1/UPGRADE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_windows_client_retries.py\tThe client probe can resolve system Python without pytest in CI.",
+      "kind": "bug",
+      "path": "tests/test_windows_client_retries.py",
+      "line": 98,
+      "text": "The client probe can resolve system Python without pytest in CI.",
+      "from": "worker",
+      "item": "windows-rerun-flakes",
       "status": "open",
       "closed_by": null
     },
@@ -6458,6 +9626,39 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/board_facts.py\tFollow-up: name JavaScript and Go test failures in scheduled runs",
+      "kind": "edge",
+      "path": "src/forge/board_facts.py",
+      "line": 137,
+      "text": "Follow-up: name JavaScript and Go test failures in scheduled runs",
+      "from": "review",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_facts.py\tFollow-up: name Jest and Vitest failures in scheduled runs",
+      "kind": "edge",
+      "path": "src/forge/board_facts.py",
+      "line": 134,
+      "text": "Follow-up: name Jest and Vitest failures in scheduled runs",
+      "from": "review",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_facts.py\tFollow-up: retain failed daily workflows beyond the recent-run page",
+      "kind": "edge",
+      "path": "src/forge/board_facts.py",
+      "line": 116,
+      "text": "Follow-up: retain failed daily workflows beyond the recent-run page",
+      "from": "review",
+      "item": "nightly-red-shows-in-next",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/checks.py\tDiagnose queued checks outside the configured check names",
       "kind": "edge",
       "path": "src/forge/checks.py",
@@ -6520,6 +9721,17 @@
       "text": "Preserve group descriptions for abbreviated help flags",
       "from": "review",
       "item": "every-forge-process-including-each-git-h",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/close.py\tA pending whole-history retry can spend the API budget before close reaches its own pull request.",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 93,
+      "text": "A pending whole-history retry can spend the API budget before close reaches its own pull request.",
+      "from": "worker",
+      "item": "FORGE-MAINONCE-1/ONCLASH",
       "status": "open",
       "closed_by": null
     },
@@ -7437,6 +10649,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\ttests/test_fix_forge_s_pull_requests_and_status_output.py\tFollow-up: prove punctuation is removed at a shortening boundary",
+      "kind": "edge",
+      "path": "tests/test_fix_forge_s_pull_requests_and_status_output.py",
+      "line": 23,
+      "text": "Follow-up: prove punctuation is removed at a shortening boundary",
+      "from": "review",
+      "item": "pr-title-whole-sentence",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_fix_leftover_app_server_bare_command.py\tThe cleanup test failed in the full parallel run and passed alone.",
       "kind": "edge",
       "path": "tests/test_fix_leftover_app_server_bare_command.py",
@@ -7642,6 +10865,105 @@
       "text": "The generated host coordinator skills already lag behind unrelated template guidance, which this fix leaves unchanged.",
       "from": "worker",
       "item": "runner-setting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/known_issues.py\tNot done: tests/test_known_issues.py passes on Windows, macOS and Linux in the every-platform suite, and the board lists the same known pen_\twindows-known-issues",
+      "kind": "bug",
+      "path": "src/forge/known_issues.py",
+      "line": 75,
+      "text": "Not done: tests/test_known_issues.py passes on Windows, macOS and Linux in the every-platform suite, and the board lists the same known pen_",
+      "from": "blocking",
+      "item": "windows-known-issues",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tA failed assertion can leave the reviewer blocked and hide the assertion behind a cleanup timeout.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 382,
+      "text": "A failed assertion can leave the reviewer blocked and hide the assertion behind a cleanup timeout.",
+      "from": "worker",
+      "item": "pane-readable",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_live_status.py\tThree Codex setup cases can stop before their socket handshake in the default branch's full-file run.",
+      "kind": "bug",
+      "path": "tests/test_live_status.py",
+      "line": 325,
+      "text": "Three Codex setup cases can stop before their socket handshake in the default branch's full-file run.",
+      "from": "worker",
+      "item": "pane-readable",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: prove both dismissal tests and all platform groups at the current head\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 57,
+      "text": "Not done: prove both dismissal tests and all platform groups at the current head",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: tests/test_accept_dismisses_the_latest_review_findings.py passes on Windows, macOS and Linux in the every-platform suite, and each\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 70,
+      "text": "Not done: tests/test_accept_dismisses_the_latest_review_findings.py passes on Windows, macOS and Linux in the every-platform suite, and each",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\t.github/workflows/forge-next.yml\tNot done: the owner-accept test passes in the 12-group every-platform suite\twindows-accept-body",
+      "kind": "bug",
+      "path": ".github/workflows/forge-next.yml",
+      "line": 70,
+      "text": "Not done: the owner-accept test passes in the 12-group every-platform suite",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_dismissals_survive_line_ending_changes.py\tNot done: proof list\twindows-accept-body",
+      "kind": "bug",
+      "path": "tests/test_dismissals_survive_line_ending_changes.py",
+      "line": 12,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "windows-accept-body",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_signoff_hides_generated_files.py\tCover generated-file sign-off in new and earlier-adopted client repos\tsignoff-hide-generated",
+      "kind": "bug",
+      "path": "tests/test_signoff_hides_generated_files.py",
+      "line": 26,
+      "text": "Cover generated-file sign-off in new and earlier-adopted client repos",
+      "from": "blocking",
+      "item": "signoff-hide-generated",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_signoff_hides_generated_files.py\tNot done: The sign-off review leaves linguist-generated files out of its snapshot and names them, like normal reviews do, and test proves it\tsignoff-hide-generated",
+      "kind": "bug",
+      "path": "tests/test_signoff_hides_generated_files.py",
+      "line": 42,
+      "text": "Not done: The sign-off review leaves linguist-generated files out of its snapshot and names them, like normal reviews do, and test proves it",
+      "from": "blocking",
+      "item": "signoff-hide-generated",
       "status": "open",
       "closed_by": null
     }

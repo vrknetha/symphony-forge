@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/doctor.py\tHost access output breaks four existing doctor tests\tFORGE-HOST-ACCESS/REPORT",
+      "kind": "bug",
+      "path": "src/forge/doctor.py",
+      "line": 904,
+      "text": "Host access output breaks four existing doctor tests",
+      "from": "blocking",
+      "item": "FORGE-HOST-ACCESS/REPORT",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

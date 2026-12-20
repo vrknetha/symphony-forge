@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tscripts/prepare_test_tools.py\tOffline tool preparation misses pytest-rerunfailures and universal uv lock metadata\tFORGE-TESTSETUP-1/TOOLS",
+      "kind": "bug",
+      "path": "scripts/prepare_test_tools.py",
+      "line": 164,
+      "text": "Offline tool preparation misses pytest-rerunfailures and universal uv lock metadata",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/fasttest.py\tA worker test run in small selection mode picked 487 test files after a merge from main.",
+      "kind": "bug",
+      "path": "src/forge/fasttest.py",
+      "line": 426,
+      "text": "A worker test run in small selection mode picked 487 test files after a merge from main.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tProcess leak diagnostics can print inherited credentials.",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 512,
+      "text": "Process leak diagnostics can print inherited credentials.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/conftest.py\tWindows prepared npm environment is overridden by uppercase NPM_CONFIG_CACHE\tFORGE-TESTSETUP-1/TOOLS",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 67,
+      "text": "Windows prepared npm environment is overridden by uppercase NPM_CONFIG_CACHE",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

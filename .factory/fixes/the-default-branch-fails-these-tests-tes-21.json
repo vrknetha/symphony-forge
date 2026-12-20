@@ -1,0 +1,122 @@
+{
+  "base": "014a0ca4750d14cb1c86b2dc7ee4e9ab0bcd58ea",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-21",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a262b3-7108-7b83-92dd-e637027e166f",
+    "head": null,
+    "start": "11f2c1cd7dcd8221ce9d0f570e902f2af7455b22"
+  },
+  "done_when": "These tests pass on the default branch: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_8_ready_changes_keep_their_place_in_the_runner() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 573,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: test_8_ready_changes_keep_their_place_in_the_runner[agent] still fails under load",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e3a4abff88688dd4ab59f5f9a9bf0abb6e2cba39acc82105ae50a15843ae81cd",
+    "changed": "5eca4cbfac91d5233d0b4c688e1ad313dfc3aa36fc2cb2ac437073e480fbd7cf",
+    "commit": "c6c41be49802ca37712404f5a58243ce23805592",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d5d94be8-c52e-4f9b-9ea7-0c70cfdd7418",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T01:20:00.219310+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T01:24:13.708173+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T01:34:37.851758+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T01:35:05.122373+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T01:40:36.164102+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T01:40:36.187203+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-11T02:23:34.171193+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-11T03:03:51.837696+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T03:08:31.941681+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T04:22:33.111410+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T04:42:49.487739+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-11T01:40:36.187203+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_runner_moves_approved_work_to_merge.py",
+    "reason": "Owner OK: change src/forge/runner.py even though another open task owns it; keep fixes launched as ready in place until they finish",
+    "wait_id": "668e7295-2292-4306-ba72-64f8b48079a2",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "810c76e0-0ddb-4894-8d8e-b5a037ebdc37",
+    "head": "9b0e953f408c775483736cfdf7fcb9244a9f05c7",
+    "keys": {},
+    "round": 3
+  },
+  "touch_ids": [
+    "3b1a60f7143119d56b4a67b2"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "The default branch fails these tests: tests/test_runner_moves_approved_work_to_merge.py::test_8_ready_changes_keep_their_place_in_the_runner[agent]",
+  "worker": "codex"
+}

@@ -1,0 +1,159 @@
+{
+  "accounting_since": "2026-12-15T01:11:21.742812+00:00",
+  "branch": "task/FORGE-SLACK-1-SEND-CLAIM",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "push_ready() in src/forge/close_remote.py",
+      "file": "src/forge/close_remote.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 286,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Git porcelain output bypasses the existing diverged-branch recovery",
+      "work": 1
+    },
+    {
+      "area": "start() in src/forge/task.py",
+      "file": "src/forge/task.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 580,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Forge refuses to create a part branch for someone else's assignment or an unavailable GitHub login",
+      "work": 2
+    },
+    {
+      "area": "test_5_assignment_refusal_and_confirmed_remote_claim_notices() in tests/test_slack_post.py",
+      "file": "tests/test_slack_post.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 501,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 5 \u2014 Losing checkout can fail before pushing while the claim test passes",
+      "work": 2
+    },
+    {
+      "area": "post_message() in src/forge/slack_post.py",
+      "file": "src/forge/slack_post.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 42,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Slack posting errors must explain what to do next",
+      "work": 2
+    },
+    {
+      "area": "test_4_send_reply_reply_to_reply_and_broadcast_between_two_apps() in tests/test_slack_post.py",
+      "file": "tests/test_slack_post.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 191,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests own and clean up every process they start",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a7492c5a482ac755e0a91ba8b0b7a7fec8d8dbd54eada3171202385bf5b503be",
+    "changed": "53fa2a5743d5f5935364e5379d8d2ac22201575818cf5f9d6801894ce4f27671",
+    "commit": "dc8e3612dd8f05ac6f552cd12367f39ddd9337c1",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "238957c9-523c-4c5c-b955-36eb77018198",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-09T13:48:28.110460+00:00",
+      "dependency": "FORGE-SLACK-1/WAKE",
+      "ended_at": "2026-12-14T05:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "dfd665d5-291b-4166-8690-79a739a9717c"
+    },
+    {
+      "at": "2026-12-14T03:25:08.353080+00:00",
+      "dependency": "FORGE-AGENTEFF-1/DOCS",
+      "ended_at": "2026-12-14T12:53:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "65eb8899-133b-47f8-a6ce-3f824c83dac3"
+    },
+    {
+      "at": "2026-12-14T05:52:11.440620+00:00",
+      "dependency": "FORGE-ITEMTIME-1/RANGE-UI",
+      "ended_at": "2026-12-14T13:32:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "587a07d8-5cb7-4c1f-85bd-8cb83b0b2f56"
+    },
+    {
+      "at": "2026-12-14T11:05:54.138562+00:00",
+      "dependency": "FORGE-NOMISS-1/QUEUE",
+      "ended_at": "2026-12-14T16:47:00Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d04fded5-1b4a-4262-bf16-a168d84954a5"
+    },
+    {
+      "at": "2026-12-14T16:48:05.400397+00:00",
+      "dependency": "FORGE-NOMISS-1/TEAM",
+      "ended_at": "2026-12-15T01:10:31Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7e258c14-b5db-477c-9633-27359da3f69f"
+    },
+    {
+      "at": "2026-12-15T01:11:21.727641+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T01:14:34.084093+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T01:37:50.372066+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T01:42:18.898883+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T02:01:44.211254+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "8372c13c-034f-4967-acfe-517f6c1642d1",
+    "head": "0b5f50599a4632e30d1e7195cdd07e6d5100b231",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

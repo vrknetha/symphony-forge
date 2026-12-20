@@ -1,0 +1,101 @@
+{
+  "branch": "task/FORGE-NOMISS-1-QUESTIONS",
+  "chat": {
+    "approval": "e18294e529f22dfffd794e3e68375cfbaeb3876dc2e64d4348245af7b98c9fe0",
+    "claude": null,
+    "conversation": "01a2707e-7bb9-7382-b933-fd18d8ec173b",
+    "head": null,
+    "start": "3369da939dc5a86ca30df9f4e72d5cd5efce7c49"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "needs_you() in src/forge/board_facts.py",
+      "file": "src/forge/board_facts.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 899,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": true,
+      "title": "Cross-repository fork PR guard is bypassed on forge board",
+      "work": 1
+    },
+    {
+      "area": "visible() in src/forge/runner_questions.py",
+      "file": "src/forge/runner_questions.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 105,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stale local questions remain in board Needs you after approval, answer, or merge",
+      "work": 1
+    },
+    {
+      "area": "deliver() in src/forge/runner_questions.py",
+      "file": "src/forge/runner_questions.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 91,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unpaced delivery retries and full-record share comparison churn GitHub and runner.json every pass",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "183c2ce44f05954e241895295a58c1f8449a92aa807b199b95e9d67d8bc14942",
+    "changed": "8326c92e0741a86560b6001821e0d884e4d385673581bb267e76f4e9731b46de",
+    "commit": "a7c1f18c74f855b60fc85aa9ff8ab662db9849d3",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "efb8570e-dedb-4056-82e8-eb1499c0ffc3",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T17:40:37.630231+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T17:41:05.365980+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:18:58.911568+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T18:20:32.355183+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T18:49:30.407296+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e546e604-f474-4ac9-b204-356140746ff7",
+    "head": "eac70a2f0ee3f90ac8e6a1f609c4fa5567ea585d",
+    "keys": {
+      "the open P0 cross-repository fork pr guard is bypassed on forge board in src/forge/board_facts.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

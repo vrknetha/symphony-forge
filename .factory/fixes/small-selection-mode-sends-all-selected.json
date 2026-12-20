@@ -1,0 +1,60 @@
+{
+  "base": "97cd6755ba433085248109556d94fe71ce0aac34",
+  "branch": "fix/small-selection-mode-sends-all-selected",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a22ce9-9348-7b81-886a-6c3b85be39d4",
+    "head": null,
+    "start": "0954c597a4f95e9241b378df5a5a204b5756f437"
+  },
+  "done_when": "One regression shows that in new and upgraded repos using small selection mode, the pull request check runs a selection estimated under eight minutes in one group and uses the normal groups when the estimate reaches eight minutes or is unavailable.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "7589bf62db1607d25c2f5bc91ba5c39b9beb042014373e6391a91f53f18375bb",
+    "changed": "ff6d67cd5288630385af54d46e6932638a85f0bbc8e43ec8a3b47ba05aa4f8ee",
+    "commit": "881ac960fd9def4f304f905f3c672818c20b782a",
+    "dismissals": [],
+    "findings": [],
+    "id": "b016f5b7-232c-46e7-9bd0-cc8ba5d676ff",
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-11-30T14:43:34.008252+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-11-30T14:43:52.316891+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T14:59:07.226523+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-11-30T15:03:17.074630+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-11-30T15:09:48.348295+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "b51b840d-b063-4d1b-8963-99a44403d57b",
+    "head": "17c9a710ada17e045689f304bcd50dd3419513d1",
+    "keys": {},
+    "round": 1
+  },
+  "why": "Small selection mode sends all selected tests to one group even when their combined runtime is long enough to hit the CI timeout.",
+  "worker": "codex"
+}

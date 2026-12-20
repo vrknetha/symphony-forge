@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.nx/
+.env
+test-results/
+playwright-report/
+forge.local.toml
+.forge/screens/
+.forge/wait/

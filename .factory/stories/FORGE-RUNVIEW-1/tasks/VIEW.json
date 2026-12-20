@@ -1,0 +1,162 @@
+{
+  "branch": "task/FORGE-RUNVIEW-1-VIEW",
+  "chat": {
+    "approval": "691d524ca3c9dbb29ec8636958c2bea09ae72aab9e7d3ef6cbc1b06cf22dc4c6",
+    "claude": null,
+    "conversation": "01a25592-73c0-7ee0-8a05-c36db06d5187",
+    "head": null,
+    "start": "52e8fe99150133792abed29b38da41cf3fe5a127"
+  },
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "_keys() in src/forge/runner_view.py",
+      "file": "src/forge/runner_view.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 133,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: On Windows, macOS, and Linux, the terminal view updates as builds, tests, and reviews change and shows when the owner needs to act",
+      "work": 2
+    },
+    {
+      "area": "test_2_terminal_view_follows_runner_activity() in tests/test_runner_terminal_view.py",
+      "file": "tests/test_runner_terminal_view.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 185,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_runner_terminal_view.py::test_2_terminal_view_follows_runner_activity",
+      "work": 2
+    },
+    {
+      "area": "watch() in src/forge/runner_view.py",
+      "file": "src/forge/runner_view.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 193,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Busy view scrolls owner stops and error banner off the top of the alternate screen",
+      "work": 1
+    },
+    {
+      "area": "check_windows_console_view() in tests/runner_windows_console.py",
+      "file": "tests/runner_windows_console.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 244,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Windows console test wrapper triggers ValueError in os.get_terminal_size",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "baa5764f4543e24e20b46c857e09388b11dc9659a84e9ba9c4c7877f0a0e5d7c",
+    "changed": "8a54b43b327cbd2cea791f8ed595b332c5d4730c724c7a2dd40163e9bd03681d",
+    "commit": "5f5682af21de06d716ff10a56e74ce7d81ba5cf9",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "18163089-c107-4d55-ba88-3f1d4a970dc2",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T11:57:31.697493+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T12:13:06.796515+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T13:01:13.727546+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T13:05:25.583981+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:57:23.857182+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T15:38:29.624673+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T15:43:20.496605+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T16:01:27.107771+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T16:07:37.095718+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T16:15:13.491691+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T17:04:53.426776+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T17:47:47.191448+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T19:40:39.548333+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T05:00:44.070442+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T05:36:07.635214+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c23ffe29-5b0a-48be-b383-2183049b6b2d",
+    "head": "e5629d8788d8e713d3549f76f74cd52eb267fdab",
+    "keys": {},
+    "round": 6
+  },
+  "touch_ids": [
+    "aeadcc850a60411fe9c9ae85"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "codex"
+}

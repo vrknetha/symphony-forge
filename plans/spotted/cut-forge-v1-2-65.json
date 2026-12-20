@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.65.md\tFollow-up: Qualify the Slack zero-miss delivery guarantee",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.65.md",
+      "line": 14,
+      "text": "Follow-up: Qualify the Slack zero-miss delivery guarantee",
+      "from": "review",
+      "item": "cut-forge-v1-2-65",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

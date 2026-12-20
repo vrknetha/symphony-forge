@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_recorded_wait_and_resume_times.py\tThe lost-parent timing case failed in CI and passed in a focused local run.",
+      "kind": "bug",
+      "path": "tests/test_recorded_wait_and_resume_times.py",
+      "line": 299,
+      "text": "The lost-parent timing case failed in CI and passed in a focused local run.",
+      "from": "worker",
+      "item": "FORGE-MERGEBATCH-1/CI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "base": "f4ba68e73f64e4594b919fb6347cd111daa61341",
+  "branch": "fix/close-treats-test-and-workflow-repairs-a",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a264f6-af71-7f82-b485-116dc468f38d",
+    "head": null,
+    "start": "b077ec2f467a321d30c164b5ce8a62ddacba7a62"
+  },
+  "done_when": "After a client upgrades, close reuses a clean review when a failed CI run is repaired using only test files, CI workflows, or other files known not to ship, reports the reuse in close output and the pull request\u2019s How it went block, and still waits for green checks on the repaired commit. Any repair that changes product code gets a full review. Document the rule in close-reference.md.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "ci_repair_review() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 241,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Review reuse breaks on Functional check, Proof list, or follow-up findings",
+      "work": 2
+    },
+    {
+      "area": "ci_repair_review() in src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 238,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Unrelated default-branch merge prevents review reuse after CI repair",
+      "work": 2
+    },
+    {
+      "area": "test_1_upgraded_close_reuses_review_and_checks_the_repaired_commit() in tests/test_close_reuses_review_after_ci_repair.py",
+      "file": "tests/test_close_reuses_review_after_ci_repair.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 42,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: Any repair that changes product code gets a full review",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "16c5a05a6c90344d2eaff90d0e190265baf86bee4124900989ab259e0bdd9ae9",
+    "changed": "aa951c9e51d538b7d03bcf1f51fe84cf22a264c9ce9720b70c86cad395b84774",
+    "commit": "cbb1f50efb11c5f95c582e1709619c344492afed",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - worker commits a test-only or workflow-only CI repair on a user-facing task, writes an updated Proof list, or repairs a test file that had a non-blocking follow-up finding\n\nci_repair_review verifies that nothing outside the repaired paths changed by comparing fingerprint(failed, ..., branch_diff=True, omit=repair) with fingerprint(head, ..., branch_diff=True, omit=repair) (src/forge/review.py:241-242). That comparison fails on CI-only repairs in three normal cases:\n1. Functional check on user-facing work: fingerprint hashes commit_paragraph(..., \"Functional check:\", commit) (src/forge/review.py:201). Unlike Proof list, commit_paragraph inspects only the latest non-bookkeeping commit (src/forge/review.py:806-816). When the reviewed commit had a Functional check paragraph (brief.md:329) and the test or workflow repair commit omits it because product UI did not change, failed hashes the paragraph while head hashes \"\", forcing a full review.\n2. Updated Proof list or trailing commit notes: fingerprint hashes commit_paragraph(..., \"Proof list:\", commit) (src/forge/review.py:204-205), which captures through the end of the commit message (src/forge/review.py:810-811). Workers are instructed to include Proof list and cheap-check results in repair commits (brief.md:686-688, handover.md:13); any edited Repository checks, Spotted, or test entry makes the fingerprints mismatch and forces a full review.\n3. Non-blocking findings or Done-when mentions on repaired files: fingerprint checks path in named before path not in omit (src/forge/review.py:160-161) and unconditionally re-adds every f[\"file\"] from state[\"review\"][\"findings\"] afterward (src/forge/review.py:164-165). If the clean review had a non-blocking P2/P3 follow-up on the repaired test, workflow, or README file (or done_when names that test path), omit=repair fails to exclude it and close runs a full review.",
+        "file": "src/forge/review.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 241,
+        "priority": "P1",
+        "title": "Review reuse breaks on Functional check, Proof list, or follow-up findings",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - another pull request lands on the default branch before close runs on a test-only or workflow-only CI repair, and close cleanly merges origin/<default>\n\nsrc/forge/close.py:231 runs _merge_default before src/forge/close.py:358 calls review.ci_repair_review. When the default branch moves after failed and GitHub reports the pull request as BEHIND (or the branch merges origin/<default> cleanly at src/forge/close.py:769-775), head is a merge commit carrying both the CI-only repair and the default branch's new commits.\n\nsrc/forge/review.py:238-240 computes paths with git diff --name-only -z --no-renames failed head and rejects reuse if any non-bookkeeping path is outside CI_REPAIR_PATH. Because that raw diff includes every product file changed on the default branch between failed's merge base and head, unrelated default-branch changes fail the check, ci_repair_review returns False, and src/forge/close.py:410 triggers a full review instead of reusing the clean review. Comparing the branch's own changes relative to base avoids treating cleanly merged default-branch files as product repairs.",
+        "file": "src/forge/review.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 238,
+        "priority": "P1",
+        "title": "Unrelated default-branch merge prevents review reuse after CI repair",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - a product-code CI repair runs an incremental repair review instead of a full review while the branch's test still passes\n\nThe Done-when item requires that any repair changing product code gets a full review, and src/forge/close.py:410 implements this by passing {} instead of previous to review.run when ci_repair is False so src/forge/review.py:976 reviews from the default branch base without the repair-review boundary (src/forge/review.py:526-530).\n\ntests/test_close_reuses_review_after_ci_repair.py:38-42 only asserts closed.returncode != 0, REUSED not in closed.stdout, and len(env.review_calls()) == 2. Removing or ci_repair is False from src/forge/close.py:410 would run an incremental repair review from previous[\"commit\"] (dropping other untouched product files from the diff and adding the repair-review prompt) instead of a full review, yet every assertion in test_1_upgraded_close_reuses_review_and_checks_the_repaired_commit would still pass. Verify on env.review_calls()[-1] (for instance with a second product file unchanged by the repair) that the second review's diff covers the full change from the default branch and its prompt is not a repair review.",
+        "file": "tests/test_close_reuses_review_after_ci_repair.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 42,
+        "priority": "P1",
+        "title": "Test: Any repair that changes product code gets a full review",
+        "work": 1
+      }
+    ],
+    "id": "e763af52-495c-4a88-92a7-6bf5ee290e83",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 1,
+  "scope": [
+    "src/forge/close.py",
+    "src/forge/review.py",
+    "src/forge/time_records.py",
+    "tests/test_close.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T11:55:11.645061+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T11:56:39.735263+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T12:21:35.902986+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "0ffa29c2f022f8169a71dddeb899c04a182a6fae",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Close treats test and workflow repairs as changes to the reviewed work, so it runs another full review even when the code that ships to users is unchanged.",
+  "worker": "codex"
+}

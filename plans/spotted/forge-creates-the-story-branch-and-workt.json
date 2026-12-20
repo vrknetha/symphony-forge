@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/intake.py\tMissing-plan story drop skips the uncommitted-changes check, emitting raw Git --force advice and risking untracked-file loss",
+      "kind": "edge",
+      "path": "src/forge/intake.py",
+      "line": 450,
+      "text": "Missing-plan story drop skips the uncommitted-changes check, emitting raw Git --force advice and risking untracked-file loss",
+      "from": "review",
+      "item": "forge-creates-the-story-branch-and-workt",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/intake.py\t_remove_plan_checkout deletes the branch with -d against root HEAD instead of landed_ref, failing after removing the worktree",
+      "kind": "edge",
+      "path": "src/forge/intake.py",
+      "line": 451,
+      "text": "_remove_plan_checkout deletes the branch with -d against root HEAD instead of landed_ref, failing after removing the worktree",
+      "from": "review",
+      "item": "forge-creates-the-story-branch-and-workt",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tTemplate update pushes src/forge/templates/skill.md past its 63,000-byte limit",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 188,
+      "text": "Template update pushes src/forge/templates/skill.md past its 63,000-byte limit",
+      "from": "review",
+      "item": "forge-creates-the-story-branch-and-workt",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

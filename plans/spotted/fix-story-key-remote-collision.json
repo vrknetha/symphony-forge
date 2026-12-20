@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/intake.py\tNot done: forge start can append to a story approved on another checkout\tfix-story-key-remote-collision",
+      "kind": "bug",
+      "path": "src/forge/intake.py",
+      "line": 506,
+      "text": "Not done: forge start can append to a story approved on another checkout",
+      "from": "blocking",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/intake.py\tNot done: forge start can reuse remote story keys when the origin lookup fails\tfix-story-key-remote-collision",
+      "kind": "bug",
+      "path": "src/forge/intake.py",
+      "line": 481,
+      "text": "Not done: forge start can reuse remote story keys when the origin lookup fails",
+      "from": "blocking",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/intake.py\tNot done: rollback starts after the worktree creation operation can already have failed\tfix-story-key-remote-collision",
+      "kind": "bug",
+      "path": "src/forge/intake.py",
+      "line": 537,
+      "text": "Not done: rollback starts after the worktree creation operation can already have failed",
+      "from": "blocking",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_start_story_keys_and_cleanup.py\tTest: prove the failure occurs after story creation has started\tfix-story-key-remote-collision",
+      "kind": "bug",
+      "path": "tests/test_start_story_keys_and_cleanup.py",
+      "line": 63,
+      "text": "Test: prove the failure occurs after story creation has started",
+      "from": "blocking",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_start_story_keys_and_cleanup.py\tTest: verify local-only keys are counted alongside remote branches and start tags\tfix-story-key-remote-collision",
+      "kind": "bug",
+      "path": "tests/test_start_story_keys_and_cleanup.py",
+      "line": 29,
+      "text": "Test: verify local-only keys are counted alongside remote branches and start tags",
+      "from": "blocking",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/intake.py\tFollow-up: enumerate landed story keys instead of the stories directory itself",
+      "kind": "edge",
+      "path": "src/forge/intake.py",
+      "line": 486,
+      "text": "Follow-up: enumerate landed story keys instead of the stories directory itself",
+      "from": "review",
+      "item": "fix-story-key-remote-collision",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

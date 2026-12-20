@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/board_facts.py\tFollow-up: Remove the remaining dependency from shared board facts back to the next-step view\tFORGE-LAYERS-1/STATUS-BOARD",
+      "kind": "bug",
+      "path": "src/forge/workflows/board_facts.py",
+      "line": 923,
+      "text": "Follow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/STATUS-BOARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_facts.py\tFollow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_facts.py",
+      "line": 923,
+      "text": "Follow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATUS-BOARD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/nextstep.py\tFollow-up: Remove the remaining mutual imports between the moved status views",
+      "kind": "edge",
+      "path": "src/forge/workflows/nextstep.py",
+      "line": 22,
+      "text": "Follow-up: Remove the remaining mutual imports between the moved status views",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATUS-BOARD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

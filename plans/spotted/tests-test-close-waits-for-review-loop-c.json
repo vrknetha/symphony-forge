@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_prompt_deduplication_and_negative_checks.py\tTest: Continued cold reads omit repeated plan notes\tclient-repos-waste-tokens-and-first-revi",
+      "kind": "bug",
+      "path": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "line": 93,
+      "text": "Test: Continued cold reads omit repeated plan notes",
+      "from": "blocking",
+      "item": "client-repos-waste-tokens-and-first-revi",
+      "status": "done",
+      "closed_by": "tests-test-close-waits-for-review-loop-c"
+    },
+    {
+      "key": "bug\ttests/test_prompt_deduplication_and_negative_checks.py\tTest: Rendered briefs include the pre-commit negative-test check within the 48,000-byte budget\tclient-repos-waste-tokens-and-first-revi",
+      "kind": "bug",
+      "path": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "line": 24,
+      "text": "Test: Rendered briefs include the pre-commit negative-test check within the 48,000-byte budget",
+      "from": "blocking",
+      "item": "client-repos-waste-tokens-and-first-revi",
+      "status": "done",
+      "closed_by": "tests-test-close-waits-for-review-loop-c"
+    },
+    {
+      "key": "edge\ttests/test_prompt_deduplication_and_negative_checks.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "line": 75,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "client-repos-waste-tokens-and-first-revi",
+      "status": "done",
+      "closed_by": "tests-test-close-waits-for-review-loop-c"
+    }
+  ]
+}
