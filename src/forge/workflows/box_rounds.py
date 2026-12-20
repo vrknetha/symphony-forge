@@ -408,6 +408,7 @@ def clear_prepared(top: Path, item: str, operation: str, retry: str) -> None:
         # An interrupted caller no longer owns the result. Start with the current draft.
         box_ssh_rounds.prepared_result(previous, retry, discard=True)
         record(top, item, box_round=None)
+        box_ssh_rounds.cleanup(previous)
 
 
 def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str, str], prompt: str,
@@ -439,9 +440,12 @@ def prepared_round(top: Path, item: str, saved: dict[str, Any], chosen: dict[str
 
 def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Request,
                      result: Result | None, retry: str) -> str:
+    from forge.workflows import box_ssh_rounds
+
     operation, files = request.operation, request.inputs["files"]
     label = TURN_NAMES[operation]
     codex._record(path, box_round=None)
+    box_ssh_rounds.cleanup(saved)
     expected_receipt = _receipt(request)
     associated = (
         result is not None
@@ -531,6 +535,7 @@ def review_attempt(top: Path, tree: Path, item: str, remote: dict[str, Any],
         launch(top, request, saved, admission, retry, log_path=log)
         result = box_ssh_rounds.prepared_result(saved, retry)
     record(top, item, box_round=None)
+    box_ssh_rounds.cleanup(saved)
     if (result is None or result.outcome != "completed" or result.receipt != _receipt(request)
             or result.head != snapshot or result.files or result.uncommitted
             or not isinstance(result.review, dict)
@@ -576,6 +581,8 @@ def recover(top: Path, item: str) -> Result | None:
         print(f"The build left uncommitted changes on {host} in {box_ssh_rounds.folder(saved)}/worktree:\n"
               f"{result.uncommitted}", flush=True)
     record(top, item, box_round=None)
+    if not result.uncommitted:
+        box_ssh_rounds.cleanup(saved)
     return result
 
 
