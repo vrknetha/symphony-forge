@@ -259,6 +259,27 @@ Windows checklist:
   and user flows in a browser through Playwright. Settings, docs, deletions and test-only items
   are proven by the check the item names. Each bug fix adds a test that fails without the fix. Fake only third-party services
   at their edge.
+- **Plan scenarios and assertions before coding:** each runtime Done-when item's details name the
+  primary end-to-end user or caller scenario, 1–2 realistic mid-flow transition or failure
+  scenarios (such as switching a setting, role or provider mid-flow, reloading mid-form, retrying
+  after failure, unauthorized access or upgrading live data), and the exact observable assertions.
+- **Assert real product outcomes, not hollow signals:** assert user-visible state and persisted
+  state after reload or re-query (never only status codes, non-empty checks or mock calls).
+  Failure and refusal tests must assert both the clear error or reason and that no partial state
+  leaked or changed. For client apps, prefer a multi-step user journey across screens, API and DB
+  over disconnected single-step mocks.
+- **No internal-module monkeypatching:** never monkeypatch internal module attributes
+  (`module.sys`, `module.os`, private module helpers) to simulate behaviour. Such patches hide real
+  wiring bugs or go silently false-green across platforms and refactors. Fake only third-party
+  services at their edge, keeping the test-only route exception below for what no real API can do.
+- **Built-artifact smoke check when selective CI omits it:** when a change edits packaging, build
+  configuration, entry points or the app shell/routing, name one built-artifact smoke check in the
+  task's `Done-when details` and `Tests` column (for Python packages, install/import and run the
+  CLI from a built wheel outside the checkout; for client web apps where selective `fast_test`
+  omits browser/build checks, run `pnpm run build` plus a Playwright smoke check against the built
+  app, or `node scripts/test.mjs`). The builder runs it locally and reports the result in the
+  commit body and handoff alongside the named runtime test in `Proof list:` (never replacing a
+  runtime test with a `check:` line in `Proof list:`). Keep existing `fast_test` commands unchanged.
 - Each user-facing Done-when item gets one Playwright browser test when it changes runtime
   behaviour; such an item with no UI gets an HTTP test against the running app and a real database.
 - Unit tests are only for pure logic with many cases, never an item's only proof. Review reports

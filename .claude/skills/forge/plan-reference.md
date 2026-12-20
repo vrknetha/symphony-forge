@@ -120,7 +120,14 @@ recording succeeds; if the repo pins a newer release, install that pinned releas
 - Keep new story plans to at most six Done when items. `forge read` refuses larger plans in one
   line asking you to split them into smaller stories; already approved larger stories stay as they are.
 - Each item's evidence, edge cases and the test or check that proves it go under the same number in
-  `### Done-when details`, the first section under `## For the builders`. Workers and reviewers
+  `### Done-when details`, the first section under `## For the builders`. For runtime items, include:
+  (a) the primary end-to-end journey plus 1–2 realistic mid-flow transition or failure cases with
+  concrete observable assertions (persisted or visible state after reload or re-query; refusal
+  reason and unchanged state on failure), (b) real entry points with third-party edge-only fakes
+  and no internal-module monkeypatching, and (c) a named built-artifact or production-build smoke
+  command (run and recorded in the commit body and handoff alongside the named runtime test in
+  `Proof list:`, never replacing it with a `check:` line) whenever packaging, build, entry-point,
+  or app-shell files change and selective CI omits it. Workers and reviewers
   get the entries of the items their task covers. An item with nothing to add has no entry.
 - Done-when or Notes names supported inputs and exclusions. A dismissal that narrows those
   inputs needs an amendment to the story doc before the review can close.
