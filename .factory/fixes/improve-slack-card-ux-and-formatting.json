@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 430,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 3,
       "harm": 3,
       "line": 452,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -80,88 +80,64 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "44a0ef88c00d37256dc17984c92fcee356612eaee451ef1f5b229003d44c3913",
-    "changed": "8217a0327642d6984bce3f312b00855667810015d5fc86bbc6fa716ee37fb365",
-    "commit": "90b09c9ca817147c9044b6ee9e4f9d0052e049ed",
+    "branch_diff": "0cbe42fcf6b2fcbf912d9198cf97774629e25cabee69ad68a1eefbbdc76ea46e",
+    "changed": "545f96bddb0e7f34184c9c578fbcb85849e0d00a1995934755a2f96df7876bae",
+    "commit": "bcbed019680a9f2a9937c44b5760c1b452f2169e",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
       "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5
+      "2": 4,
+      "3": 5
     },
     "findings": [
       {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a coordinator posts a long diagnostic excerpt in a fenced code block.\nThe splitter selects the last newline or space without tracking formatting boundaries. A fenced block crossing the limit leaves an opening fence in one section and its closing fence in another. Slack renders each section independently, so subsequent code loses its formatting. The same logic can split an inline code span or a link with a multiword label. Preserve complete tokens when choosing boundaries and close and reopen fences when a code block itself exceeds the limit.",
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a long diagnostic block is immediately followed by a documentation link.\nThe fenced span includes the newline after its closing delimiter. For a fence containing 2,980 characters followed by a newline and a Slack link, the fence occupies 2,989 characters. Once it starts a section, `_find_safe_cut` rejects the newline before the link because it lies inside the protected span. With no other eligible separator, the fallback slices through the link at character 3,000. The same fallback breaks an oversized inline code span. Allow cuts at protected-token boundaries and handle oversized code spans without leaving unmatched delimiters.",
         "file": "src/forge/state/slack_format.py",
         "gain": 4,
         "harm": 3,
-        "line": 472,
+        "line": 718,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: body split cleanly within Slack's 3000-char section limit while preserving code and Slack tokens",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator links to documentation with parentheses in its URL.\nThe link expression stops at the first closing parenthesis. For example, `[guide](https://example.com/Guide_(API))` becomes `<https://example.com/Guide_(API|guide>)`, leaving the final parenthesis outside the link and sending readers to the wrong address. Match balanced parentheses in Markdown link destinations and exercise this through the send command.",
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a coordinator shares Markdown examples in a tilde fence or quotes text containing a backtick.\nThe scanner now protects these inputs from local substitutions, but restoring the original delimiters sends `~~~md` fences and double-backtick spans directly to Slack. [Slack's mrkdwn documentation](https://docs.slack.dev/messaging/formatting-message-text/#code-blocks) specifies single backticks for inline code and triple backticks for blocks. The tilde-fenced example therefore remains ordinary message text, where formatting inside it can be interpreted. The assertions at tests/test_slack_card_markdown_and_ux.py:192 and :199 explicitly require the unsupported delimiters. Render these inputs using Slack-compatible code formatting and verify that the literal contents survive.",
         "file": "src/forge/state/slack_format.py",
         "gain": 4,
         "harm": 3,
-        "line": 430,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: [label](url) links with parentheses lose part of their destination",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator writes `## **Build** failed` in an update.\nBold conversion runs before heading conversion. The heading helper consequently wraps `*Build* failed` in another pair of asterisks, producing `**Build* failed*`. This reintroduces the doubled markers the change is meant to remove. Normalize bold emphasis inside headings before applying the heading's outer emphasis, while retaining protected code and Slack tokens.",
-        "file": "src/forge/state/slack_format.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 452,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: headings containing bold phrases produce malformed Slack mrkdwn",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator shares Markdown examples inside a tilde-fenced code block or uses double backticks to quote text containing backticks.\nThe protection expression recognizes only triple-backtick fences and single-backtick spans. In a standard `~~~` fence, lines such as `## Example` and `- option` are rewritten as headings and bullets. Multi-backtick spans can likewise expose their contents to conversion. Recognize matching Markdown code delimiters and preserve the literal contents when rendering them for Slack.",
-        "file": "src/forge/state/slack_format.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 428,
+        "line": 617,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: preserve standard Markdown fenced blocks and code spans",
-        "work": 2
+        "work": 3
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a long update contains a code excerpt or linked text near a section boundary.\nThe long-message assertions check only the number and maximum length of sections and the footer identity. They would pass if the splitter dropped paragraphs, duplicated content, or broke formatting across sections, including the current fenced-block failure. The preservation assertions use a separate short message. Extend the existing CLI scenario to verify all body content survives in order and protected formatting remains valid across the split.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a long update contains linked text or inline code near a section boundary.\nThe prose fixture places a blank line before the padding, so the splitter selects that earlier paragraph boundary even with inline-token protection removed. The link's internal space and the entire code span also fall beyond the first 3,000 characters. Both token assertions consequently pass without exercising the protection logic. The paragraph checks only verify labels, so dropping the paragraph contents or padding also passes. Exercise boundaries where the preferred separator falls inside each token, including a link immediately after a closing fence, and compare the complete reconstructed prose with the expected text.",
         "file": "tests/test_slack_card_markdown_and_ux.py",
         "gain": 3,
         "harm": 3,
-        "line": 169,
+        "line": 216,
         "priority": "P1",
         "title": "Test: body split cleanly within Slack's 3000-char section limit",
         "work": 2
       }
     ],
-    "id": "f2b8b073-eb9a-40bd-98e0-1f0c4b8873c4",
+    "id": "63a4c27d-1c80-4dc4-acdf-4a28aea53f15",
     "last_finding_number": 5,
     "review_inputs": {
-      "cited": "eae3d713b09acb06b0ce4803daee05fa04d810d035a339e5715418c251098bf4",
-      "product": "4e19d2a538d5b163c624b9560b8e4ba06e1e08160a28698b2fa4e08cbaa11072",
-      "proof": "fde418a558c423d77d9859f44566058954af4d60d3f7d9284e12def4575b72a4",
+      "cited": "fba531992c373983982e4fb321ae5092818b24537d81988ad74e8cd61fffe60b",
+      "product": "c17209ff8e911bd93cf17f06b59957f088c1c30fc15b40db4ed39d9d01065a1d",
+      "proof": "88d840e7d216d331cfdface62456ae18d8a3f33ff8a79db1257e14fce8a5e01c",
       "requirements": "95fdd1c1e2282e016debde932fb477ba9962d5370382adf38ceaeca81397a73b",
       "review_level": "P1",
-      "tests_workflows": "6c3fd7f2e2c47c9199f47eb7dc269160ccba0a4a647e7868477afa172a1437d0"
+      "tests_workflows": "703d7dce4575eed9edd4f3f754e43ce1e7bf9f6ce5e5e3003016d050a122e389"
     },
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-20T18:48:13.842101+00:00",
@@ -185,8 +161,22 @@
       "at": "2026-12-20T19:01:10.202529+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:09:27.794578+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:09:27.810738+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-20T19:09:27.810738+00:00",
+    "file": "src/forge/state/slack_format.py",
+    "wait_id": "6eea8790-602e-4714-ad3d-6f10401009e5"
+  },
   "stuck": {
     "close": "167fcf3e-3ea1-47ab-8d10-4ac0dbdd3755",
     "head": "9d1cf27716aa056238814045d7d7ecebc97d687f",
