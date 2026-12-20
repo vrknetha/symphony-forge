@@ -921,7 +921,9 @@ def _started(top: Path, item: str, state: Item, tree: Path | None, pr: Item | No
     check = board._checks(pr, required)[0]
     runs = board.active_runs(top, item, round_number=state.get("round"))
     status, receipt = board._item_readiness(item, state, top, check, runs, pr)
-    checks_pending = check == "running" or (required and check == "unknown" and status == "ready")
+    checks_pending = check == "running" or (
+        required and check == "unknown" and status == "ready" and not receipt.get("shared")
+    )
     waits = board.person_waits(top, item, state, "waiting" if checks_pending else status or "started", pr)
     if any(wait["reason"] == "worker question" for wait in waits) or owner_choices.worker_question(top, item, pr):
         return "Needs you", "Answer the worker’s question."
