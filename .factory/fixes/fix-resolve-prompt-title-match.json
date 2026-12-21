@@ -1,0 +1,111 @@
+{
+  "accounting_since": "2026-12-21T09:42:18.465862+00:00",
+  "base": "2453cc8e9c06e98e4f78886a8b8f4480c93734a2",
+  "branch": "fix/fix-resolve-prompt-title-match",
+  "done_when": "1) ask_tool._question_matches_stop accepts an exact subject match against own_titles even when another stop's identifier appears as a substring inside this stop's own title (such as 'Review finding left open by FORGE-TOOLS-1/WORK: ...'); 2) ask_tool._pending_stops excludes already-merged items so historical merged stops cannot cause false conflicts; 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches; 4) new and existing client repos get this on init/adoption and upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_resolve_prompt_exact_title_match.py",
+      "file": "tests/test_resolve_prompt_exact_title_match.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 31,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches",
+      "work": 2
+    },
+    {
+      "area": "test_1_resolve_accepts_untruncated_followup_title_naming_another_stop() in tests/test_resolve_prompt_exact_title_match.py",
+      "file": "tests/test_resolve_prompt_exact_title_match.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 88,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 2
+    },
+    {
+      "area": "_record_agy_answer() in tests/test_resolve_prompt_exact_title_match.py",
+      "file": "tests/test_resolve_prompt_exact_title_match.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 71,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: resolve tests depend on the private exchange storage layout",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6ed529769d87ada493182f34350c711aa97373f78ad94142d3d82f65b128574a",
+    "changed": "deacd53e35ae0f0ecb4d3858cb0d84362b65a790473a02244c2a5028548fc388",
+    "commit": "5967c6369e92532e4171f752db6508dd4fc175be",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5cf91767-01e0-4386-8ac6-c0388177e796",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a00e6b060f4d34f8ad4be57913633893b6843b408c442841aa3ef571421ac258",
+      "proof": "0139b4c7c4cc52f246154697959d6e8d8a4ba51db549816de2d9573d4c56efcf",
+      "requirements": "dabefe7e2b7731238031998d5867edebfbe97864f656ecb375dd89a869522d78",
+      "review_level": "P1",
+      "tests_workflows": "fb752850907e8f2f4e81467ed10b90844f21c4f96d89e2ceea9601371d4935a8"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-21T09:42:18.452305+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-21T09:42:51.679211+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T09:53:22.212931+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T09:53:29.988724+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T09:58:11.761309+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4999c4a5-8ce1-4359-9629-3109c91cf8f4",
+    "head": "77a6e333d5f06fe98431e6a4c3a272b7d01e76fc",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "forge close --resolve rejects its own suggested ask_question prompt when a follow-up fix title names another item or gets truncated",
+  "worker": "antigravity"
+}

@@ -299,6 +299,22 @@ def _is_multi_target_question(rec: dict[str, Any], pending: list[dict[str, Any]]
     m = re.match(r"^how should forge handle\s+(.+?)\s*\?*$", q_low)
     subject = _norm_name(m.group(1)) if m else None
     text = subject if subject is not None else q_low
+    exact_title_stops = (
+        {i for i, s in enumerate(pending) if subject in _stop_names(s)[1]}
+        if subject is not None else set()
+    )
+    if (
+        exact_title_stops
+        and len({pending[i]["target"].strip().lower() for i in exact_title_stops}) == 1
+        and not (bound_stops - exact_title_stops)
+        and not any(
+            subject == ident
+            for i, s in enumerate(pending)
+            if i not in exact_title_stops
+            for ident in _stop_idents(s)
+        )
+    ):
+        return False
     rel_stops = {
         i for i, s in enumerate(pending)
         if s.get("rel") and _contains_ident(text, _norm_rel(_clean_text(s["rel"]).lower()))
@@ -725,12 +741,17 @@ def _split_fix(state: dict[str, Any]) -> bool:
 
 
 def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    from forge.git.item_records import merged as item_merged
     from forge.workflows import plan_records, proof, read_notes
 
     try:
         trees = sorted(set(plan_records.worktrees(top).values()) | {top})
     except (repo.Refused, OSError):
         trees = [top]
+    try:
+        landed = plan_records.landed_ref(top)
+    except (repo.Refused, OSError):
+        landed = ""
     seen: dict[tuple[str, ...], dict[str, Any]] = {}
     for tree in trees:
         read_files = [notes for folder in ("specs", "decisions", "stories")
@@ -747,6 +768,8 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 state = json.loads(state_file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
+            if state.get("status") == "merged":
+                continue
             stop = state.get("stop")
             if not isinstance(stop, dict) or (stop.get("choice") and stop.get("by") != "default"):
                 continue
@@ -758,10 +781,14 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 skind = "review"
             if state_file.parent.name == "fixes":
                 sitem = state_file.stem
+                if landed and item_merged(landed, sitem, top):
+                    continue
                 stitle = read_notes.plain(state.get("why", "")) or sitem
             else:
                 skey = state_file.parent.parent.name
                 sitem = f"{skey}/{state_file.stem}"
+                if landed and item_merged(landed, sitem, top):
+                    continue
                 stitle = read_notes.plain(state.get("title", "") or state.get("why", "")) or ""
                 if not stitle:
                     try:
@@ -929,16 +956,25 @@ def _question_matches_stop(question: str, stop: dict[str, Any], pending: list[di
     if subject is not None:
         if subject in own_idents:
             return True
+        other_idents = {
+            oid
+            for other in pending
+            if not _same_stop(other, stop["target"], stop["kind"], own_ident)
+            for oid in _stop_idents(other)
+            if oid not in own_idents
+        }
+        if subject in other_idents:
+            return False
+        if subject in own_titles:
+            return True
         for other in pending:
             if _same_stop(other, stop["target"], stop["kind"], own_ident):
                 continue
             _, other_titles = _stop_names(other)
-            if any(oid not in own_idents and (subject == oid or _contains_ident(subject, oid)) for oid in _stop_idents(other)):
+            if any(oid not in own_idents and _contains_ident(subject, oid) for oid in _stop_idents(other)):
                 return False
             if subject in (other_titles - own_titles):
                 return False
-        if subject in own_titles:
-            return True
         return bound and subject in ("this stop", "this stuck item")
 
     title_text = _strip_doc_paths(q_low, pending)

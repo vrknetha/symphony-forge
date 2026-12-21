@@ -227,12 +227,6 @@ def _work(args: argparse.Namespace) -> bool:
     on_agy = family == "antigravity"
     remote = box_rounds.candidate(top, config, family, merge_first, allow_busy=True)
 
-    def local_native() -> bool:
-        # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
-        return (repo.route(config, family, command="work", item=item) == "native"
-                and (not on_codex or config["codex_fast"] != "off"))
-
-    is_native = not remote and local_native()
     role = ("frontend" if design else "worker" if match["task"] else
             "coder" if state.get("fix_kind") == "backend" else "fixer")
     if note is None and (question := (asked_open[-1].get("question") if asked_open else None)
@@ -243,17 +237,8 @@ def _work(args: argparse.Namespace) -> bool:
         file_queue.record_wait(top, wait)
         raise repo.Refused(wait.message, f"forge close {wait.blocker}", entry=file_queue.WAIT_REFUSAL)
     claude_frontend = design and tool == "claude"
-    # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
-    later = (claude_frontend or (not is_native and (on_codex or design))) and bool(
-        codex.record(top, item).get("start") or state.get("status", "started") != "started")
+    started_before = bool(codex.record(top, item).get("start") or state.get("status", "started") != "started")
     native_kind = "Build" if claude_frontend or match["task"] or state.get("fix_kind") == "backend" else "Lite"
-    kind = "Fix" if later and (claude_frontend or match["task"] or not state.get("fix_kind")) else native_kind
-    # Readiness checks run before the round's status commit.
-    approval = _approval(match["key"], item, top) if match["task"] else None
-    if remote:
-        claude = []
-    else:
-        claude = _ready(top, config, kind, family, design, is_native)
     review.bound_review(top, item, state, state.get("review") or {})
     findings, failing = _fix_round(top, item, state)
     failed = not design and bool(findings or state.get("tests") or
@@ -268,6 +253,32 @@ def _work(args: argparse.Namespace) -> bool:
         return choice, (f"Building {item} with {family.title()} ({choice['model']}, "
                         f"{choice['effort']}{requested}) because {reason}")
 
+    def local_native() -> bool:
+        # Native Codex children inherit the coordinator's tier. The SDK can request normal speed.
+        # Both hosts load role files at session startup and cannot honor mismatched local overrides.
+        if repo.route(config, family, command="work", item=item) != "native":
+            return False
+        if on_codex and config["codex_fast"] == "off":
+            return False
+        check_kind = "Fix" if claude_frontend and started_before else native_kind
+        choice, _ = build_choice(check_kind, True)
+        model_kind = "design" if design and not claude_frontend else check_kind.lower()
+        has_local = model_kind in config.get("local", {}).get("models", {})
+        return not roles.local_override_differs(top, role, family, choice, has_local=has_local)
+
+    is_native = not remote and local_native()
+    local_kit = not remote and not is_native and (
+        repo.route(config, family, command="work", item=item) == "native"
+        and (not on_codex or config["codex_fast"] != "off"))
+    # SDK continuations and explicitly selected Claude frontend continuations use fix settings.
+    later = (claude_frontend or (not is_native and not local_kit and (on_codex or design))) and started_before
+    kind = "Fix" if later and (claude_frontend or match["task"] or not state.get("fix_kind")) else native_kind
+    # Readiness checks run before the round's status commit.
+    approval = _approval(match["key"], item, top) if match["task"] else None
+    if remote:
+        claude = []
+    else:
+        claude = _ready(top, config, kind, family, design, is_native)
     chosen, building = build_choice(kind, is_native)
     if claude:
         claude = ["--model", chosen["model"], "--effort", chosen["effort"]]
@@ -549,7 +560,8 @@ def _work(args: argparse.Namespace) -> bool:
             else:
                 driver = agent_tools.tool("codex")
                 options = dict(kind=kind, name=name, fresh=fresh, approval=approval, usage_activity="build",
-                               note=note, fresh_prompt=fresh_brief, design=design, effort=chosen["effort"],
+                               note=note, fresh_prompt=fresh_brief, design=design,
+                               model=chosen["model"], effort=chosen["effort"],
                                coordinator_notes=lambda: round_notes.take(top, item),
                                on_thread=(lambda _: print(building, flush=True)) if on_codex else None)
                 result = (driver.resume(top, item, brief, thread, **options) if thread
@@ -607,8 +619,10 @@ def _recover_merge(top: Path, item: str, selected: str | None, note: str | None)
     prompt = commit_nudge(top, base, incoming)
     if note:
         prompt += f"\nCoordinator note: {note}\n"
-    if repo.route(cfg, family, command="work", item=item) == "native" and (
-            family != "codex" or cfg["codex_fast"] != "off"):
+    has_local = kind.lower() in cfg.get("local", {}).get("models", {})
+    if (repo.route(cfg, family, command="work", item=item) == "native"
+            and (family != "codex" or cfg["codex_fast"] != "off")
+            and not roles.local_override_differs(top, "worker", family, chosen, has_local=has_local)):
         with native.hold(top, item, kind, chosen) as (owner, entry):
             _, thread, why = native.resumable(top, item, owner)
             native.hand_out(top, item, owner, entry, state.get("round", 0) + 1, "worker",
