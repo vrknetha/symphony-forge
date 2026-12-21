@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-21T07:56:10.024937+00:00",
   "branch": "task/FORGE-FILEQUEUE-1-ORDER",
-  "human_touches": 1,
+  "human_touches": 2,
   "known": [
     {
       "area": "collect_items() in src/forge/workflows/file_queue.py",
@@ -186,7 +186,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -398,12 +398,23 @@
       "at": "2026-12-21T09:25:58.861525+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-21T15:42:06.835658+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-21T09:25:58.861525+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_runner_moves_approved_work_to_merge.py",
-    "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee"
+    "reason": "One more round",
+    "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee",
+    "worker_round": 2
   },
   "stuck": {
     "close": "6edaf13c-8267-4004-9407-afe604097c53",
@@ -415,9 +426,10 @@
     "round": 1
   },
   "touch_ids": [
+    "c45b41320e01a44667f32181",
     "fc3601d871e4f706f61d2aae"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "worker": "antigravity"
 }
