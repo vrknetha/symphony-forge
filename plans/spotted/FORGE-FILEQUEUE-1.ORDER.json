@@ -109,6 +109,17 @@
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_file_queue_order.py\tGate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
+      "kind": "edge",
+      "path": "tests/test_file_queue_order.py",
+      "line": 224,
+      "text": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

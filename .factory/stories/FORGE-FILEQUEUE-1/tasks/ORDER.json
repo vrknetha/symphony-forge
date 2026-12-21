@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 3,
       "line": 260,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 3,
       "line": 464,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 4,
       "harm": 3,
       "line": 389,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 301,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 3,
       "line": 119,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 3,
       "line": 148,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 3,
       "harm": 3,
       "line": 194,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -132,6 +132,19 @@
       "security": false,
       "title": "Follow-up: The worktree test does not prove carried plan files are excluded",
       "work": 1
+    },
+    {
+      "area": "test_4_fix_unknown_scope_waits_behind_and_holds_later_work() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 224,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
+      "work": 2
     }
   ],
   "land": {
@@ -140,139 +153,52 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6ab6e9ddb359a9952f4a653a70becd2c9fb0136ebf03799e2d1917739b103e94",
-    "changed": "f07e76ca75a76bb4769693535342151cdc840bf984aff49973ab7c4067464820",
-    "commit": "34384ab0a0728b3cd0596a33d1286a943c291a95",
+    "branch_diff": "2f4fa5a46c1af9fa8aa4376ce6ee96f3f386d2fa7fd82c450647c2cca588dd82",
+    "changed": "899b8c63c57effb091603d3ff17b276f25b06cd0e16eb3780d4eedf7a9247aa7",
+    "commit": "0af6870b624b84d7a9d32540b975b7f4c7775603",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "10": 10,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8,
-      "9": 9
+      "1": 7,
+      "2": 11
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - two overlapping stories are approved before either task starts.\n`collect_items` enumerates task, fix and forge branches, omitting approved parts without branches. `check_story_approval` also checks each row independently against the same snapshot. Consequently the second approval reports no wait, and a later fix or task can get ahead of the earlier approved work. Include eligible unstarted approved parts in the shared ordering, including sibling rows from the newly approved plan.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 260,
-        "priority": "P1",
-        "title": "Not done: At plan approval, fix start, and just before a builder starts, Forge compares declared scopes and uses actual changed paths\u2026",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - an unknown-scope fix reaches the front and a later task is ready to start.\nAdmission uses `effective_started_scopes` instead of the ordered queue decision. It drops fixes with neither changes nor a declared scope, so `task start` succeeds while dispatch refuses the same item. The new test explicitly expects that contradictory result at tests/test_file_queue_order.py:208\u2013213. Admission also treats every known started overlap as a blocker regardless of queue priority and returns a generic open-blockers refusal for multiple cross-story overlaps. Use the ordered wait decision for admission and reporting while preserving explicit dependency handling.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 464,
-        "priority": "P1",
-        "title": "Not done: In the first release, Forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer manually starts a same-story child on a reviewed parent named in After, with both changing app.py.\n`dependency_time.can_start` permits the stack, but `_wait_against` subsequently checks the parent like any other blocker. The After ordering places the parent first, and the child's declared scope overlaps its changes. `forge work` therefore refuses to build the child until the parent merges. Honor the validated saved stack relationship at dispatch without exempting unrelated overlaps.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 389,
-        "priority": "P1",
-        "title": "Dispatch blocks manually stacked work on its reviewed prerequisite",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an adopted repository has an ordinary fix/login branch that edits a file covered by a Forge task.\nThe ref scan admits every `fix/` and `forge/` branch by name. `_read_state_from_refs` returns an empty dictionary when there is no Forge record, and the status check accepts it. Its Git diff then gives this unregistered item priority over unbuilt tasks. Forge can direct users to close a nonexistent Forge fix and cannot recognize its ordinary Git merge through a landed Forge record. Require a valid item record before adding these refs to the queue.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 301,
-        "priority": "P1",
-        "title": "Unregistered Git branches can become permanent queue blockers",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a developer updates an open task branch by merging main after another change lands.\nWhen the initial state commit contains only excluded files, `_diff_base` always returns that commit. A subsequent diff from it includes changes imported from main, even when the task never touched those files. Those paths can block unrelated work and replace the task's actual declared scope prematurely. Account for the current merge base as well as the initial carried files and saved stack base.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 119,
-        "priority": "P1",
-        "title": "Merging the default branch into a task makes unrelated changes look like its own",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a runner loses access to origin after another host publishes an overlapping branch.\n`refresh_refs` discards the fetch return code, so `check_dispatch` proceeds against the old remote-tracking refs and can send both builders to the same file. Surface a failed refresh as a retryable hold before dispatch when the configured origin cannot be refreshed.\nAdds work: handle an unsuccessful dispatch refresh; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 148,
-        "priority": "P1",
-        "title": "Dispatch proceeds with stale remote refs when the refresh fails",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner starts both overlapping builders before the first pull request merges.\nThe runner test manually starts SHOP-1, changes the worker stub to write branch-specific files instead of shared.txt, and finally checks merge order. Once the first worker writes its file, the declared overlap disappears. Both builders could start before the first merge and still satisfy every assertion. Keep the actual overlap, hold the first merge, and verify the second builder has not started while disjoint work advances, then verify its automatic start after release.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner dispatches the recorded-scope fix before SHOP-2 merges but only reports it ready afterward.\nThe revised test proves SHOP-2 has not started before SHOP-1 merges. For fix-shared, lines 1515 and 1526 only check that the ready-for-merge message is absent. A builder could already have run while close or review remained pending. The final shared.txt existence check cannot establish when that happened. Assert that the fix's worker has not started before each blocking merge, then observe its first invocation after SHOP-2 merges.",
         "file": "tests/test_runner_moves_approved_work_to_merge.py",
         "gain": 4,
         "harm": 3,
-        "line": 1500,
+        "line": 1526,
         "priority": "P1",
         "title": "Test: The runner waits for the earlier overlapping item to merge before automatically starting the next one",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a fix with recorded files is registered while an earlier task has already changed its effective scope.\nThe only new fix-start proof creates an unknown-scope fix. It would pass if every fix were treated as unknown, if known fix scopes were ignored, or if registration never compared the fix against actual changed paths. Exercise a recorded fix scope through `forge fix start` and verify both the overlapping wait and the disjoint result. The existing test also leaves the fix at the front without proving that the runner starts it after its blocker merges.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - admission correctly holds an unknown-scope fix's successor, but an already-started successor reaches the builder, or a reviewed stacked child fails before reaching its builder.\nThe revised test_4 ends with forge next at line 224 and removes its only forge work assertion despite claiming dispatch coverage. Test_8 at line 365 checks only that one refusal string is absent, so an unrelated failure also passes. Exercise dispatch on an already-created task behind an unknown-scope fix and verify the refusal and absence of builder activity. For the validated stack, assert successful builder invocation before introducing the unrelated blocker.",
         "file": "tests/test_file_queue_order.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 194,
+        "line": 224,
         "priority": "P1",
-        "title": "Test: Forge compares declared scopes and actual changed paths at fix start",
+        "title": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
         "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nWhen a declaration such as `*.py` overlaps an actual edit to `app.py`, the empty literal prefix makes `shared_path` return the wildcard itself. The wait therefore omits the known filename. Prefer the actual path when exactly one side is an actual change.",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 82,
-        "priority": "P2",
-        "title": "Follow-up: Leading-wildcard declarations hide the known blocking filename",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe test writes `plans/ignored.md`, but no other item declares or changes that path and no assertion depends on its exclusion. Removing the plan-file filter would leave the test passing. Add a command-level assertion whose admission result depends on excluding that file.",
-        "file": "tests/test_file_queue_order.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 123,
-        "priority": "P2",
-        "title": "Follow-up: The worktree test does not prove carried plan files are excluded",
-        "work": 1
       }
     ],
-    "id": "ce3e17c5-6dc4-423f-ac2f-d4e77d864057",
-    "last_finding_number": 10,
+    "id": "d000c5ac-18a9-4bd0-9748-f4b331a05277",
+    "last_finding_number": 11,
     "review_inputs": {
-      "cited": "50e61b2430c048fd7071c25d4a45030b4c498de7f0173807825b3ccabd825249",
-      "product": "92d62642c0ab2b85bdcb9b1f6273c1b3f622bc467cdc8222d4d084c95f5de812",
-      "proof": "816b3b242056591653ac78e329fba64b56bb9c8b5aa04d6e057fbe6834a9de2b",
+      "cited": "ba1dd37d4e6e064198a8958393882e472804ada258b64494865503afd2098e89",
+      "product": "96708c99017d0d10e528066eea1b33aa492b5235974afa02452c92c4a89854e3",
+      "proof": "4f5efa788336712babd70e2091b8778ef4114dbb4a3a52265d637965006b84f6",
       "requirements": "c3ed2719f46ff0996d41e568dd8704fcde4540eb390a358fc0442d410809b49c",
       "review_level": "P1",
-      "tests_workflows": "12a1f2c67c4b3873d7be0f7e9ab98a3089a8f43409d432f381c4d9749ae29e23"
+      "tests_workflows": "db3b17b7b970fcc0a66efce6c952ec8344d25fbf165d6e4f88aab408171bc7f6"
     },
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -459,8 +385,22 @@
       "at": "2026-12-21T08:17:33.585225+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T08:52:22.988432+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T08:52:22.989512+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-21T08:52:22.989512+00:00",
+    "file": "tests/test_runner_moves_approved_work_to_merge.py",
+    "wait_id": "dcc557d5-21da-45ce-9b38-6572f51c3cc6"
+  },
   "stuck": {
     "close": "6edaf13c-8267-4004-9407-afe604097c53",
     "head": "950b260c873f04950605e449a8b6cf612e2689d5",
