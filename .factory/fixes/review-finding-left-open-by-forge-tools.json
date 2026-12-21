@@ -71,7 +71,7 @@
   },
   "round": 4,
   "stacked_on": "FORGE-TOOLS-1/WORK",
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-10-12T18:01:17.269820+00:00",
@@ -125,12 +125,23 @@
       "at": "2026-12-21T10:55:46.324382+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-21T11:09:20.755589+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-21T10:55:46.324382+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/templates/skill.md",
-    "wait_id": "4a5d3285-ebfd-42ba-948c-bb6a1e7158e7"
+    "reason": "One more round",
+    "wait_id": "4a5d3285-ebfd-42ba-948c-bb6a1e7158e7",
+    "worker_round": 4
   },
   "stuck": {
     "close": "705df70f-3e03-4f06-bbaf-36a2b56f64f1",
@@ -141,9 +152,10 @@
     "round": 3
   },
   "touch_ids": [
+    "88f52e42986952aca7fc4f95",
     "95f242b6326c8ede8f7780ce"
   ],
-  "touches": 1,
+  "touches": 2,
   "why": "Review finding left open by FORGE-TOOLS-1/WORK: Native rounds ignore local model overrides when selecting a subagent role (src/forge/worker.py:125): Raise: Functional. `forge work` uses the model from `repo.config(top)` and prints it for the native round, but the `worker`, `fixer`, and `frontend` role files are generated from shared `forge.toml` settings. `sync.files` at src/forge/sync.py:364 explicitly removes `forge.local.toml` overrides before generating those files. When a developer sets a documented local model override, Forge prints that model while the instructed subagent role runs on the shared model. The native work test never supplies a local override, so it misses this mismatch.",
   "worker": "antigravity"
 }
