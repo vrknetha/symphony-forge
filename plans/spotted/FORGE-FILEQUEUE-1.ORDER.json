@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tNot done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 192,
+      "text": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/file_queue.py\tNot done: In the first release, Forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026\tFORGE-FILEQUEUE-1/ORDER",
       "kind": "bug",
       "path": "src/forge/workflows/file_queue.py",
@@ -62,6 +73,17 @@
       "line": 301,
       "text": "Unregistered Git branches can become permanent queue blockers",
       "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_antigravity_build.py\tfails identically on origin/main because the first logged agy call has a temp dir cwd instead of repo-BOARD-HELP.",
+      "kind": "bug",
+      "path": "tests/test_antigravity_build.py",
+      "line": 90,
+      "text": "fails identically on origin/main because the first logged agy call has a temp dir cwd instead of repo-BOARD-HELP.",
+      "from": "worker",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
       "closed_by": null
@@ -100,11 +122,44 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_sync_not_blocked_by_other_runs.py\ttimes out on SIGINT identically on origin/main in new-client-work.",
+      "kind": "bug",
+      "path": "tests/test_sync_not_blocked_by_other_runs.py",
+      "line": 71,
+      "text": "times out on SIGINT identically on origin/main in new-client-work.",
+      "from": "worker",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/dependency_time.py\tQueue refusals tell users to close work that has never started",
       "kind": "edge",
       "path": "src/forge/workflows/dependency_time.py",
       "line": 58,
       "text": "Queue refusals tell users to close work that has never started",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tA stale local fix record overrides a newer published drop and keeps work blocked",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 218,
+      "text": "A stale local fix record overrides a newer published drop and keeps work blocked",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tActual edits to the same coordinator guide bypass overlap ordering",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 96,
+      "text": "Actual edits to the same coordinator guide bypass overlap ordering",
       "from": "review",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
@@ -127,6 +182,17 @@
       "path": "src/forge/workflows/file_queue.py",
       "line": 140,
       "text": "Not done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tPaused unstarted parts can stall the entire queue behind an unknown-scope fix",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 725,
+      "text": "Paused unstarted parts can stall the entire queue behind an unknown-scope fix",
       "from": "review",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",

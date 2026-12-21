@@ -210,6 +210,58 @@
       "security": false,
       "title": "The queue repeats Git history and diff scans for identical local and published heads",
       "work": 2
+    },
+    {
+      "area": "refresh_refs() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 192,
+      "outcome": "open",
+      "reason": "",
+      "round": 7,
+      "security": false,
+      "title": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+      "work": 2
+    },
+    {
+      "area": "_read_state_from_refs() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 218,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "A stale local fix record overrides a newer published drop and keeps work blocked",
+      "work": 2
+    },
+    {
+      "area": "_wait_against() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 725,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Paused unstarted parts can stall the entire queue behind an unknown-scope fix",
+      "work": 2
+    },
+    {
+      "area": "shared_path() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 96,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Actual edits to the same coordinator guide bypass overlap ordering",
+      "work": 2
     }
   ],
   "land": {
@@ -227,27 +279,76 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7a66e5d1e9ccbd5a7060a047f23cef99e45b361e96fecb3005d2d979ced65226",
-    "changed": "dcf32c3d6ad49c96987cae6d1706b10eb2bdcb7c11f7cab8b81e72a761d94f67",
-    "commit": "eefee7042e4614bcddc4fb20401c8319d61f7020",
+    "branch_diff": "6bac310fc8825af3e425650f5eaf4b476d8a9773a4d99017d1ffe04c641285c1",
+    "changed": "510256b520c6a6e83ef80e4ea6d71a01582ea06790bbef6e1046e3dab66e8008",
+    "commit": "14398e7aeb28811faf75588f4b63405ca9e6f573",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "c3514fa6-5b10-4b63-a1b6-1418ec92e061",
-    "last_finding_number": 16,
+    "finding_numbers": {
+      "1": 17,
+      "2": 18,
+      "3": 19,
+      "4": 20
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a runner uses a single-branch or shallow clone while another host publishes overlapping work.\nThe dispatch refresh runs `git fetch -q origin` with the clone's configured fetch refspec. A single-branch clone normally fetches only its selected branch, so this succeeds without fetching the other host's task or fix branches. The subsequent ref scan cannot see their changes and permits the overlapping builder. Fetch the queue's required branch namespaces explicitly and cover this with a remote-only overlap in a restricted-refspec clone. This differs from the previously repaired case where fetch returned an error.",
+        "file": "src/forge/workflows/file_queue.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 192,
+        "priority": "P1",
+        "title": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a teammate drops a published fix after another clone has created a local branch for it.\n`_read_state_from_refs` returns the first readable record. The ref listing places local heads before remote-tracking refs, and `_build_ref_snapshot` validates only that one record at lines 508\u2013511. Consequently a stale local active record wins over a newer published dropped record even after a successful fetch. An unknown-scope fix in this state can hold every later start indefinitely. Resolve the current record using the relationship between the local and published tips, including when a local checkout exists.",
+        "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 218,
+        "priority": "P1",
+        "title": "A stale local fix record overrides a newer published drop and keeps work blocked",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an owner pauses an approved, unstarted part and subsequently registers a fix without a file scope.\nThe approved-part collection admits every otherwise valid row without considering owner holds. `_wait_against` then makes the unknown-scope fix wait behind that paused part, regardless of its files. The fix in turn holds all later unbuilt work, including unrelated tasks. `workqueue.py` evaluates holds only after computing the queue wait, so the paused part cannot advance to release this chain. Apply the existing eligibility information when selecting earlier unstarted work for unknown-scope waits, while retaining protection for work already underway.",
+        "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 725,
+        "priority": "P1",
+        "title": "Paused unstarted parts can stall the entire queue behind an unknown-scope fix",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - two command changes both update `src/forge/templates/skill.md`, as required by the repository's coordinator guidance rule.\n`shared_path` exempts coordinator guides before testing whether both paths are actual edits. Consequently two branches already changing the same guide can both receive another builder round. The existing exemption for declared guide scopes does not require ignoring confirmed edits on both branches. Check actual-path equality first and retain the exemption for declarations.",
+        "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 96,
+        "priority": "P1",
+        "title": "Actual edits to the same coordinator guide bypass overlap ordering",
+        "work": 2
+      }
+    ],
+    "id": "0f9cc808-c32d-410c-bfaf-bc26a4db4647",
+    "last_finding_number": 20,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "1203c0d98e0b07ccd9be4d8a7645f9b430092d0909fd1a872d3226425cfcf037",
-      "proof": "ef7c80d9a12e6e4907f2e41c37f27a3aef1cf97f6c2769c7e94de40c46a286d1",
+      "cited": "6b9dc756b744862b73ada96ed02787807c5e75c1e01869a6930393e9466bd77a",
+      "product": "47bb3594c4e0bca08cfaafd01ca0ae8b7f0b196adb627e0f968551ed1230f125",
+      "proof": "5cd6f3e8de7cd80acd94519e0f07176f6a6bd02f2d2e5e9daae57ee301ec1c76",
       "requirements": "8816219e32f21f11fc2c2eea70b8eb33bb28ceed4cab3c0168fcf253e5aacdf3",
       "review_level": "P1",
-      "tests_workflows": "d9831af93d5a6e7e2f7eb3f50592cdb537552dffd81e3ba7f117e0616464905c"
+      "tests_workflows": "6050e7e1e03a45bd83f3767236a6fc2f3b0a78142cc9f50043106c53464f62c4"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -505,17 +606,21 @@
       "at": "2026-12-21T17:35:35.126709+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T18:38:36.214976+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T18:38:36.216362+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-21T16:43:43.101050+00:00",
-    "by": "owner",
-    "choice": "split",
-    "file": "tests/test_file_queue_order.py",
-    "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
-    "reason": "Split the two remaining edge cases so FORGE-FILEQUEUE-1/ORDER can run CI and merge now.",
-    "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7",
-    "worker_round": 4
+    "at": "2026-12-21T18:38:36.216362+00:00",
+    "file": "src/forge/workflows/file_queue.py",
+    "wait_id": "e942dabd-ef3a-4d54-8ade-b6b4e612c8e3"
   },
   "stuck": {
     "close": "a4cf030d-ea0c-489c-87b2-8653756f997f",
