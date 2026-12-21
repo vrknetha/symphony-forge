@@ -27,7 +27,6 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-import socket
 import subprocess
 import sys
 import tempfile
@@ -322,7 +321,6 @@ def test_3_send_defaults_to_fyi_and_syncs_guides_for_new_and_upgraded_repos(repo
     posts_log = tmp_path / "posts.jsonl"
     cfg = tmp_path / "cfg"
     _write_ux_config(cfg, checkout=checkout)
-    short_host = socket.gethostname().split(".", 1)[0].strip()
 
     env_map = _clean_env(dict(os.environ))
     env_map.update({
@@ -359,7 +357,7 @@ def test_3_send_defaults_to_fyi_and_syncs_guides_for_new_and_upgraded_repos(repo
 
     posts = _read_posts(posts_log)
     assert len(posts) == 4
-    sig = f"⚒️ Symphony Forge · Forge Test (main) · {short_host}"
+    sig = "⚒️ Symphony Forge · Forge Test (main)"
     assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[fyi] Ready for review."
     _assert_compact_blocks(posts[0], "<@U2> (ui) · *💬 Heads up*\nReady for review.", sig)
     assert posts[1]["text"] == "forge-all\nFrom U1 main\n[fyi] Main updated."

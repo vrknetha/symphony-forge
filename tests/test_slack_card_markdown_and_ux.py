@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -112,7 +113,7 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         "and ([guide](https://example.com/Guide_(API))).\n"
         "- first item\n"
         "* second item\n"
-        "Keep `**raw code**`, ``a`b **bold** c``, and <@U2> <!here> <https://example.com|existing>.\n"
+        "Keep `**raw code**`, ``a`b **bold** c``, ``plain``, `` `quoted` ``, and <@U2> <!here> <https://example.com|existing>.\n"
         "```\n"
         "## not a heading\n"
         "- not a bullet\n"
@@ -124,7 +125,12 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         "## Example\n"
         "- option\n"
         "**literal**\n"
-        "~~~"
+        "~~~\n"
+        "~~~~md\n"
+        "```\n"
+        "nested\n"
+        "```\n"
+        "~~~~"
     )
     res_md = _run_slack(
         proj, env, "send", "--kind", "handoff", "--item", "UI-1", md_body,
@@ -138,23 +144,39 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     )
     assert res_item_in_body.returncode == 0, res_item_in_body.stderr
 
-    # Long body > 3000 chars with a multiword link and inline code span crossing the boundary
-    # splits cleanly into section blocks <= 3000 chars, keeping every paragraph in order and
-    # every token intact.
-    lead_len = len("*💬 Heads up*\n")
-    paragraphs = [f"Paragraph {i}: " + ("word " * 116).strip() for i in range(4)]
-    prose_prefix = "\n\n".join(paragraphs)
+    # Long single-line prose with NO earlier blank line so preferred space separators fall
+    # directly inside BOTH the <url|label> link (around char 3000 of section 1) and the inline
+    # code span (around char 3000 of section 2). The lead line splits off on its own newline.
+    lead_mrkdwn = "*💬 Heads up*\n"
     boundary_link_md = "[API guide](https://example.com/Guide_(API))"
     boundary_link_slack = "<https://example.com/Guide_(API)|API guide>"
     boundary_code = "`inline code span with spaces`"
-    pad_len = 2990 - lead_len - len(prose_prefix) - 2
-    assert pad_len > 0
-    long_body = (
-        f"{prose_prefix}\n\n"
-        f"{'x' * pad_len} {boundary_link_md} and {boundary_code}\n\n"
-        "Paragraph 4: complete."
+    prose_1_words = [f"p1w{i:03d}" for i in range(420)]
+    prose_1 = " ".join(prose_1_words)
+    pad_1 = 2959 - len(prose_1) - 1
+    assert pad_1 > 0
+    prose_1 = f"{prose_1} {'a' * pad_1}"
+    # Link spans [2960, 3003) in section 1; its internal space is at 2996 < 3000.
+    link_start = len(prose_1) + 1
+    link_space = link_start + boundary_link_slack.index(" ")
+    assert link_start < link_space < 3000 < link_start + len(boundary_link_slack)
+
+    prose_2_words = [f"p2w{i:03d}" for i in range(415)]
+    prose_2 = " ".join(prose_2_words)
+    pad_2 = 2979 - len(boundary_link_slack) - 1 - len(prose_2) - 1
+    assert pad_2 > 0
+    prose_2 = f"{prose_2} {'b' * pad_2}"
+    # Code span spans [2980, 3010) in section 2; its internal spaces cross 3000.
+    code_start = len(boundary_link_slack) + 1 + len(prose_2) + 1
+    code_space = code_start + boundary_code.index(" ")
+    assert code_start < code_space < 3000 < code_start + len(boundary_code)
+
+    long_tail = "final tail complete."
+    long_body = f"{prose_1} {boundary_link_md} {prose_2} {boundary_code} {long_tail}"
+    expected_long_mrkdwn = (
+        f"{lead_mrkdwn}{prose_1} {boundary_link_slack} {prose_2} {boundary_code} {long_tail}"
     )
-    assert len(long_body) > 3000
+    assert len(long_body) > 5900
     res_long = _run_slack(proj, env, "send", "--kind", "fyi", long_body)
     assert res_long.returncode == 0, res_long.stderr
 
@@ -175,8 +197,30 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     res_fence = _run_slack(proj, env, "send", "--kind", "fyi", long_fence_body)
     assert res_fence.returncode == 0, res_fence.stderr
 
+    # Long fenced block (2988 chars, starting a new section after the lead) immediately followed
+    # on the next line by a documentation link crossing the 3000-char section boundary: trailing
+    # newline stays outside the fence token so the link converts and splits cleanly without
+    # slicing through the URL.
+    ftl_doc_md = "[docs](https://example.com/docs)"
+    ftl_doc_slack = "<https://example.com/docs|docs>"
+    ftl_payload = "d" * 2980
+    ftl_body = f"```\n{ftl_payload}\n```\n{ftl_doc_md}"
+    expected_ftl_mrkdwn = f"{lead_mrkdwn}```\n{ftl_payload}\n```\n{ftl_doc_slack}"
+    assert len(expected_ftl_mrkdwn) > 3000
+    res_ftl = _run_slack(proj, env, "send", "--kind", "fyi", ftl_body)
+    assert res_ftl.returncode == 0, res_ftl.stderr
+
+    # Oversized inline code span > 3000 chars splits cleanly with balanced backticks on every
+    # chunk and preserves all tokens in order.
+    ov_tokens = [f"tok{i:03d}" for i in range(520)]
+    ov_inner = " ".join(ov_tokens)
+    ov_body = f"`{ov_inner}`"
+    assert len(ov_body) > 3000
+    res_ov = _run_slack(proj, env, "send", "--kind", "fyi", ov_body)
+    assert res_ov.returncode == 0, res_ov.stderr
+
     posts = [json.loads(line) for line in posts_log.read_text(encoding="utf-8").splitlines()]
-    assert len(posts) == 4
+    assert len(posts) == 6
 
     md_section = posts[0]["blocks"][0]["text"]["text"]
     assert md_section.startswith("*🤝 Handoff*\n")
@@ -189,14 +233,19 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert "• first item" in md_section
     assert "• second item" in md_section
     assert "`**raw code**`" in md_section
-    assert "``a`b **bold** c``" in md_section
+    assert "```a`b **bold** c```" in md_section
+    assert "`plain`" in md_section
+    assert "``` `quoted` ```" in md_section
+    assert not re.search(r"(?<!`)``(?!`)", md_section)
     assert "<@U2> <!here> <https://example.com|existing>" in md_section
     assert "```\n## not a heading\n- not a bullet\n**not bold**\n```" in md_section
     assert "*Build failed*" in md_section
     assert "**Build* failed*" not in md_section
     assert "*Status: OK*" in md_section
     assert "*Status: *OK**" not in md_section
-    assert "~~~md\n## Example\n- option\n**literal**\n~~~" in md_section
+    assert "~~~" not in md_section
+    assert "```\n## Example\n- option\n**literal**\n```" in md_section
+    assert "```\n`\u200b`\u200b`\nnested\n`\u200b`\u200b`\n```" in md_section
 
     md_footer = posts[0]["blocks"][-1]
     assert md_footer["block_id"] == "forge:U1:main"
@@ -207,18 +256,20 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     item_footer = posts[1]["blocks"][-1]["elements"][0]["text"]
     assert item_footer == "⚒️ Ukti · Ravi (main)"
 
-    # Split sections stay within Slack's 3000-char limit, keep content in order,
-    # preserve tokens intact across boundaries, and keep block_id on footer.
+    # Split sections stay within Slack's 3000-char limit, keep every character in exact order,
+    # preserve both boundary tokens intact, and keep block_id on footer.
     long_blocks = posts[2]["blocks"]
     section_blocks = [b for b in long_blocks if b["type"] == "section"]
-    assert len(section_blocks) >= 2
+    assert len(section_blocks) == 4
     assert all(len(b["text"]["text"]) <= 3000 for b in section_blocks)
-    joined_long = "\n\n".join(b["text"]["text"] for b in section_blocks)
-    para_positions = [joined_long.index(f"Paragraph {i}:") for i in range(5)]
-    assert para_positions == sorted(para_positions)
-    assert all(joined_long.count(f"Paragraph {i}:") == 1 for i in range(5))
-    assert any(boundary_link_slack in b["text"]["text"] for b in section_blocks)
-    assert any(boundary_code in b["text"]["text"] for b in section_blocks)
+    assert section_blocks[0]["text"]["text"] == lead_mrkdwn.rstrip("\n")
+    assert section_blocks[1]["text"]["text"] == prose_1
+    assert section_blocks[2]["text"]["text"].startswith(boundary_link_slack)
+    assert section_blocks[3]["text"]["text"].startswith(boundary_code)
+    reconstructed_long = f"{section_blocks[0]['text']['text']}\n" + " ".join(
+        b["text"]["text"] for b in section_blocks[1:]
+    )
+    assert reconstructed_long == expected_long_mrkdwn
     assert long_blocks[-1]["type"] == "context"
     assert long_blocks[-1]["block_id"] == "forge:U1:main"
 
@@ -239,6 +290,31 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert fence_sections[-1]["text"]["text"].endswith("\n```\nAfter fence: complete.")
     assert fence_blocks[-1]["type"] == "context"
     assert fence_blocks[-1]["block_id"] == "forge:U1:main"
+
+    # Fenced block immediately followed by a link crossing 3000 chars splits at the newline
+    # between them, keeping both the fence and the Slack link intact.
+    ftl_blocks = posts[4]["blocks"]
+    ftl_sections = [b for b in ftl_blocks if b["type"] == "section"]
+    assert len(ftl_sections) == 3
+    assert all(len(b["text"]["text"]) <= 3000 for b in ftl_sections)
+    assert ftl_sections[0]["text"]["text"] == lead_mrkdwn.rstrip("\n")
+    assert ftl_sections[1]["text"]["text"].count("```") == 2
+    assert ftl_sections[2]["text"]["text"] == ftl_doc_slack
+    assert "\n".join(b["text"]["text"] for b in ftl_sections) == expected_ftl_mrkdwn
+
+    # Oversized inline code span splits with balanced single backticks and full content preserved.
+    ov_blocks = posts[5]["blocks"]
+    ov_sections = [b for b in ov_blocks if b["type"] == "section"]
+    assert len(ov_sections) >= 3
+    assert all(len(b["text"]["text"]) <= 3000 for b in ov_sections)
+    assert ov_sections[0]["text"]["text"] == lead_mrkdwn.rstrip("\n")
+    extracted_ov: list[str] = []
+    for sec in ov_sections[1:]:
+        sec_text = sec["text"]["text"]
+        assert sec_text.startswith("`") and sec_text.endswith("`")
+        assert sec_text.count("`") == 2
+        extracted_ov.append(sec_text[1:-1])
+    assert " ".join(extracted_ov) == ov_inner
 
     # Overlapping app/coordinator/person/session names via real CLI send with configured machine.
     _write_private_toml(

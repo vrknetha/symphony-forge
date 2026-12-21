@@ -425,6 +425,7 @@ def format_item_meta(
 
 _MAX_SECTION_TEXT = 3000
 _FENCE_OPEN = re.compile(r"^([ \t]{0,3})(`{3,}|~{3,})(.*)$")
+_TRIPLE_TICK_RUN = re.compile(r"`{3,}")
 _SLACK_TOKEN = re.compile(r"<(?:[@#!][^>\n]+|(?:https?|mailto):[^>\n]+)>")
 _MD_LINK_START = re.compile(r"\[([^\]\n]+)\]\(((?:https?|mailto):)")
 _MD_BOLD = re.compile(r"\*\*(?=\S)([^\n]*?\S)\*\*")
@@ -460,7 +461,7 @@ def _scan_fenced_blocks(text: str) -> list[tuple[int, int, str, str, int]]:
                 rf"^[ \t]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$"
             )
         elif close_re.match(body):
-            blocks.append((fence_start, pos, open_line, close_fence, line_start))
+            blocks.append((fence_start, line_start + len(body), open_line, close_fence, line_start))
             close_re = None
     if close_re is not None:
         blocks.append((fence_start, len(text), open_line, close_fence, len(text)))
@@ -557,6 +558,56 @@ def _convert_md_links(text: str) -> str:
     return "".join(parts)
 
 
+def _escape_triple_ticks(text: str) -> str:
+    if "```" not in text:
+        return text
+    return _TRIPLE_TICK_RUN.sub(lambda m: "\u200b".join(m.group(0)), text)
+
+
+def _normalize_fenced_block(
+    raw: str,
+    open_line: str,
+    close_line_start: int,
+    block_start: int,
+) -> str:
+    open_body = open_line.rstrip("\r\n")
+    match = _FENCE_OPEN.match(open_body)
+    if not match:
+        return raw
+    fence = match.group(2)
+    if fence[0] == "`" and len(fence) == 3:
+        return raw
+    open_nl = open_line[len(open_body):]
+    raw_open_len = min(len(open_line), len(raw))
+    rel_close = close_line_start - block_start
+    closed = 0 <= rel_close < len(raw)
+    inner = raw[raw_open_len:rel_close] if closed else raw[raw_open_len:]
+    inner = _escape_triple_ticks(inner)
+    if not inner:
+        return "```\n```"
+    if closed:
+        return f"```{open_nl}{inner}```"
+    sep = "" if inner.endswith("\n") else (open_nl or "\n")
+    return f"```{open_nl}{inner}{sep}```"
+
+
+def _normalize_inline_code(raw: str) -> str:
+    open_len = 0
+    while open_len < len(raw) and raw[open_len] == "`":
+        open_len += 1
+    if open_len <= 1 or len(raw) < 2 * open_len:
+        return raw
+    inner = raw[open_len:-open_len]
+    if len(inner) >= 2 and inner[0] == " " and inner[-1] == " " and inner.strip(" "):
+        inner = inner[1:-1]
+    if "`" not in inner:
+        return f"`{inner}`"
+    inner = _escape_triple_ticks(inner)
+    if inner.startswith("`") or inner.endswith("`"):
+        inner = f" {inner} "
+    return f"```{inner}```"
+
+
 def markdown_to_mrkdwn(text: str) -> str:
     """Convert standard Markdown to Slack mrkdwn while preserving code and Slack tokens."""
     if not text:
@@ -575,7 +626,10 @@ def markdown_to_mrkdwn(text: str) -> str:
         cursor = 0
         for start, end in spans:
             out.append(segment[cursor:start])
-            out.append(stash(segment[start:end]))
+            token = segment[start:end]
+            if token.startswith("`"):
+                token = _normalize_inline_code(token)
+            out.append(stash(token))
             cursor = end
         out.append(segment[cursor:])
         return "".join(out)
@@ -591,18 +645,13 @@ def markdown_to_mrkdwn(text: str) -> str:
     fenced = _scan_fenced_blocks(text)
     parts: list[str] = []
     cursor = 0
-    for start, end, _open_line, _close_fence, _close_line_start in fenced:
+    for start, end, open_line, _close_fence, close_line_start in fenced:
         gap = text[cursor:start]
         if gap:
             parts.append(stash_spans(gap, _scan_inline_protected(gap)))
-        block_end = end
-        trailing_nl = ""
-        if block_end > start and text[block_end - 1] == "\n":
-            nl_len = 2 if block_end - 2 >= start and text[block_end - 2] == "\r" else 1
-            trailing_nl = text[block_end - nl_len:block_end]
-            block_end -= nl_len
-        parts.append(stash(text[start:block_end]))
-        parts.append(trailing_nl)
+        parts.append(
+            stash(_normalize_fenced_block(text[start:end], open_line, close_line_start, start))
+        )
         cursor = end
     tail = text[cursor:]
     if tail:
@@ -623,9 +672,10 @@ def _find_safe_cut(
     limit: int,
     protected: list[tuple[int, int]],
 ) -> tuple[int, int]:
+    text_len = len(text)
     for sep in ("\n\n", "\n", " "):
         sep_len = len(sep)
-        search_end = limit
+        search_end = min(limit + sep_len, text_len)
         while search_end > 0:
             pos = text.rfind(sep, 0, search_end)
             if pos <= 0:
@@ -638,6 +688,39 @@ def _find_safe_cut(
                 return pos, sep_len
             search_end = min(blocking)
     return -1, 0
+
+
+def _split_inline_code_chunk(
+    remaining: str,
+    limit: int,
+    span_end: int,
+) -> tuple[str, str]:
+    tick_len = 0
+    while tick_len < span_end and remaining[tick_len] == "`":
+        tick_len += 1
+    delim = remaining[:tick_len]
+    inner_start = tick_len
+    inner_end = span_end - tick_len
+    max_inner_end = limit - tick_len
+    if max_inner_end <= inner_start or tick_len == 0:
+        return remaining[:limit], remaining[limit:]
+    search_limit = min(max_inner_end + 1, inner_end)
+    for sep in ("\n", " "):
+        pos = remaining.rfind(sep, inner_start, search_limit)
+        while pos > inner_start:
+            if pos + 1 < inner_end and (
+                tick_len == 1
+                or (remaining[pos - 1] != "`" and remaining[pos + 1] != "`")
+            ):
+                return f"{remaining[:pos]}{delim}", f"{delim}{remaining[pos + 1:]}"
+            pos = remaining.rfind(sep, inner_start, pos)
+    cut = max_inner_end
+    if tick_len > 1:
+        while cut > inner_start and (remaining[cut - 1] == "`" or remaining[cut] == "`"):
+            cut -= 1
+        if cut <= inner_start:
+            cut = max_inner_end
+    return f"{remaining[:cut]}{delim}", f"{delim}{remaining[cut:]}"
 
 
 def _split_fenced_chunk(
@@ -715,6 +798,20 @@ def _split_section_text(text: str, limit: int = _MAX_SECTION_TEXT) -> list[str]:
 
         cut, sep_len = _find_safe_cut(remaining, limit, protected)
         if cut <= 0:
+            crossing = next(
+                (span for span in protected if span[0] <= limit < span[1]),
+                None,
+            )
+            if crossing is not None:
+                c_start, c_end = crossing
+                if c_start > 0:
+                    chunks.append(remaining[:c_start])
+                    remaining = remaining[c_start:]
+                    continue
+                if remaining.startswith("`"):
+                    chunk, remaining = _split_inline_code_chunk(remaining, limit, c_end)
+                    chunks.append(chunk)
+                    continue
             chunks.append(remaining[:limit])
             remaining = remaining[limit:]
         else:
