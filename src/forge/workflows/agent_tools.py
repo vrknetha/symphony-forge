@@ -236,6 +236,8 @@ def setup_routes(
     def can_be_native(family: str) -> bool:
         if background or (coordinator is not None and coordinator != family):
             return False
+        if {"build", "fix", "lite", "design"} & set(cfg.get("local", {}).get("models", {})):
+            return False
         return cfg.get("codex_fast", "off") != "off" if family == "codex" else family == "claude"
 
     routes: list[AgentTool] = []

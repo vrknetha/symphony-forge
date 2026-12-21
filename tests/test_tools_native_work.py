@@ -230,20 +230,8 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
 
         # A round that commits its work and a forge.toml change, pin included, hands back from
         # the item's checkout: no nudge, and the settings change is reversed in a new commit.
-        # forge.local.toml's model writes a git-ignored local role file, leaving committed roles shared.
-        local = "gpt-6-local" if tool == "codex" else "claude-local"
-        (repo.path / "forge.local.toml").write_text(
-            f'[models.build]\nmodel = "{local}"\neffort = "low"\n', "utf-8")
-        given, _, number = handout("BOARD/HELP", "forge-local-worker", "--note", "Blue.")
-        (repo.path / "forge.local.toml").unlink()
-        rel_role = (".codex/agents/forge-local-worker.toml"
-                    if tool == "codex" else ".claude/agents/forge-local-worker.md")
-        local_role = repo.path / rel_role
-        assert f"Local role file: {local_role.as_posix()}" in given.stdout
+        given, _, number = handout("BOARD/HELP", "worker", "--note", "Blue.")
         assert "start a new session in" not in given.stdout
-        assert f"Start it on {local} at low effort." in given.stdout
-        assert f'"{local}"' in local_role.read_text("utf-8")
-        assert f'"{local}"' in (folder / rel_role).read_text("utf-8")
         assert repo.git("status", "--porcelain", "-uall", cwd=repo.path) == ""
         assert repo.git("status", "--porcelain", "-uall", cwd=folder) == ""
         handed = repo.git("rev-parse", "HEAD", cwd=folder)

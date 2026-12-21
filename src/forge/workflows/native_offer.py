@@ -256,8 +256,7 @@ def resumable(top: Path, item: str, owner: dict[str, Any]) -> tuple[dict[str, An
 
 def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any], round_number: int,
              role: str, brief: str, fresh_brief: str, resume: str | None, why: str,
-             chosen: dict[str, str], family: str, head: str, incoming: str,
-             *, local_role_path: Path | None = None) -> None:
+             chosen: dict[str, str], family: str, head: str, incoming: str) -> None:
     """Write the round's briefs beside the item's record, record it pending and say how to run it."""
     short, whole = (codex._item_file(top, item, suffix, "Build") for suffix in (".brief.md", ".fresh.md"))
     lock = codex._item_file(top, item, ".lock", "Build")
@@ -281,8 +280,6 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
         short.write_text(brief, encoding="utf-8")
         place = top.resolve().as_posix()
         print(f"Run this round as a background {role} subagent of this session, working in {place}.")
-        if local_role_path is not None:
-            print(f"Local role file: {local_role_path.as_posix()} (excluded from Git).")
         print(f"Start it on {chosen['model']} at {chosen['effort']} effort. This effort is requested.")
         if resume:
             print(f"Continue subagent {resume} with: Read {short.as_posix()} and follow it.")

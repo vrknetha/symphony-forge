@@ -1,27 +1,30 @@
-"""Native build rounds honor forge.local.toml model overrides across worker, fixer, and frontend roles."""
+"""Mismatched forge.local.toml model overrides run through the kit instead of spawning unloaded native roles."""
 import json
+import os
 import re
-import tomllib
 from pathlib import Path
 
 import pytest
 
+from conftest import ROOT, _install
 from test_conflicting_pull_requests_stop_check_waits import _publish_default
 from test_setup import _fresh_client
 from test_task import story
 from test_tools_session_hold import Session
+from test_worker import calls, install_claude
 
 STORY = "fix/review-finding-left-open-by-forge-tools"
-CLAUDE_ALIASES = {"sonnet", "opus", "haiku"}
 
 SHARED_MODELS = {
     "claude": (
         '[models.build.claude]\nmodel = "sonnet"\neffort = "medium"\n'
+        '[models.fix.claude]\nmodel = "sonnet"\neffort = "low"\n'
         '[models.lite.claude]\nmodel = "haiku"\neffort = "low"\n'
         '[models.design.claude]\nmodel = "sonnet"\neffort = "high"\n'
     ),
     "codex": (
         '[models.build.codex]\nmodel = "gpt-6-sol"\neffort = "high"\n'
+        '[models.fix.codex]\nmodel = "gpt-6-sol"\neffort = "low"\n'
         '[models.lite.codex]\nmodel = "gpt-6-mini"\neffort = "medium"\n'
         '[models.design.codex]\nmodel = "gpt-6-sol"\neffort = "medium"\n'
     ),
@@ -41,46 +44,22 @@ LOCAL_MODELS = {
 }
 
 
-def _role_fields(path: Path, tool: str) -> dict[str, str]:
-    text = path.read_text(encoding="utf-8")
-    if tool == "codex":
-        return tomllib.loads(text)
-    front = re.match(r"---\n(.*?)\n---\n", text, re.S).group(1)
-    fields: dict[str, str] = {}
-    for line in front.splitlines():
-        if line.startswith("#") or ": " not in line:
-            continue
-        key, raw = line.split(": ", 1)
-        fields[key] = json.loads(raw) if raw.startswith('"') else raw.strip()
-    return fields
-
-
-def _discover_role(start_dir: Path, tool: str, role_name: str) -> Path | None:
-    """Walk upward from the coordinator's cwd matching how each host discovers project roles."""
-    rel = Path(".codex/agents" if tool == "codex" else ".claude/agents") / (
-        f"{role_name}.toml" if tool == "codex" else f"{role_name}.md")
-    current = start_dir.resolve()
-    for folder in (current, *current.parents):
-        candidate = folder / rel
-        if candidate.is_file():
-            return candidate
-        if tool == "codex" and (folder / ".git").exists():
-            return None
-    return None
-
-
-def _effective_launch(role_file: Path, tool: str,
-                      requested_model: str, requested_effort: str) -> tuple[str | None, str | None]:
-    """Resolve the model and effort each host actually launches under documented precedence."""
-    if tool == "codex":
-        # Codex precedence: custom agent file > explicit spawn request > [agents] defaults > parent.
-        fields = _role_fields(role_file, tool)
-        return (fields.get("model") or requested_model,
-                fields.get("model_reasoning_effort") or requested_effort)
-    # Claude Code precedence: per-invocation model alias > role file model; effort comes from role file.
-    fields = _role_fields(role_file, tool)
-    model = requested_model if requested_model in CLAUDE_ALIASES else fields.get("model")
-    return model, fields.get("effort")
+def _codex_turns(log: Path) -> list[tuple[str | None, str | None]]:
+    if not log.exists():
+        return []
+    model = effort = None
+    turns: list[tuple[str | None, str | None]] = []
+    for line in log.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        method = entry.get("method")
+        params = entry.get("params") or {}
+        if method in ("thread/start", "thread/resume"):
+            cfg = params.get("config") or {}
+            model = cfg.get("model")
+            effort = cfg.get("model_reasoning_effort")
+        elif method == "turn/start":
+            turns.append((params.get("model") or model, params.get("effort") or effort))
+    return turns
 
 
 @pytest.mark.platform
@@ -90,6 +69,11 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
     made = _fresh_client(repo, gh, tmp_path)
     assert made[1].returncode == 0, made[1].stdout + made[1].stderr
     repo.path = made[0]
+    claude_log = install_claude(repo)
+    _install(repo.bin, "codex-app-server", (ROOT / "tests/stubs/codex-app-server").read_text("utf-8"))
+    monkeypatch.setenv("CODEX_BIN", str(repo.bin / (
+        "codex-app-server.cmd" if os.name == "nt" else "codex-app-server")))
+    codex_log = repo.bin / "codex-app-server.jsonl"
     if tool == "claude":
         monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
         monkeypatch.setenv("CLAUDECODE", "1")
@@ -106,11 +90,6 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
     repo.write(".factory/fixes/settings.json", json.dumps({
         "kind": "fix", "branch": "fix/settings", "status": "working",
         "why": "Configure tools", "done_when": "forge.toml names the tools"}))
-    local_lines = "".join(
-        f'[models.{kind}.{tool}]\nmodel = "{local_model}"\neffort = "{effort}"\n'
-        for kind, local_model, effort, _, _ in LOCAL_MODELS[tool].values()
-    )
-    (repo.path / "forge.local.toml").write_text(local_lines, encoding="utf-8")
     synced = repo.forge("sync")
     assert synced.returncode == 0, synced.stdout + synced.stderr
 
@@ -147,8 +126,22 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
         f'[projects.{json.dumps(str(path))}]\ntrust_level = "trusted"\n'
         for path in (help_dir, page_dir, fix_dir)), encoding="utf-8")
 
+    def kit_models() -> list[tuple[str | None, str | None]]:
+        if tool == "codex":
+            return _codex_turns(codex_log)
+        return [(call["options"].get("model"), call["options"].get("effort"))
+                for call in calls(claude_log)]
+
+    # Start the coordinator session BEFORE forge.local.toml exists, matching an already-running
+    # Codex or Claude Code session whose startup role registry contains only shared roles.
     host = Session(repo, tmp_path / "host", f"{tool}-session")
     try:
+        local_lines = "".join(
+            f'[models.{kind}.{tool}]\nmodel = "{local_model}"\neffort = "{effort}"\n'
+            for kind, local_model, effort, _, _ in LOCAL_MODELS[tool].values()
+        )
+        (repo.path / "forge.local.toml").write_text(local_lines, encoding="utf-8")
+
         story_dir = tmp_path / "story"
         subdir = repo.path / "apps"
         subdir.mkdir(exist_ok=True)
@@ -157,77 +150,72 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
             ("tidy-copy", "fixer", fix_dir, story_dir, story_dir),
             ("BOARD/PAGE", "frontend", page_dir, subdir, repo.path),
         )
-        help_round = None
         for item, role_name, checkout, coordinator_cwd, coordinator_root in cases:
             _, local_model, local_effort, shared_model, _ = LOCAL_MODELS[tool][role_name]
+            before = len(kit_models())
             given = host.forge("work", item, cwd=coordinator_cwd)
             assert given.returncode == 0, given.stdout + given.stderr
-            role_match = re.search(r"background (\S+) subagent of this session", given.stdout)
-            assert role_match, given.stdout
-            effective_role = role_match[1]
-            assert effective_role == f"forge-local-{role_name}"
-            expected_local = coordinator_root / role_dir / f"{effective_role}.{ext}"
-            assert f"Local role file: {expected_local.as_posix()}" in given.stdout
-            assert "start a new session in" not in given.stdout
-            assert f"Start it on {local_model} at {local_effort} effort." in given.stdout
-            assert "over the role's own model" not in given.stdout
-            assert f"Building {item} with {tool.title()} ({local_model}, {local_effort} requested)" in given.stdout
-
-            # Host discovery upward from the coordinator's cwd finds the local role before spawn.
-            discovered = _discover_role(coordinator_cwd, tool, effective_role)
-            assert discovered == expected_local.resolve()
-            assert _effective_launch(discovered, tool, local_model, local_effort) == (
-                local_model, local_effort)
-            # Both main checkout and item worktree also carry the excluded local role file.
-            for target_root in (repo.path, checkout):
-                target_role = target_root / role_dir / f"{effective_role}.{ext}"
-                assert target_role.is_file(), target_role
-                assert _effective_launch(target_role, tool, local_model, local_effort) == (
-                    local_model, local_effort)
-
-            lanes = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
-            [entry] = [row for row in lanes if row["item"] == item]
-            assert entry["native"] is True
-            assert (entry["model"], entry["effort"]) == (local_model, local_effort)
+            # Must NOT instruct the already-running session to spawn an unloaded local or stale role.
+            assert "subagent of this session" not in given.stdout
+            assert "forge-local-" not in given.stdout
+            assert "Local role file:" not in given.stdout
+            assert f"Building {item} with {tool.title()} ({local_model}, {local_effort}) because" in given.stdout
+            # Every start/resume in the round (including a commit nudge) uses the overridden model and effort.
+            added = kit_models()[before:]
+            assert added and all(pair == (local_model, local_effort) for pair in added), added
 
             events = [json.loads(line) for line in
                       (repo.path / ".git/forge/events.jsonl").read_text(encoding="utf-8").splitlines()]
             begun = [event for event in events if event["event"] == "run start" and event["item"] == item]
-            assert begun and (begun[-1]["model"], begun[-1]["effort"], begun[-1]["requested"]) == (
-                local_model, local_effort, True)
+            assert begun and (begun[-1]["model"], begun[-1]["effort"]) == (local_model, local_effort)
 
-            # Committed role files stay shared and every checkout stays completely clean.
+            # No local role file is created, committed role files stay shared, and checkouts stay clean.
             for clean_root in {checkout, repo.path, coordinator_root}:
+                assert not (clean_root / role_dir / f"forge-local-{role_name}.{ext}").exists()
                 role_text = (clean_root / role_dir / f"{role_name}.{ext}").read_text(encoding="utf-8")
                 assert re.search(rf'^model(:| =) "{re.escape(shared_model)}"', role_text, re.M), role_text
                 assert local_model not in role_text
-                assert repo.git("status", "--porcelain", "-uall", cwd=clean_root) == ""
-            if item == "BOARD/HELP":
-                help_round = re.search(r"--round (\d+)", given.stdout)[1]
+                # The Codex stub writes ran-stub-ask-* markers in the thread checkout when approvals run.
+                dirty = [line for line in repo.git("status", "--porcelain", "-uall", cwd=clean_root).splitlines()
+                         if not (tool == "codex" and clean_root == checkout and line.startswith("?? ran-stub-ask-"))]
+                assert dirty == []
+                if tool == "codex":
+                    for marker in checkout.glob("ran-stub-ask-*"):
+                        marker.unlink()
 
-        # Removing forge.local.toml drops the generated local role and starts fresh on the shared role.
-        returned = host.forge("handback", "BOARD/HELP", "--round", help_round,
-                              "--subagent", "w1", "--text", "Report: Done.")
-        assert returned.returncode == 0, returned.stdout + returned.stderr
+        # Removing forge.local.toml returns BOARD/HELP to native mode on the shared worker role.
         (repo.path / "forge.local.toml").unlink()
+        before = len(kit_models())
         restored = host.forge("work", "BOARD/HELP")
         assert restored.returncode == 0, restored.stdout + restored.stderr
         _, _, _, shared_model, shared_effort = LOCAL_MODELS[tool]["worker"]
         assert "background worker subagent of this session" in restored.stdout
-        assert "Local role file:" not in restored.stdout
-        assert "Continue subagent" not in restored.stdout
-        for clean_root in (repo.path, help_dir):
-            assert not (clean_root / role_dir / f"forge-local-worker.{ext}").exists()
-            assert repo.git("status", "--porcelain", "-uall", cwd=clean_root) == ""
-        discovered_shared = _discover_role(repo.path, tool, "worker")
-        assert discovered_shared == (repo.path / role_dir / f"worker.{ext}").resolve()
-        assert _effective_launch(discovered_shared, tool, shared_model, shared_effort) == (
-            shared_model, shared_effort)
+        assert f"Start it on {shared_model} at {shared_effort} effort." in restored.stdout
+        assert "forge-local-" not in restored.stdout
+        assert kit_models()[before:] == []
+        help_round = re.search(r"--round (\d+)", restored.stdout)[1]
+        returned = host.forge("handback", "BOARD/HELP", "--round", help_round,
+                              "--subagent", "w1", "--text", "Report: Done.")
+        assert returned.returncode == 0, returned.stdout + returned.stderr
 
-        # Synced guides document the local role file behavior rather than claiming spawn overrides it.
+        # Adding a local [models.build] override after a native round must still run the kit on
+        # the overridden build model instead of switching to shared models.fix.
+        _, local_model, local_effort, _, _ = LOCAL_MODELS[tool]["worker"]
+        (repo.path / "forge.local.toml").write_text(
+            f'[models.build.{tool}]\nmodel = "{local_model}"\neffort = "{local_effort}"\n',
+            encoding="utf-8")
+        before = len(kit_models())
+        second = host.forge("work", "BOARD/HELP")
+        assert second.returncode == 0, second.stdout + second.stderr
+        assert "subagent of this session" not in second.stdout
+        assert f"Building BOARD/HELP with {tool.title()} ({local_model}, {local_effort}) because" in second.stdout
+        added = kit_models()[before:]
+        assert added and all(pair == (local_model, local_effort) for pair in added), added
+
+        # Synced guides document that local model/effort overrides run through the kit.
         for host_dir in (".claude", ".codex"):
             guide = (repo.path / host_dir / "skills/forge/SKILL.md").read_text(encoding="utf-8")
-            assert "(local file on override)" in guide
+            assert "When `forge.local.toml` changes a role's model or effort, Forge runs that round through the kit instead." in guide
             assert "over the role's own" not in guide
     finally:
         host.close()

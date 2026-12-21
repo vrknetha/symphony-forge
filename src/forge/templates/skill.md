@@ -403,9 +403,9 @@ Resume with `prompt` or start with `fresh_prompt`. Forge checks for edits, then 
 Handback, exit or `forge stop` releases the lock and slot. After `forge stop`, stop the subagent too.
 Stale rounds record nothing.
 
-**Native builds.** `forge work` and `forge land` print the role (local file on override), model, checkout and brief.
+**Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
 Wait, then pass its `Report:` reply to `forge handback <item> --round <n> --subagent <id>` or `--text`. Handback restores `forge.toml`.
-Forge writes local roles in your checkout and the item checkout first.
+When `forge.local.toml` changes a role's model or effort, Forge runs that round through the kit instead.
 In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.

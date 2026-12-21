@@ -25,9 +25,6 @@ REFUSALS = {
 }
 
 MARK = "Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file."
-LOCAL_PREFIX = "forge-local-"
-LOCAL_MARK = "Forge writes this temporary local role from forge.local.toml; it is excluded from Git."
-LOCAL_EXCLUDES = (f".codex/agents/{LOCAL_PREFIX}*.toml", f".claude/agents/{LOCAL_PREFIX}*.md")
 INVESTIGATE = "Within scope, test your assumptions, find the cause of failures and try another approach if the first fails. "
 BUILD = ("Build only the assigned task in this checkout. Follow AGENTS.md and the standards page. "
          + INVESTIGATE +
@@ -229,17 +226,6 @@ def _role_settings(path: Path, family: str) -> tuple[str | None, str | None]:
     return fields.get("model"), fields.get("effort")
 
 
-def _ensure_excluded(top: Path) -> None:
-    exclude = _common_path(top) / "info" / "exclude"
-    current = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
-    lines = set(current.splitlines())
-    missing = [pattern for pattern in LOCAL_EXCLUDES if pattern not in lines]
-    if missing:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        prefix = f"{current.rstrip()}\n" if current.strip() else ""
-        exclude.write_text(prefix + "".join(f"{pattern}\n" for pattern in missing), encoding="utf-8")
-
-
 def _role_targets(top: Path) -> list[Path]:
     """Return working-tree roots where the coordinating host or subagent discovers roles."""
     common = _common_path(top)
@@ -258,32 +244,19 @@ def _role_targets(top: Path) -> list[Path]:
     return targets
 
 
-def native_role(top: Path, role: str, family: str, chosen: dict[str, str],
-                *, has_local: bool) -> tuple[str, Path | None]:
-    """Return the effective native role and coordinating local role path (excluded from Git) when a
-    forge.local.toml override disagrees with a target checkout's committed role file."""
+def local_override_differs(top: Path, role: str, family: str, chosen: dict[str, str],
+                           *, has_local: bool) -> bool:
+    """True when a forge.local.toml override disagrees with any target checkout's committed role.
+
+    Both Codex and Claude Code load custom role files once at session startup, so a round with a
+    mismatched local override must run through the kit instead of spawning a new or stale role.
+    """
+    if not has_local:
+        return False
     rel_dir, ext = (".codex/agents", "toml") if family == "codex" else (".claude/agents", "md")
-    local_name = f"{LOCAL_PREFIX}{role}"
-    targets = _role_targets(top)
-    paths = [target / rel_dir / f"{local_name}.{ext}" for target in targets]
     wanted = (chosen.get("model") or None, chosen.get("effort") or None)
-    if has_local and any(_role_settings(target / rel_dir / f"{role}.{ext}", family) != wanted for target in targets):
-        for local_path in paths:
-            if local_path.is_file() and LOCAL_MARK not in local_path.read_text(encoding="utf-8"):
-                refuse(REFUSALS["foreign_role"], path=local_path.as_posix())
-        _ensure_excluded(top)
-        _, description, instructions = ROLES[role]
-        text = _render(local_name, family, description, instructions,
-                       wanted[0] or "", wanted[1] or "", mark=LOCAL_MARK)
-        for local_path in paths:
-            local_path.parent.mkdir(parents=True, exist_ok=True)
-            if not local_path.is_file() or local_path.read_text(encoding="utf-8") != text:
-                local_path.write_text(text, encoding="utf-8")
-        return local_name, paths[0]
-    for local_path in paths:
-        if local_path.is_file() and LOCAL_MARK in local_path.read_text(encoding="utf-8"):
-            local_path.unlink(missing_ok=True)
-    return role, None
+    return any(_role_settings(target / rel_dir / f"{role}.{ext}", family) != wanted
+               for target in _role_targets(top))
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
