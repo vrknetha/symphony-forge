@@ -134,7 +134,15 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         "```\n"
         "nested\n"
         "```\n"
-        "~~~~"
+        "~~~~\n"
+        "- ```sh\n"
+        "  echo '**literal**'\n"
+        "  ```\n"
+        "- **Next**\n"
+        "Links: [API -> worker](https://example.com/build), "
+        "[A & B <C>](https://example.com/x), "
+        "[[UI] Fix login](https://example.com/pr), "
+        "[ping <@U2> -> ops](https://example.com/ops)."
     )
     res_md = _run_slack(
         proj, env, "send", "--kind", "handoff", "--item", "UI-1", md_body,
@@ -223,8 +231,39 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     res_ov = _run_slack(proj, env, "send", "--kind", "fyi", ov_body)
     assert res_ov.returncode == 0, res_ov.stderr
 
+    # Long single-paragraph prose with a bold instruction crossing the 3000-char boundary keeps
+    # the entire *review required* span intact so no section contains unmatched asterisks.
+    bold_prose = " ".join(["word"] * 598)
+    assert len(bold_prose) == 2989
+    bold_phrase_md = "**review required**"
+    bold_phrase_slack = "*review required*"
+    bold_tail = "after emphasis complete."
+    bold_long_body = f"{bold_prose} {bold_phrase_md} {bold_tail}"
+    res_bold_long = _run_slack(proj, env, "send", "--kind", "fyi", bold_long_body)
+    assert res_bold_long.returncode == 0, res_bold_long.stderr
+
+    # Footer deduplication checks visible text: item keys present only in link destinations stay
+    # in the footer, while keys visible in the link label are omitted.
+    res_item_md_url = _run_slack(
+        proj, env, "send", "--kind", "fyi", "--item", "UI-1",
+        "Check [build results](https://example.com/builds?item=UI-1).",
+    )
+    assert res_item_md_url.returncode == 0, res_item_md_url.stderr
+
+    res_item_slack_url = _run_slack(
+        proj, env, "send", "--kind", "fyi", "--item", "UI-1",
+        "Check <https://example.com/builds?item=UI-1|build results>.",
+    )
+    assert res_item_slack_url.returncode == 0, res_item_slack_url.stderr
+
+    res_item_md_label = _run_slack(
+        proj, env, "send", "--kind", "fyi", "--item", "UI-1",
+        "Check [UI-1 results](https://example.com/builds?item=UI-1).",
+    )
+    assert res_item_md_label.returncode == 0, res_item_md_label.stderr
+
     posts = [json.loads(line) for line in posts_log.read_text(encoding="utf-8").splitlines()]
-    assert len(posts) == 6
+    assert len(posts) == 10
 
     md_section = posts[0]["blocks"][0]["text"]["text"]
     assert md_section.startswith("*🤝 Handoff*\n")
@@ -255,6 +294,11 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert "~~~" not in md_section
     assert "```\n## Example\n- option\n**literal**\n```" in md_section
     assert "```\n`\u200b`\u200b`\nnested\n`\u200b`\u200b`\n```" in md_section
+    assert "• ```sh\n  echo '**literal**'\n  ```\n• *Next*" in md_section
+    assert "<https://example.com/build|API -&gt; worker>" in md_section
+    assert "<https://example.com/x|A &amp; B &lt;C&gt;>" in md_section
+    assert "<https://example.com/pr|[UI] Fix login>" in md_section
+    assert "<https://example.com/ops|ping <@U2> -&gt; ops>" in md_section
 
     md_footer = posts[0]["blocks"][-1]
     assert md_footer["block_id"] == "forge:U1:main"
@@ -324,6 +368,24 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         assert sec_text.count("`") == 2
         extracted_ov.append(sec_text[1:-1])
     assert " ".join(extracted_ov) == ov_inner
+
+    # Bold phrase near the 3000-char boundary stays intact in one section with balanced asterisks.
+    bold_blocks = posts[6]["blocks"]
+    bold_sections = [b for b in bold_blocks if b["type"] == "section"]
+    assert len(bold_sections) == 3
+    assert all(len(b["text"]["text"]) <= 3000 for b in bold_sections)
+    assert all(b["text"]["text"].count("*") % 2 == 0 for b in bold_sections)
+    assert bold_sections[1]["text"]["text"] == bold_prose
+    assert bold_sections[2]["text"]["text"] == f"{bold_phrase_slack} {bold_tail}"
+    reconstructed_bold = f"{bold_sections[0]['text']['text']}\n" + " ".join(
+        b["text"]["text"] for b in bold_sections[1:]
+    )
+    assert reconstructed_bold == f"{lead_mrkdwn}{bold_prose} {bold_phrase_slack} {bold_tail}"
+
+    # Item key only in Markdown or Slack link URL stays in the footer; key in label is omitted.
+    assert posts[7]["blocks"][-1]["elements"][0]["text"] == "⚒️ Ukti · Ravi (main) · UI-1"
+    assert posts[8]["blocks"][-1]["elements"][0]["text"] == "⚒️ Ukti · Ravi (main) · UI-1"
+    assert posts[9]["blocks"][-1]["elements"][0]["text"] == "⚒️ Ukti · Ravi (main)"
 
     # Overlapping app/coordinator/person/session names via real CLI send with configured machine.
     _write_private_toml(

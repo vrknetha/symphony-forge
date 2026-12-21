@@ -2864,7 +2864,9 @@ def test_5_enriched_item_cards_and_verified_unblocks():
             # PR links and Unblocks now render in a separate context block above the signature footer.
             blocks = post["blocks"]
             if len(blocks) == 3 and blocks[1]["type"] == "context":
-                return blocks[1]["elements"][0]["text"]
+                element = blocks[1]["elements"][0]
+                assert element["type"] == "mrkdwn"
+                return element["text"]
             return ""
 
         # 1. Shipped item NOT yet merged on origin/main -> clickable PR link shown in metadata context, Unblocks omitted.

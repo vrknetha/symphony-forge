@@ -356,7 +356,8 @@ def format_signature(
         identity = person_part or sess_part
     item_part = item.strip() if isinstance(item, str) else ""
     if item_part and isinstance(body, str) and body:
-        if re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(item_part)}(?![A-Za-z0-9_/-])", body):
+        visible = _visible_body_text(body)
+        if re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(item_part)}(?![A-Za-z0-9_/-])", visible):
             item_part = ""
     segments = [
         f"⚒️ {app_label}",
@@ -407,6 +408,7 @@ def format_item_meta(
         if not already_in_body:
             segments.append(f"<{pr_url}|PR #{pr_number}>" if has_url else f"PR #{pr_number}")
     if unblocks:
+        visible = _visible_body_text(body)
         remaining: list[str] = []
         seen: set[str] = set()
         for raw in unblocks:
@@ -416,7 +418,7 @@ def format_item_meta(
             if not part or part in seen:
                 continue
             seen.add(part)
-            if not re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(part)}(?![A-Za-z0-9_/-])", body):
+            if not re.search(rf"(?<![A-Za-z0-9_/-]){re.escape(part)}(?![A-Za-z0-9_/-])", visible):
                 remaining.append(part)
         if remaining:
             segments.append(f"Unblocks: {', '.join(remaining)}")
@@ -424,11 +426,17 @@ def format_item_meta(
 
 
 _MAX_SECTION_TEXT = 3000
-_FENCE_OPEN = re.compile(r"^([ \t]{0,3})(`{3,}|~{3,})(.*)$")
+_FENCE_OPEN = re.compile(r"^([ \t]{0,3})((?:[-*+•]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$")
 _TRIPLE_TICK_RUN = re.compile(r"`{3,}")
 _SLACK_TOKEN = re.compile(r"<(?:[@#!][^>\n]+|(?:https?|mailto):[^>\n]+)>")
-_MD_LINK_START = re.compile(r"\[([^\]\n]+)\]\(((?:https?|mailto):)")
+_LABELED_SLACK_LINK = re.compile(r"<(?:https?|mailto):[^|>\n]+\|([^>\n]+)>")
+_MD_LINK_SCHEME = re.compile(r"\(((?:https?|mailto):)")
 _MD_BOLD = re.compile(r"\*\*(?=\S)([^\n]*?\S)\*\*")
+_SLACK_EMPHASIS = re.compile(
+    r"(?<![A-Za-z0-9*])\*(?=[^*\s])(?:[^*\n]*?[^*\s])?\*(?![A-Za-z0-9*])"
+    r"|(?<![A-Za-z0-9_])_(?=[^_\s])(?:[^_\n]*?[^_\s])?_(?![A-Za-z0-9_])"
+    r"|(?<![A-Za-z0-9~])~(?=[^~\s])(?:[^~\n]*?[^~\s])?~(?![A-Za-z0-9~])"
+)
 _MD_HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
 _MD_BULLET = re.compile(r"^([ \t]*)[-*][ \t]+", re.MULTILINE)
 _BLANK_LINE = re.compile(r"\r?\n[ \t]*\r?\n")
@@ -451,14 +459,18 @@ def _scan_fenced_blocks(text: str) -> list[tuple[int, int, str, str, int]]:
             match = _FENCE_OPEN.match(body)
             if not match:
                 continue
-            indent, fence, info = match.groups()
+            indent, prefix, fence, info = match.groups()
             if fence[0] == "`" and "`" in info:
                 continue
-            fence_start = line_start
-            open_line = line if line.endswith("\n") else f"{line}\n"
-            close_fence = f"{indent}{fence}"
+            prefix = prefix or ""
+            skip = len(indent) + len(prefix) if prefix else 0
+            fence_start = line_start + skip
+            raw_open = line[skip:]
+            open_line = raw_open if raw_open.endswith("\n") else f"{raw_open}\n"
+            close_fence = fence if prefix else f"{indent}{fence}"
+            max_indent = len((indent + prefix).expandtabs(4)) + 3 if prefix else 3
             close_re = re.compile(
-                rf"^[ \t]{{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$"
+                rf"^[ \t]{{0,{max_indent}}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$"
             )
         elif close_re.match(body):
             blocks.append((fence_start, line_start + len(body), open_line, close_fence, line_start))
@@ -517,7 +529,7 @@ def _scan_inline_protected(text: str) -> list[tuple[int, int]]:
 
 
 def _convert_md_links(text: str) -> str:
-    """Convert [label](url) links with balanced parentheses in url to Slack <url|label>."""
+    """Convert [label](url) links (balanced brackets/parens) to escaped Slack <url|label>."""
     if "](" not in text:
         return text
     parts: list[str] = []
@@ -525,10 +537,36 @@ def _convert_md_links(text: str) -> str:
     search_from = 0
     n = len(text)
     while search_from < n:
-        match = _MD_LINK_START.search(text, search_from)
-        if not match:
+        open_pos = text.find("[", search_from)
+        if open_pos == -1:
             break
-        pos = match.end()
+        pos = open_pos + 1
+        b_depth = 1
+        close_bracket = -1
+        while pos < n:
+            ch = text[pos]
+            if ch in "\r\n":
+                break
+            if ch == "\\" and pos + 1 < n and text[pos + 1] in "[]\\":
+                pos += 2
+                continue
+            if ch == "[":
+                b_depth += 1
+            elif ch == "]":
+                b_depth -= 1
+                if b_depth == 0:
+                    close_bracket = pos
+                    break
+            pos += 1
+        scheme = (
+            _MD_LINK_SCHEME.match(text, close_bracket + 1)
+            if close_bracket > open_pos + 1
+            else None
+        )
+        if not scheme:
+            search_from = open_pos + 1
+            continue
+        pos = scheme.end()
         depth = 0
         close_pos = -1
         while pos < n:
@@ -544,17 +582,55 @@ def _convert_md_links(text: str) -> str:
                 depth -= 1
             pos += 1
         if close_pos != -1:
-            url = text[match.start(2):close_pos]
-            label = match.group(1)
-            parts.append(text[cursor:match.start()])
+            url = text[scheme.start(1):close_pos]
+            label = text[open_pos + 1:close_bracket].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            parts.append(text[cursor:open_pos])
             parts.append(f"<{url}|{label}>")
             cursor = close_pos + 1
             search_from = cursor
         else:
-            search_from = match.start() + 1
+            search_from = open_pos + 1
     if not parts:
         return text
     parts.append(text[cursor:])
+    return "".join(parts)
+
+
+def _scan_split_protected(text: str) -> list[tuple[int, int]]:
+    """Return inline code, Slack token, and emphasis spans for safe section splitting."""
+    spans = _scan_inline_protected(text)
+    if "*" not in text and "_" not in text and "~" not in text:
+        return spans
+    if spans:
+        chars = list(text)
+        for start, end in spans:
+            chars[start:end] = ["\x01"] * (end - start)
+        masked = "".join(chars)
+    else:
+        masked = text
+    spans.extend((m.start(), m.end()) for m in _SLACK_EMPHASIS.finditer(masked))
+    spans.sort(key=lambda s: (s[0], -s[1]))
+    return spans
+
+
+def _visible_body_text(body: str) -> str:
+    """Return visible body text, hiding URL destinations of labeled Markdown/Slack links."""
+    converted = markdown_to_mrkdwn(body)
+    fenced = _scan_fenced_blocks(converted)
+    parts: list[str] = []
+    cursor = 0
+    for start, end, _ol, _cf, _cls in fenced + [(len(converted), len(converted), "", "", len(converted))]:
+        if start > cursor:
+            seg = converted[cursor:start]
+            pos = 0
+            for t_start, t_end in _scan_inline_protected(seg):
+                parts.append(seg[pos:t_start])
+                tok = seg[t_start:t_end]
+                parts.append(tok if tok.startswith("`") else _LABELED_SLACK_LINK.sub(r"\1", tok))
+                pos = t_end
+            parts.append(seg[pos:])
+        parts.append(converted[start:end])
+        cursor = end
     return "".join(parts)
 
 
@@ -574,7 +650,7 @@ def _normalize_fenced_block(
     match = _FENCE_OPEN.match(open_body)
     if not match:
         return raw
-    fence = match.group(2)
+    fence = match.group(3)
     raw_open_len = min(len(open_line), len(raw))
     rel_close = close_line_start - block_start
     closed = 0 <= rel_close < len(raw)
@@ -771,12 +847,16 @@ def _split_section_text(text: str, limit: int = _MAX_SECTION_TEXT) -> list[str]:
         if inside_fence is not None:
             f_start, f_end, open_line, close_fence, close_line_start = inside_fence
             if f_start > 0 and (f_end - f_start <= limit or f_start > limit // 2):
-                cut_before = f_start
+                cut_before = next_start = f_start
+                if remaining[cut_before - 1] not in "\r\n":
+                    line_start = remaining.rfind("\n", 0, cut_before)
+                    if line_start != -1:
+                        cut_before = next_start = line_start + 1
                 while cut_before > 0 and remaining[cut_before - 1] in "\r\n":
                     cut_before -= 1
                 if cut_before > 0:
                     chunks.append(remaining[:cut_before])
-                    remaining = remaining[f_start:]
+                    remaining = remaining[next_start:]
                     continue
             chunk, remaining = _split_fenced_chunk(
                 remaining, limit, f_start, open_line, close_fence, close_line_start,
@@ -791,13 +871,13 @@ def _split_section_text(text: str, limit: int = _MAX_SECTION_TEXT) -> list[str]:
                 break
             gap = remaining[cursor:f_start]
             if gap:
-                protected.extend((cursor + s, cursor + e) for s, e in _scan_inline_protected(gap))
+                protected.extend((cursor + s, cursor + e) for s, e in _scan_split_protected(gap))
             protected.append((f_start, f_end))
             cursor = f_end
         if cursor <= limit:
             tail = remaining[cursor:]
             if tail:
-                protected.extend((cursor + s, cursor + e) for s, e in _scan_inline_protected(tail))
+                protected.extend((cursor + s, cursor + e) for s, e in _scan_split_protected(tail))
 
         cut, sep_len = _find_safe_cut(remaining, limit, protected)
         if cut <= 0:
