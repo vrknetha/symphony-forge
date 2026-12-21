@@ -575,20 +575,23 @@ def _normalize_fenced_block(
     if not match:
         return raw
     fence = match.group(2)
-    if fence[0] == "`" and len(fence) == 3:
-        return raw
-    open_nl = open_line[len(open_body):]
     raw_open_len = min(len(open_line), len(raw))
     rel_close = close_line_start - block_start
     closed = 0 <= rel_close < len(raw)
     inner = raw[raw_open_len:rel_close] if closed else raw[raw_open_len:]
-    inner = _escape_triple_ticks(inner)
-    if not inner:
+    escaped_inner = _escape_triple_ticks(inner)
+    if fence[0] == "`" and len(fence) == 3:
+        if escaped_inner == inner:
+            return raw
+        suffix = raw[rel_close:] if closed else ""
+        return f"{raw[:raw_open_len]}{escaped_inner}{suffix}"
+    open_nl = open_line[len(open_body):]
+    if not escaped_inner:
         return "```\n```"
     if closed:
-        return f"```{open_nl}{inner}```"
-    sep = "" if inner.endswith("\n") else (open_nl or "\n")
-    return f"```{open_nl}{inner}{sep}```"
+        return f"```{open_nl}{escaped_inner}```"
+    sep = "" if escaped_inner.endswith("\n") else (open_nl or "\n")
+    return f"```{open_nl}{escaped_inner}{sep}```"
 
 
 def _normalize_inline_code(raw: str) -> str:

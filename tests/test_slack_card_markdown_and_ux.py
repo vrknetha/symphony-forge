@@ -119,6 +119,10 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         "- not a bullet\n"
         "**not bold**\n"
         "```\n"
+        "```python\n"
+        'if "```" not in text:\n'
+        "    return text\n"
+        "```\n"
         "## **Build** failed\n"
         "## Status: **OK**\n"
         "~~~md\n"
@@ -239,6 +243,11 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert not re.search(r"(?<!`)``(?!`)", md_section)
     assert "<@U2> <!here> <https://example.com|existing>" in md_section
     assert "```\n## not a heading\n- not a bullet\n**not bold**\n```" in md_section
+    assert (
+        '```python\nif "`\u200b`\u200b`" not in text:\n    return text\n```'
+        in md_section
+    )
+    assert 'if "```" not in text:' not in md_section
     assert "*Build failed*" in md_section
     assert "**Build* failed*" not in md_section
     assert "*Status: OK*" in md_section
