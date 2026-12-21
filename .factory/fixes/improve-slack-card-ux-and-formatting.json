@@ -53,7 +53,7 @@
       "gain": 3,
       "harm": 3,
       "line": 428,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -88,41 +88,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "049264405a07511f72faba81e9cf5dfa2462f8cd382720b44657ad7546ec4643",
-    "changed": "058b98232ce63cc32e28837af4ccba9a9839ce437c0495bf842d85812dbdc0d3",
-    "commit": "57d690f1d7c259abad18480f732b1d7c12dfd582",
+    "branch_diff": "70c7e733716b10434704e8d2ab6258028bb0ef8acb4991471a0449e4d0d77d29",
+    "changed": "04c2c79988432fca36a17d39a066f6cc083aa7684c3b3549e585c904aaa2f2f1",
+    "commit": "4e9181cfc95e50a9f95b5e261ff28b464ccd7533",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator shares Python source containing a literal triple-backtick string.\nThe early return at line 578 bypasses `_escape_triple_ticks` for ordinary three-backtick fences. For example, sharing this file's own `if \"```\" not in text:` line inside a Python fence produces three Slack fence delimiters, terminating the code block inside the string. The repair handles this collision for tilde and longer fences, but the same protection is needed for ordinary fences. Escape the inner content while retaining the outer delimiters and extend the existing CLI fixture to cover it.",
-        "file": "src/forge/state/slack_format.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 578,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: preserve standard Markdown fenced blocks and code spans",
-        "work": 2
-      }
-    ],
-    "id": "c8849b1a-e17a-499e-88a9-e5a18eea3d00",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "831177b0-6260-4fc8-a410-5f120cefd49d",
     "last_finding_number": 5,
     "review_inputs": {
-      "cited": "0702c979ed0645b01f4c5ec386e7562051f42cf0524e7559b42c73fadeb9fd1a",
-      "product": "7f8a566b01a354c3a5e27a0299d831e08154c0de5b2435f3f9cab13cc44921b9",
-      "proof": "e11840cd95cca651deb956fe49abd439e71327524c77a32e8f8bf18e5d3f4b47",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "64efca902105658accf611dc31f4756d77059f222195b0b13ca73f5385b495e4",
+      "proof": "4adec91b377b91f965ad619c4b0d71196d59d97a124b21445b1403c840098236",
       "requirements": "95fdd1c1e2282e016debde932fb477ba9962d5370382adf38ceaeca81397a73b",
       "review_level": "P1",
-      "tests_workflows": "1e835fedf4194336ff837c3a272f14cea4245b28e76d609be30da84359f1ac4e"
+      "tests_workflows": "fd694c7f446121f1ad1d2a6ba29e6040d18912216332cb9188cfa838ac104605"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T18:48:13.842101+00:00",
@@ -188,6 +174,10 @@
       "at": "2026-12-21T02:41:54.590555+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T02:45:10.347305+00:00",
+      "step": "review"
     }
   ],
   "stop": {
