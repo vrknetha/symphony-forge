@@ -135,7 +135,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -271,7 +271,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -454,13 +454,21 @@
     {
       "at": "2026-12-21T08:17:24.525424+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-21T08:17:33.585225+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "8a32deee8eeb0ea94c240bc16295e5fc8501312b",
-    "keys": {},
-    "round": null
+    "close": "6edaf13c-8267-4004-9407-afe604097c53",
+    "head": "950b260c873f04950605e449a8b6cf612e2689d5",
+    "keys": {
+      "the open P0 not done: at plan approval, fix start, and just before a builder starts, forge compares declared scopes and uses actual changed paths\u2026 in src/forge/workflows/file_queue.py": 1,
+      "the open P0 not done: in the first release, forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026 in src/forge/workflows/file_queue.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
