@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-17T20:24:33.648576+00:00",
+  "base": "ac0a4985681c799e0e00570f4e6f1925f46fe64d",
+  "branch": "fix/update-test-land-unknown-story-refusal-a",
+  "done_when": "tests/test_land.py::test_1_one_command_builds_closes_and_waits[story_key_and_malformed_item_refused] passes with the new unknown-story refusal from forge land <STORY> while keeping the malformed-item refusal",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9caf2810d47056c51d8fff519773caeb9315cfbf9b5f51f3457415155e654f4c",
+    "changed": "b43a8a4bead07c29b441c272452e2eb571828f1a70ddcb7a958e77005c558944",
+    "commit": "9404e2f2890032ad664cf18ce7d48995ae12d79a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b4646b5d-6ed2-49a6-9b1e-25a22b2ac99d",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "c84b238cf9b61a008bce9a4065e7adc8ea8c23f16f13f7d5d0f764fc675f5534",
+      "requirements": "c6da38c109485a1224fe78df67c214ce0b48806208f79d3e49baa986d0c86192",
+      "review_level": "P1",
+      "tests_workflows": "9e16b82d6fdf3121152e663c765aad8583452164edaf71a5c551ad539ad9553f"
+    },
+    "status": "clean"
+  },
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T20:24:33.631671+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T20:25:28.809167+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Update test_land unknown story refusal after issue #661"
+}

@@ -47,20 +47,33 @@ def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, kind)
     split = env.close(item, "--resolve", "split", "--reason", "Move both defects to one fix")
     assert split.returncode == 0, split.stdout + split.stderr
     created = set(env.repo.git("branch", "--format=%(refname:short)").splitlines()) - branches
-    assert len(created) == 1, split.stdout + split.stderr
-    branch = created.pop()
-    assert branch.startswith("fix/")
-    env.repo.git("merge-base", "--is-ancestor", parent_tip, branch)
-    name = branch.removeprefix("fix/")
-    follow_up = json.loads(env.repo.git("show", f"{branch}:.factory/fixes/{name}.json"))
-    for field in ("why", "done_when"):
+    if kind == "fix":
+        assert len(created) == 1, split.stdout + split.stderr
+        branch = created.pop()
+        assert branch.startswith("fix/")
+        env.repo.git("merge-base", "--is-ancestor", parent_tip, branch)
+        name = branch.removeprefix("fix/")
+        follow_up = json.loads(env.repo.git("show", f"{branch}:.factory/fixes/{name}.json"))
+        for field in ("why", "done_when"):
+            for title, location in (("Round 1 defect", "src/a.py:1"),
+                                    ("Second split defect", "app.py:1")):
+                assert title in follow_up[field] and location in follow_up[field]
+            assert "Proven safe" not in follow_up[field]
+        assert follow_up["stacked_on"] == item
+        assert saved(where, item)["stop"]["fixes"] == [name]
+        assert name in split.stdout
+    else:
+        assert created == set(), split.stdout + split.stderr
+        published = env.repo.git("show", "origin/story/SHOP:plans/SHOP.md")
+        rows = [line for line in published.splitlines() if line.startswith("| T1-FOLLOWUP")]
+        assert len(rows) == 1, published
         for title, location in (("Round 1 defect", "src/a.py:1"),
                                 ("Second split defect", "app.py:1")):
-            assert title in follow_up[field] and location in follow_up[field]
-        assert "Proven safe" not in follow_up[field]
-    assert follow_up["stacked_on"] == item
-    assert saved(where, item)["stop"]["fixes"] == [name]
-    assert name in split.stdout
+            assert f"{title} ({location})" in rows[0]
+        assert "Proven safe" not in rows[0]
+        assert not saved(where, item)["stop"].get("fixes")
+        assert saved(where, item)["stop"]["follow_up_task"] == "SHOP/T1-FOLLOWUP"
+        assert "SHOP/T1-FOLLOWUP" in split.stdout
     # The original item resumes without a new review or the transferred findings.
     before = len(env.review_calls())
     resumed = env.close(item)
@@ -72,7 +85,7 @@ def test_1_split_moves_every_open_finding_to_one_linked_fix(env, tmp_path, kind)
     resumed = env.close(item)
     assert resumed.returncode == 0, resumed.stdout + resumed.stderr
     assert len(env.review_calls()) == before + 1
-    assert len(set(env.repo.git("branch", "--format=%(refname:short)").splitlines()) - branches) == 1
+    assert len(set(env.repo.git("branch", "--format=%(refname:short)").splitlines()) - branches) == (1 if kind == "fix" else 0)
 
 
 def test_2_split_not_done_finding_stays_settled_in_a_later_review(env):

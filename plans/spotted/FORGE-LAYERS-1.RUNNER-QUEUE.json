@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/work_queue.py\tTest: Keep existing import paths working through thin re-exports.\tFORGE-LAYERS-1/RUNNER-QUEUE",
+      "kind": "bug",
+      "path": "src/forge/work_queue.py",
+      "line": 6,
+      "text": "Test: Keep existing import paths working through thin re-exports.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/RUNNER-QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/workqueue.py\tRestore the shutil import so interrupted task starts can resume\tFORGE-LAYERS-1/RUNNER-QUEUE",
+      "kind": "bug",
+      "path": "src/forge/workflows/workqueue.py",
+      "line": 788,
+      "text": "Restore the shutil import so interrupted task starts can resume",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/RUNNER-QUEUE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_claim.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/runner_claim.py",
+      "line": 6,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/RUNNER-QUEUE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

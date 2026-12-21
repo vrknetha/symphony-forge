@@ -19,10 +19,12 @@ The browser tests use Playwright against the running web app.
 
 Run `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm test` for lint, type checks and the API, hook
 and browser tests. Set forge.toml's `test` to `node scripts/test.mjs --group {group}/{groups}`. This script installs
-dependencies and builds the apps. It runs
+dependencies and builds the apps. On Ubuntu, run `sudo apt-get update` immediately before
 `COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm exec playwright install --with-deps chromium`.
-It starts a fresh test database and app, then runs the root test script. Run `forge sync` to write
-this into the one `tests` check. Set a separate change command that excludes browser steps:
+The script starts a fresh test database and app, then runs the root test script.
+Forge setup and upgrade write the package refresh into the one `tests` check and the nightly
+workflow for Playwright. Run `forge sync` to refresh the workflow at the current Forge version.
+Set a separate change command that excludes browser steps:
 
 ```toml
 test = "node scripts/test.mjs --group {group}/{groups}"
@@ -48,17 +50,61 @@ per function. Settings, docs, deletions and test-only items get none; they are p
 the item names. Create its data through the running app's API:
 
 ```ts
-it('cancels an order that has not shipped', async () => {
+it('cancels an order that has not shipped and persists the change', async () => {
   const order = await request(baseUrl).post('/api/v1/orders')
     .set(signedInAs(userId)).send({ /* valid order fields */ }).expect(201);
+  expect(order.body.data.cancelledAtUtc).toBeNull();
   const res = await request(baseUrl)
     .post(`/api/v1/orders/${order.body.data.id}/cancel`).set(signedInAs(userId)).expect(200);
-  expect(res.body.data.cancelledAtUtc).not.toBeNull();
+  expect(typeof res.body.data.cancelledAtUtc).toBe('string');
+  expect(Number.isNaN(Date.parse(res.body.data.cancelledAtUtc))).toBe(false);
+  const reloaded = await request(baseUrl)
+    .get(`/api/v1/orders/${order.body.data.id}`).set(signedInAs(userId)).expect(200);
+  expect(reloaded.body.data.cancelledAtUtc).toBe(res.body.data.cancelledAtUtc);
+});
+
+it('refuses cancelling another user order and leaves it unchanged', async () => {
+  const order = await request(baseUrl).post('/api/v1/orders')
+    .set(signedInAs(userId)).send({ /* valid order fields */ }).expect(201);
+  expect(order.body.data.cancelledAtUtc).toBeNull();
+  const denied = await request(baseUrl)
+    .post(`/api/v1/orders/${order.body.data.id}/cancel`).set(signedInAs(otherUserId)).expect(404);
+  expect(denied.body.error.code).toBe('ORDER_NOT_FOUND');
+  const unchanged = await request(baseUrl)
+    .get(`/api/v1/orders/${order.body.data.id}`).set(signedInAs(userId)).expect(200);
+  expect(unchanged.body.data.cancelledAtUtc).toBeNull();
 });
 ```
 
 Cover the refusals the story cares about the same way: another account's order gets 404, so its
 existence doesn't leak (see security.md), and bad input gets 400.
+
+### Scenarios, assertions and smoke checks
+
+- **Plan scenarios and assertions before coding:** each runtime Done-when item's details name the
+  primary end-to-end user or caller scenario, 1–2 realistic mid-flow transition or failure
+  scenarios (such as switching a setting, role or provider mid-flow, reloading mid-form, retrying
+  after failure, unauthorized access or upgrading live data), and the exact observable assertions.
+- **Assert real product outcomes, not hollow signals:** assert user-visible state and persisted
+  state after reload or re-query (never only status codes, non-empty checks or mock calls).
+  Failure and refusal tests must assert both the clear error or reason and that no partial state
+  leaked or changed. For client apps, prefer a multi-step user journey across screens, API and DB
+  over disconnected single-step mocks.
+- **No internal-module monkeypatching:** never monkeypatch internal module attributes
+  (`module.sys`, `module.os`, private module helpers) to simulate behaviour. Such patches hide real
+  wiring bugs or go silently false-green across platforms and refactors. Fake only third-party
+  services at their edge, keeping the test-only route exception for moving the clock where no real
+  API exists.
+- **Built-artifact smoke check when selective CI omits it:** when a change edits packaging, build
+  configuration, entry points or the app shell/routing, name one built-artifact smoke check in the
+  task's `Done-when details` and `Tests` column (for Python packages, install/import and run the
+  CLI from a built wheel outside the checkout; for client web apps where selective `fast_test`
+  omits browser/build checks, run `pnpm run build` plus a Playwright smoke check against the built
+  app, or `node scripts/test.mjs`). The builder runs it locally and records the result in a
+  separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff,
+  keeping the named runtime test in `Proof list:`. Never add a `check:` line inside `Proof list:`
+  for a runtime item (neither replacing nor alongside its named runtime test). Keep existing
+  `fast_test` commands unchanged.
 
 ## Browser tests
 
@@ -90,9 +136,12 @@ a sample-data prototype.
 `path` is the address the screen ends on. A hash counts as part of it only when `path` has one.
 Sideways overflow, cut text, low contrast or ending on a different screen fails the test.
 To set one kind aside for one screen, add `waive: { 'cut-text': '<the reason>' }`.
-Close runs this check only when its test command runs the browser tests.
-`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder, and review
-shows only screenshots made after the reviewed commit.
+`checkScreen` saves a screenshot per width in the git-ignored `.forge/screens/` folder. Use only
+test data in screenshots. In CI-test repos, leave required tests to pull request CI. Forge's
+managed test job uploads `.forge/screens/*.png` when the configured pull request command passes
+and writes screenshots. A group that reuses test proof or produces no images uploads nothing.
+Review uses images from the matching CI run when available. In local-test repos, review uses
+screenshots made after the reviewed commit.
 
 Keep browser tests and each screen's rendered check in the full test command and nightly full
 run, outside `fast_test`, even when shared settings select all other tests. This is the default

@@ -1,0 +1,111 @@
+{
+  "base": "e4802e3a5e45524ec509a8abe8b46e9c2d9a513c",
+  "branch": "fix/on-a-client-build-machine-codex-s-sandbo",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25f5e-79e8-7bf0-b59a-9b1ebb7cd36e",
+    "head": null,
+    "start": "3a750a067fa725a7bed105dd92f61b8cf90d3d45"
+  },
+  "done_when": "When a reader reports it could not open the plan or repository files, or that it opened no files, Forge leaves the read incomplete, explains why, tells the owner to select another reader family using reviews in forge.local.toml, and records no clean round.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "read_result() in src/forge/story.py",
+      "file": "src/forge/story.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 445,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: When a reader reports it could not open the plan or repository files\u2026 Forge leaves the read incomplete\u2026 and records no clean round",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "30f224ce2e997fb068d6458edc2f4e08d1133f1dc345cc560e4bb310577e9b71",
+    "changed": "8c6bc1286d675f000cf98dbb17d645d12e670f142b3a1aaf8997fdd0c92295ce",
+    "commit": "ca18f89a7481e8fb5e1f287cda8767d752f85c0a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7225b636-68fb-4590-a160-e9f9962d647e",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 5,
+  "scope": [
+    "src/forge/read_notes.py",
+    "src/forge/story.py",
+    "tests/test_read_accepts_no_findings.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-10T09:50:59.036250+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-10T09:52:30.786427+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:04:57.988671+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T10:05:32.910254+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T10:09:04.741461+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T15:45:13.511257+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T15:54:33.943019+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T17:10:50.860569+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T17:18:35.957641+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-10T20:25:35.279845+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-10T20:28:44.887427+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c40f51df-84da-41f0-a5fa-589afa4f7133",
+    "head": "1412b2ead62a3f96f17d4cff6a76bfb9e7485faf",
+    "keys": {},
+    "round": 4
+  },
+  "touch_tracking": true,
+  "why": "On a client build machine, Codex\u2019s sandbox failed to start, yet Forge recorded a clean plan review.",
+  "worker": "codex"
+}

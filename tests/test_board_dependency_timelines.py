@@ -7,7 +7,8 @@ import tomllib
 
 import pytest
 
-from conftest import ROOT, _install
+from conftest import GH_STUB, ROOT, _install
+from test_close import env as env
 from test_board import DOC
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
 from test_story import GRILL, READER, approved_constitution, claude_plan, hook, new_story, ready, worktree
@@ -197,11 +198,18 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert data["team"]["counts"] == expected_counts
 
     # A worker remains live while it runs tests; the narrower current activity wins.
+    from test_worker_liveness_controls_next_step import live_identity, record_live_lane
+
+    identity = live_identity()
     with (forge / "events.jsonl").open("a", encoding="utf-8") as events:
         for kind in ("work", "test"):
             events.write(json.dumps({"event": "run start", "id": "show:" + kind,
                                      "item": "SHOP/SHOW", "round": 1, "kind": kind,
+                                     **({"process": {key: identity[key] for key in ("pid", "started")}}
+                                        if kind == "test" else {}),
                                      "at": "2026-10-09T10:00:00Z"}) + "\n")
+    record_live_lane(repo, "SHOP/SHOW", "test", identity, identity, round_number=1,
+                     started_at="2026-10-09T10:00:00Z")
     out = tmp_path / "board.json"
     assert repo.forge("board", "--out", str(out)).returncode == 0
     show = next(child for item in json.loads(out.read_text("utf-8"))["items"]
@@ -229,10 +237,27 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
                          if not line.startswith(("3. ", "| SHARE |")))
     plan_doc = plan_doc.replace("`src/basket.py`", "`src/plan-save.py`").replace(
         "`src/page.py`", "`src/plan-show.py`").replace("| SAVE | yes |", "| none | yes |")
-    (plan_tree / "plans/PLAN.md").write_text(plan_doc, encoding="utf-8")
+    plan_path = plan_tree / "plans/PLAN.md"
+    plan_path.write_text(plan_doc + "\nAn earlier draft.\n", encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:00:00+00:00")
+    earlier = repo.forge("read", "PLAN")
+    assert earlier.returncode == 0, earlier.stderr
+    plan_path.write_text(plan_doc, encoding="utf-8")
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:01:00+00:00")
     plan_read = repo.forge("read", "PLAN")
     assert plan_read.returncode == 0, plan_read.stderr
+    read_notes = (plan_tree / "plans/PLAN.read.md").read_text(encoding="utf-8")
+    read_hash = re.search(r"^read_hash: (.+)$", read_notes, re.M)[1]
+    read_at = re.search(r"^read_at: (.+)$", read_notes, re.M)[1]
+    monkeypatch.setenv("FORGE_NOW", "2026-10-09T10:06:00+00:00")
     assert hook(repo, claude_plan(claude_payload, plan_doc, cwd=plan_tree)).returncode == 0
+    approved = json.loads((plan_tree / ".factory/stories/PLAN/story.json").read_text(encoding="utf-8"))
+    assert approved["approval"]["plan_hash"] == read_hash
+    assert approved["approval"]["read_at"] == read_at
+    approval_board = repo.forge("board", "--json")
+    assert approval_board.returncode == 0, approval_board.stderr
+    plan_row = next(row for row in json.loads(approval_board.stdout)["items"] if row["id"] == "PLAN")
+    assert plan_row["item_time"]["seconds"]["waiting_for_approval"] == 300
     for tid in ("SAVE", "SHOW"):
         started = repo.forge("task", "start", f"PLAN/{tid}")
         assert started.returncode == 0, started.stderr
@@ -295,3 +320,134 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert after_change.returncode == 0, after_change.stderr
     shop_map = next(m for m in json.loads(after_change.stdout)["dependency_maps"] if m["id"] == "SHOP")
     assert next(p for p in shop_map["parts"] if p["id"] == "SHOP/EXTRA")["status"] == "Not started"
+
+
+@pytest.mark.timeout(600)
+@pytest.mark.parametrize("stack_setting", [None, "off"])
+def test_2_board_json_tracks_dependency_waits_from_approval_through_merge(
+        env, monkeypatch, stack_setting):
+    # The stack status test checks a live wait. Only a fresh clone after both
+    # merges can expose missing history that local events would hide.
+    from test_last_task_records_story_outcome import github_merge
+    from test_stack_start import configured, reviewed, start
+
+    repo = configured(env, setting=stack_setting)
+
+    def at(value):
+        monkeypatch.setenv("FORGE_NOW", value)
+        monkeypatch.setenv("GIT_COMMITTER_DATE", value)
+
+    def dependency_seconds(cwd=None, item="STACK/B"):
+        machine = repo.forge("board", "--json", cwd=cwd)
+        assert machine.returncode == 0, machine.stdout + machine.stderr
+        data = json.loads(machine.stdout)
+        part = next(child for parent in data["items"] for child in parent["children"]
+                    if child["id"] == item)
+        return part["item_time"]["seconds"]["waiting_for_dependency"]
+
+    at("2026-09-25T10:10:00+00:00")
+    if stack_setting is None:
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert dependency_seconds() == 600, "The unstarted wait begins at the recorded approval"
+
+    at("2026-09-25T10:20:00+00:00")
+    # A runner can publish a stackable base even though it cannot stack work itself.
+    with monkeypatch.context() as runner:
+        runner.setenv("FORGE_RUNNER", "1")
+        reviewed(env)
+    at("2026-09-25T10:25:00+00:00")
+    before_release = dependency_seconds()
+    if stack_setting is None:
+        assert before_release == 1200, "A reviewed base makes stacking eligible"
+        other = env.tmp / "after-review"
+        repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(other))
+        assert dependency_seconds(other) == 1200, "Another clone has only the approved plan and published review"
+        shown = repo.forge("next", cwd=other)
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert "Next: forge task start STACK/B" in shown.stdout
+        upper, _ = start(repo, "B")
+        at("2026-09-25T10:35:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+        env.open_pr("")
+        closed = env.close("STACK/B")
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+
+        at("2026-09-25T10:40:00+00:00")
+        with monkeypatch.context() as runner:
+            runner.setenv("FORGE_RUNNER", "1")
+            shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+        assert dependency_seconds() == 1500, "The stacked merge wait is a separate interval"
+
+    else:
+        assert before_release == 1500, "With stacking off the wait continues until merge"
+        shown = repo.forge("next")
+        assert shown.returncode == 0, shown.stdout + shown.stderr
+
+    release_at = "2026-09-25T11:00:00+00:00"
+    at(release_at)
+    github_merge(env, "task/STACK-A", merged_at=release_at)
+    merged = repo.forge("merge", "STACK/A")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600)
+    if stack_setting is None:
+        assert dependency_seconds(item="STACK/C") == 1200, "A later merge cannot extend an unstarted sibling's wait"
+
+    _install(repo.bin, "gh", GH_STUB.format(python=sys.executable))
+    if stack_setting == "off":
+        at("2026-09-25T11:15:00+00:00")
+        upper, _ = start(repo, "B")
+        at("2026-09-25T11:20:00+00:00")
+        env.commit(upper, "use.py", "B_VALUE = 1\n")
+    else:
+        at("2026-09-25T11:05:00+00:00")
+    env.open_pr("")
+    closed = env.close("STACK/B")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    at("2026-09-25T11:30:00+00:00")
+    (repo.bin / "github-merged").unlink()
+    (repo.bin / "github-merge").rename(repo.bin / "github-merge-A")
+    github_merge(env, "task/STACK-B", merged_at="2026-09-25T11:30:00+00:00")
+    merged = repo.forge("merge", "STACK/B")
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    at("2026-09-25T11:35:00+00:00")
+    remote = env.tmp / "after-both-merges"
+    repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), str(remote))
+    repo.path = remote
+    assert dependency_seconds() == (2700 if stack_setting is None else 3600), (
+        "Completed parts keep their proven dependency waits")
+
+
+def test_3_live_board_keeps_cross_story_wait_after_external_merge(env, monkeypatch):
+    # Audit: cross-story work cannot stack; an earlier clean review must not hide its approval wait,
+    # and a remote merge must end that wait in the cached live row.
+    # Existing test_2 proves same-story command snapshots, not cross-story cache refresh.
+    from test_board_server import clone, live, pushed, snapshot
+    from test_stack_start import configured, reviewed
+    from test_task import story
+
+    repo = configured(env)
+    other = DOC.replace("| none | no |", "| STACK/A | no |")
+    story(repo, other, other, "DEPEND")
+    repo.git("push", "-q", "origin", "story/DEPEND")
+
+    def seconds(url):
+        dependent = next(child for item in snapshot(url)["items"] for child in item["children"]
+                         if child["id"] == "DEPEND/SAVE")
+        return dependent["item_time"]["seconds"]["waiting_for_dependency"]
+
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:10:00+00:00")
+    reviewed(env)
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    teammate = clone(repo, env.tmp)
+
+    with live(repo, FORGE_NOW="2026-09-25T10:20:00+00:00") as url:
+        assert seconds(url) == 1200, "A clean review cannot release work in another story"
+        monkeypatch.setenv("GIT_COMMITTER_DATE", "2026-09-25T10:15:00+00:00")
+        teammate.git("merge", "-q", "--squash", "origin/task/STACK-A")
+        pushed(teammate, "Merge the reviewed work", {})
+        repo.git("fetch", "-q", "origin")
+        assert seconds(url) == 900, "The live row keeps the wait up to the external merge"

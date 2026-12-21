@@ -86,10 +86,10 @@ def test_2_the_guide_says_how_a_record_waits_for_a_person(delivered):
         assert guide.count(BUILT_IN) == 2
         for text in (
             "`NotificationsApi`", "`NOTIFICATIONS_API`", "`NotificationsPrincipal = { id, organisationId }`",
-            "`notify(principal, recipientAccountId, subjectId, subjectName, message, tx?)`",
-            "`resolve(principal, subjectId, tx?)`", "`NotificationsService`",
-            "`notify(account, recipient_account_id, subject_id, subject_name, message)`",
-            "`resolve(account, subject_id)`", "`GET /api/v1/notifications`", "`data: { count, items }`",
+            # The guide names both services and their transaction rules without repeating signatures.
+            "`NotificationsService`", "`app.notifications.service`", "transaction as `tx`",
+            "caller's session", "never commits", "all open entries for the subject",
+            "in the caller's organisation", "`GET /api/v1/notifications`", "`data: { count, items }`",
             "Build the list and the count in the client's design, as FORGE-NOSCREENS-1 requires.",
             "No email until the SNS story.",
             "An app without the `notifications` module gets it by hand, from these names, when a feature first needs it.",

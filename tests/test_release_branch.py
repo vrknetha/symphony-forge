@@ -50,13 +50,14 @@ def _no_hooks(repo) -> Path:
     return folder
 
 
-def _enable_release(repo, branch: str = "production", *, merge_agent: bool = False) -> str:
+def _enable_release(repo, branch: str = "production", *, merge_agent: bool = False,
+                    repo_name: str = "client") -> str:
     """Make an opted-in repo with an existing production ref, then install its real push hook."""
     base = repo.git("rev-parse", "HEAD")
     _no_hooks(repo)
     repo.git("push", "-q", "origin", f"{base}:refs/heads/{branch}")
     version = repo.forge("--version").stdout.split()[-1]
-    settings = (f'version = "{version}"\nrepo = "client"\n'
+    settings = (f'version = "{version}"\nrepo = "{repo_name}"\n'
                 f'release_branch = "{branch}"\n'
                 'checks = ["tests", "forge-pr-check"]\n'
                 + ('merge = "agent"\n' if merge_agent else ''))
@@ -69,8 +70,10 @@ def _enable_release(repo, branch: str = "production", *, merge_agent: bool = Fal
     return repo.git("rev-parse", "HEAD")
 
 
-def _set_status(gh, sha: str, state: str | None) -> None:
+def _set_status(gh, sha: str, state: str | None, *, companion: str | None = None) -> None:
     statuses = [] if state is None else [{"context": "forge-full-suite", "state": state}]
+    if companion is not None:
+        statuses.append({"context": "forge-companion-suite", "state": companion})
     gh.respond("api", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses",
                stdout=json.dumps(statuses))
 

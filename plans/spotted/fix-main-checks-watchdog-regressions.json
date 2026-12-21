@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tFailed filesystem subscriptions leave the runner asleep indefinitely\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 162,
+      "text": "Failed filesystem subscriptions leave the runner asleep indefinitely",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tGate: Production waits switch to an uninterruptible sleep under the fake clock\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 279,
+      "text": "Gate: Production waits switch to an uninterruptible sleep under the fake clock",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tNot done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.\tFORGE-RUNNER-EVENTS-1/EVENTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 101,
+      "text": "Not done: First, on macOS, Linux and Windows, a file change or a child process ending wakes the runner without periodic local scans.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "bug\tsrc/forge/runner_events.py\tThe macOS queue observer still scans the directory every second and can delay admission\tFORGE-RUNNER-EVENTS-1/SLOTS",
+      "kind": "bug",
+      "path": "src/forge/runner_events.py",
+      "line": 171,
+      "text": "The macOS queue observer still scans the directory every second and can delay admission",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "edge\tsrc/forge/checks.py\tReject a different PR head on the first check pass",
+      "kind": "edge",
+      "path": "src/forge/checks.py",
+      "line": 398,
+      "text": "Reject a different PR head on the first check pass",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github_watch.py\tFollow-up: Avoid serializing unrelated single-PR reads",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 341,
+      "text": "Follow-up: Avoid serializing unrelated single-PR reads",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/github_watch.py\tRetry transient GitHub errors on the final deadline read",
+      "kind": "edge",
+      "path": "src/forge/github_watch.py",
+      "line": 152,
+      "text": "Retry transient GitHub errors on the final deadline read",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/runner_events.py\tUnrelated lane changes rescan repositories waiting on held locks",
+      "kind": "edge",
+      "path": "src/forge/runner_events.py",
+      "line": 586,
+      "text": "Unrelated lane changes rescan repositories waiting on held locks",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "edge\tsrc/forge/runner_events.py\tWindows file reads can wake the runner and rescan quiet repositories",
+      "kind": "edge",
+      "path": "src/forge/runner_events.py",
+      "line": 146,
+      "text": "Windows file reads can wake the runner and rescan quiet repositories",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "status": "done",
+      "closed_by": "fix-main-checks-watchdog-regressions"
+    },
+    {
+      "key": "edge\ttests/test_machine_shared_test_budget.py\tFollow-up: Decouple the budget wait test from the runner's source filename",
+      "kind": "edge",
+      "path": "tests/test_machine_shared_test_budget.py",
+      "line": 157,
+      "text": "Follow-up: Decouple the budget wait test from the runner's source filename",
+      "from": "review",
+      "item": "fix-main-checks-watchdog-regressions",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

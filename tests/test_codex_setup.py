@@ -21,7 +21,7 @@ import pytest
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-WARM-1"
-PIN = "0.171.0"
+PIN = "0.177.1"
 UNTRUSTED = "- Codex doesn't trust this project"
 APPROVE = "- Note: when Codex asks you to approve Forge's hooks, approve them"
 
@@ -76,6 +76,7 @@ def _signed_in_codex(repo) -> None:
 
 
 def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
+    repo.enable_sdks()
     _signed_in_codex(repo)
     client, init = _fresh_client(repo, gh, tmp_path)
     assert init.returncode == 0, init.stderr

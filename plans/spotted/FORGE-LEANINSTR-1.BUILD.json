@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_leaninstr_build.py\tTest: 1. Agents no longer get two rules that disagree on dismissing findings\tFORGE-LEANINSTR-1/BUILD",
+      "kind": "bug",
+      "path": "tests/test_leaninstr_build.py",
+      "line": 69,
+      "text": "Test: 1. Agents no longer get two rules that disagree on dismissing findings",
+      "from": "blocking",
+      "item": "FORGE-LEANINSTR-1/BUILD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

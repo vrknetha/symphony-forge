@@ -83,7 +83,9 @@ def test_6_close_shows_only_current_screenshots_to_each_review_engine(
     client, initialized = _fresh_client(repo, gh, tmp_path)
     assert initialized.returncode == 0, initialized.stdout + initialized.stderr
     repo.path = client
-    _settings(client / "forge.toml", reviews=engine, checks=["tests", "forge-pr-check"], test_place="ci")
+    # Laptop renders belong to local-test clients. CI clients now use only the tested head's uploads.
+    _settings(client / "forge.toml", reviews=engine, checks=["tests", "forge-pr-check"],
+              test_place="local", test="git --version", fast_test="git --version")
     repo.git("add", "forge.toml")
     _fixture_git(repo, tmp_path, "commit", "-q", "-m", f"Use {engine} for review")
     _fixture_git(repo, tmp_path, "push", "-q", "origin", "main")
@@ -91,7 +93,7 @@ def test_6_close_shows_only_current_screenshots_to_each_review_engine(
         install_agy(repo, monkeypatch)
         original = Path(os.environ["AGY_BIN"])
         monkeypatch.setenv("AUTOREVIEW", str(
-            Path(__file__).parent / "fixtures/autoreview-ce14dcca/scripts/autoreview"))
+            Path(__file__).parent / "fixtures/autoreview-cde3fcb2/scripts/autoreview"))
         observation = tmp_path / "antigravity-screenshot.json"
         wrapper = repo.bin / "agy-screenshot-check"
         _antigravity_wrapper(wrapper, original, observation)

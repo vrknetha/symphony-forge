@@ -161,6 +161,8 @@ def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
         assert notes.read_bytes() == before
         shown = repo.forge("next", cwd=where)
         assert "One more round, split or accept?" in shown.stdout
+        from test_close import answer_stop
+        answer_stop(repo, target, "more", kind="read", cwd=where)
         chosen = repo.forge("read", target, "--resolve", "more", "--reason",
                             "The owner wants one more read", cwd=where)
         assert chosen.returncode == 0, chosen.stdout + chosen.stderr
@@ -168,6 +170,7 @@ def test_3_the_cold_read_limit_gives_high_harm_a_round_and_keeps_legacy_stops(
             state_path = where / ".factory/stories/SHOP/story.json"
             assert json.loads(state_path.read_text("utf-8"))["human_touches"] == 1
             notes.write_bytes(before)
+            answer_stop(repo, target, "more", kind="read", cwd=where)
             replay = repo.forge("read", target, "--resolve", "more", "--reason",
                                 "The owner wants one more read", cwd=where)
             assert replay.returncode == 0, replay.stdout + replay.stderr
@@ -198,6 +201,7 @@ def test_4_clients_get_the_owner_decides_at_the_round_limit_guide(unsynced_up, a
             "When two rounds in a row leave close's tests failing or the same P0 open, `forge work` stops the item.",
         ),
         "plan-reference.md": (
+            "New notes hold only at Harm 4 or 5, even in rare cases.",
             "At the cold-read round limit Forge assigns open notes to the builders as must-prove checks.",
         ),
     }

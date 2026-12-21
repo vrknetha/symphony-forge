@@ -32,6 +32,7 @@ STORY = "repair-round-new-findings"
 ])
 def test_1_repair_review_keeps_new_p1_as_followup(env, kind, priority, title, followup, rare, tag):
     client(env, adopted=False)
+    env.use_local_tests()
     if title.startswith("Must:"):
         _set_main_setting(env, "always_block", '["security"]', "Require security findings")
     old_title = "The greeting is missing"
@@ -85,6 +86,7 @@ def test_1_repair_review_keeps_new_p1_as_followup(env, kind, priority, title, fo
 @pytest.mark.parametrize("earlier", ["follow-up", "fixed", "story guidance", "rare P0"])
 def test_2_p0_escalations_block_even_after_followup_or_repair(env, earlier):
     client(env, adopted=False)
+    env.use_local_tests()
     blocker = finding("P0", "The greeting is missing")
     title = ("Not done: The checkout uses the tax formatter" if earlier == "story guidance"
              else "Saving a basket fails")

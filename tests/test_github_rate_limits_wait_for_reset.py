@@ -78,7 +78,7 @@ if args[:2] == ["api", "rate_limit"]:
                                          ("merge", "secondary-403"),
                                          ("close", "quota-failed"),
                                          ("merge", "refresh-failed")])
-def test_1_commands_wait_for_github_reset_and_continue(env, fake_clock, command, kind):
+def test_1_commands_wait_for_github_reset_and_continue(env, fake_clock, monkeypatch, command, kind):
     if kind == "graphql":
         item, where = "", env.repo.path
         prefix = ["api", "graphql"]
@@ -87,6 +87,9 @@ def test_1_commands_wait_for_github_reset_and_continue(env, fake_clock, command,
         item, where = env.start_fix()
         prefix = (["api", "--paginate", "--jq", ".check_runs[]"]
                   if kind == "rest" else ["pr", "edit"])
+        if kind == "rest":
+            # The shared reader honors the close deadline even while GitHub is throttling.
+            monkeypatch.setenv("FORGE_CHECKS_WAIT", "120")
     else:
         item, where = _ready(env)
         head = env.repo.git("rev-parse", "HEAD", cwd=where)

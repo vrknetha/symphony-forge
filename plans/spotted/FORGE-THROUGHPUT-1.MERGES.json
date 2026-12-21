@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/runner_batch.py\tAvoid blocking independent merges when the preferred pull request cannot proceed\tFORGE-THROUGHPUT-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/runner_batch.py",
+      "line": 157,
+      "text": "Avoid blocking independent merges when the preferred pull request cannot proceed",
+      "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/runner_batch.py\tPreserve the single merge admission when priorities change during a running merge\tFORGE-THROUGHPUT-1/MERGES",
+      "kind": "bug",
+      "path": "src/forge/runner_batch.py",
+      "line": 150,
+      "text": "Preserve the single merge admission when priorities change during a running merge",
+      "from": "blocking",
+      "item": "FORGE-THROUGHPUT-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_batch_order.py\tFollow-up: Exercise the name tie-break with reversed input",
+      "kind": "edge",
+      "path": "tests/test_runner_batch_order.py",
+      "line": 102,
+      "text": "Follow-up: Exercise the name tie-break with reversed input",
+      "from": "review",
+      "item": "FORGE-THROUGHPUT-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_batch_order.py\tGate: Verify merge admission through the Forge command",
+      "kind": "edge",
+      "path": "tests/test_runner_batch_order.py",
+      "line": 283,
+      "text": "Gate: Verify merge admission through the Forge command",
+      "from": "review",
+      "item": "FORGE-THROUGHPUT-1/MERGES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -208,8 +208,7 @@ def test_1_merge_retests_combined_change_and_names_failures(env, tmp_path, previ
         if case == "review":
             assert published != original
             check_runs_path = f"repos/{{owner}}/{{repo}}/commits/{published}/check-runs?per_page=100"
-            assert ["api", "--paginate", "--jq", ".check_runs[]", check_runs_path
-                    ] in env.gh_calls("api", path=check_runs_path)
+            assert env.gh_calls("api", "--paginate", "--jq", ".check_runs[]", path=check_runs_path)
             # A records-only commit carries the review over the tested merge.
             assert set(env.repo.git("diff", "--name-only", head, published).splitlines()) <= {
                 ".factory/fixes/tidy-readme.json"}

@@ -62,7 +62,7 @@ def send(**message):
 
 
 def thread(id, saved):
-    return {"id": id, "cliVersion": "0.171.0", "createdAt": 0, "updatedAt": 0, "cwd": saved["cwd"],
+    return {"id": id, "cliVersion": "0.177.1", "createdAt": 0, "updatedAt": 0, "cwd": saved["cwd"],
             "ephemeral": False, "modelProvider": "openai", "preview": "", "sessionId": "stub",
             "source": "appServer", "status": {"type": "idle"}, "turns": [],
             "gitInfo": saved.get("gitInfo")}
@@ -70,7 +70,7 @@ def thread(id, saved):
 
 def main():
     if sys.argv[1:] == ["--version"]:
-        print("codex-cli 0.171.0")
+        print("codex-cli 0.177.1")
         return
     for line in sys.stdin:
         message = json.loads(line)
@@ -79,8 +79,8 @@ def main():
         if method is None or "id" not in message:
             continue
         if method == "initialize":
-            send(id=message["id"], result={"userAgent": "codex_app_server/0.171.0",
-                                           "serverInfo": {"name": "codex", "version": "0.171.0"}})
+            send(id=message["id"], result={"userAgent": "codex_app_server/0.177.1",
+                                           "serverInfo": {"name": "codex", "version": "0.177.1"}})
             continue
         if method in ("hooks/list", "model/list"):  # no pending hooks or model metadata here
             send(id=message["id"], result={"data": []})
@@ -179,10 +179,13 @@ class Reader:
 
     def coordinate(self, app: str) -> None:
         """Run forge from inside this app, as its commands do."""
-        for variable in ("CLAUDECODE", "CODEX_THREAD_ID"):
+        for variable in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID"):
             self.monkeypatch.delenv(variable, raising=False)
-        self.monkeypatch.setenv(*(("CLAUDECODE", "1") if app == "claude" else
-                                  ("CODEX_THREAD_ID", "thr-coordinator")))
+        if app == "claude":
+            self.monkeypatch.setenv("CLAUDECODE", "1")
+            self.monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "claude-coordinator")
+        else:
+            self.monkeypatch.setenv("CODEX_THREAD_ID", "thr-coordinator")
         self.coordinator = app
 
     def native(self, *args):
@@ -200,6 +203,8 @@ class Reader:
         return (self.native if self.coordinator == self.app else self.repo.forge)("read", "SHOP")
 
     def resolve(self, choice: str, reason: str):
+        from test_close import answer_stop
+        answer_stop(self.repo, "SHOP", choice, kind="read")
         return (self.native if self.coordinator == self.app else self.repo.forge)(
             "read", "SHOP", "--resolve", choice, "--reason", reason)
 

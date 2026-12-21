@@ -121,8 +121,8 @@ def run_design_flow(env, monkeypatch, sdk_data, family, adopted, starter, none):
         prompt = (_sent(codex_log, "turn/start")[-1]["input"][0]["text"] if family == "codex"
                   else calls(claude_log)[-1]["brief"])
         briefs.append(prompt)
-        # The first backend brief now names the files. Review and continued context stay inline.
-        context(prompt, folder, inline=not none or round_index > 0)
+        # Unchanged documents used to repeat on every turn. Only the first UI brief needs them.
+        context(prompt, folder, inline=not none and round_index == 0)
         assert f"{folder}{'canvas' if none else 'screen'}.svg" in prompt
         if not none:
             # Both briefs now scope fields to Build now / named Done-when screens.

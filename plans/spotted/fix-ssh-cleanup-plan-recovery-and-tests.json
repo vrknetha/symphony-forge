@@ -1,0 +1,147 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_antigravity_review.py\tGate: Test Antigravity findings with absolute paths\tFORGE-ANTIGRAVITY-1/REVIEW",
+      "kind": "bug",
+      "path": "tests/test_antigravity_review.py",
+      "line": 235,
+      "text": "Gate: Test Antigravity findings with absolute paths",
+      "from": "blocking",
+      "item": "FORGE-ANTIGRAVITY-1/REVIEW",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_antigravity_review.py\tTest: item 3: Exercise linked agent customizations in the read copy\tFORGE-ANTIGRAVITY-1/READS",
+      "kind": "bug",
+      "path": "tests/test_antigravity_review.py",
+      "line": 79,
+      "text": "Test: item 3: Exercise linked agent customizations in the read copy",
+      "from": "blocking",
+      "item": "FORGE-ANTIGRAVITY-1/READS",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Clean build cleanup assertions can pass after local fallback\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 78,
+      "text": "Test: Clean build cleanup assertions can pass after local fallback",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Preserving builds that left uncommitted changes and cleaning failed preparation\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 118,
+      "text": "Test: Preserving builds that left uncommitted changes and cleaning failed preparation",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 375,
+      "text": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Verify the 5 GiB threshold on the filesystem hosting the SSH clone\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 374,
+      "text": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_capacity.py\tStandard: Tests check behaviour at the boundary the user touches\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 67,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "bug\ttests/test_ssh_capacity.py\tTest: Forge listens for free remote capacity without repeatedly asking for the list of runs\tFORGE-RUNNER-EVENTS-1/SSH",
+      "kind": "bug",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 165,
+      "text": "Test: Forge listens for free remote capacity without repeatedly asking for the list of runs",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "edge\ttests/test_antigravity_review.py\tFollow-up: Preserve the isolated review copy\u2019s .git directory check",
+      "kind": "edge",
+      "path": "tests/test_antigravity_review.py",
+      "line": 356,
+      "text": "Follow-up: Preserve the isolated review copy\u2019s .git directory check",
+      "from": "review",
+      "item": "fix-ssh-cleanup-plan-recovery-and-tests",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_antigravity_review.py\tTest: Each review attempt counts once, without counting the outer review again",
+      "kind": "edge",
+      "path": "tests/test_antigravity_review.py",
+      "line": 316,
+      "text": "Test: Each review attempt counts once, without counting the outer review again",
+      "from": "review",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Retain the dirty build's committed-change recovery assertion",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 86,
+      "text": "Gate: Retain the dirty build's committed-change recovery assertion",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Verify failed plan collection preserves a recoverable remote result",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 510,
+      "text": "Gate: Verify failed plan collection preserves a recoverable remote result",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    },
+    {
+      "key": "edge\ttests/test_ssh_capacity.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_ssh_capacity.py",
+      "line": 164,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "review",
+      "item": "FORGE-RUNNER-EVENTS-1/SSH",
+      "status": "done",
+      "closed_by": "fix-ssh-cleanup-plan-recovery-and-tests"
+    }
+  ]
+}

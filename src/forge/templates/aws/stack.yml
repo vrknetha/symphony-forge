@@ -175,8 +175,9 @@
       "Role": {"Fn::GetAtt": ["TimerRole", "Arn"]},
       "LoggingConfig": {"LogGroup": {"Ref": "TimerLogs"}},
       "Environment": {"Variables": {"TABLE_NAME": {"Ref": "Table"}, "REPO_ID": {"Ref": "RepoId"}, "MACHINE_LIMIT": {"Ref": "MachineLimit"},
-                                    "LAUNCH_TEMPLATE": {"Ref": "LaunchTemplate"}, "RUNNERS_ENABLED": {"Ref": "RunnersEnabled"}, "BOXES_ENABLED": {"Ref": "BoxesEnabled"}}},
-      "Code": {"ZipFile": "exports.handler = async () => ({ started: 0 });\n"}}},
+                                    "LAUNCH_TEMPLATE": {"Ref": "LaunchTemplate"}, "MACHINE_ROLE_ID": {"Fn::GetAtt": ["MachineRole", "RoleId"]},
+                                    "RUNNERS_ENABLED": {"Ref": "RunnersEnabled"}, "BOXES_ENABLED": {"Ref": "BoxesEnabled"}}},
+      "Code": {"ZipFile": "exports.handler = async (event) => (await import('./tick.mjs')).handler(event);\n"}}},
     "WebhookUrl": {"Type": "AWS::Lambda::Url", "Properties": {"TargetFunctionArn": {"Ref": "Webhook"}, "AuthType": "NONE"}},
     "WebhookUrlGrant": {"Type": "AWS::Lambda::Permission", "Properties": {
       "FunctionName": {"Ref": "Webhook"}, "Action": "lambda:InvokeFunctionUrl", "Principal": "*", "FunctionUrlAuthType": "NONE"}},

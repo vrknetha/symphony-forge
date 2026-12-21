@@ -85,6 +85,7 @@ def assert_rewritten_published_task_start(history, item, started_at):
 
 
 def test_4_fix_activity_survives_real_promotion_and_task_publication(env, monkeypatch):
+    env.repo.enable_claude_sdk()
     repo = env.repo
     began = datetime(2026, 11, 18, tzinfo=timezone.utc)
     at = lambda seconds: (began + timedelta(seconds=seconds)).isoformat()
@@ -107,8 +108,10 @@ def test_4_fix_activity_survives_real_promotion_and_task_publication(env, monkey
     shim = repo.bin / "forge"
     original = shim.read_text("utf-8")
     shim.write_text(original.replace("from forge.cli import main",
-        "from forge import repo\nfrom pathlib import Path\n"
-        f"repo.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
+        "from forge.state import event_log as _sel, item_records as _ir\n"
+        "from forge.workflows import event_log as _wel, repo_runtime as _rr, time_records as _tr\n"
+        "from pathlib import Path\n"
+        f"_ir.now = _sel.now = _wel.now = _rr.now = _tr.now = lambda: Path({json.dumps(clock.as_posix())}).read_text('utf-8')\n"
         "from forge.cli import main"), "utf-8")
     sdk = repo.bin / "claude_agent_sdk" / "__init__.py"
     sdk.write_text(sdk.read_text("utf-8").replace(

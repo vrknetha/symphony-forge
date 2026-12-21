@@ -1,15 +1,16 @@
 """A Linux cold read can report findings from the current plan without changing it."""
+import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
 
 import pytest
 
-from test_close import PIN
 from test_codex_worker import sdk_data  # noqa: F401
 from test_runner_moves_approved_work_to_merge import _wait_for
-from test_ssh_build_round import _stub, _task
+from test_ssh_build_round import _receipts, _stub, _task
 from test_task import DOC, story
 
 STORY = "REMOTE-2"
@@ -58,6 +59,8 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
     # The local read and SSH build tests cannot detect a stale remote read, a
     # writable profile left behind by a build or an active read missed by turn-off.
     host, clone, _, _ = _task(repo, monkeypatch, sdk_data)
+    repo.git("config", "user.name", "Laptop Reader")
+    host.git("-C", str(clone), "config", "user.name", "Guest Reader")
     host.install_antigravity()
     profile = clone.parent / "antigravity"
     bin_dir = host.home / ".local/bin"
@@ -68,7 +71,6 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
         'profile=str(profile))\nmodel = "gemini-4-argon"', 1).replace(
         '    elif method == "session/prompt":\n',
         '    elif method == "session/prompt":\n' + READ_EDGE, 1), "utf-8")
-    host.install_pinned_autoreview(PIN)
     monkeypatch.setenv("AGY_BIN", str(repo.bin / "unavailable-agy"))
     with monkeypatch.context() as build:
         build.setenv("STUB_AGY_BUILD", "1")
@@ -126,6 +128,11 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
     for pid in {build_pid, *readers}:
         with pytest.raises(ProcessLookupError):
             os.kill(pid, 0)
+    read_receipts, read_totals = _receipts(repo.path, "READ")
+    assert len(read_receipts) == 2 and read_totals["attempts"] == 2
+    assert read_totals["with_usage"] == 0 and read_totals["unknown"] == 2
+    assert all(r["activity"] == "read" and r["family"] == "antigravity"
+               and r["starter"] == "Laptop Reader" for r in read_receipts), read_receipts
 
     # Antigravity wrote the next plan. With only Antigravity signed in on the
     # host, the independent reader that is installed on the laptop must win.
@@ -143,3 +150,82 @@ def test_6_the_host_reads_the_current_plan_without_writing_it(repo, monkeypatch,
     notes = (local / "plans/LOCAL.read.md").read_text("utf-8")
     assert "The laptop Codex reader checked this plan." in notes, notes
     assert "Forge will run this cold read on this laptop" in result.stdout
+
+
+def test_9_failed_and_missing_usage_remote_reads_record_their_receipts(repo, monkeypatch, sdk_data):
+    host, clone, _, _ = _task(repo, monkeypatch, sdk_data)
+    repo.git("config", "user.name", "Laptop Reader")
+    host.git("-C", str(clone), "config", "user.name", "Guest Reader")
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "test-plan-author")
+    top = _draft_story(repo, "FAILREAD")
+    (repo.path / "forge.local.toml").write_text('reviews = "codex"\n', encoding="utf-8")
+
+    # Force a failed cold read on the guest after Codex starts and reports its attempt.
+    monkeypatch.setenv("STUB_CODEX_STATUS", "failed")
+    monkeypatch.setenv("STUB_CODEX_USAGE_BY_TURN", '{"1": {"total": {"inputTokens": 42, "outputTokens": 7}}}')
+    failed = repo.forge("read", "FAILREAD", cwd=top)
+    assert failed.returncode != 0
+    receipts, totals = _receipts(repo.path, "FAILREAD")
+    assert len(receipts) == 1 and totals["attempts"] == 1, (failed.stdout, failed.stderr, receipts)
+    assert receipts[0]["activity"] == "read" and receipts[0]["family"] == "codex"
+    assert receipts[0]["starter"] == "Laptop Reader"
+    assert receipts[0]["status"] == "failed"
+    assert receipts[0]["uncached_input_tokens"] == 42 and receipts[0]["output_tokens"] == 7
+
+    # When the guest returns no usage payload, keep one observed remote attempt with unknown counts.
+    monkeypatch.delenv("STUB_CODEX_STATUS", raising=False)
+    monkeypatch.delenv("STUB_CODEX_USAGE_BY_TURN", raising=False)
+    host.program("cat", 'for arg; do case "$arg" in *result.json) echo "{}"; exit 0;; esac; done; exec /bin/cat "$@"')
+    no_usage = _draft_story(repo, "NOUSAGE")
+    missing = repo.forge("read", "NOUSAGE", cwd=no_usage)
+    assert missing.returncode != 0
+    missing_receipts, missing_totals = _receipts(repo.path, "NOUSAGE")
+    assert len(missing_receipts) == 1 and missing_totals["attempts"] == 1
+    assert missing_totals["with_usage"] == 0 and missing_totals["unknown"] == 1
+    assert missing_receipts[0]["attempt_id"].startswith("remote:")
+    assert missing_receipts[0]["activity"] == "read"
+    assert missing_receipts[0]["starter"] == "Laptop Reader"
+
+    # A stale result for another read request must not import its unrelated receipts.
+    stale_read = _draft_story(repo, "STALEREAD")
+    stale_head = repo.git("rev-parse", "HEAD", cwd=stale_read)
+    stale_payload = json.dumps({
+        "outcome": "completed",
+        "output": "1. Advisory: Stale result",
+        "head": stale_head,
+        "uncommitted": "",
+        "receipt": "stale-receipt",
+        "files": {},
+        "usage": [{
+            "attempt_id": "stale-read",
+            "activity": "read",
+            "item": "STALEREAD",
+            "uncached_input_tokens": 999,
+        }],
+    })
+    host.program(
+        "cat",
+        f'for arg; do case "$arg" in *result.json) printf %s {shlex.quote(stale_payload)}; exit 0;; esac; done; exec /bin/cat "$@"',
+    )
+    stale = repo.forge("read", "STALEREAD", cwd=stale_read)
+    assert stale.returncode != 0 and "unexpected result" in stale.stderr
+    assert _receipts(repo.path, "STALEREAD")[0] == []
+
+    # A guest preparation failure before starting the reader must not record a synthetic attempt.
+    (host.home / ".local/bin/cat").unlink()
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-plan-author")
+    host.install_antigravity()
+    monkeypatch.setenv("AGY_BIN", str(repo.bin / "unavailable-agy"))
+    prep_read = _draft_story(repo, "PREPFAIL")
+    (repo.path / "forge.local.toml").write_text('reviews = "antigravity"\n', encoding="utf-8")
+    attrs = clone / ".git/info/attributes"
+    attrs.parent.mkdir(parents=True, exist_ok=True)
+    attrs.write_text("plans/PREPFAIL.md filter=guest-deny\n", encoding="utf-8")
+    prep_failed = repo.forge("read", "PREPFAIL", cwd=prep_read)
+    assert prep_failed.returncode != 0 and "unexpected result" in prep_failed.stderr, (
+        prep_failed.stdout, prep_failed.stderr)
+    agy_calls = _stub(host.home / ".local/bin/agy-calls.jsonl")
+    assert not any(call.get("method") == "session/prompt" for call in agy_calls), agy_calls
+    assert _receipts(repo.path, "PREPFAIL")[0] == []

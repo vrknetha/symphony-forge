@@ -1,0 +1,106 @@
+{
+  "base": "0819796fba890dc44ae0d75c4df6521b722ea269",
+  "branch": "fix/close-wastes-a-review-attempt-by-retryin",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25681-1fad-76e0-8be3-235fa70a4682",
+    "head": null,
+    "start": "c42be41c4216b117de925ad50dafa10d34c420ea"
+  },
+  "done_when": "After one unreadable or unfinished review with no verdict, close sends the same item to the eligible configured fallback reviewer on the next attempt.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 133,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "skill.md exceeds its 63,000-byte template limit and fails CI",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 2,
+      "harm": 1,
+      "line": 133,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: update review_backup trigger wording in close and settings references",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "91e71af0fbed7068c4e14bc1d3948e730c9562a715426f02357ea6a44329bdaa",
+    "changed": "30a1acb7c413cff7526184d335766cf8021fcb99d70de6e52714c9df387084a3",
+    "commit": "a59c4655e378483bf2bc044a281564f36ecf0fcd",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2e435768-19b4-4741-9e9b-b0fe6e674b65",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 4,
+  "scope": [
+    "src/forge/review_retry.py",
+    "tests/test_close_backup_reviewer.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T16:29:24.770994+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T16:33:27.360604+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T17:01:28.422632+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:45:01.652556+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T16:55:45.819689+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-09T19:13:03.286839+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-09T19:20:03.222268+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "836c4393-2e15-4983-8236-00876e3509ef",
+    "head": "f6b56c9b4c4a731f192e37a214be323fd1c48307",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "why": "Close wastes a review attempt by retrying the primary reviewer after an unreadable or unfinished reply. Start after the unreadable Antigravity review fix merges and ship after v1.2.59.",
+  "worker": "codex"
+}

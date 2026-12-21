@@ -89,8 +89,8 @@ def test_1_empty_handback_preserves_round_for_message_retry(repo, gh, monkeypatc
             assert f"Next: forge handback help-words --round {number}" in shown.stdout
             assert "Next: forge work help-words" not in shown.stdout
             assert repo.git("rev-parse", "HEAD", cwd=checkout) == head
-        done = (host.forge(*args, "--text", "Committed the help.") if history == "new"
-                else host.forge(*args, input="Committed the help."))
+        done = (host.forge(*args, "--text", "Report: Committed the help.") if history == "new"
+                else host.forge(*args, input="Report: Committed the help."))
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Next: forge close help-words" in repo.forge("next").stdout
     finally:

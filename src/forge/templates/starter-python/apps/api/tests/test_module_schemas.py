@@ -62,18 +62,41 @@ def test_each_module_keeps_its_tables_in_its_own_schema(
     ]
 
     foreign_keys = psql(
-        "SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_constraint AS c "
-        "JOIN pg_class AS source_table ON source_table.oid = c.conrelid "
-        "JOIN pg_namespace AS source_schema ON source_schema.oid = source_table.relnamespace "
-        "JOIN pg_class AS target_table ON target_table.oid = c.confrelid "
-        "JOIN pg_namespace AS target_schema ON target_schema.oid = target_table.relnamespace "
-        "WHERE c.contype = 'f' AND source_schema.nspname IN ('history', 'mcp', 'notifications', 'projects') "
-        "AND target_schema.nspname IN ('history', 'mcp', 'notifications', 'projects') "
-        "AND source_schema.nspname <> target_schema.nspname) "
-        "THEN 'cross-schema foreign key found' ELSE 'no cross-schema foreign keys' END"
+        """
+        BEGIN;
+        CREATE TEMP VIEW module_links AS
+        SELECT c.conname FROM pg_constraint c
+        JOIN pg_class source ON source.oid = c.conrelid
+        JOIN pg_namespace source_schema ON source_schema.oid = source.relnamespace
+        JOIN pg_class target ON target.oid = c.confrelid
+        JOIN pg_namespace target_schema ON target_schema.oid = target.relnamespace
+        WHERE c.contype = 'f'
+          AND source_schema.nspname <> target_schema.nspname
+          AND source_schema.nspname NOT IN ('core', 'information_schema') AND source_schema.nspname !~ '^pg_'
+          AND target_schema.nspname NOT IN ('core', 'information_schema') AND target_schema.nspname !~ '^pg_';
+
+        CREATE SCHEMA fk_orders;
+        CREATE SCHEMA fk_items;
+        CREATE TABLE fk_items.item (id uuid PRIMARY KEY);
+        CREATE TABLE fk_orders.orders (
+          id uuid PRIMARY KEY,
+          parent_id uuid REFERENCES fk_orders.orders(id),
+          account_id uuid REFERENCES core.account(id)
+        );
+        DO $$
+        BEGIN
+          IF (SELECT count(*) FROM module_links) <> 0 THEN
+            RAISE EXCEPTION 'Unexpected foreign key between modules: %', (SELECT conname FROM module_links LIMIT 1);
+          END IF;
+          ALTER TABLE fk_orders.orders ADD COLUMN item_id uuid REFERENCES fk_items.item(id);
+          IF (SELECT count(*) FROM module_links) <> 1 THEN
+            RAISE EXCEPTION 'Expected one foreign key between the new schemas';
+          END IF;
+        END $$;
+        ROLLBACK;
+        """
     )
     assert foreign_keys.returncode == 0, foreign_keys.stderr
-    assert "no cross-schema foreign keys" in foreign_keys.stdout
 
     drift = subprocess.run(
         [

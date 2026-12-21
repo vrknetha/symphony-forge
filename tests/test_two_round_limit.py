@@ -119,7 +119,10 @@ def test_4_round_two_reviews_only_round_one_findings_and_p0s_that_happen_in_norm
     assert len(env.review_calls()) == 2
     prompt = " ".join(env.prompt().split())
     assert old["title"] in prompt
-    assert "fixed" in prompt and "not fixed" in prompt
+    # Old contract: round two asked reviewers to check every previous finding, fixed or not fixed.
+    # New contract: round two rechecks only open blocking findings and returns each still-open one.
+    assert "recheck only the open blocking findings from the previous round" in prompt
+    assert "still open" in prompt
     assert "only" in prompt and "P0" in prompt and "normal use" in prompt
     assert "main path" in prompt and "Harm 4" in prompt
     args = env.review_calls()[-1]["args"]
@@ -231,7 +234,7 @@ def test_3_land_runs_at_most_one_fix_round(
                                  "Fix round 1 of 1: the worker fixes the failing checks."]
         land.commit(where, "round-1.txt", "Repaired tests\n", "Worker round")
         number = re.search(r"--round (\d+)", first.stdout)[1]
-        handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1", input="Fixed.")
+        handed = host.forge("handback", ITEM, "--round", number, "--subagent", "w1", input="Report: Fixed.")
         assert handed.returncode == 0, handed.stdout + handed.stderr
         stopped = host.forge("land", ITEM)
         assert stopped.returncode == 1, stopped.stdout + stopped.stderr

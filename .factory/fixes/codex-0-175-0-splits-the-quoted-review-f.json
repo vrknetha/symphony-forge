@@ -1,0 +1,188 @@
+{
+  "base": "86d83332944cd50cf1f8b006e0ec3fc28a151faa",
+  "branch": "fix/codex-0-175-0-splits-the-quoted-review-f",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a2655a-2939-7d00-a401-0bf5973ea037",
+    "head": null,
+    "start": "220526ca01fdd2c383efd62fcdca079a5822106e"
+  },
+  "done_when": "New repos and upgraded clients can close with Codex 0.175.0 and the older supported CLI because Forge passes the same untrusted setting as a TOML table with the folder path as a value inside the table key syntax. If the parser error still occurs, close names the cause and tells the user to use a compatible Codex binary and retry. The next release notes include the known issue and workaround.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/review.py",
+      "file": "src/forge/review.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 36,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Linux Codex sandbox preflight fails against Forge's temp launcher",
+      "work": 2
+    },
+    {
+      "area": "test_1_close_with_a_dotted_review_path() in tests/test_close_codex_workspace_trust.py",
+      "file": "tests/test_close_codex_workspace_trust.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 34,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Linux Codex reviews fail the new sandbox preflight through Forge's temporary launcher",
+      "work": 2
+    },
+    {
+      "area": "run() in src/forge/review_retry.py",
+      "file": "src/forge/review_retry.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 286,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Not done: If the parser error still occurs, close names the cause and tells the user to use a compatible Codex binary and retry.",
+      "work": 1
+    },
+    {
+      "area": "test_1_close_with_a_dotted_review_path() in tests/test_close_codex_workspace_trust.py",
+      "file": "tests/test_close_codex_workspace_trust.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 44,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Gate: test_1_close_with_a_dotted_review_path[review] checks Path(path).name instead of the rewritten tree path",
+      "work": 1
+    }
+  ],
+  "land": {
+    "conflict": "808510ffab019c7540556170152b75ad92033baa",
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8688d9cb13fe46d01fb5896ea9a27f5d04cf6c01319d5fc77dcfb48c949645e9",
+    "changed": "01acfd9ae1e1253219aef27a589cdb6c19c01706fffc0c0cedd2ba03d152be57",
+    "commit": "209a4d4708b43f08d11dfcd360c459833da4013a",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e1ef3b9a-d713-4a90-b738-992de3c004eb",
+    "last_finding_number": 4,
+    "status": "clean"
+  },
+  "round": 9,
+  "scope": [
+    "src/forge/autoreview.py",
+    "src/forge/review_process.py",
+    "src/forge/review_retry.py",
+    "tests/test_close_codex_workspace_trust.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-11T13:37:08.582736+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-11T13:45:31.170033+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T14:15:51.428439+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T15:04:55.897574+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T15:16:21.623248+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T16:01:13.661927+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T16:16:29.179668+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:08:29.227973+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T18:17:09.515445+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T18:41:50.647301+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T18:50:25.205105+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T20:13:52.768845+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T20:28:09.394787+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T21:00:48.218497+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T21:19:23.695735+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-11T22:19:09.705679+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T22:27:21.101622+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-11T22:33:17.312787+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "c3720f5e-0b46-44fe-a040-402861d4ca40",
+    "head": "ad760986bf73acd5b56eae6d3c3a2da0b2853cce",
+    "keys": {},
+    "round": 7
+  },
+  "touch_tracking": true,
+  "why": "Codex 0.175.0 splits the quoted review folder path at a dot in Autoreview\u2019s project trust setting, so the review stops before it starts and blocks close.",
+  "worker": "codex"
+}

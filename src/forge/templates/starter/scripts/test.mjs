@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,7 +100,13 @@ try {
   process.stdout.write(`Affected parts: ${projects === null ? 'all' : projects.map(project => project.name).join(', ') || 'none'}\n`);
   if (projects === null && first) run(process.execPath, ['scripts/test-build.mjs']);
   else if (api) run(corepack, ['pnpm', 'exec', 'prisma', 'generate']);
-  if (!base && first) run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  if (!base && first) {
+    if (process.platform === 'linux' && existsSync('/etc/os-release') &&
+        /^ID="?ubuntu"?$/m.test(readFileSync('/etc/os-release', 'utf8'))) {
+      run('sudo', ['apt-get', 'update']);
+    }
+    run(corepack, ['pnpm', 'exec', 'playwright', 'install', '--with-deps', 'chromium']);
+  }
   if (stack) {
     run('docker', [...compose, 'up', '-d', '--build', '--wait', '--wait-timeout', '180']);
     run('docker', [...compose, 'exec', '-T',

@@ -15,7 +15,7 @@ STORY = "neon-s-review-ends-with-review-engine-re"
 @pytest.mark.platform
 def test_1_antigravity_review_names_a_refused_tool_when_no_answer(env, repo, monkeypatch, fake_clock):
     log = install_agy(repo, monkeypatch)
-    fixture = ROOT / "tests/fixtures/autoreview-ce14dcca"
+    fixture = ROOT / "tests/fixtures/autoreview-cde3fcb2"
     monkeypatch.setenv("AUTOREVIEW", str(fixture / "scripts/autoreview"))
     settings = (repo.path / "forge.toml").read_text(encoding="utf-8")
     # Mixed-tool work defaults to Codex. Select Antigravity explicitly so this

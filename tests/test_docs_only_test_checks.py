@@ -56,7 +56,7 @@ def test_1_generated_tests_check_skips_only_documentation(env, tmp_path, monkeyp
     match = re.search(r"^          DOCS_ONLY_EXCLUDES: '(.*)'$", workflow, re.M)
     if match:
         monkeypatch.setenv("DOCS_ONLY_EXCLUDES", match[1])
-    checked = subprocess.run([sys.executable, ".forge/review-tests.py"], cwd=client,
+    checked = subprocess.run([sys.executable, "-I", "-S", ".forge/review-tests.py"], cwd=client,
                              capture_output=True, text=True, timeout=30)
     assert checked.returncode == 0, checked.stderr
     outputs = dict(line.split("=", 1) for line in output.read_text("utf-8").splitlines())

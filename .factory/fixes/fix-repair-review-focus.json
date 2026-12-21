@@ -1,0 +1,120 @@
+{
+  "accounting_since": "2026-12-15T04:36:49.049393+00:00",
+  "base": "8e11fc30de2ca5599e24b5af2d9f545927d91b28",
+  "branch": "fix/fix-repair-review-focus",
+  "done_when": "Repair-review prompts pass only open blocking findings from the previous round as items to recheck (keeping settled and dismissed findings in settled context) and no longer ask reviewers to re-evaluate already-fixed or settled findings, while still catching P0 regressions and unmet mandatory or plan checks; new client repos get the updated prompt at setup and existing repos get it on upgrade.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_setup_and_upgrade_deliver_focused_repair_review_guidance() in tests/test_repair_review_focuses_on_open_blockers.py",
+      "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 93,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify updated repair-review prompts reach new and upgraded clients",
+      "work": 2
+    },
+    {
+      "area": "test_1_repair_review_prompt_rechecks_only_open_blockers() in tests/test_repair_review_focuses_on_open_blockers.py",
+      "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 54,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify settled findings retain their disposition in the review prompt",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "75fe8f2fa7447b0cec3476fd7b7c04c0cb51fc9f9ab698dc97d395f1b8954f81",
+    "changed": "189515f0f06c542ef223e546525d525ee5e9fed457e4f0df61baceca593d44a3",
+    "commit": "ea4045818a7bb9355529c38e2600df49c6152acf",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "528a366c-656f-4738-aeaf-764a8c0cabf5",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T04:36:49.034481+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-15T04:57:07.836846+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:26:59.237189+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T06:26:59.266002+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-15T06:27:31.448006+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-15T06:27:50.763537+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T06:41:39.096408+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-15T07:33:55.295176+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-15T07:45:23.928664+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-15T06:26:59.266002+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_repair_review_focuses_on_open_blockers.py",
+    "reason": "Continue with recommended: strengthen the two test assertions in test_repair_review_focuses_on_open_blockers.py.",
+    "wait_id": "7cf57c5f-bfe4-40c9-8196-27756e117a07",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": "67034cbf-a98f-48b9-900e-5d5ecaa807cc",
+    "head": "7e409be32417805332bbb96fa23f733a0b15ffdb",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "3d479789c5d67dc022e5423b"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Focus repair reviews on open blocking findings instead of re-checking already-settled findings",
+  "worker": "antigravity"
+}

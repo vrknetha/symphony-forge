@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_review_cause.py\tTest: Verify active review time accumulates across repeat reviews by cause\tFORGE-REVIEWCAUSE-1/SUMMARY",
+      "kind": "bug",
+      "path": "tests/test_review_cause.py",
+      "line": 579,
+      "text": "Test: Verify active review time accumulates across repeat reviews by cause",
+      "from": "blocking",
+      "item": "FORGE-REVIEWCAUSE-1/SUMMARY",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

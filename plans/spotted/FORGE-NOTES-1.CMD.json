@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/worker.py\tA remote branch alone triggers a GitHub check before the first build and can raise its effort before any failed round.",
+      "kind": "bug",
+      "path": "src/forge/worker.py",
+      "line": 743,
+      "text": "A remote branch alone triggers a GitHub check before the first build and can raise its effort before any failed round.",
+      "from": "worker",
+      "item": "FORGE-NOTES-1/CMD",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close.py\tThe shared GitHub fixture returns no test workflow for screen reviews, so close waits even when checks pass.",
+      "kind": "bug",
+      "path": "tests/test_close.py",
+      "line": 214,
+      "text": "The shared GitHub fixture returns no test workflow for screen reviews, so close waits even when checks pass.",
+      "from": "worker",
+      "item": "FORGE-NOTES-1/CMD",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

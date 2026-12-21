@@ -1,0 +1,95 @@
+{
+  "branch": "task/FORGE-AGY-APPROVAL-INSTALL",
+  "chat": {
+    "approval": "cb03c9ae066cb5b2b45e2cd4e6fc0984cd85c492fa418a8d172974a2994b7729",
+    "claude": null,
+    "conversation": "01a26f88-1f52-7fd2-9404-32fef4fe2a71",
+    "head": null,
+    "start": "1deed63cebb82ef855ef0de25dc3fba692e2560f"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "command() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Antigravity Windows hooks fail exact-version detection in .forge/hooks.sh due to CRLF output",
+      "work": 1
+    },
+    {
+      "area": "_violation() in src/forge/deny.py",
+      "file": "src/forge/deny.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Antigravity deny rule blocks routine commands that mention agy or antigravity as an argument or path",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "84b35f9e971b6de95ab6246c4c1dcaa64ffe92e8bce62f016c611032d39aa56c",
+    "changed": "da609dcf555107aeb0f628c0a9305356e7605211929f6d49f8e30dfe56cfb262",
+    "commit": "77dbbf5e1f74dd34abd5ceb34bfaebc85e5efd82",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d13efe9d-31d5-47cb-9740-81fcb9657450",
+    "last_finding_number": 2,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-13T13:11:17.277224+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T13:11:58.973203+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:32:33.428943+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T13:32:38.759761+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T13:53:05.184742+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T14:36:35.476226+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T15:42:03.490415+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "3ac134dc-857f-405b-887c-356ea3c5d5ff",
+    "head": "68de9b95315b6584b230d73410b653421aef4b49",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

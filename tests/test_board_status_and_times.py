@@ -244,6 +244,7 @@ def test_11_story_idle_time_tracks_its_parts(
         assert parent["waits_on"]
 
 
+@pytest.mark.platform
 @pytest.mark.parametrize("client,run_round", [
     ("new", 1), ("new", 2),
 ], ids=["new-older round", "new-current round"],
@@ -279,6 +280,26 @@ def test_12_exited_worker_run_does_not_hide_idle_time_or_stopped_worker(
     next_text = client.forge("next")
     assert next_text.returncode == 0, next_text.stderr
     assert "The fix correct-state's worker has stopped." in next_text.stdout
+    if run_round == 2:
+        queue = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge/agent-runs.json"
+        queue.parent.mkdir(parents=True, exist_ok=True)
+        queue.write_text(json.dumps([{
+            "id": "lane-test-active", "run_id": "active-test", "kind": "test",
+            "item": "correct-state", "repo_root": client.path.resolve().as_posix(),
+            "checkout_root": client.path.resolve().as_posix(),
+            "process": {"pid": os.getpid()}, "forge": {"pid": os.getpid()},
+            "started_at": OLD,
+        }]), encoding="utf-8")
+        _records(client, "events.jsonl", [
+            {"event": "run start", "id": "active-test", "item": "correct-state",
+             "kind": "test", "round": 2, "at": OLD},
+            {"event": "lane started", "item": "correct-state", "run_id": "active-test",
+             "lane_id": "lane-test-active", "at": OLD},
+        ])
+        testing = client.forge("next")
+        assert testing.returncode == 0, testing.stderr
+        assert "Tests are running for The fix correct-state." in testing.stdout
+        assert "Next: wait for them to finish, then forge next" in testing.stdout
 
 
 @pytest.mark.parametrize("client,command", [
@@ -374,7 +395,9 @@ def test_5_ready_receipt_agrees_with_card_header_and_next(client, tmp_path):
     assert row["next"]["command"] in ("forge merge correct-state", None)
 
 
-def test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval(client, tmp_path):
+@pytest.mark.platform
+@pytest.mark.parametrize("family", ["claude", "antigravity"], ids=["claude", "antigravity"])
+def test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval(client, tmp_path, family):
     configured = _fix(client)
     config = configured / "forge.toml"
     version = client.forge("--version").stdout.split()[-1]
@@ -389,8 +412,17 @@ def test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval(client,
         approved_constitution(client)
     _install(client.bin, "claude", READER.format(python=sys.executable))
     ready(client, "SHOP", DOC)
-    _records(client, "events.jsonl", [{"event": "run start", "id": "plan-read",
-        "item": "SHOP", "kind": "read", "round": 2, "at": "2026-10-09T11:50:00Z"}])
+    from test_worker_liveness_controls_next_step import live_identity, record_live_lane
+
+    identity = live_identity()
+    events = _records(client, "events.jsonl", [{"event": "run start", "id": "plan-read",
+        "item": "SHOP", "kind": "read", "round": 2, "family": family, "requested": True,
+        "process": {key: identity[key] for key in ("pid", "started")},
+        "at": "2026-10-09T11:50:00Z"}])
+    lock = events / "threads/read/SHOP.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text(json.dumps(identity), "utf-8")
+    record_live_lane(client, "SHOP", "read", identity, identity, round_number=2, started_at=NOW)
     data, _, _ = _board(client, tmp_path)
     row = _row(data, "SHOP")
     assert row["stage"] == "planning" and "running" in row["status"].lower()
@@ -407,10 +439,16 @@ def test_6_live_plan_read_is_planning_then_clean_read_waits_for_approval(client,
     next_text = client.forge("next")
     assert next_text.returncode == 0, next_text.stderr
     assert current["next"]["line"] in next_text.stdout
-    _records(client, "events.jsonl", [])
+    # The machine place is gone while the coordinator and its old lock remain.
+    queue = Path(os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"]) / "forge/agent-runs.json"
+    queue.write_text("[]", encoding="utf-8")
     data, _, _ = _board(client, tmp_path)
-    assert _row(data, "SHOP")["stage"] == "waiting for approval"
-    assert "waiting for approval" in client.forge("next").stdout
+    current = _row(data, "SHOP")
+    assert current["stage"] == "waiting for approval"
+    assert "waiting for approval" in current["next"]["line"].lower()
+    next_text = client.forge("next")
+    assert next_text.returncode == 0, next_text.stderr
+    assert "waiting for approval" in next_text.stdout.lower()
 
 
 def test_7_prose_and_timeline_use_recorded_stage_durations(client, tmp_path, gh):

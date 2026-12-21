@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import prepared_npm_environment
 from test_close import CLEAN, GREEN, approve_story, blocked, body, env, finding
 from test_story import DESIGN_TREE, worktree
 from test_worker import calls, install_claude
@@ -573,6 +574,8 @@ def _javascript_note_proof(env, monkeypatch):
     for name in list(os.environ):
         if name.lower().startswith("npm_config_"):
             monkeypatch.delenv(name)
+    for name, value in prepared_npm_environment(env.tmp).items():
+        monkeypatch.setenv(name, value)
     for kind in ("user", "global"):
         config_file = env.tmp / f"plan-note-npm-{kind}.rc"
         config_file.write_text("", encoding="utf-8")
@@ -603,6 +606,7 @@ def _javascript_note_proof(env, monkeypatch):
         ("libs/shared/util/src/basket.test.ts",
          'import { basket } from "./basket.js";\n'
          'if (process.env.NOTE_VITEST_STATUS === "skipped") {\n'
+         '  // reason: prove that close refuses a skipped test named in the proof list\n'
          '  test.skip("shows saved basket", () => expect(basket).toBe(true));\n'
          '} else {\n'
          '  test("shows saved basket", () => expect(basket).toBe(true));\n'

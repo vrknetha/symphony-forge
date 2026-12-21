@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/standards.md\tPreserve execution of the installed CLI in the wheel smoke check",
+      "kind": "edge",
+      "path": "src/forge/standards.md",
+      "line": 271,
+      "text": "Preserve execution of the installed CLI in the wheel smoke check",
+      "from": "review",
+      "item": "tighten-realworld-testing-guides",
+      "status": "done",
+      "closed_by": "fix-standards-pinned-phrases"
+    },
+    {
+      "key": "edge\ttests/test_client_rules_apply_to_every_repo.py\tThe doctor hook repair test timed out after 60 seconds in pull request CI and passed in a focused run.",
+      "kind": "edge",
+      "path": "tests/test_client_rules_apply_to_every_repo.py",
+      "line": 93,
+      "text": "The doctor hook repair test timed out after 60 seconds in pull request CI and passed in a focused run.",
+      "from": "worker",
+      "item": "a-dropped-connection-in-that-final-step",
+      "status": "done",
+      "closed_by": "fix-standards-pinned-phrases"
+    }
+  ]
+}

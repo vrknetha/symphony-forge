@@ -1,0 +1,174 @@
+{
+  "base": "2d93885de324f93768a268e02499cbedc9b6d5a4",
+  "branch": "fix/review-findings-split-from-forge-runview",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a25504-a50a-7a90-817b-4c98b1c0c7c8",
+    "head": null,
+    "start": "b888f96f4cab1d599113ab3aaa65504d6b99741e"
+  },
+  "done_when": "A review no longer finds: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 25,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Test: skill.md wait rewrite breaks test_6_wait_keeps_saved_stops_on_a_new_repo and leaves shipped guide untested",
+      "work": 1
+    },
+    {
+      "area": "ignore_local() in src/forge/sync.py",
+      "file": "src/forge/sync.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 411,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Adding .forge/wait/ in sync.ignore_local breaks starter and upgrade .gitignore tests",
+      "work": 1
+    },
+    {
+      "area": "_claim() in src/forge/stops.py",
+      "file": "src/forge/stops.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 325,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Sandboxed wait receipt swallows repeated stops after lift and replays already-reported merges",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 22,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Shortening skill.md to fit the byte limit breaks test_short_guide working-style assertions",
+      "work": 1
+    },
+    {
+      "area": "test_6_wait_keeps_saved_stops_on_a_new_repo() in tests/test_runner_wait_for_stop.py",
+      "file": "tests/test_runner_wait_for_stop.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 162,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Trimming step 4 in skill.md breaks test_6_wait_keeps_saved_stops_on_a_new_repo assertions",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f62fc43426c4ecb1d7ba85ce81ef9c37f69120b61b12c27529a4ba2848664cd2",
+    "changed": "90d1827a71c726d8892f0257fc223a25647939e29707be2993d5110b65590f44",
+    "commit": "8d07924bb4451be2f3a628cfd9ed91bd5d24076e",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "9f4909b0-095b-4334-8b79-de766f9f03f9",
+    "last_finding_number": 5,
+    "status": "clean"
+  },
+  "round": 7,
+  "stacked_on": "FORGE-RUNVIEW-1/ALERTS",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T09:33:37.675604+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T09:38:05.744825+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:46:40.157603+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T10:51:58.633446+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T11:24:05.732301+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T12:19:41.582038+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T12:51:18.685827+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T13:06:31.807559+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T13:53:28.231341+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:00:52.949434+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T14:13:00.895424+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T15:27:31.433797+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T15:39:13.095809+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "5a95d575-3462-45a3-a265-ffdbe3750e37",
+    "head": "34009440f226bfcf16a8cd0f0f4b80790b505266",
+    "keys": {},
+    "round": 6
+  },
+  "touch_ids": [
+    "ce7586c983657be8cdee1ba4",
+    "e413211f5d47f78fc1b139f1"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Review findings split from FORGE-RUNVIEW-1/ALERTS: Not done: 1. First prove Codex and Antigravity wait-and-resume and ship the proven steps in the shared guide for new and upgraded repos. (plans/FORGE-RUNVIEW-1.md:20)",
+  "worker": "codex"
+}

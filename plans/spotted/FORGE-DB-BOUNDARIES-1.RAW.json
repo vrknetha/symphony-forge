@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/db_boundaries.py\tPrisma model parser drops models with partial indexes, skipping starter notifications and generated feature tables\tFORGE-DB-BOUNDARIES-1/RAW",
+      "kind": "bug",
+      "path": "src/forge/db_boundaries.py",
+      "line": 49,
+      "text": "Prisma model parser drops models with partial indexes, skipping starter notifications and generated feature tables",
+      "from": "blocking",
+      "item": "FORGE-DB-BOUNDARIES-1/RAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/db_sql.py\tPython implicit string concatenation inside text() skips all SQL fragments after the first string literal\tFORGE-DB-BOUNDARIES-1/RAW",
+      "kind": "bug",
+      "path": "src/forge/db_sql.py",
+      "line": 75,
+      "text": "Python implicit string concatenation inside text() skips all SQL fragments after the first string literal",
+      "from": "blocking",
+      "item": "FORGE-DB-BOUNDARIES-1/RAW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/db_sql.py\tTypeScript raw SQL scanner skips $queryRaw calls with multi-field object types or nested generics\tFORGE-DB-BOUNDARIES-1/RAW",
+      "kind": "bug",
+      "path": "src/forge/db_sql.py",
+      "line": 12,
+      "text": "TypeScript raw SQL scanner skips $queryRaw calls with multi-field object types or nested generics",
+      "from": "blocking",
+      "item": "FORGE-DB-BOUNDARIES-1/RAW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

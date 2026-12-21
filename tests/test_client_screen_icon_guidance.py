@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from test_close import CLEAN, GREEN, env  # noqa: F401
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env  # noqa: F401 -- pytest loads the imported env fixture
 from test_score_notes import _client_repo as setup_client
 from test_shadcn_only import _commit_main
 from test_worker import calls, install_claude
@@ -44,8 +45,7 @@ def test_1_workers_and_reviews_receive_the_client_screen_icon_rule(env, tmp_path
         config = (env.repo.path / "forge.toml").read_text(encoding="utf-8")
         env.repo.write("forge.toml", config + '\nstage = "prototype"\n')
         _commit_main(env.repo, tmp_path, "Review an unsigned prototype")
-    env.checks(GREEN)
-    item, _ = env.start("screen-icons", "fix/screen-icons", ".factory/fixes/screen-icons.json",
+    item, where = env.start("screen-icons", "fix/screen-icons", ".factory/fixes/screen-icons.json",
                         {"kind": "fix", "why": "Keep screen icons consistent",
                          "done_when": "Review reports emoji icons on client screens",
                          **({"allow_large": "Prototype before sign-off"} if prototype else {})},
@@ -63,6 +63,7 @@ def test_1_workers_and_reviews_receive_the_client_screen_icon_rule(env, tmp_path
     # The fake does not decide whether the screen violates the rule. This check
     # proves that the real close command gives the rule to the reviewer.
     env.reviews(CLEAN)
+    screen_checks(env, where)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     prompt = " ".join(env.prompt().split())

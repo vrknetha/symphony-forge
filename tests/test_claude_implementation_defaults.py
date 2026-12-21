@@ -15,7 +15,7 @@ from test_worker import calls, install_claude
 from test_close import env  # noqa: F401
 
 STORY = "FIX-CLAUDE-SONNET-DEFAULT"
-SONNET = {"model": "claude-sonnet-5-5", "effort": "xhigh"}
+SONNET = {"model": "claude-sonnet-5-5", "effort": "high"}
 
 
 def test_1_init_claude_only_repo_uses_low_implementation_and_sonnet_reads(repo, gh, tmp_path):
@@ -35,13 +35,11 @@ def test_1_init_claude_only_repo_uses_low_implementation_and_sonnet_reads(repo, 
                                            "subagents": "claude-haiku-5-5", "subagent_effort": "high"}
     assert models["design"]["claude"] == SONNET
     assert models["grill"]["claude"] == {**SONNET, "effort": "high"}
-    assert models["review"]["claude"] == {
-        "model": "claude-opus-5-5", "effort": "high"}
+    assert models["review"]["claude"] == SONNET
     frontend = (client / ".claude/agents/frontend.md").read_text("utf-8")
-    assert 'model: "claude-sonnet-5-5"' in frontend and 'effort: "xhigh"' in frontend
+    assert 'model: "claude-sonnet-5-5"' in frontend and 'effort: "high"' in frontend
     guide = (client / ".codex/skills/forge/settings-reference.md").read_text("utf-8")
-    assert "claude-sonnet-5-5" in guide and "xhigh" in guide
-    assert "claude-sonnet-5-5" in guide and "high" in guide
+    assert "Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort." in guide
 
 
 def test_2_new_repo_keeps_model_pins_on_sync_and_gets_opt_in_notes(repo, gh, tmp_path):
@@ -62,7 +60,7 @@ def test_2_new_repo_keeps_model_pins_on_sync_and_gets_opt_in_notes(repo, gh, tmp
     assert models["design"]["claude"] == {"model": "claude-opus-5-5", "effort": "high"}
     for host in (".claude", ".codex"):
         notes = (client / host / "skills/forge/settings-reference.md").read_text("utf-8")
-        assert "claude-sonnet-5-5" in notes and "xhigh" in notes
+        assert "Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort." in notes
         assert 'model = "claude-sonnet-5-5", effort = "low"' in notes
         assert 'model = "claude-sonnet-5-5", effort = "high"' in notes
         assert "Existing model entries stay unchanged" in notes

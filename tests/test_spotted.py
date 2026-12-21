@@ -362,6 +362,7 @@ def _sync_adds_the_rule_once(env):
     assert (repo.path / ".gitattributes").read_text("utf-8") == (
         "*.png binary\nplans/roadmap.json merge=forge-roadmap\n"
         "plans/spotted.json merge=forge-roadmap\n"
+        ".forge/hooks.sh text eol=lf\n"
         ".claude/skills/impeccable/scripts/impeccable.cmd -text\n"
         ".codex/skills/impeccable/scripts/impeccable.cmd -text\n")
     again = repo.forge("sync")

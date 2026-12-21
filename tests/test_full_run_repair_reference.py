@@ -1,4 +1,4 @@
-"""A fix in the author’s own words can restart the full suite."""
+"""A run reference in a fix cannot override the current full-suite result."""
 import base64
 import json
 import os
@@ -15,14 +15,7 @@ pytestmark = pytest.mark.platform
 
 
 @pytest.mark.skipif(os.name == "nt", reason="The generated launch step uses bash")
-@pytest.mark.parametrize(("slug", "why", "dispatch"), [
-    ("notes", "The release notes check failed in GitHub run 123", True),
-    ("setup", "Restore setup after https://github.com/acme/shop/actions/runs/123 failed", True),
-    ("smoke", "Repair the runner from GitHub run 456", False),
-    ("readme", "Correct a typo in README", False),
-], ids=["run-number", "run-link", "other-workflow", "unrelated"])
-def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, github, tmp_path,
-                                                                slug, why, dispatch):
+def test_1_a_fix_that_cites_an_old_failed_run_does_not_restart_a_green_suite(repo, gh, github, tmp_path):
     # Real fix start and Git merge produce the record. The API fixture only serves
     # that blob and records requests from the generated step.
     server, calls, answers = github
@@ -31,6 +24,8 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
     path = client / ".github/workflows/forge-review.yml"
     job = "launch-full-suite"
     assert job in _jobs(path.read_text("utf-8"))
+    slug = "notes"
+    why = "The release notes check failed in GitHub run 123"
     done = "The check passes again"
     started = repo.forge("fix", "start", why, "--done", done, "--kind", "mechanical",
                          "--slug", slug, cwd=client)
@@ -52,26 +47,23 @@ def test_1_merged_fix_that_names_failed_full_run_dispatches_once(repo, gh, githu
              "repository": {"id": 7, "default_branch": "main"}}
     env = {**os.environ, **step["env"], "GH_TOKEN": "test-token", "GITHUB_API_URL": server,
            "FULL_WORKFLOW": json.loads(step["env"]["FULL_WORKFLOW"]),
-               "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "acme/shop",
-               "GITHUB_EVENT_PATH": str(event_file)}
+           "GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "acme/shop",
+           "GITHUB_EVENT_PATH": str(event_file)}
     record_path = f"/repos/acme/shop/contents/.factory/fixes/{slug}.json"
     answers[record_path] = {"encoding": "base64", "content": base64.b64encode(record.encode()).decode()}
     answers[f"/repos/acme/shop/commits/{sha}/pulls"] = [pr]
 
-    def launch(attempt, payload):
-        event_file.write_text(json.dumps(payload), encoding="utf-8")
-        result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=client,
-                                env={**env, "GITHUB_RUN_ATTEMPT": attempt},
-                                capture_output=True, text=True, timeout=30)
-        assert result.returncode == 0, result.stdout + result.stderr
-
-    run = {"event": "schedule", "conclusion": "failure", "head_branch": "main",
-           "path": ".github/workflows/forge.yml"}
-    answers["/repos/acme/shop/actions/runs/123"] = run
-    answers["/repos/acme/shop/actions/runs/456"] = {**run, "path": ".github/workflows/smoke.yml"}
-    launch("1", event)
-    launch("2", event)
-    dispatched = [(url, auth, json.loads(body)) for method, url, auth, body in calls if method == "POST"]
-    expected = ("/repos/acme/shop/actions/workflows/forge.yml/dispatches",
-                "Bearer test-token", {"ref": "main"})
-    assert dispatched == ([expected] if dispatch else [])
+    failed = {"id": 123, "event": "schedule", "conclusion": "failure", "head_branch": "main",
+              "path": ".github/workflows/forge.yml", "created_at": "2026-12-02T00:00:00Z"}
+    answers["/repos/acme/shop/actions/runs/123"] = failed
+    answers["/repos/acme/shop/actions/workflows/forge.yml/runs"] = {
+        "workflow_runs": [failed, {**failed, "id": 124, "conclusion": "success",
+                                   "created_at": "2026-12-02T01:00:00Z"}]}
+    answers["/repos/acme/shop/actions/workflows/forge.yml/dispatches"] = {
+        "html_url": "https://github.com/acme/shop/actions/runs/789"}
+    event_file.write_text(json.dumps(event), encoding="utf-8")
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=client,
+                            env={**env, "GITHUB_RUN_ATTEMPT": "1"},
+                            capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not any(method == "POST" for method, _, _, _ in calls)

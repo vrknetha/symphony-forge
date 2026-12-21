@@ -1,0 +1,48 @@
+{
+  "approval": {
+    "at": "2026-12-06T18:18:54.428729+00:00",
+    "by": "human-via-Claude",
+    "event": "toolu_01FD35gmB47jxmLYFnsaAzDk",
+    "hash": "ea7179151105865cf685efbd640177e1de5860c29b8a4cd3706c54de583b6fe8",
+    "round": 3,
+    "runtime": "claude",
+    "session": "654c2cd2-675e-4fbc-a1ae-1f832d224910"
+  },
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a24c56-1325-7e62-86f2-4a28ee5f4de8",
+    "head": null,
+    "start": "16484cc5903feebe47151cc67090e25d3b0cef17"
+  },
+  "doc": "plans/FORGE-ROUNDTEST-1.md",
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-04T02:44:45.749213+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-04T03:12:51.877632+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-04T03:28:59.104537+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-04T06:16:53.017774+00:00",
+      "step": "approved"
+    },
+    {
+      "at": "2026-12-06T17:48:44.207089+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-06T18:18:54.428940+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Catch related test failures before builders hand back work",
+  "touches": 2
+}

@@ -19,7 +19,7 @@ def test_3_antigravity_chat_runs_antigravity_work_as_helpers(
     setup(repo, keys=("SHOP", "WISH"))
     log = install_agy(repo, monkeypatch)
     monkeypatch.setenv("AUTOREVIEW", str(
-        ROOT / "tests/fixtures/autoreview-ce14dcca/scripts/autoreview"))
+        ROOT / "tests/fixtures/autoreview-cde3fcb2/scripts/autoreview"))
     repo.write("forge.local.toml", 'workers = "antigravity"\n')
     monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
     monkeypatch.delenv("CLAUDECODE", raising=False)

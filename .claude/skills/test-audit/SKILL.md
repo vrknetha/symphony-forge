@@ -46,6 +46,24 @@ failed proves the mock, not the fix. One regression at the owner boundary
 covers the bug; do not replay the same scenario at every layer it crosses.
 Close checks this for a fix's pytest tests: it runs them on the code before the fix.
 
+Limit duplicate scenarios to cases that protect a distinct contract or risk.
+Do not use a test-to-code line ratio.
+Assertions must prove that the behaviour occurs. For example, prove that the
+message was sent before you check its order. Do not assert exact counts of
+incidental text. Assert the content the contract requires.
+For runtime changes, cover the primary end-to-end journey plus 1–2 realistic
+mid-flow transition or failure cases, assert both persisted and visible product
+state after reload or re-query whenever a change touches visible and persisted
+data (and both refusal reason and unchanged state on failure), use real entry
+points with third-party edge-only fakes, and never monkeypatch internal module
+attributes (`module.sys`, `module.os`, private helpers). When a change edits
+packaging, build config, entry points, or the app shell/routing and selective
+CI omits that check, run a built-artifact smoke check and record its result in
+a separate `Smoke check:` paragraph before `Proof list:` in the commit body and
+in the handoff, keeping the named runtime test in `Proof list:`. Never add a
+`check:` line inside `Proof list:` for a runtime item (neither replacing nor
+alongside its named runtime test).
+
 ## Junk patterns
 
 The shared checklist for authoring and audit: the gate rejects a new or changed
@@ -71,6 +89,13 @@ test that matches one, and audits hunt for existing tests that do.
   delivery or acknowledgement the flag promises;
 - negative controls that pass for an unrelated reason, such as a denial from a
   different guard or a rejection the production path never reaches;
+- hollow-outcome assertions that check only status codes, non-empty results, or
+  mock calls without verifying both persisted and visible product state after
+  reload or re-query when a change touches both, or failure tests that omit
+  checking unchanged state;
+- internal-module monkeypatching (`module.sys`, `module.os`, or private module
+  helpers) used to simulate behaviour instead of real entry points and
+  third-party edge-only fakes;
 - names or fixtures that promise more than the input exercises, such as a
   "retires the window" test asserting the window was not cleared.
 
@@ -98,6 +123,10 @@ cross-language, package, release, or architecture contract. Also keep:
   identifier-only refactor;
 - a retained test that fails on the baseline: treat it as a possible product
   bug, reproduce it, and repair the owner rather than deleting it.
+- scenario/assertion completeness (primary journey plus 1–2 realistic mid-flow
+  transitions or failures, persisted state and unchanged-on-failure checks) and
+  built-artifact smoke proof on packaging, build, entry-point, or app-shell
+  changes when selective CI omits it.
 
 Static or slow is not a deletion reason. A test that resembles implementation
 may still be the independent contract; prove otherwise before removing it.
@@ -144,7 +173,15 @@ to increase deletion counts.
 Never edit source or tests while a test suite is running in the checkout.
 
 Follow `forge.toml`'s `test_place`. In local mode, use `forge test` for validation.
-In CI mode, wider related tests, lint and type checks stay in pull request CI.
+In CI mode, commit first and run `forge test --round <base>` in the foreground,
+using this round's base. An empty selection starts no test command. Fix and commit
+failures, then rerun with the same base; timeouts and unsafe selections stay with CI.
+For sample-data prototypes, follow the browser proof instructions instead.
+
+In every mode, also run `forge test --handback` in the foreground against the
+committed change. It checks the proof list, applicable UI rules and standalone lint.
+Fix and commit failures, then rerun `forge test --handback`. If Forge cannot
+identify a separate lint step, lint stays on its existing path.
 
 1. Identify the smallest owner and sibling tests the task names in its Tests
    column; include the relevant `tests/` files when changing Forge itself.
@@ -156,7 +193,7 @@ In CI mode, wider related tests, lint and type checks stay in pull request CI.
    is set, in the machine's one test lane, with `{base}` as the merge base with
    `origin/<default branch>`. It always runs, including uncommitted changes. In CI
    mode, wider related tests, lint and type checks stay in pull request CI.
-   Then commit any fixes from the local run. CI runs the full suite.
+   Then commit any fixes from the local run.
 4. `forge close <item>` owns the review and the checks. Do not reconstruct its
    review or check wait with ad hoc commands.
 5. After an audit batch, inspect the diff and report production/tooling changes

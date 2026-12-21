@@ -1,0 +1,121 @@
+{
+  "branch": "task/FORGE-PRTESTS-1-RELEASE",
+  "chat": {
+    "approval": "f1b2c939a7fad1154725ccbf38a8b6e5b3099c0ef9fea4335a2cf1eb59e12ee3",
+    "claude": null,
+    "conversation": "01a26cf9-01ad-7c71-83bd-9af3cba80c06",
+    "head": null,
+    "start": "964e667adce3914bb1f300e916cb04cf636a0229"
+  },
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 350,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Update to src/forge/templates/skill.md exceeds the 63,000-byte prompt template limit",
+      "work": 1
+    },
+    {
+      "area": "github() in scripts/prepare_release_map.py",
+      "file": "scripts/prepare_release_map.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 14,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Bare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "76e664c4afc221b481896b3f236af4726fbf8e689dc57be379c4df58715fa628",
+    "changed": "767594e64a215dbff84e79aeff0582e0625d115364e7bd2fe53f91f509fddfca",
+    "commit": "74289791939201f0d1bc43730311de9af1654357",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {
+      "1": 3,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - Running the newly @pytest.mark.platform-marked test_3_release_cut_publishes_the_exact_map on Windows (or running scripts/prepare_release_map.py when gh is a .cmd shim on Windows) skips repo.bin/gh.cmd and either fails with FileNotFoundError or invokes a real gh.exe on PATH.\n\nRound 3 added @pytest.mark.platform to tests/test_release_cut_map.py:15 so the test runs in Windows platform checks. On Windows, _install(repo.bin, \"gh\", ...) in tests/conftest.py:307-313 installs a gh.cmd shim on PATH (just as src/forge/git/transport.py:165-166 documents: programs must be looked up with shutil.which so .cmd shims work without a shell). However, bare \"gh\" is passed directly to subprocess with shell=False in three places:\n- scripts/prepare_release_map.py:14: subprocess.check_output([\"gh\", \"api\", ...])\n- scripts/prepare_release_map.py:38-39: subprocess.run([\"gh\", \"run\", \"download\", ...])\n- tests/test_release_cut_map.py:80-81 (built by command() at lines 28-30): subprocess.run(command(create), ...) where command(create)[0] is \"gh\".\n\nWin32 CreateProcess does not search PATHEXT for .cmd files, so on Windows these calls bypass repo.bin/gh.cmd and launch any real gh.exe on PATH (failing against real GitHub or risking an unstubbed gh release create call) or fail with FileNotFoundError. Resolve \"gh\" via shutil.which(\"gh\") or \"gh\" in scripts/prepare_release_map.py and resolve the executable in tests/test_release_cut_map.py's command() helper.",
+        "file": "scripts/prepare_release_map.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 14,
+        "priority": "P1",
+        "title": "Bare gh subprocess calls bypass .cmd shims on Windows in the script and newly platform-marked test",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nCheck: At the next normal Forge release cut on main, prepare forge-function-map.json.gz with scripts/prepare_release_map.py from a passing full-suite run for the exact cut commit, publish the GitHub release, and run `gh release download vX.Y.Z --pattern forge-function-map.json.gz --dir <scratch>/published` followed by `cmp <scratch>/forge-function-map.json.gz <scratch>/published/forge-function-map.json.gz` to confirm the published release serves the exact prepared map.\nOwner: Forge maintainer cutting the next release on main.\n\nThe command test in tests/test_release_cut_map.py:15-113 exercises the documented preparation and publication commands against a stubbed gh CLI, and the functional check exercised scripts/prepare_release_map.py live against prior runs on main, but confirming that a real published GitHub release serves the exact uploaded map asset can only happen during the next normal release cut after merge.",
+        "file": "docs/guide.md",
+        "follow_up": "Pending after merge",
+        "gain": 2,
+        "harm": 1,
+        "line": 1022,
+        "priority": "P2",
+        "title": "After merge: 3. The release cut publishes the test map and can reuse a passing nightly full-suite result for the exact cut commit.",
+        "work": 1
+      }
+    ],
+    "id": "ec6457c7-0dcc-4d78-9194-c48b35429554",
+    "last_finding_number": 3,
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-12T23:20:07.166638+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-13T01:16:26.433714+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T01:31:07.112229+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T01:31:31.918732+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T01:35:05.739364+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-13T05:03:58.736818+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-13T05:32:14.733760+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7eaece0d-b495-4b19-a44e-ca22953420b1",
+    "head": "fba0a9bdb677928d0fcbdf65d531f0070ffc2930",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "codex"
+}

@@ -89,3 +89,10 @@ input {
 
 /* The full page's owner line is plain text, not a row with gaps like the drawer's. */
 .person > .assign { margin-left: var(--space-2); }
+
+@media (max-width: 600px) {
+  .who, .person { position: relative; }
+  .who > .assign, .person > .assign { position: static; }
+  .assign-layer { max-width: 100%; }
+  .assign-row input { font-size: 16px; }
+}

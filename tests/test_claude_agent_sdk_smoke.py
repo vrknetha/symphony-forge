@@ -82,7 +82,8 @@ def test_3_claude_worker_turn_uses_the_pinned_sdk(repo, monkeypatch, tmp_path):
 
     data = Path(os.environ["XDG_DATA_HOME"])
     sdk_env = data / "forge" / "claude-sdk" / f"claude-agent-sdk-{PIN}"
-    patient(lambda: shutil.rmtree(sdk_env))
+    if sdk_env.exists():
+        patient(lambda: shutil.rmtree(sdk_env))
     patient(lambda: shutil.copytree(SOURCE_ENV, sdk_env, symlinks=True, copy_function=os.link))
     bundled = next(sdk_env.glob("lib/python*/site-packages/claude_agent_sdk/_bundled/claude"))
     hidden = bundled.with_name("claude.forge-smoke-hidden")

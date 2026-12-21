@@ -1,0 +1,90 @@
+{
+  "base": "5779d0ed152338f92b325419b9dd0bc0f62483ba",
+  "branch": "fix/a-merged-repair-can-leave-tasks-waiting",
+  "chat": {
+    "approval": null,
+    "claude": null,
+    "conversation": "01a253c4-3b2e-73b3-a6e7-8d6b8c736793",
+    "head": null,
+    "start": "a90b0186ae95d8815be91d80362374d0135fce58"
+  },
+  "done_when": "When a repair merges, Forge immediately starts the configured full suite on the default branch and records the GitHub run, or prints the exact command to start it if the launch fails, while forge next suppresses duplicate repairs until a new full run succeeds or fails.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_failed_schedules() in src/forge/nextstep.py",
+      "file": "src/forge/nextstep.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 445,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "forge next checks merged repairs before fetching origin/main, suggesting a duplicate repair",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "22fdbb657f41dfdd5aa2b30175a081fc0ccdd4d72ba637a45f8b3e4ba10e32f4",
+    "changed": "39d97dc5cecbcff1f2ebe81b3874c74f6fd1a1705908018f4cf995ba759431e1",
+    "commit": "9c8a94507dd031d4059ce0ab5ea4fefa82ffce01",
+    "dismissals": [],
+    "family": "antigravity",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ff89b377-20f5-49f9-99ce-fc5847997dbf",
+    "last_finding_number": 1,
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/board_facts.py",
+    "src/forge/land.py",
+    "src/forge/merge.py",
+    "src/forge/nextstep.py",
+    "src/forge/prcheck.py",
+    "tests/test_failed_full_run_needs_you.py",
+    "tests/test_full_run_repair_reference.py",
+    "tests/test_main_has_only_nightly_tests.py",
+    "tests/test_nightly_result_controls_merges.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-08T03:35:44.979846+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-08T03:48:16.149570+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T04:32:11.620272+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-08T05:22:41.277635+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-08T05:39:12.018593+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "cab0ccbd-b57a-4b34-a739-f95753dc121a",
+    "head": "e6b2dd6bc89fc97ad48d4f2e66d8933db92712e8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "A merged repair can leave tasks waiting for a full test run on the default branch while Forge suggests a second repair for the same failure.",
+  "worker": "codex"
+}

@@ -68,6 +68,9 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
     client(env, previous)
     conftest._install(env.repo.bin, "claude", READER.format(python=sys.executable))
     configure(env, "human")
+    if case == "waits":
+        # This case shares a blocked review across machines through its pull request.
+        env.use_local_tests()
     if case == "blocking-problems":
         blocking_problems(env)
         return
@@ -169,6 +172,8 @@ def test_2_needs_you_lists_every_wait_oldest_first_on_every_machine(env, monkeyp
     share(env, prs, "clash", 4)
     env.repo.path = machine_b
     env.repo.git("worktree", "add", "-q", "-b", "fix/loop", str(env.tmp / "needs-loop-b"), "origin/fix/loop")
+    from test_close import answer_stop
+    answer_stop(env.repo, "loop", "more", cwd=env.tmp / "needs-loop-b")
     chosen = env.repo.forge("close", "loop", "--resolve", "more", "--reason", "Repair the open P0")
     assert chosen.returncode == 0, chosen.stdout + chosen.stderr
     share(env, prs, "loop", 1)

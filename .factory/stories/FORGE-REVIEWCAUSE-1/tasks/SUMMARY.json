@@ -1,0 +1,83 @@
+{
+  "accounting_since": "2026-12-16T17:29:00.679704+00:00",
+  "branch": "task/FORGE-REVIEWCAUSE-1-SUMMARY",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_2_board_summarizes_repeat_reviews() in tests/test_review_cause.py",
+      "file": "tests/test_review_cause.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 579,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify active review time accumulates across repeat reviews by cause",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c18ad3a058519fbc35926504b3e7bc6b83b2df200b94932f7424bb1da1656e82",
+    "changed": "6764ad5c7ac58f08d413a289f17699bd310f6de6a7806b7f9c40e410677f3004",
+    "commit": "a0422970c9f90009de69c33f78122389210eac84",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "706e4e94-fc80-41ad-9d18-580b34f48270",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "9638f4b3be4d8159f68ed621dab984b148e4d051742f8ce3f0df2eb9f588c0da",
+      "proof": "39382424243d2e83aff239c0b39b3105fddf93d42e9c2857d421cf6976618c01",
+      "requirements": "2b6770ca5fc5bf8ff05a613ce4b64e80ae8cf258547a0149ea4c36f7bfc628c9",
+      "review_level": "P1",
+      "tests_workflows": "ac31490597be1ceffe356207fcf8b92706c8ad9190f02077dae97cc25ba0daf6"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T14:55:19.015225+00:00",
+      "dependency": "FORGE-REVIEWCAUSE-1/RECORD",
+      "ended_at": "2026-12-16T16:34:38.714592+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fbf31ac4-6187-40ea-a28c-e4af395a2277"
+    },
+    {
+      "at": "2026-12-16T17:29:00.663479+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T17:29:26.680956+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T17:50:27.594170+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-16T17:50:34.796869+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T17:56:03.286998+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "be546b15-d934-450f-8bb2-e1bc42073d3a",
+    "head": "b21d34ae03652629440e860f63a2d2afd18195ef",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

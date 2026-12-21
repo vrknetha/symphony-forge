@@ -162,6 +162,8 @@ def test_1_repair_checkout_keeps_rounds_settlements_and_owner_stop(
     # The repair changed product inputs, so recheck before repeating the stop.
     assert len(_calls(queue)) == before + 1
 
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", "more", kind="signoff", cwd=clone)
     more = _accept(repo, clone, "--resolve", "more", "--reason", "The owner wants one more round")
     assert more.returncode == 1, more.stdout + more.stderr
     assert "Order submission loses the order" in more.stderr

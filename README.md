@@ -28,16 +28,16 @@ Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github
 
 ## Results so far
 
-Forge's own repository, 2026-11-25 to 2026-12-03 (UTC).
+Forge's own repository, 2026-12-12 to 2026-12-20 (UTC).
 The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 116 | 32 min (116 of 116) | 50% (54 of 108) | 78% (84 of 108) |
-| Story parts | 67 | 154 min (67 of 67) | 13% (8 of 62) | 48% (30 of 62) |
-| Total | 183 | — | 36% (62 of 170) | 67% (114 of 170) |
+| Fixes | 104 | 43 min (104 of 104) | 47% (36 of 76) | 74% (56 of 76) |
+| Story parts | 156 | 552 min (154 of 156) | 10% (9 of 90) | 34% (31 of 90) |
+| Total | 260 | — | 27% (45 of 166) | 52% (87 of 166) |
 
-Median human touches per story: — (0 of 25 stories).
+Median human touches per story: 1 (30 of 39 stories).
 A story counts when its last approved part merges in these nine days.
 The median uses stories with complete touch counts.
 
@@ -104,7 +104,6 @@ Choose the entrance that matches your repository:
 
 - **Empty GitHub repo:** Clone the empty repo and run `forge init --actions yes` or `forge init --actions no` (according to whether the repo uses GitHub Actions). Forge creates `forge.toml`, starter docs, and agent instructions, makes the first commit, and turns on branch protection for the main branch where the GitHub plan offers it.
 - **Live app repo:** Ask your agent to adopt Forge. Forge opens a setup pull request so you can inspect the proposed rules, hooks, and checks before merging, while keeping your app code intact (see the [live-app adoption guide](src/forge/templates/adopt-reference.md)).
-- **Older copied-in Forge:** Run `forge migrate` to move over in one pull request.
 
 Every Forge repository pins its exact version in `forge.toml`, and Forge prints the matching install command if your installed version differs. On each new clone, run `forge sync` and `forge doctor` to install Git hooks and check your setup.
 
@@ -116,9 +115,11 @@ Run `forge board` to open a local status page in your browser showing every stor
 
 Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
 
+Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan reader during its turn. For a question in this checkout, use `forge note ask "<text>"`. If Forge refuses the note, it shows the next step and leaves the text with you.
+
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.58 release notes](src/forge/release-notes/v1.2.58.md) for the latest changes.
+See the [v1.2.67 release notes](src/forge/release-notes/v1.2.67.md) for the latest changes.
 
 ## Inspect a real change
 
@@ -131,3 +132,36 @@ Forge builds itself with this same process. To see a real pull request with its 
 - [Release notes](src/forge/release-notes/): what changed in each Forge release.
 - [Standards](src/forge/standards.md): engineering rules every worker follows.
 - **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.
+
+### Run the contributor tests offline
+
+With network access, run this once from the checkout. Use a directory outside
+the checkout and your pytest cache and temporary directories.
+
+```sh
+python3 scripts/prepare_test_tools.py "$HOME/.cache/forge-test-tools"
+```
+
+The setup command needs Git, uv 0.9 or later, Node.js, npm, Corepack and Go on
+your path. It reuses a complete directory when the pinned inputs match.
+Run it again after an interrupted setup or when the pins change.
+
+Select that directory and pass its cache paths to uv before pytest starts.
+
+```sh
+export FORGE_TEST_TOOLS_DIR="$HOME/.cache/forge-test-tools"
+export UV_CACHE_DIR="$FORGE_TEST_TOOLS_DIR/uv"
+export UV_PYTHON_INSTALL_DIR="$FORGE_TEST_TOOLS_DIR/python"
+export UV_OFFLINE=1
+uv run --frozen --python 3.11 pytest tests -q -n auto -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+```
+
+In PowerShell, set the same values with `$env:NAME = "value"`. The test
+installers use the prepared inputs and still install into their private
+test directories. Run without these environment variables for the normal
+online setup.
+
+If uv reports a missing package or interpreter before pytest starts, check
+that the two cache paths point into the prepared directory and that you are
+using the same uv as during setup. If the cache was cleared, prepare a new
+directory with network access and select it before running the suite again.

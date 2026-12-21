@@ -26,7 +26,6 @@ PASSING = ('test_place = "ci"\nmerge = "agent"\ntest = "true"\nfast_test = "true
 
 
 def _failing(env, *checks: tuple[str, str, str], attempts: tuple[str, ...] = ('{"attempt": 1}',
-                                                                              '{"attempt": 1}',
                                                                               '{"attempt": 2}'),
              annotations: dict[str, list[dict]] | None = None,
              unavailable_logs: set[str] | None = None):
@@ -109,8 +108,11 @@ def _log_names_changed_file(env, named):
 
 def _already_second_attempt(env):
     _red_then_green(env)
-    _failing(env, ("tests", LINK.format(9), "ConnectionResetError\n"), attempts=('{"attempt": 2}',))
-    _fix_round(env, _land(env))
+    _failing(env, ("tests", LINK.format(9), "The runner lost its network\n"), attempts=('{"attempt": 2}',))
+    done = _land(env)
+    assert _refusal(done) == ["Evidence is pending: fresh GitHub checks for this revision are missing.",
+                              f"Next: forge land {ITEM}"]
+    assert not _reruns(env) and not _workers(env)
 
 
 def _one_of_two_names_a_changed_file(env):
@@ -141,9 +143,12 @@ def _status_without_a_job(env):
 
 def _attempt_unreadable(env):
     _red_then_green(env)
-    _failing(env, ("tests", LINK.format(9), "ConnectionResetError\n"), attempts=())
+    _failing(env, ("tests", LINK.format(9), "The runner lost its network\n"), attempts=())
     env.gh.respond("run", "view", "5", stderr="HTTP 502: Bad Gateway\n", exit=1)
-    _fix_round(env, _land(env))
+    done = _land(env)
+    assert _refusal(done) == ["Evidence is pending: the current GitHub check attempt is missing.",
+                              f"Next: forge land {ITEM}"]
+    assert not _reruns(env) and not _workers(env)
 
 
 def _log_unreadable(env):
@@ -173,11 +178,10 @@ def _rerun_refused(env):
     _failing(env, ("tests", LINK.format(9), "The runner has lost communication with the server\n"))
     env.gh.respond("run", "rerun", stderr="HTTP 403: Resource not accessible by integration\n", exit=1)
     done = _land(env)
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert _steps(done) == [f"Closing {ITEM}.", RERUN.format("tests"), FIX_ROUND, f"Closing {ITEM}.",
-                            f"Merging {ITEM}."]
+    assert done.returncode == 1
+    assert "sign in with a GitHub account that can restart workflow runs" in done.stderr
     assert len(_reruns(env)) == 1
-    assert len(_workers(env)) == 1
+    assert not _workers(env)
 
 
 def _fails_again(env):
@@ -186,26 +190,37 @@ def _fails_again(env):
     _queue(env, RUNS, *_runs(RED, RED, GREEN))
     _failing(env, ("tests", LINK.format(9), "The runner has lost communication with the server\n"))
     done = _land(env)
-    assert done.returncode == 0, done.stdout + done.stderr
-    assert _steps(done) == [f"Closing {ITEM}.", RERUN.format("tests"), f"Closing {ITEM}.", FIX_ROUND,
-                            f"Closing {ITEM}.", f"Merging {ITEM}."]
+    assert done.returncode == 1
+    assert _refusal(done) == ["Evidence is pending: fresh GitHub checks for this revision are missing.",
+                              f"Next: forge land {ITEM}"]
     assert len(_reruns(env)) == 1
-    assert len(_workers(env)) == 1
+    assert not _workers(env)
+    again = _land(env)
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert len(_reruns(env)) == 1
+    assert not _workers(env)
+    assert len(env.review_calls()) == 1
 
 
 def _attempt_never_rises(env):
     _agent(env, PASSING)
-    _fix(env, "working", worked=True)
-    _queue(env, RUNS, *_runs(RED, RED, GREEN))
-    _failing(env, ("tests", LINK.format(9), "The runner has lost communication with the server\n"), attempts=('{"attempt": 1}',))
+    _fix(env, "working", worked=True, changes={"src/app.py": "print('hello')\n"})
+    _queue(env, RUNS, *_runs(RED, RED, RED, GREEN))
+    _failing(env, ("tests", LINK.format(9), "src/app.py\nworkerd pool crashed: WebSocket 1009\n"),
+             attempts=('{"attempt": 1}',) * 5 + ('{"attempt": 2}',))
     stopped = _land(env)
     assert stopped.returncode == 1
-    assert _steps(stopped) == [f"Closing {ITEM}.", RERUN.format("tests"), f"Stopped: {ITEM} needs you."]
-    assert _refusal(stopped) == ["GitHub has not started the re-run of tests.", f"Next: forge land {ITEM}"]
+    assert "Stopped:" not in stopped.stdout
+    assert _refusal(stopped) == ["Evidence is pending: GitHub has not started tests again.",
+                                 f"Next: forge land {ITEM}"]
     again = _land(env)
-    assert again.returncode == 0, again.stdout + again.stderr
-    assert _steps(again) == [f"Closing {ITEM}.", FIX_ROUND, f"Closing {ITEM}.", f"Merging {ITEM}."]
+    assert again.returncode == 1
+    assert "GitHub has not started tests again" in again.stderr
+    recovered = _land(env)
+    assert recovered.returncode == 0, recovered.stdout + recovered.stderr
     assert len(_reruns(env)) == 1
+    assert not _workers(env)
+    assert len(env.review_calls()) == 1
 
 
 FOUR = [_unrelated_rerun_once, "src/app.py", "src\\app.py", "tests/unchanged.py",

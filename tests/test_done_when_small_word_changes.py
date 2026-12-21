@@ -1,11 +1,8 @@
 """Every Not-done holds a fix; story tasks keep their approved-item boundary."""
-import subprocess
-import sys
-
 import pytest
 
 from test_close import blocked, body, env, finding  # noqa: F401
-from test_close_explains_findings_and_requires_done_when import earlier_close_command, setup_client
+from test_close_explains_findings_and_requires_done_when import earlier_close, setup_client
 from test_shortplan_briefs import NEW
 
 STORY = "not-done-fuzzy-match"
@@ -19,6 +16,7 @@ STORY = "not-done-fuzzy-match"
      "The form shows the name to the owner in bold", False), (False, "task", "Build a C++ client.", "Build a C client", False), (False, "task", "A shopper can save a basket.", "A shopper can save a basket. but it fails", True)], ids=["missing-the", "case-punctuation", "extra-also", "email", "fix-builder-detail", "task-builder-detail", "task-of-to", "task-cpp", "task-prefix"])
 def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind, owner, wording, blocks):
     setup_client(env, adopted)
+    env.use_local_tests()
     if kind == "fix":
         item, where = env.start_fix(done_when=owner)
     else:
@@ -46,12 +44,11 @@ def test_1_fixes_block_every_not_done_and_tasks_keep_matching(env, adopted, kind
 
 def test_2_upgrade_reclassifies_a_saved_fix_not_done_without_another_review(env):
     setup_client(env, True)
-    command = earlier_close_command(env)
+    env.use_local_tests()
     item, _ = env.start_fix()
     note = finding("P2", "Not done: The worker brief uses a separate formatter")
     env.reviews(blocked(note))
-    earlier = subprocess.run([sys.executable, str(command), "close", item], cwd=env.repo.path,
-                             capture_output=True, text=True, timeout=60)
+    earlier = earlier_close(env, item)
     assert earlier.returncode == 0, earlier.stdout + earlier.stderr
     env.open_pr(body((env.gh_calls("pr", "edit") or env.gh_calls("pr", "create"))[-1]))
 

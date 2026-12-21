@@ -1,0 +1,50 @@
+{
+  "accounting_since": "2026-12-16T04:46:01.972817+00:00",
+  "base": "de5d0a94ce085b4a38f2bd5fd95bdc842d1fc2e0",
+  "branch": "fix/fix-approval-visibility",
+  "done_when": "When an unstarted approved story part is unassigned and approval.runner_is_approver() is false for the current checkout (such as an older @example.invalid approval commit without a GitHub login or another teammate's approval), forge next --queue and the queue view show Waiting with a plain-English reason explaining that automatic start cannot verify the approver (and how to assign yourself or start manually) instead of reporting Can start now, while preserving the approver guard for automatic runs and keeping manual starts and explicit assignments working.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5269cb433c04b1382f15f42c017a672c8ae3173599ff19130cd2de20debddbbb",
+    "changed": "6d03ff074329cfe9da8e2e35c56174e9bed812459e85f1ce4bb4cd4b352fe08b",
+    "commit": "b716efe266262544070e3a06798afe24fa6fa77a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b9f780cf-99c8-4fc9-82e1-b1831e3ed82c",
+    "last_finding_number": 0,
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-16T04:46:01.953671+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-16T04:46:34.774517+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-16T05:00:22.601216+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "d2a43d7005e2e82e2809883492601cc1a48f01e0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Expose unverifiable or other-approver story approvals in the work queue instead of silently skipping them as Can start now",
+  "worker": "antigravity"
+}

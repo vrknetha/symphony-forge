@@ -1,13 +1,321 @@
-// The Insights page: merged work per week, each person's merges through Forge stacked in alphabetical
-// order with the team's merges around Forge on top, and a row per person with open items, stories
-// owned and their share of the team's merged work. People are never ranked: rows stay alphabetical.
+// The Insights page: "Where time went" totals for a chosen UTC date range (using the shared
+// timeBreakdown bar and table from item.js), merged work per week stacked by person in
+// alphabetical order with the team's merges around Forge on top, a row per person with open
+// items, stories owned and their unranked share of the team's merged work, and heaviest merges.
 
-const { h, day, load, rows } = await import(`./releases.js${location.search}`);
+const TOKEN = location.search;
+const { h, day, load, plain, rows } = await import(`./releases.js${TOKEN}`);
+const { timeBreakdown } = await import(`./item.js${TOKEN}`);
 const FINISHED = ['merged', 'done'];
 const COLOURS = 6; // --person-1 to --person-6 in pages.css, reused in turn
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const PRESETS = [
+  ['last-7-days', 'Last 7 days'],
+  ['last-30-days', 'Last 30 days'],
+  ['this-release', 'This release'],
+  ['custom', 'Custom'],
+];
+
+const range = {
+  preset: 'last-7-days',
+  from: '',
+  to: '',
+  status: 'idle', // 'idle' | 'loading' | 'ready' | 'invalid' | 'error'
+  data: null,
+  error: '',
+  refreshError: '',
+  asked: 0,
+  inFlight: null, // null | 'foreground' | 'background'
+  pendingRefresh: false,
+  snapshotVersion: null,
+};
 
 const login = (value) => (value || '').replace(/^@/, '').toLowerCase();
 const merged = (week) => (week ? week.through + week.around : 0);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function svgIcon(paths, size = 14) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const d of paths) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function fullDay(iso) {
+  if (!iso) return 'unknown';
+  const at = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+  if (Number.isNaN(at.getTime())) return 'unknown';
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
+
+function kindCounts(counts) {
+  const parts = [
+    counts?.story ? plural(counts.story, 'story', 'stories') : null,
+    counts?.task ? plural(counts.task, 'part', 'parts') : null,
+    counts?.fix ? plural(counts.fix, 'fix', 'fixes') : null,
+  ].filter(Boolean);
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+function itemMeta(item) {
+  const when = item.merged_at ? `finished ${day(item.merged_at)}` : 'finished';
+  if (item.kind === 'story') return `Story · ${item.id} · ${when}`;
+  if (item.kind === 'task') return `Part · ${item.id.split('/')[0]} · ${when}`;
+  return `Fix · ${when}`;
+}
+
+function rangeQueryUrl() {
+  const params = new URLSearchParams({ page: 'item-time', preset: range.preset });
+  if (range.preset === 'custom') {
+    params.set('from', range.from);
+    params.set('to', range.to);
+  }
+  return `board.json${TOKEN}&${params.toString()}`;
+}
+
+function updateRangePanel(Board) {
+  const live = document.querySelector('.insights .time-range');
+  if (live) Board.patch(live, whereTimeWent(Board));
+}
+
+async function fetchRange(Board, { background = false } = {}) {
+  if (background && range.inFlight) {
+    range.pendingRefresh = true;
+    return;
+  }
+  const mine = ++range.asked;
+  range.inFlight = background ? 'background' : 'foreground';
+  range.pendingRefresh = false;
+  if (!background) {
+    range.status = 'loading';
+    range.error = '';
+    range.refreshError = '';
+    updateRangePanel(Board);
+  }
+  try {
+    const answer = await Board.read('item-time', rangeQueryUrl());
+    const text = await answer.text();
+    if (mine !== range.asked) return;
+    if (!answer.ok) {
+      let reason = '';
+      try {
+        reason = JSON.parse(text).error || '';
+      } catch {}
+      if (answer.status === 400) {
+        range.status = 'invalid';
+        range.error = reason || 'Enter both dates in YYYY-MM-DD format.';
+        range.refreshError = '';
+        range.data = null;
+      } else if (background && range.data) {
+        range.status = 'ready';
+        range.refreshError = 'Could not refresh this range. Showing the last read totals.';
+      } else {
+        range.status = 'error';
+        range.error = reason || 'The board could not read the records.';
+        range.refreshError = '';
+        range.data = null;
+      }
+      updateRangePanel(Board);
+      return;
+    }
+    const data = JSON.parse(text);
+    if (mine !== range.asked) return;
+    if (background && range.data && data.incomplete && !data.items.length) {
+      range.status = 'ready';
+      range.refreshError = 'Could not refresh this range. Showing the last read totals.';
+    } else {
+      range.data = data;
+      range.status = 'ready';
+      range.error = '';
+      range.refreshError = '';
+    }
+    updateRangePanel(Board);
+  } catch (error) {
+    if (mine !== range.asked) return;
+    if (background && range.data) {
+      range.status = 'ready';
+      range.refreshError = error instanceof TypeError
+        ? 'The board cannot reach its server. Showing the last read totals.'
+        : 'Could not refresh this range. Showing the last read totals.';
+    } else {
+      range.status = 'error';
+      range.error = error instanceof TypeError
+        ? 'The board cannot reach its server. Start the board again from the terminal.'
+        : 'The board could not read the records.';
+      range.refreshError = '';
+      range.data = null;
+    }
+    updateRangePanel(Board);
+  } finally {
+    if (mine === range.asked) {
+      range.inFlight = null;
+      if (range.pendingRefresh && Board.page === 'insights' && range.status !== 'invalid') {
+        range.pendingRefresh = false;
+        fetchRange(Board, { background: true });
+      }
+    }
+  }
+}
+
+function selectPreset(Board, preset) {
+  range.preset = preset;
+  if (preset === 'custom') {
+    if (!range.from || !range.to) {
+      const today = new Date().toISOString().slice(0, 10);
+      range.from = range.data?.from || today;
+      range.to = range.data?.to || today;
+    }
+    if (range.status === 'ready' && range.data?.from === range.from && range.data?.to === range.to) {
+      updateRangePanel(Board);
+      return;
+    }
+  }
+  fetchRange(Board);
+}
+
+function rangeItemRow(item) {
+  const detail = timeBreakdown(item.item_time);
+  const total = item.item_time?.total_seconds;
+  const totalText = detail.querySelector('h3 strong')?.textContent
+    || (total === 0 ? '0 min' : 'Time unknown');
+  const miniBar = detail.querySelector('.time-bar')?.cloneNode(true) || null;
+  if (miniBar) {
+    miniBar.removeAttribute('role');
+    miniBar.removeAttribute('aria-label');
+    miniBar.setAttribute('aria-hidden', 'true');
+  }
+  return h('li', {},
+    h('details', { class: 'range-item', 'data-item': item.id },
+      h('summary', {},
+        h('span', { class: 'range-chevron', 'aria-hidden': 'true' }, svgIcon(['M6 4l4 4-4 4'])),
+        h('span', { class: 'range-item-info' },
+          h('span', { class: 'range-item-title' }, plain(item.title) || item.id),
+          h('small', { class: 'range-item-meta' }, itemMeta(item))),
+        h('span', { class: 'range-item-bar', 'aria-hidden': 'true' }, miniBar),
+        h('span', { class: 'range-item-total' }, totalText)),
+      h('div', { class: 'range-item-detail' }, detail)));
+}
+
+function whereTimeWent(Board) {
+  const presetGroup = h('div', { class: 'range-presets', role: 'group', 'aria-label': 'Date range' },
+    PRESETS.map(([id, label]) => {
+      const btn = h('button', { type: 'button', 'data-preset': id, 'aria-pressed': String(range.preset === id) }, label);
+      btn.addEventListener('click', () => selectPreset(Board, id));
+      return btn;
+    }));
+
+  const dateText = range.data?.from && range.data?.to
+    ? [h('strong', {}, `${fullDay(range.data.from)} to ${fullDay(range.data.to)}`), ' · finished work only. Dates are UTC and both end days count.']
+    : ['Finished work only. Dates are UTC and both end days count.'];
+  const dateLine = h('p', { class: 'range-dates' },
+    svgIcon(['M2.5 5.5h11', 'M5 2v2', 'M11 2v2', 'M3 3.5h10a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z']),
+    h('span', {}, ...dateText));
+
+  let customControls = null;
+  if (range.preset === 'custom') {
+    const fromInput = h('input', { id: 'range-from', type: 'date', name: 'from' });
+    const toInput = h('input', { id: 'range-to', type: 'date', name: 'to' });
+    fromInput.value = range.from;
+    toInput.value = range.to;
+    fromInput.addEventListener('change', (event) => {
+      range.from = event.target.value;
+      fetchRange(Board);
+    });
+    toInput.addEventListener('change', (event) => {
+      range.to = event.target.value;
+      fetchRange(Board);
+    });
+    customControls = h('div', { class: 'range-custom' },
+      h('div', { class: 'range-field' }, h('label', { for: 'range-from' }, 'From (UTC)'), fromInput),
+      h('div', { class: 'range-field' }, h('label', { for: 'range-to' }, 'To (UTC)'), toInput));
+  }
+
+  const body = [];
+  if (range.status === 'loading' || range.status === 'idle') {
+    body.push(h('p', { class: 'range-note', 'aria-live': 'polite' }, 'Reading finished work for this range…'));
+  } else if (range.status === 'invalid') {
+    body.push(h('p', { class: 'range-alert', role: 'alert' }, range.error));
+  } else if ((range.status === 'error' && !range.data) || (range.data?.incomplete && !range.data.items.length)) {
+    const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
+    retry.addEventListener('click', () => fetchRange(Board));
+    body.push(h('div', { class: 'range-state', role: 'alert' },
+      h('p', { class: 'range-state-title' }, 'The board could not read the records.'),
+      h('p', {}, range.error && range.error !== 'The board could not read the records.'
+        ? range.error : 'Check the GitHub connection or try another range.'),
+      retry));
+  } else if (range.data) {
+    if (range.refreshError) {
+      const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
+      retry.addEventListener('click', () => fetchRange(Board, { background: true }));
+      body.push(h('div', { class: 'range-refresh-alert', role: 'alert' },
+        h('p', {}, range.refreshError), retry));
+    }
+    if (!range.data.items.length) {
+      const span = range.data.from === range.data.to
+        ? `on ${day(range.data.from)}` : `between ${day(range.data.from)} and ${day(range.data.to)}`;
+      const fallbackPreset = range.preset === 'last-30-days' ? 'this-release' : 'last-30-days';
+      const fallbackLabel = fallbackPreset === 'last-30-days' ? 'Show the last 30 days' : 'Show this release';
+      const action = h('button', { type: 'button', class: 'range-action' }, fallbackLabel);
+      action.addEventListener('click', () => selectPreset(Board, fallbackPreset));
+      body.push(
+        h('p', { class: 'range-summary' }, h('strong', { class: 'range-total' }, '0 min'), ' across 0 items'),
+        h('p', {}, `No work finished ${span}. Choose a longer range.`),
+        action);
+    } else {
+      const { items, counts, total_seconds: totalSeconds, seconds, incomplete, missing_elapsed_count: missing } = range.data;
+      const allMissing = missing === items.length && totalSeconds === 0;
+      const breakdown = timeBreakdown(allMissing
+        ? { total_seconds: null, seconds: null }
+        : { total_seconds: totalSeconds, seconds });
+      const totalLabel = breakdown.querySelector('h3 strong')?.textContent
+        || (allMissing ? 'Time unknown' : '0 min');
+      if (breakdown.firstChild?.firstChild) breakdown.firstChild.firstChild.textContent = 'All items ';
+
+      body.push(h('p', { class: 'range-summary' },
+        h('strong', { class: 'range-total' }, totalLabel),
+        ` across ${plural(items.length, 'item', 'items')}${kindCounts(counts)}`));
+      if (incomplete) {
+        body.push(h('p', { class: 'range-alert', 'aria-live': 'polite' },
+          'Some finished work in this range could not be read. Totals show only the records the board could read.'));
+      }
+      if (missing > 0) {
+        body.push(h('p', { class: 'range-note' },
+          `${plural(missing, 'item', 'items')} in this range ${missing === 1 ? 'has' : 'have'} no recorded start or end time and ${missing === 1 ? 'is' : 'are'} not in the total above.`));
+      }
+      body.push(h('p', { class: 'range-explain' },
+        svgIcon(['M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z', 'M8 7v4', 'M8 5h.01']),
+        h('span', {}, 'Each item counts once. A story includes its parts so they are not added again. A part is counted on its own when its story is not finished in this range.')));
+      body.push(breakdown);
+
+      const list = h('ul', { class: 'range-list' }, items.map(rangeItemRow));
+      list.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const open = event.target.closest('details[open]');
+        if (!open) return;
+        open.open = false;
+        open.querySelector('summary')?.focus();
+      });
+      body.push(h('div', { class: 'range-items' },
+        h('h3', { class: 'range-items-head' }, 'Items in this range, newest first'),
+        list));
+    }
+  }
+
+  return h('section', {
+    class: 'panel time-range',
+    'aria-labelledby': 'where-time-went',
+    'aria-busy': String(range.status === 'loading'),
+  }, h('h2', { id: 'where-time-went' }, 'Where time went'), presetGroup, dateLine, customControls, ...body);
+}
 
 function weekly(trends) {
   const body = [];
@@ -36,7 +344,7 @@ function weekly(trends) {
       })),
       h('div', { class: 'weeks', 'aria-hidden': 'true', '--count': trends.weeks.length }, trends.weeks.map((start) => h('span', {}, day(start))))));
   }
-  return h('section', { class: 'panel fill', 'aria-labelledby': 'merged-per-week' }, h('h2', { id: 'merged-per-week' }, 'Merged per week'), ...body);
+  return h('section', { class: 'panel', 'aria-labelledby': 'merged-per-week' }, h('h2', { id: 'merged-per-week' }, 'Merged per week'), ...body);
 }
 
 function people(view) {
@@ -74,7 +382,43 @@ function people(view) {
       }))));
 }
 
+function heaviestMerges(usage) {
+  return h('section', { class: 'panel merge-usage', 'aria-labelledby': 'heaviest-merges' },
+    h('h2', { id: 'heaviest-merges' }, 'Heaviest merges'),
+    h('p', {}, 'Reported tokens from merges in the last six weeks.'),
+    !usage && h('p', {}, 'The board could not read merged pull requests. Check the GitHub connection.'),
+    usage?.partial && h('p', {}, 'Some merges may be missing. A weekly search reached its limit.'),
+    usage && !usage.groups.length && h('p', {}, usage.partial
+      ? 'None of the merges the board read reported tokens.'
+      : 'No recent merges reported tokens.'),
+    usage?.groups.map((group, index) => {
+      const id = `merge-model-${index}`;
+      const columns = ['Pull request', 'Stage', 'Tokens', 'Run coverage'];
+      const listed = group.rows.map((row) => h('tr', {},
+        h('th', { scope: 'row' }, h('a', { href: row.url }, plain(row.title) || 'Open pull request')),
+        h('td', {}, row.stage),
+        h('td', { class: 'num' }, row.tokens.toLocaleString('en-US')),
+        h('td', {}, row.runs == null ? 'Run coverage unavailable' : `${row.reported} of ${row.runs} runs reported`)));
+      return h('div', {},
+        h('h3', { id }, group.model ?? 'Model unavailable'),
+        h('table', { 'aria-labelledby': id },
+          h('thead', {}, h('tr', {}, columns.map((label) =>
+            h('th', { scope: 'col', class: label === 'Tokens' ? 'num' : '' }, label)))),
+          h('tbody', {}, listed)));
+    }));
+}
+
 export function install(Board) {
-  Board.screens.insights = (main) => load(Board, 'insights', main, (view) =>
-    h('div', { class: 'insights' }, h('h1', { class: 'hidden' }, 'Insights'), weekly(view.team.trends), people(view)));
+  Board.screens.insights = (main) => load(Board, 'insights', main, (view) => {
+    const version = Board.snapshot?.snapshot?.version ?? null;
+    if (range.status === 'idle' || (range.status === 'error' && !range.inFlight)) {
+      range.snapshotVersion = version;
+      fetchRange(Board, { background: Boolean(range.data) });
+    } else if (range.status !== 'invalid' && (version !== range.snapshotVersion || range.refreshError)) {
+      range.snapshotVersion = version;
+      fetchRange(Board, { background: true });
+    }
+    return h('div', { class: 'insights' }, h('h1', { class: 'hidden' }, 'Insights'),
+      whereTimeWent(Board), weekly(view.team.trends), people(view), heaviestMerges(view.team.heaviest_merges));
+  });
 }

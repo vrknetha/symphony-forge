@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_aws_setup.py\tNot done: Plan check 69: the proof omits a sponsor-region change\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 342,
+      "text": "Not done: Plan check 69: the proof omits a sponsor-region change",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: Remove a fired spend stop while its deny policy is still attached\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 412,
+      "text": "Test: Remove a fired spend stop while its deny policy is still attached",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: prove the first stack uses the pinned image, machine limit and budget email\tFORGE-PROVIDER-1/FOUNDATION",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 82,
+      "text": "Test: prove the first stack uses the pinned image, machine limit and budget email",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/FOUNDATION",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_aws_setup.py\tTest: removing an active spend stop lets machines start again\tFORGE-PROVIDER-1/INSTALL",
+      "kind": "bug",
+      "path": "tests/test_aws_setup.py",
+      "line": 412,
+      "text": "Test: removing an active spend stop lets machines start again",
+      "from": "blocking",
+      "item": "FORGE-PROVIDER-1/INSTALL",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_design_skills.py\tOn Linux CI, Forge doctor reports missing design skills after the new client test adds a web app.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "On Linux CI, Forge doctor reports missing design skills after the new client test adds a web app.",
+      "from": "worker",
+      "item": "handback-can-select-the-release-that-ope",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_design_skills.py\tThe init test adds a web app after setup, so its doctor check fails on machines without the web design skills.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "The init test adds a web app after setup, so its doctor check fails on machines without the web design skills.",
+      "from": "worker",
+      "item": "FORGE-REVIEWBACKUP-1/BACKUP",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "bug\ttests/test_design_skills.py\tThe new client setup test fails on main because doctor reports missing UI skills.",
+      "kind": "bug",
+      "path": "tests/test_design_skills.py",
+      "line": 94,
+      "text": "The new client setup test fails on main because doctor reports missing UI skills.",
+      "from": "worker",
+      "item": "forge-checks-for-file-overlaps-within-a",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "edge\ttests/test_design_skills.py\tGate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+      "kind": "edge",
+      "path": "tests/test_design_skills.py",
+      "line": 174,
+      "text": "Gate: tests/test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor runs sync without SDK stubs",
+      "from": "review",
+      "item": "FORGE-COMPANIONS-1/DELIVERY",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    },
+    {
+      "key": "edge\ttests/test_design_skills.py\tUV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+      "kind": "edge",
+      "path": "tests/test_design_skills.py",
+      "line": 138,
+      "text": "UV_NO_INDEX is ignored by uv, so installed-wheel tests still query PyPI",
+      "from": "review",
+      "item": "FORGE-COMPANIONS-1/DELIVERY",
+      "status": "done",
+      "closed_by": "companion-wheel-tests-fail-on-main-after"
+    }
+  ]
+}

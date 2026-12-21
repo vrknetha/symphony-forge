@@ -11,7 +11,8 @@ from __future__ import annotations
 import pytest
 
 from conftest import ROOT
-from test_close import CLEAN, GREEN, env
+from test_ci_review_screens import screen_checks
+from test_close import CLEAN, env
 from test_score_notes import _client_repo as setup_client
 from test_uistandards_close import _commit_main
 
@@ -47,7 +48,7 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
                                          if path.endswith(".tsx") else "x = 1\n")})
 
     def close(item):
-        env.checks(GREEN)
+        screen_checks(env, where)
         env.reviews(CLEAN)
         done = env.close(item)
         return done.returncode, done.stdout + done.stderr
@@ -117,19 +118,19 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
     assert close(item)[0] == 0
 
     # A change to the app's theme file alone, with no screen and no copy change, is checked.
-    only, _ = start("theme", CSS, drift)
+    only, where = start("theme", CSS, drift)
     code, out = close(only)
     assert code == 1 and "theme-drift: --primary (light) is oklch(0.5 0 0) in the app" in out, out
 
     # A change to the approved copy alone is checked, and only the committed files count.
-    alone, there = start("copy", COPY, TOKENS.replace('"light": "oklch(0.205 0 0)"', '"light": "oklch(0.3 0 0)"', 1))
+    alone, where = start("copy", COPY, TOKENS.replace('"light": "oklch(0.205 0 0)"', '"light": "oklch(0.3 0 0)"', 1))
     finding = "--primary (light) is oklch(0.205 0 0) in the app and oklch(0.3 0 0)"
     code, out = close(alone)
     assert code == 1 and finding in out, out
-    (there / COPY).write_bytes(TOKENS.encode("utf-8"))
+    (where / COPY).write_bytes(TOKENS.encode("utf-8"))
     code, out = close(alone)
     assert code == 1 and finding in out, "an uncommitted fix is not published"
-    env.commit(there, COPY, TOKENS)
-    env.commit(there, CSS, STARTER + "/* The theme matches its approved copy. */\n")
+    env.commit(where, COPY, TOKENS)
+    env.commit(where, CSS, STARTER + "/* The theme matches its approved copy. */\n")
     code, out = close(alone)
     assert code == 0, out

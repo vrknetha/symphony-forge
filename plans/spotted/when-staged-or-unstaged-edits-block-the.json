@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/close.py\tFollow-up: direct forge close still escapes blocked default merge",
+      "kind": "edge",
+      "path": "src/forge/close.py",
+      "line": 763,
+      "text": "Follow-up: direct forge close still escapes blocked default merge",
+      "from": "review",
+      "item": "when-staged-or-unstaged-edits-block-the",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/worker.py\trefuse_blocked_merge drops the first character of unstaged filenames",
+      "kind": "edge",
+      "path": "src/forge/worker.py",
+      "line": 160,
+      "text": "refuse_blocked_merge drops the first character of unstaged filenames",
+      "from": "review",
+      "item": "when-staged-or-unstaged-edits-block-the",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_default_merge_blocked_by_local_edits.py\tTest: blocked merge test hides unstaged-first filename truncation",
+      "kind": "edge",
+      "path": "tests/test_default_merge_blocked_by_local_edits.py",
+      "line": 17,
+      "text": "Test: blocked merge test hides unstaged-first filename truncation",
+      "from": "review",
+      "item": "when-staged-or-unstaged-edits-block-the",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

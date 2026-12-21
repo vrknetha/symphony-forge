@@ -72,10 +72,14 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
 
     for command in (None, "sync"):
         if command:
-            # An existing repo must replace its old workflow, not keep init's output.
+            # Make one Forge-owned setting stale without adding a client step.
             path = client / ".github/workflows/forge.yml"
-            path.write_text("name: stale\non: pull_request\njobs:\n  tests:\n"
-                            "    runs-on: fast-tests\n    steps:\n      - run: echo stale\n", "utf-8")
+            workflow = path.read_text("utf-8")
+            jobs = _jobs(workflow)
+            stale_gate = jobs["tests-passed"].replace(
+                f"    runs-on: {json.dumps(runner)}", "    runs-on: ubuntu-20.04", 1)
+            assert stale_gate != jobs["tests-passed"]
+            path.write_text(workflow.replace(jobs["tests-passed"], stale_gate, 1), "utf-8")
             synced = repo.forge(command, cwd=client)
             assert synced.returncode == 0, synced.stdout + synced.stderr
         jobs = _jobs((client / ".github/workflows/forge.yml").read_text("utf-8"))
@@ -84,6 +88,7 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
         assert f'runs-on: {json.dumps(runner)}' in jobs["tests-passed"]
         assert "needs: docs-check" in jobs["tests"]
         assert "needs.docs-check.outputs.docs-only != 'true'" in jobs["tests"]
+        assert "needs.docs-check.outputs.reuse != 'true'" in jobs["tests"]
         assert "needs: [docs-check, tests]" in jobs["tests-passed"]
         gate_name = re.search(r"^    name: (.+)$", jobs["tests-passed"], re.M)[1]
         gate_guard = re.search(r"^    if: (.+)$", jobs["tests-passed"], re.M)[1]
@@ -142,6 +147,7 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
         code_outputs = {"docs-only": "false", "docs-tests": "false"}
         assert bool(evaluate(condition, event, **code_outputs)) == (event == "pull_request")
         assert not evaluate(condition, event, **{"docs-only": "true", "docs-tests": "false"})
+    assert not evaluate(condition, "pull_request", **{"docs-only": "false", "docs-tests": "false", "reuse": "true"})
     assert evaluate(condition, "merge_group", **{"docs-check": "skipped"})
     assert evaluate(label, "merge_group") == test_runner
     assert evaluate(label, **{"docs-tests": "false"}) == test_runner
@@ -150,11 +156,24 @@ def test_1_docs_only_pr_keeps_the_test_runner_free(
     assert shell, "The GitHub result job requires bash"
     assert "shell: bash" in jobs["tests-passed"]
     rule = re.search(r"^        run: (test .*?)$", jobs["tests-passed"], re.M)[1]
-    for docs_check, docs_only, tests, passes in [
-        ("success", "true", "skipped", True), ("success", "false", "success", True),
-        ("success", "true", "failure", False), ("success", "false", "skipped", False),
-        ("failure", "true", "skipped", False), ("success", "false", "cancelled", False),
+    for docs_check, docs_only, reuse, parent_conclusion, tests, passes in [
+        ("success", "true", "true", "", "skipped", True),
+        ("success", "false", "false", "", "success", True),
+        ("success", "false", "true", "success", "skipped", True),
+        ("success", "false", "true", "failure", "skipped", False),
+        ("success", "false", "true", "", "skipped", False),
+        ("success", "false", "true", "cancelled", "skipped", False),
+        ("success", "false", "true", "success", "cancelled", False),
+        ("success", "false", "true", "success", "failure", False),
+        ("success", "true", "false", "", "failure", False),
+        ("success", "false", "false", "", "skipped", False),
+        ("failure", "true", "true", "", "skipped", False),
+        ("success", "false", "false", "", "cancelled", False),
     ]:
         result = subprocess.run([shell, "-c", rule], env={**os.environ,
-            "DOCS_CHECK": docs_check, "DOCS_ONLY": docs_only, "TEST_GROUP_RESULT": tests})
-        assert (result.returncode == 0) == passes
+            "DOCS_CHECK": docs_check, "DOCS_ONLY": docs_only, "REUSE": reuse,
+            "PARENT_CONCLUSION": parent_conclusion, "TEST_GROUP_RESULT": tests},
+            capture_output=True, text=True, timeout=30)
+        assert (result.returncode == 0) == passes, (docs_check, docs_only, reuse, parent_conclusion, tests, result.stderr)
+        if docs_check == "success" and docs_only != "true" and reuse == "true" and tests == "skipped" and parent_conclusion != "success":
+            assert "inherited" in result.stderr and "gh run rerun" in result.stderr, result.stderr
