@@ -1,0 +1,85 @@
+{
+  "accounting_since": "2026-12-20T20:13:12.124383+00:00",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/fix-ssh-cleanup-plan-recovery-and-tests",
+  "done_when": "When a local plan, notes, or story branch changes during a remote Linux plan turn, _finish_prepared clears box_round and cleans up the obsolete remote run before refusing so the runner immediately retries with the owner's edit (passing tests/test_ssh_plan_round.py::test_5_the_host_writes_and_updates_a_plan_without_overwriting_an_owner_edit while keeping failed receipt/validation preservation in tests/test_ssh_box_cleanup_and_disk_guard.py::test_7_failed_plan_and_review_collection_preserves_remote_artifacts); and tests/test_ssh_capacity.py::test_3_remote_slot_and_round_wake_waiters, tests/test_antigravity_review.py (test_3 and test_9), and tests/test_ssh_round_recovery.py::test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off[land] all pass on main.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refused() in tests/test_antigravity_review.py",
+      "file": "tests/test_antigravity_review.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 356,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve the isolated review copy\u2019s .git directory check",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f9daa958f09ce248f5c2ec1ee8b3be0c6f77217038b9b70d998267f646be053e",
+    "changed": "9a34f33fc7d28d32af0d5d9240912a8862cfe74085bc6da08cc9f1cb3916bda6",
+    "commit": "317702e318f4b1574aff09c7da2787bd00ecb234",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "cc5004cd-2041-46d2-84e2-acf12035f118",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a9fb8dcc180c2bdc4c8c183f735ec840b9ac67c6ed2de8c284358ed342763332",
+      "proof": "7f5c820c8938f886cb82f5d9b19befac7a319b42b73458e5e3d8bd4b8d004ddb",
+      "requirements": "e4aaac45959eda7467419735faa0a5a7565163e960995f93622f2be804760613",
+      "review_level": "P1",
+      "tests_workflows": "a8398ae17a9e0ed1a16f6e6a106270b62062dcb50ef20539a473dfb640753d03"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T20:13:12.109607+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T20:14:00.650746+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T20:23:41.144215+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T20:30:38.393025+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T20:38:29.420954+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "70e562e0-1cff-43fa-9413-9f436608acd6",
+    "head": "a38ec980ee8f2e79a8d6e62ca86d465402fe9875",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Clear obsolete remote plan rounds when local plan files change during a Linux turn and update SSH/Antigravity cleanup-affected tests on main",
+  "worker": "antigravity"
+}

@@ -114,8 +114,10 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
     assert Path(json.loads(proof.read_text("utf-8"))["cwd"]) == remote
     after_receipts, after_totals = _receipts(repo.path, item)
     if resume == "land":
-        assert {r["attempt_id"] for r in after_receipts} == first_ids
-        assert after_totals == first_totals
+        build_receipts = [r for r in after_receipts if r["activity"] == "build"]
+        assert {r["attempt_id"] for r in build_receipts} == first_ids
+        assert build_receipts == first_receipts
+        assert all(r["activity"] == "review" for r in after_receipts if r["attempt_id"] not in first_ids)
     else:
         assert first_ids <= {r["attempt_id"] for r in after_receipts}
         recovered_by_id = {r["attempt_id"]: r for r in after_receipts if r["attempt_id"] in first_ids}

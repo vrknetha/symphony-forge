@@ -475,6 +475,8 @@ def _finish_prepared(top: Path, path: Path, saved: dict[str, Any], request: Requ
     if (repo.git("rev-parse", "HEAD", cwd=top) != request.source
             or repo.current_branch(top) != saved["branch"]
             or any(_file_bytes(top, name) != content for name, content in files.items())):
+        codex._record(path, box_round=None)
+        box_ssh_rounds.cleanup(saved)
         raise repo.Refused(
             "The plan, notes or story branch changed during the Linux turn. Forge kept the local version.", retry)
     for name, data in edits.items():

@@ -663,24 +663,45 @@ def test_7_failed_plan_and_review_collection_preserves_remote_artifacts(repo, mo
         "    assert 'unexpected result' in str(exc)\n"
         "assert p_dir.is_dir() and (p_dir / 'worktree').is_dir()\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') == p_saved\n"
-        # (b) Local edit conflict with valid persisted result.json must keep the local plan, remote copy, and round record.
-        "good_res = box.Result('completed', 'ok', source, '', receipt=box_rounds._receipt(req), files={'plans/BOARD.md': updated_b64})\n"
-        "(p_dir / 'result.json').write_text(json.dumps(asdict(good_res)), encoding='utf-8')\n"
-        "(task / 'plans/BOARD.md').write_text(original_plan + '\\nLocal owner edit.\\n', encoding='utf-8')\n"
+        # (b) Invalid file payload in persisted result.json must preserve the remote recovery copy and round record.
+        "invalid_res = box.Result('completed', 'ok', source, '', receipt=box_rounds._receipt(req), files={'plans/BOARD.md': 'not-valid-base64!!!'})\n"
+        "(p_dir / 'result.json').write_text(json.dumps(asdict(invalid_res)), encoding='utf-8')\n"
         "try:\n"
         "    box_rounds.recover_plan(task, 'BOARD', rec_path, p_saved)\n"
-        "    raise AssertionError('expected Refused for changed local plan')\n"
+        "    raise AssertionError('expected Refused for invalid file')\n"
         "except rr.Refused as exc:\n"
-        "    assert 'changed during the Linux turn' in str(exc)\n"
-        "assert (task / 'plans/BOARD.md').read_text(encoding='utf-8') == original_plan + '\\nLocal owner edit.\\n'\n"
+        "    assert 'invalid file' in str(exc)\n"
         "assert p_dir.is_dir() and (p_dir / 'worktree').is_dir()\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') == p_saved\n"
-        # (c) Retrying recovery once the conflict is cleared loads the persisted remote edit, applies it, clears box_round, and removes the remote run.
-        "(task / 'plans/BOARD.md').write_text(original_plan, encoding='utf-8')\n"
+        # (c) Retrying recovery once the persisted result is valid applies the remote edit, clears box_round, and removes the remote run.
+        "good_res = box.Result('completed', 'ok', source, '', receipt=box_rounds._receipt(req), files={'plans/BOARD.md': updated_b64})\n"
+        "(p_dir / 'result.json').write_text(json.dumps(asdict(good_res)), encoding='utf-8')\n"
         "assert box_rounds.recover_plan(task, 'BOARD', rec_path, p_saved) == 'ok'\n"
         "assert (task / 'plans/BOARD.md').read_text(encoding='utf-8') == updated_plan\n"
         "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') is None\n"
-        "assert not p_dir.exists()\n",
+        "assert not p_dir.exists()\n"
+        # (d) Local edit conflict keeps the local plan, clears box_round, and removes the obsolete remote run so the next turn starts fresh.
+        "c_id = 'conflict-plan-1'\n"
+        "c_saved = {**saved, 'round_id': c_id, 'operation': 'plan', 'tool': 'codex', 'source': source, 'branch': branch}\n"
+        "c_saved['base'] = box_ssh_rounds.prepare(task, c_saved)\n"
+        "c_dir = clone.parent / 'runs' / c_id\n"
+        "(c_dir / '.done').write_text('0', encoding='utf-8')\n"
+        "c_files = {n: box_rounds._file_bytes(task, n) for n in ('plans/BOARD.md', 'plans/BOARD.read.md')}\n"
+        "c_req = box.Request('plan', 'BOARD', 'codex', 'm', 'low', source, c_saved['base'], {'round_id': c_id, 'prompt': 'p', 'files': c_files})\n"
+        "(c_dir / 'request.json').write_text(json.dumps(asdict(c_req)), encoding='utf-8')\n"
+        "c_res = box.Result('completed', 'ok', source, '', receipt=box_rounds._receipt(c_req), files={'plans/BOARD.md': updated_b64})\n"
+        "(c_dir / 'result.json').write_text(json.dumps(asdict(c_res)), encoding='utf-8')\n"
+        "rec_path.write_text(json.dumps({'box_round': c_saved}), encoding='utf-8')\n"
+        "owner_plan = updated_plan + '\\nLocal owner edit.\\n'\n"
+        "(task / 'plans/BOARD.md').write_text(owner_plan, encoding='utf-8')\n"
+        "try:\n"
+        "    box_rounds.recover_plan(task, 'BOARD', rec_path, c_saved)\n"
+        "    raise AssertionError('expected Refused for changed local plan')\n"
+        "except rr.Refused as exc:\n"
+        "    assert 'changed during the Linux turn' in str(exc)\n"
+        "assert (task / 'plans/BOARD.md').read_text(encoding='utf-8') == owner_plan\n"
+        "assert json.loads(rec_path.read_text(encoding='utf-8')).get('box_round') is None\n"
+        "assert not c_dir.exists()\n",
         cwd=task,
     )
     assert plan_out.returncode == 0, plan_out.stderr
