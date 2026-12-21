@@ -215,13 +215,14 @@
   "land": {
     "rounds": 1,
     "stop": {
-      "at": "2026-12-21T09:25:58.861525+00:00",
+      "at": "2026-12-21T16:43:43.101050+00:00",
       "by": "owner",
-      "choice": "more",
-      "file": "tests/test_runner_moves_approved_work_to_merge.py",
-      "reason": "One more round",
-      "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee",
-      "worker_round": 2
+      "choice": "split",
+      "file": "tests/test_file_queue_order.py",
+      "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
+      "reason": "Split the two remaining edge cases so FORGE-FILEQUEUE-1/ORDER can run CI and merge now.",
+      "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7",
+      "worker_round": 4
     }
   },
   "review": {
@@ -245,8 +246,8 @@
     },
     "status": "clean"
   },
-  "round": 4,
-  "status": "waiting for checks",
+  "round": 5,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -499,6 +500,11 @@
     {
       "at": "2026-12-21T16:51:48.770938+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-21T17:35:35.126709+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -512,10 +518,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "fbc1a5f9-b73e-4626-9380-0764170714dd",
-    "head": "a508b807dd305b2ca4966f0a611aea7c4ef0aa57",
+    "close": "a4cf030d-ea0c-489c-87b2-8653756f997f",
+    "head": "8f06487968d6d85ac5efdbf27b8e33432afc408d",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "69c163bc2df17db7ae238182",
