@@ -528,7 +528,7 @@ def _scan_inline_protected(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _convert_md_links(text: str) -> str:
+def _convert_md_links(text: str, saved: Sequence[str] = ()) -> str:
     """Convert [label](url) links (balanced brackets/parens) to escaped Slack <url|label>."""
     if "](" not in text:
         return text
@@ -583,9 +583,23 @@ def _convert_md_links(text: str) -> str:
             pos += 1
         if close_pos != -1:
             url = text[scheme.start(1):close_pos]
-            label = text[open_pos + 1:close_bracket].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            raw_label = text[open_pos + 1:close_bracket]
+            moved = [
+                m.group(0) for m in _PLACEHOLDER.finditer(raw_label)
+                if any(ch in saved[int(m.group(1))] for ch in "<>")
+            ] if saved and "\x00FORGE_TK_" in raw_label else []
+            if moved:
+                raw_label = _PLACEHOLDER.sub(
+                    lambda m: "" if m.group(0) in moved else m.group(0),
+                    raw_label,
+                )
+                raw_label = re.sub(r"[ \t]{2,}", " ", raw_label).strip()
+            label = raw_label.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            link = f"<{url}|{label}>" if label else f"<{url}>"
+            if moved:
+                link = f"{link} {' '.join(moved)}"
             parts.append(text[cursor:open_pos])
-            parts.append(f"<{url}|{label}>")
+            parts.append(link)
             cursor = close_pos + 1
             search_from = cursor
         else:
@@ -737,7 +751,7 @@ def markdown_to_mrkdwn(text: str) -> str:
         parts.append(stash_spans(tail, _scan_inline_protected(tail)))
 
     converted = "".join(parts)
-    converted = _convert_md_links(converted)
+    converted = _convert_md_links(converted, saved)
     converted = _MD_HEADING.sub(heading_to_bold, converted)
     converted = _MD_BOLD.sub(r"*\1*", converted)
     converted = _MD_BULLET.sub(r"\1• ", converted)
@@ -945,9 +959,7 @@ def format_blocks(
 
 
 def format_claim_text(item: str, branch: str = "", starter: str | None = None) -> str:
-    if starter:
-        return f"{starter} claimed {item}."
-    return f"Claimed {item}."
+    return f"{starter} claimed {item}." if starter else f"Claimed {item}."
 
 USER_ID_PATTERN = re.compile(r"^[UW][A-Za-z0-9]+$")
 _TOKEN_REDACT_PATTERN = re.compile(r"\b(?:xapp|xoxb)-[A-Za-z0-9._-]+")
@@ -994,16 +1006,13 @@ def _merge_people(
 
 def config(directory: Path) -> dict:
     path = directory / "slack.toml"
+    missing = f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
     if slack_platform.lstat_if_exists(directory) is None:
-        raise ValueError(
-            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
-        )
+        raise ValueError(missing)
     if os.name == "nt":
         slack_platform.verify_windows_dir(directory)
     if slack_platform.lstat_if_exists(path) is None:
-        raise ValueError(
-            f"Slack configuration not found at {path}. Run `forge-slack setup` to configure it."
-        )
+        raise ValueError(missing)
     with slack_platform.open_private_read(path, binary=True) as stream:
         try:
             data = tomllib.load(stream)
@@ -1056,14 +1065,9 @@ def config(directory: Path) -> dict:
         if repo_bots:
             any_repo_bots = True
         merged_project = dict(project)
-        if "channel" not in merged_project and "channel" in repo_slack:
-            merged_project["channel"] = repo_slack["channel"]
-        if "alias" not in merged_project and "alias" in repo_slack:
-            merged_project["alias"] = repo_slack["alias"]
-        if "name" not in merged_project and "name" in repo_slack:
-            merged_project["name"] = repo_slack["name"]
-        if "deliver" not in merged_project and "deliver" in repo_slack:
-            merged_project["deliver"] = repo_slack["deliver"]
+        for key in ("channel", "alias", "name", "deliver"):
+            if key not in merged_project and key in repo_slack:
+                merged_project[key] = repo_slack[key]
         merged_project["bots"] = {**repo_bots, **(private_bots or {})}
         proj_people = _merge_people(repo_people, private_people)
         if proj_people or private_people is not None:
@@ -1135,24 +1139,18 @@ def config(directory: Path) -> dict:
                         "give each project on that channel distinct session names in slack.toml."
                     )
                 seen_sessions.add(sess_name)
-                target = (project_path, sess_name)
-                existing_target = token_targets.get(sess_name)
+            for token, target in (
+                *((sess_name, (project_path, sess_name)) for sess_name in sessions),
+                (alias, (project_path, sessions[0])),
+            ):
+                existing_target = token_targets.get(token)
                 if existing_target is not None and existing_target != target:
                     raise ValueError(
-                        f"Routing token '{sess_name}' collides across aliases and sessions on "
+                        f"Routing token '{token}' collides across aliases and sessions on "
                         f"Slack channel {channel}; give every project on that channel distinct "
                         "aliases and session names in slack.toml."
                     )
-                token_targets[sess_name] = target
-            alias_target = (project_path, sessions[0])
-            existing_target = token_targets.get(alias)
-            if existing_target is not None and existing_target != alias_target:
-                raise ValueError(
-                    f"Routing token '{alias}' collides across aliases and sessions on "
-                    f"Slack channel {channel}; give every project on that channel distinct "
-                    "aliases and session names in slack.toml."
-                )
-            token_targets[alias] = alias_target
+                token_targets[token] = target
         if main_count > 1:
             raise ValueError(
                 f"Multiple projects on shared Slack channel {channel} have main = true; "

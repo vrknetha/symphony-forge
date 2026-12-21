@@ -142,7 +142,10 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
         "Links: [API -> worker](https://example.com/build), "
         "[A & B <C>](https://example.com/x), "
         "[[UI] Fix login](https://example.com/pr), "
-        "[ping <@U2> -> ops](https://example.com/ops)."
+        "[ping <@U2> -> ops](https://example.com/ops), "
+        "[<@U2>](https://example.com/direct), "
+        "[see <!here> and <https://other.example|other>](https://example.com/ref), "
+        "[run `a -> b`](https://example.com/cmd)."
     )
     res_md = _run_slack(
         proj, env, "send", "--kind", "handoff", "--item", "UI-1", md_body,
@@ -298,7 +301,12 @@ def test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections(tmp_path
     assert "<https://example.com/build|API -&gt; worker>" in md_section
     assert "<https://example.com/x|A &amp; B &lt;C&gt;>" in md_section
     assert "<https://example.com/pr|[UI] Fix login>" in md_section
-    assert "<https://example.com/ops|ping <@U2> -&gt; ops>" in md_section
+    assert "<https://example.com/ops|ping -&gt; ops> <@U2>" in md_section
+    assert "<https://example.com/direct> <@U2>" in md_section
+    assert "<https://example.com/ref|see and> <!here> <https://other.example|other>" in md_section
+    assert "<https://example.com/cmd|run> `a -> b`" in md_section
+    links_line = next(line for line in md_section.splitlines() if line.startswith("Links: "))
+    assert not re.search(r"<[^>\n]*<", links_line)
 
     md_footer = posts[0]["blocks"][-1]
     assert md_footer["block_id"] == "forge:U1:main"
