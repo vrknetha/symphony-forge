@@ -28,16 +28,16 @@ Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github
 
 ## Results so far
 
-Forge's own repository, 2026-12-08 to 2026-12-16 (UTC).
+Forge's own repository, 2026-12-12 to 2026-12-20 (UTC).
 The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 138 | 151 min (138 of 138) | 34% (40 of 116) | 66% (76 of 116) |
-| Story parts | 125 | 514 min (123 of 125) | 13% (13 of 102) | 40% (41 of 102) |
-| Total | 263 | — | 24% (53 of 218) | 54% (117 of 218) |
+| Fixes | 104 | 43 min (104 of 104) | 47% (36 of 76) | 74% (56 of 76) |
+| Story parts | 156 | 552 min (154 of 156) | 10% (9 of 90) | 34% (31 of 90) |
+| Total | 260 | — | 27% (45 of 166) | 52% (87 of 166) |
 
-Median human touches per story: 1 (29 of 38 stories).
+Median human touches per story: 1 (30 of 39 stories).
 A story counts when its last approved part merges in these nine days.
 The median uses stories with complete touch counts.
 
