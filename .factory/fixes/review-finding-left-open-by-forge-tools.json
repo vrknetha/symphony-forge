@@ -69,7 +69,7 @@
     },
     "status": "blocked"
   },
-  "round": 5,
+  "round": 6,
   "stacked_on": "FORGE-TOOLS-1/WORK",
   "status": "fixing",
   "steps": [
@@ -153,6 +153,11 @@
       "choice": "more",
       "round": 5,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T11:26:20.749210+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -165,12 +170,12 @@
     "worker_round": 5
   },
   "stuck": {
-    "close": "30abff31-133e-49ca-bf6b-1a730fd48931",
-    "head": "9be4ae2c4bb7ea24ea6da540f4c46dd46c7c77aa",
+    "close": "b4a305de-1aef-4968-860f-2d1990e3722a",
+    "head": "7d94757395edf0d6f08f3c94110d221b1800e133",
     "keys": {
-      "the open P0 not done: a review no longer finds: native rounds ignore local model overrides when selecting a subagent role in src/forge/templates/skill.md": 2
+      "the open P0 not done: a review no longer finds: native rounds ignore local model overrides when selecting a subagent role in src/forge/templates/skill.md": 3
     },
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "505ba631f2e2f3e10c9622d2",
