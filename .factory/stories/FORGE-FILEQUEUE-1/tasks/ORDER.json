@@ -149,7 +149,15 @@
   ],
   "land": {
     "rounds": 1,
-    "stop": null
+    "stop": {
+      "at": "2026-12-21T09:25:58.861525+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "reason": "One more round",
+      "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee",
+      "worker_round": 2
+    }
   },
   "review": {
     "blocking_level": "P1",
@@ -172,8 +180,8 @@
     },
     "status": "clean"
   },
-  "round": 3,
-  "status": "waiting for checks",
+  "round": 4,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -401,6 +409,11 @@
     {
       "at": "2026-12-21T15:48:20.893061+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-21T16:12:21.910073+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -413,10 +426,10 @@
     "worker_round": 2
   },
   "stuck": {
-    "close": "0b301f17-668a-4dc4-93c2-aa36176b960b",
-    "head": "385e469f705d6358e18ee6f956918c6b63bde32b",
+    "close": "fbc1a5f9-b73e-4626-9380-0764170714dd",
+    "head": "a508b807dd305b2ca4966f0a611aea7c4ef0aa57",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "c45b41320e01a44667f32181",
