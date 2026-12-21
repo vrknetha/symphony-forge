@@ -55,16 +55,30 @@ def _role_fields(path: Path, tool: str) -> dict[str, str]:
     return fields
 
 
-def _effective_launch(checkout: Path, tool: str, role_name: str,
+def _discover_role(start_dir: Path, tool: str, role_name: str) -> Path | None:
+    """Walk upward from the coordinator's cwd matching how each host discovers project roles."""
+    rel = Path(".codex/agents" if tool == "codex" else ".claude/agents") / (
+        f"{role_name}.toml" if tool == "codex" else f"{role_name}.md")
+    current = start_dir.resolve()
+    for folder in (current, *current.parents):
+        candidate = folder / rel
+        if candidate.is_file():
+            return candidate
+        if tool == "codex" and (folder / ".git").exists():
+            return None
+    return None
+
+
+def _effective_launch(role_file: Path, tool: str,
                       requested_model: str, requested_effort: str) -> tuple[str | None, str | None]:
     """Resolve the model and effort each host actually launches under documented precedence."""
     if tool == "codex":
         # Codex precedence: custom agent file > explicit spawn request > [agents] defaults > parent.
-        fields = _role_fields(checkout / ".codex/agents" / f"{role_name}.toml", tool)
+        fields = _role_fields(role_file, tool)
         return (fields.get("model") or requested_model,
                 fields.get("model_reasoning_effort") or requested_effort)
     # Claude Code precedence: per-invocation model alias > role file model; effort comes from role file.
-    fields = _role_fields(checkout / ".claude/agents" / f"{role_name}.md", tool)
+    fields = _role_fields(role_file, tool)
     model = requested_model if requested_model in CLAUDE_ALIASES else fields.get("model")
     return model, fields.get("effort")
 
@@ -135,29 +149,41 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
 
     host = Session(repo, tmp_path / "host", f"{tool}-session")
     try:
+        story_dir = tmp_path / "story"
+        subdir = repo.path / "apps"
+        subdir.mkdir(exist_ok=True)
         cases = (
-            ("BOARD/HELP", "worker", help_dir),
-            ("tidy-copy", "fixer", fix_dir),
-            ("BOARD/PAGE", "frontend", page_dir),
+            ("BOARD/HELP", "worker", help_dir, repo.path, repo.path),
+            ("tidy-copy", "fixer", fix_dir, story_dir, story_dir),
+            ("BOARD/PAGE", "frontend", page_dir, subdir, repo.path),
         )
         help_round = None
-        for item, role_name, checkout in cases:
+        for item, role_name, checkout, coordinator_cwd, coordinator_root in cases:
             _, local_model, local_effort, shared_model, _ = LOCAL_MODELS[tool][role_name]
-            given = host.forge("work", item)
+            given = host.forge("work", item, cwd=coordinator_cwd)
             assert given.returncode == 0, given.stdout + given.stderr
             role_match = re.search(r"background (\S+) subagent of this session", given.stdout)
             assert role_match, given.stdout
             effective_role = role_match[1]
             assert effective_role == f"forge-local-{role_name}"
-            local_role_file = checkout / role_dir / f"{effective_role}.{ext}"
-            assert f"Local role file: {local_role_file.as_posix()}" in given.stdout
+            expected_local = coordinator_root / role_dir / f"{effective_role}.{ext}"
+            assert f"Local role file: {expected_local.as_posix()}" in given.stdout
+            assert "start a new session in" not in given.stdout
             assert f"Start it on {local_model} at {local_effort} effort." in given.stdout
             assert "over the role's own model" not in given.stdout
             assert f"Building {item} with {tool.title()} ({local_model}, {local_effort} requested)" in given.stdout
 
-            # Host precedence selects the local model and effort from the launched role.
-            assert _effective_launch(checkout, tool, effective_role, local_model, local_effort) == (
+            # Host discovery upward from the coordinator's cwd finds the local role before spawn.
+            discovered = _discover_role(coordinator_cwd, tool, effective_role)
+            assert discovered == expected_local.resolve()
+            assert _effective_launch(discovered, tool, local_model, local_effort) == (
                 local_model, local_effort)
+            # Both main checkout and item worktree also carry the excluded local role file.
+            for target_root in (repo.path, checkout):
+                target_role = target_root / role_dir / f"{effective_role}.{ext}"
+                assert target_role.is_file(), target_role
+                assert _effective_launch(target_role, tool, local_model, local_effort) == (
+                    local_model, local_effort)
 
             lanes = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
             [entry] = [row for row in lanes if row["item"] == item]
@@ -170,11 +196,12 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
             assert begun and (begun[-1]["model"], begun[-1]["effort"], begun[-1]["requested"]) == (
                 local_model, local_effort, True)
 
-            # Committed role file stays shared and checkout stays completely clean.
-            role_text = (checkout / role_dir / f"{role_name}.{ext}").read_text(encoding="utf-8")
-            assert re.search(rf'^model(:| =) "{re.escape(shared_model)}"', role_text, re.M), role_text
-            assert local_model not in role_text
-            assert repo.git("status", "--porcelain", "-uall", cwd=checkout) == ""
+            # Committed role files stay shared and every checkout stays completely clean.
+            for clean_root in {checkout, repo.path, coordinator_root}:
+                role_text = (clean_root / role_dir / f"{role_name}.{ext}").read_text(encoding="utf-8")
+                assert re.search(rf'^model(:| =) "{re.escape(shared_model)}"', role_text, re.M), role_text
+                assert local_model not in role_text
+                assert repo.git("status", "--porcelain", "-uall", cwd=clean_root) == ""
             if item == "BOARD/HELP":
                 help_round = re.search(r"--round (\d+)", given.stdout)[1]
 
@@ -189,10 +216,13 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
         assert "background worker subagent of this session" in restored.stdout
         assert "Local role file:" not in restored.stdout
         assert "Continue subagent" not in restored.stdout
-        assert not (help_dir / role_dir / f"forge-local-worker.{ext}").exists()
-        assert _effective_launch(help_dir, tool, "worker", shared_model, shared_effort) == (
+        for clean_root in (repo.path, help_dir):
+            assert not (clean_root / role_dir / f"forge-local-worker.{ext}").exists()
+            assert repo.git("status", "--porcelain", "-uall", cwd=clean_root) == ""
+        discovered_shared = _discover_role(repo.path, tool, "worker")
+        assert discovered_shared == (repo.path / role_dir / f"worker.{ext}").resolve()
+        assert _effective_launch(discovered_shared, tool, shared_model, shared_effort) == (
             shared_model, shared_effort)
-        assert repo.git("status", "--porcelain", "-uall", cwd=help_dir) == ""
 
         # Synced guides document the local role file behavior rather than claiming spawn overrides it.
         for host_dir in (".claude", ".codex"):

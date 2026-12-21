@@ -282,8 +282,7 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
         place = top.resolve().as_posix()
         print(f"Run this round as a background {role} subagent of this session, working in {place}.")
         if local_role_path is not None:
-            print(f"Local role file: {local_role_path.as_posix()} (excluded from Git; "
-                  f"start a new session in {place} if this session does not recognize {role}).")
+            print(f"Local role file: {local_role_path.as_posix()} (excluded from Git).")
         print(f"Start it on {chosen['model']} at {chosen['effort']} effort. This effort is requested.")
         if resume:
             print(f"Continue subagent {resume} with: Read {short.as_posix()} and follow it.")

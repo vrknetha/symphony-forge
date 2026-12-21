@@ -236,11 +236,15 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             f'[models.build]\nmodel = "{local}"\neffort = "low"\n', "utf-8")
         given, _, number = handout("BOARD/HELP", "forge-local-worker", "--note", "Blue.")
         (repo.path / "forge.local.toml").unlink()
-        local_role = folder / (".codex/agents/forge-local-worker.toml"
-                               if tool == "codex" else ".claude/agents/forge-local-worker.md")
+        rel_role = (".codex/agents/forge-local-worker.toml"
+                    if tool == "codex" else ".claude/agents/forge-local-worker.md")
+        local_role = repo.path / rel_role
         assert f"Local role file: {local_role.as_posix()}" in given.stdout
+        assert "start a new session in" not in given.stdout
         assert f"Start it on {local} at low effort." in given.stdout
         assert f'"{local}"' in local_role.read_text("utf-8")
+        assert f'"{local}"' in (folder / rel_role).read_text("utf-8")
+        assert repo.git("status", "--porcelain", "-uall", cwd=repo.path) == ""
         assert repo.git("status", "--porcelain", "-uall", cwd=folder) == ""
         handed = repo.git("rev-parse", "HEAD", cwd=folder)
         (folder / "web/help.py").write_text("WORDS = {'done': 'Done'}\n", "utf-8")

@@ -240,27 +240,49 @@ def _ensure_excluded(top: Path) -> None:
         exclude.write_text(prefix + "".join(f"{pattern}\n" for pattern in missing), encoding="utf-8")
 
 
+def _role_targets(top: Path) -> list[Path]:
+    """Return working-tree roots where the coordinating host or subagent discovers roles."""
+    common = _common_path(top)
+    main = common.parent.resolve()
+    top_root = top.resolve()
+    targets: list[Path] = []
+    cwd = Path.cwd().resolve()
+    if _common_path(cwd) == common:
+        caller = next((folder for folder in (cwd, *cwd.parents) if (folder / ".git").exists()), None)
+        if caller is not None:
+            targets.append(caller)
+    if main != common and (main / ".git").exists() and main not in targets:
+        targets.append(main)
+    if top_root.is_dir() and top_root not in targets:
+        targets.append(top_root)
+    return targets
+
+
 def native_role(top: Path, role: str, family: str, chosen: dict[str, str],
                 *, has_local: bool) -> tuple[str, Path | None]:
-    """Return the effective native role and local role file path (excluded from Git) when a
-    forge.local.toml override disagrees with the committed role file."""
+    """Return the effective native role and coordinating local role path (excluded from Git) when a
+    forge.local.toml override disagrees with a target checkout's committed role file."""
     rel_dir, ext = (".codex/agents", "toml") if family == "codex" else (".claude/agents", "md")
     local_name = f"{LOCAL_PREFIX}{role}"
-    local_path = top / rel_dir / f"{local_name}.{ext}"
+    targets = _role_targets(top)
+    paths = [target / rel_dir / f"{local_name}.{ext}" for target in targets]
     wanted = (chosen.get("model") or None, chosen.get("effort") or None)
-    if has_local and _role_settings(top / rel_dir / f"{role}.{ext}", family) != wanted:
-        if local_path.is_file() and LOCAL_MARK not in local_path.read_text(encoding="utf-8"):
-            refuse(REFUSALS["foreign_role"], path=f"{rel_dir}/{local_name}.{ext}")
+    if has_local and any(_role_settings(target / rel_dir / f"{role}.{ext}", family) != wanted for target in targets):
+        for local_path in paths:
+            if local_path.is_file() and LOCAL_MARK not in local_path.read_text(encoding="utf-8"):
+                refuse(REFUSALS["foreign_role"], path=local_path.as_posix())
         _ensure_excluded(top)
         _, description, instructions = ROLES[role]
         text = _render(local_name, family, description, instructions,
                        wanted[0] or "", wanted[1] or "", mark=LOCAL_MARK)
-        local_path.parent.mkdir(parents=True, exist_ok=True)
-        if not local_path.is_file() or local_path.read_text(encoding="utf-8") != text:
-            local_path.write_text(text, encoding="utf-8")
-        return local_name, local_path
-    if local_path.is_file() and LOCAL_MARK in local_path.read_text(encoding="utf-8"):
-        local_path.unlink(missing_ok=True)
+        for local_path in paths:
+            local_path.parent.mkdir(parents=True, exist_ok=True)
+            if not local_path.is_file() or local_path.read_text(encoding="utf-8") != text:
+                local_path.write_text(text, encoding="utf-8")
+        return local_name, paths[0]
+    for local_path in paths:
+        if local_path.is_file() and LOCAL_MARK in local_path.read_text(encoding="utf-8"):
+            local_path.unlink(missing_ok=True)
     return role, None
 
 
