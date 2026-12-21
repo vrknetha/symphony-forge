@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_resolve_prompt_exact_title_match.py\tTest: 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches\tfix-resolve-prompt-title-match",
+      "kind": "bug",
+      "path": "tests/test_resolve_prompt_exact_title_match.py",
+      "line": 31,
+      "text": "Test: 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches",
+      "from": "blocking",
+      "item": "fix-resolve-prompt-title-match",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_resolve_prompt_exact_title_match.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_resolve_prompt_exact_title_match.py",
+      "line": 88,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-resolve-prompt-title-match",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
