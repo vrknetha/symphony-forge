@@ -75,6 +75,9 @@ def test_2_workers_split_builds_user_facing_on_claude_and_the_rest_on_codex(repo
     assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because it is user-facing "
             "(workers = split)") in page.stdout
 
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
     _help(repo, "split")
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("CODEX_THREAD_ID")
@@ -96,6 +99,9 @@ def test_3_workers_claude_builds_user_facing_and_plain_tasks_on_claude(repo, mon
     assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because workers = claude, "
             "with the design model as it is user-facing") in page.stdout
 
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
     _help(repo, "claude", CLAUDE_BUILD)
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr

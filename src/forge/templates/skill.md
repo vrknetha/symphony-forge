@@ -830,7 +830,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 
 ### Run the coordinator on a VM
 
-On a VM clone with Forge, Git/GitHub auth, and approver or assignee identity, run `git fetch origin` then plain `forge next` to wake the detached runner (a blocking `forge next --wait` alone cannot). Elsewhere, run `git fetch origin` and keep one `forge next --wait` until `No work is left.`. Answer on the VM with `forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`; run `forge next --offline` there for local notices.
+On a VM clone with Forge, Git/GitHub auth, and approver or assignee identity, run `git fetch origin` then plain `forge next`. Plain `forge next` wakes the detached runner as it returns. A blocking `forge next --wait` alone cannot start the runner. Elsewhere, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Answer with `forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`; run `forge next --offline` on the VM for local notices.
 
 ### Keep CI fast
 

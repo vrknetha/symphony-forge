@@ -79,6 +79,9 @@ def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monke
     assert lanes(env)["needs_you"] == shown
     gate.touch()
     assert tester.wait(timeout=60) == 0
+    # Release forge.toml so later builds in this test can edit it without colliding.
+    repo.git("checkout", "main", "--", "forge.toml", cwd=folder)
+    repo.git("commit", "-qm", "Restore forge.toml", cwd=folder)
 
     # A worker's question on a task lists the task by its plan's name.
     task, task_folder = env.start_approved_task(STORY_DOC)
@@ -141,6 +144,8 @@ def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monke
     made = make_work(repo, "In place")[0]
     repo.git("worktree", "remove", "--force", str(worktree(repo, "fix/" + made)))
     repo.git("switch", "-q", "fix/" + made)
+    made_record = repo.path / f".factory/fixes/{made}.json"
+    made_record.write_text(json.dumps({**json.loads(made_record.read_text("utf-8")), "scope": [f"{made}.txt"]}), "utf-8")
     monkeypatch.setenv("STUB_CLAUDE_RESULT", QUESTION)
     assert repo.forge("work", made).returncode == 0
     monkeypatch.delenv("STUB_CLAUDE_RESULT")
@@ -185,6 +190,9 @@ def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monke
     monkeypatch.delenv("STUB_CLAUDE_LEAVE")
     monkeypatch.delenv("STUB_CLAUDE_COMMIT_FROM")
     finish(repo, runs)
+    for row_item in ("row-one", "row-two"):
+        row_tree = worktree(repo, "fix/" + row_item)
+        repo.git("checkout", "--", "forge.toml", cwd=row_tree)
     (repo.bin / "go-all").unlink()
     assert lanes(env)["agents"]["entries"] == []
 
@@ -202,6 +210,9 @@ def test_3_lanes_say_who_needs_the_person_and_what_runs_now(env, tmp_path, monke
     assert lent["waiting"] is True and lanes(env)["busy"] is False
     gate.touch()
     assert tester.wait(timeout=60) == 0
+    # Release forge.toml so later builds in this test can edit it without colliding.
+    repo.git("checkout", "main", "--", "forge.toml", cwd=folder)
+    repo.git("commit", "-qm", "Restore forge.toml", cwd=folder)
     _until(lambda: row_of(env, item)["waiting"] is False, "the builder to get its place back")
     finish(repo, [builder])
     (repo.bin / "go-all").unlink()

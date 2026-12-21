@@ -319,6 +319,8 @@ def test_5_effort_none_is_never_sent(
     assert started.returncode == 0, started.stdout + started.stderr
     folder = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
     item = "raise-effort-after-failure"
+    record = folder / f".factory/fixes/{item}.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
     before = (folder / "forge.toml").read_bytes()
     first = repo.forge("work", item)
     assert first.returncode == 0, first.stdout + first.stderr

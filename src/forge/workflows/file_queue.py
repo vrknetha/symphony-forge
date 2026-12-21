@@ -4,6 +4,7 @@ from __future__ import annotations
 import heapq
 import json
 import re
+import threading
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,23 @@ REFRESH_REFUSAL = ("Forge could not refresh origin before starting {item}.",
 _EXCLUDED_PREFIXES = (".factory/", "plans/")
 _EXCLUDED_FILES = {".test_durations"}
 _FIX_SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
+_REF_CACHE_LOCK = threading.Lock()
+_REF_CACHE: dict[Path, dict[str, Any]] = {}
+
+
+def _read_text_or_none(path: Path) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def _file_sig(path: Path) -> tuple[int, int] | None:
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return (stat.st_mtime_ns, stat.st_size)
 
 
 @dataclass(frozen=True)
@@ -98,11 +116,28 @@ def _split_z(text: str) -> list[str]:
     return [entry for entry in text.split("\0") if entry]
 
 
-def _diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> list[str]:
-    """Return bases whose diff intersection excludes inherited, carried, and merged-main changes."""
-    bases: list[str] = []
+def _ref_diff_paths(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> tuple[str, ...]:
+    """Collect committed changed paths on one ref, skipping start-commit lookup when already clean."""
     found = repo.run("git", "merge-base", main, ref, cwd=top)
-    bases.append(found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else main)
+    merge_base = found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else main
+    diff = repo.run("git", "diff", "--name-only", "--no-renames", "-z", merge_base, ref, cwd=top)
+    if diff.returncode != 0:
+        return ()
+    ref_paths = {p for p in _split_z(diff.stdout) if not _excluded(p)}
+    if not ref_paths:
+        return ()
+    for base in _extra_diff_bases(top, main, ref, item, state):
+        extra = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, ref, cwd=top)
+        if extra.returncode == 0:
+            ref_paths &= {p for p in _split_z(extra.stdout) if not _excluded(p)}
+            if not ref_paths:
+                return ()
+    return tuple(sorted(_norm(path) for path in ref_paths))
+
+
+def _extra_diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> list[str]:
+    """Return stacked and start-commit bases whose intersection excludes inherited/carried changes."""
+    bases: list[str] = []
     base = str(state.get("base") or "")
     if (state.get("stacked_on") and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base)
             and repo.run("git", "cat-file", "-e", f"{base}^{{commit}}", cwd=top).returncode == 0
@@ -126,30 +161,29 @@ def _diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str, Any]
     return list(dict.fromkeys(bases))
 
 
+def _worktree_dirty_paths(tree: Path | None) -> tuple[str, ...]:
+    if tree is None or not tree.is_dir():
+        return ()
+    paths: set[str] = set()
+    for cmd in (
+        ("git", "diff", "--cached", "--name-only", "--no-renames", "-z"),
+        ("git", "diff", "--name-only", "--no-renames", "-z"),
+        ("git", "ls-files", "--others", "--exclude-standard", "-z"),
+    ):
+        result = repo.run(*cmd, cwd=tree)
+        if result.returncode == 0:
+            paths.update(_split_z(result.stdout))
+    return tuple(sorted(_norm(path) for path in paths if not _excluded(path)))
+
+
 def _own_changed_paths(top: Path, main: str, item: str, refs: Sequence[str], tree: Path | None,
                        state: dict[str, Any]) -> tuple[str, ...]:
     """Collect an item's own changed paths across refs and worktree, excluding records and plans."""
     paths: set[str] = set()
     for ref in refs:
-        bases = _diff_bases(top, main, ref, item, state)
-        ref_paths: set[str] | None = None
-        for base in bases:
-            diff = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, ref, cwd=top)
-            if diff.returncode == 0:
-                found_paths = set(_split_z(diff.stdout))
-                ref_paths = found_paths if ref_paths is None else (ref_paths & found_paths)
-        if ref_paths:
-            paths.update(ref_paths)
-    if tree is not None and tree.is_dir():
-        for cmd in (
-            ("git", "diff", "--cached", "--name-only", "--no-renames", "-z"),
-            ("git", "diff", "--name-only", "--no-renames", "-z"),
-            ("git", "ls-files", "--others", "--exclude-standard", "-z"),
-        ):
-            result = repo.run(*cmd, cwd=tree)
-            if result.returncode == 0:
-                paths.update(_split_z(result.stdout))
-    return tuple(sorted(_norm(path) for path in paths if not _excluded(path)))
+        paths.update(_ref_diff_paths(top, main, ref, item, state))
+    paths.update(_worktree_dirty_paths(tree))
+    return tuple(sorted(paths))
 
 
 def refresh_refs(top: Path) -> str | None:
@@ -192,13 +226,25 @@ def _story_doc_and_state(top: Path, key: str, refs: Sequence[str],
     doc_rel, state_rel = f"plans/{key}.md", repo.state_path(key)
     doc = ""
     raw_state = ""
+    # Prefer the authoritative story ref so a stale copy in a task worktree cannot
+    # keep reserving scope for a part removed from the current story plan.
+    try:
+        source = plan_records.plan_ref(top, key)
+    except Exception:
+        source = ""
+    if source:
+        if source == f"story/{key}":
+            local_tree = plan_records.stories_here(top).get(key)
+            if local_tree is not None and local_tree.is_dir():
+                doc = _read_text_or_none(local_tree / doc_rel) or ""
+                raw_state = _read_text_or_none(local_tree / state_rel) or ""
+        doc = doc or (task_records.show(source, doc_rel, top) or "")
+        raw_state = raw_state or (task_records.show(source, state_rel, top) or "")
     if tree is not None and tree.is_dir():
-        plan_file = tree / doc_rel
-        if plan_file.is_file():
-            doc = plan_file.read_text(encoding="utf-8")
-        story_file = tree / state_rel
-        if story_file.is_file():
-            raw_state = story_file.read_text(encoding="utf-8")
+        if not doc:
+            doc = _read_text_or_none(tree / doc_rel) or ""
+        if not raw_state:
+            raw_state = _read_text_or_none(tree / state_rel) or ""
     if not doc:
         for ref in refs:
             if found := task_records.show(ref, doc_rel, top):
@@ -209,14 +255,6 @@ def _story_doc_and_state(top: Path, key: str, refs: Sequence[str],
             if found := task_records.show(ref, state_rel, top):
                 raw_state = found
                 break
-    if not doc or not raw_state:
-        try:
-            source = plan_records.plan_ref(top, key)
-        except Exception:
-            source = ""
-        if source:
-            doc = doc or (task_records.show(source, doc_rel, top) or "")
-            raw_state = raw_state or (task_records.show(source, state_rel, top) or "")
     try:
         parsed = json.loads(raw_state) if raw_state else {}
     except ValueError:
@@ -326,13 +364,19 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
             source = plan_records.plan_ref(top, key)
             local_tree = stories_local.get(key) if source == f"story/{key}" else None
             if local_tree is not None and local_tree.is_dir():
-                plan_file = local_tree / doc_rel
-                doc = plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
-                story_record = repo.read_state(key, local_tree) or {}
-                notes_file = local_tree / f"plans/{key}.read.md"
-                notes = notes_file.read_text(encoding="utf-8") if notes_file.is_file() else ""
-                state_file = local_tree / state_rel
-                raw_state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
+                read_doc = _read_text_or_none(local_tree / doc_rel)
+                raw_state_opt = _read_text_or_none(local_tree / state_rel)
+                read_notes = _read_text_or_none(local_tree / f"plans/{key}.read.md")
+                if read_doc is None and raw_state_opt is None:
+                    continue
+                doc = read_doc or ""
+                raw_state = raw_state_opt or ""
+                notes = read_notes or ""
+                try:
+                    parsed = json.loads(raw_state) if raw_state else {}
+                except ValueError:
+                    parsed = {}
+                story_record = parsed if isinstance(parsed, dict) else {}
             else:
                 doc = task_records.show(source, doc_rel, top) or ""
                 raw_state = task_records.show(source, state_rel, top) or ""
@@ -380,46 +424,62 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
     return found
 
 
-def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[QueueItem]:
-    """Collect active, unmerged tasks and fixes from worktrees, local/remote refs, and approved stories."""
+def _read_ref_tips(top: Path, main: str) -> tuple[tuple[str, str], ...]:
+    main_ref = f"refs/remotes/{main}" if main.startswith("origin/") else f"refs/heads/{main}"
+    listed = repo.run(
+        "git", "for-each-ref", "--format=%(refname) %(objectname)",
+        main_ref,
+        "refs/heads/task/", "refs/remotes/origin/task/",
+        "refs/heads/fix/", "refs/remotes/origin/fix/",
+        "refs/heads/forge/", "refs/remotes/origin/forge/",
+        "refs/heads/story/", "refs/remotes/origin/story/",
+        "refs/forge/withdrawn/",
+        cwd=top,
+    )
+    if listed.returncode != 0:
+        return ()
+    pairs: list[tuple[str, str]] = []
+    for line in listed.stdout.splitlines():
+        parts = line.split(" ", 1)
+        if len(parts) == 2:
+            pairs.append((parts[0], parts[1]))
+    return tuple(pairs)
+
+
+def _local_story_sig(stories_local: dict[str, Path]) -> tuple[Any, ...]:
+    sig: list[Any] = []
+    for key in sorted(stories_local):
+        local_tree = stories_local[key]
+        sig.append((
+            key,
+            str(local_tree),
+            _file_sig(local_tree / f"plans/{key}.md"),
+            _file_sig(local_tree / f"plans/{key}.read.md"),
+            _file_sig(local_tree / repo.state_path(key)),
+        ))
+    return tuple(sig)
+
+
+def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], ...],
+                        *, include_refs: bool) -> dict[str, Any]:
     landed = _landed_states(top, main)
     landed_task_branches = {
         f"task/{match[1]}-{match[2]}"
         for rel in landed
         if (match := re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel))
     }
-    trees = plan_records.worktrees(top)
     grouped: dict[str, dict[str, Any]] = {}
-    for branch, tree in trees.items():
-        if branch.startswith(("task/", "fix/", "forge/")):
-            item = task_records.branch_item(branch, tree)
-            if item is not None:
-                name, state = item
-                if "/" not in name and not _FIX_SLUG.fullmatch(name):
-                    continue
-                if repo.state_path(name) in landed:
-                    continue
-                entry = grouped.setdefault(name, {"branch": branch, "refs": [], "tree": tree, "state": state})
-                entry["tree"] = tree
-                entry["refs"].append(f"refs/heads/{branch}")
     if include_refs:
-        raw_refs = repo.run(
-            "git", "for-each-ref", "--format=%(refname)",
-            "refs/heads/task/", "refs/remotes/origin/task/",
-            "refs/heads/fix/", "refs/remotes/origin/fix/",
-            "refs/heads/forge/", "refs/remotes/origin/forge/",
-            cwd=top,
-        )
-        for ref in raw_refs.stdout.splitlines():
-            if ref.startswith("refs/heads/"):
+        for ref, _oid in ref_tips:
+            if ref.startswith(("refs/heads/task/", "refs/heads/fix/", "refs/heads/forge/")):
                 branch = ref.removeprefix("refs/heads/")
-            elif ref.startswith("refs/remotes/origin/"):
+            elif ref.startswith(("refs/remotes/origin/task/", "refs/remotes/origin/fix/", "refs/remotes/origin/forge/")):
                 branch = ref.removeprefix("refs/remotes/origin/")
             else:
                 continue
             kind = branch.split("/", 1)[0]
             if kind == "task":
-                if branch in landed_task_branches and branch not in trees:
+                if branch in landed_task_branches:
                     continue
                 # Match exact task state files because both KEY and TASK may contain hyphens.
                 listed = repo.run("git", "ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top)
@@ -429,25 +489,23 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
                         name = f"{match[1]}/{match[2]}"
                         if rel in landed:
                             continue
-                        entry = grouped.setdefault(name, {"branch": branch, "refs": [], "tree": trees.get(branch)})
+                        entry = grouped.setdefault(name, {"branch": branch, "refs": []})
                         if ref not in entry["refs"]:
                             entry["refs"].append(ref)
             else:
                 name = branch.split("/", 1)[1]
                 if not _FIX_SLUG.fullmatch(name) or repo.state_path(name) in landed:
                     continue
-                entry = grouped.setdefault(name, {"branch": branch, "refs": [], "tree": trees.get(branch)})
+                entry = grouped.setdefault(name, {"branch": branch, "refs": []})
                 if ref not in entry["refs"]:
                     entry["refs"].append(ref)
 
-    items: list[QueueItem] = []
-    seen_names: set[str] = set()
+    ref_items: dict[str, dict[str, Any]] = {}
     for name, info in grouped.items():
         refs = tuple(dict.fromkeys(info["refs"]))
-        tree = info["tree"]
         if repo.state_path(name) in landed:
             continue
-        state = _read_state_from_refs(top, name, refs, tree)
+        state = _read_state_from_refs(top, name, refs, None)
         kind = "task" if "/" in name else "fix"
         if not _valid_item_state(kind, state):
             continue
@@ -455,7 +513,7 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             key, part = name.split("/", 1)
             if plan_records._dropped(key, top, None):
                 continue
-            doc, story_record = _story_doc_and_state(top, key, refs, tree)
+            doc, story_record = _story_doc_and_state(top, key, refs, None)
             if not doc:
                 declared, after = (), ()
             else:
@@ -465,13 +523,106 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             declared = tuple(_norm(path) for path in (state.get("scope") or ()))
             after = ()
             registered = _registered_at(state, None, "fix")
-        actual = _own_changed_paths(top, main, name, refs, tree, state)
+        ref_paths: set[str] = set()
+        for ref in refs:
+            ref_paths.update(_ref_diff_paths(top, main, ref, name, state))
+        ref_items[name] = {
+            "branch": info["branch"],
+            "refs": refs,
+            "kind": kind,
+            "state": state,
+            "registered_at": registered,
+            "after": after,
+            "declared_scope": declared,
+            "ref_paths": tuple(sorted(ref_paths)),
+        }
+    unstarted = _approved_unstarted_items(top, main, set(ref_items), landed) if include_refs else []
+    return {
+        "landed": landed,
+        "ref_items": ref_items,
+        "unstarted": unstarted,
+    }
+
+
+def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[QueueItem]:
+    """Collect active, unmerged tasks and fixes from worktrees, local/remote refs, and approved stories."""
+    ref_tips = _read_ref_tips(top, main) if include_refs else ()
+    stories_local = plan_records.stories_here(top) if include_refs else {}
+    common = repo._common_path(top)
+    cache_key = (main, include_refs, ref_tips, _local_story_sig(stories_local))
+    snapshot: dict[str, Any] | None = None
+    if include_refs:
+        with _REF_CACHE_LOCK:
+            cached = _REF_CACHE.get(common)
+            if cached is not None and cached.get("key") == cache_key:
+                snapshot = cached["data"]
+    if snapshot is None:
+        snapshot = _build_ref_snapshot(top, main, ref_tips, include_refs=include_refs)
+        if include_refs:
+            with _REF_CACHE_LOCK:
+                _REF_CACHE[common] = {"key": cache_key, "data": snapshot}
+
+    landed: set[str] = snapshot["landed"]
+    ref_items: dict[str, dict[str, Any]] = snapshot["ref_items"]
+    trees = plan_records.worktrees(top)
+    local_by_name: dict[str, tuple[str, Path, dict[str, Any]]] = {}
+    for branch, tree in trees.items():
+        if branch.startswith(("task/", "fix/", "forge/")):
+            item = task_records.branch_item(branch, tree)
+            if item is not None:
+                name, state = item
+                if "/" not in name and not _FIX_SLUG.fullmatch(name):
+                    continue
+                if repo.state_path(name) in landed:
+                    continue
+                local_by_name[name] = (branch, tree, state)
+
+    items: list[QueueItem] = []
+    seen_names: set[str] = set()
+    for name in dict.fromkeys([*local_by_name, *ref_items]):
+        if repo.state_path(name) in landed:
+            continue
+        base = ref_items.get(name)
+        local = local_by_name.get(name)
+        tree = local[1] if local is not None else None
+        if local is not None:
+            branch = local[0]
+            refs = tuple(dict.fromkeys([f"refs/heads/{branch}", *(base["refs"] if base is not None else ())]))
+            state = local[2]
+        else:
+            assert base is not None
+            branch = base["branch"]
+            refs = base["refs"]
+            state = base["state"]
+        kind = "task" if "/" in name else "fix"
+        if not _valid_item_state(kind, state):
+            continue
+        if kind == "task":
+            key, part = name.split("/", 1)
+            if base is not None:
+                declared, after, registered = base["declared_scope"], base["after"], base["registered_at"]
+            else:
+                if plan_records._dropped(key, top, None):
+                    continue
+                doc, story_record = _story_doc_and_state(top, key, refs, tree)
+                if not doc:
+                    declared, after = (), ()
+                else:
+                    declared, after = _task_declared_and_after(doc, key, part, main, top)
+                registered = _registered_at(state, story_record, "task")
+        else:
+            declared = tuple(_norm(path) for path in (state.get("scope") or ()))
+            after = ()
+            registered = _registered_at(state, None, "fix")
+        dirty = _worktree_dirty_paths(tree)
+        ref_paths = base["ref_paths"] if base is not None else ()
+        actual = tuple(sorted({*ref_paths, *dirty}))
         building = state.get("status") in ("working", "fixing")
         seen_names.add(name)
         items.append(QueueItem(
             item=name,
             kind=kind,
-            branch=info["branch"],
+            branch=branch,
             state=state,
             tree=tree,
             refs=refs,
@@ -482,7 +633,9 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             building=building,
         ))
     if include_refs:
-        items.extend(_approved_unstarted_items(top, main, seen_names, landed))
+        for entry in snapshot["unstarted"]:
+            if entry.item not in seen_names:
+                items.append(entry)
     return items
 
 

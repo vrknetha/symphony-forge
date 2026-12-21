@@ -100,6 +100,8 @@ def test_36_client_apps_simple(repo, tmp_path):
     assert repo.forge("task", "start", "BOARD/PAGE").returncode == 0
     fix = repo.forge("fix", "start", "Fix the login typo", "--done", "The login page says Log in")
     assert fix.returncode == 0, fix.stderr
+    record = Path(fix.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     for item in ("BOARD/PAGE", "fix-the-login-typo"):
         built = repo.forge("work", item)
         assert built.returncode == 0, built.stderr

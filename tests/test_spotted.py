@@ -441,11 +441,14 @@ def _claude_task(request, repo) -> str:
 
 
 def _codex_fix(request, repo) -> str:
+    from pathlib import Path
     monkeypatch = request.getfixturevalue("monkeypatch")
     request.getfixturevalue("claude_session")
     _, log = _codex_repo(repo, monkeypatch, request.getfixturevalue("sdk_data"))
     started = repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in")
     assert started.returncode == 0, started.stderr
+    record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     built = repo.forge("work", "fix-the-login-typo")
     assert built.returncode == 0, built.stdout + built.stderr
     return _sent(log, "turn/start")[-1]["input"][0]["text"]

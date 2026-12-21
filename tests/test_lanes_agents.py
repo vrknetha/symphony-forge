@@ -94,7 +94,11 @@ def make_work(repo, name):
     made = repo.forge("fix", "start", name, "--done", "The typo is corrected")
     assert made.returncode == 0, made.stderr
     item = name.lower().replace(" ", "-")
-    return item, worktree(repo, "fix/" + item).name
+    tree = worktree(repo, "fix/" + item)
+    # Declare a unique scope so unrelated lane tests do not hold each other as unknown-scope fixes.
+    record = tree / f".factory/fixes/{item}.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+    return item, tree.name
 
 
 def start(where, directory, repo, *args, launcher=None, via=None):
