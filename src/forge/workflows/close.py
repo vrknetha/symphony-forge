@@ -130,7 +130,9 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                 (choice in ("accept", "more") if stuck else choice in ("switch", "same", "narrow"))):
             repo.refuse(item_status.resolve_refusal(item, state, top, stuck, choice), item=item, choices=owner_choices.review_choices(state, stuck=stuck))
         if not continued:
-            resolve_token = ask_tool.verify_resolve(top, item, choice, kind="stuck" if stuck else "review", stop_at=state["stop"].get("at"), can_split=not owner_choices.split_fix(state), stop_tool=state["stop"].get("tool", ""), tool=getattr(args, "tool", "") or "", title=_title(top, item, state)[0])
+            resolve_title = (_title(top, item, state)[0] if "/" in item
+                             else read_notes.plain(state.get("why", "")) or item)
+            resolve_token = ask_tool.verify_resolve(top, item, choice, kind="stuck" if stuck else "review", stop_at=state["stop"].get("at"), can_split=not owner_choices.split_fix(state), stop_tool=state["stop"].get("tool", ""), tool=getattr(args, "tool", "") or "", title=resolve_title)
             plan_updated, follow_up_task = False, ""
             if choice in ("narrow", "split") and "/" in item:
                 result = state.get("review") or {}

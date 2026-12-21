@@ -1887,9 +1887,9 @@ print("ok")
             assert len(posts_after_claim) == 1
             claim_post = posts_after_claim[0]
             assert claim_post["channel"] == "C1"
-            assert "WIN/DELIVERY" in claim_post["text"]
-            assert branch in claim_post["text"]
-            assert utf8_author in claim_post["text"]
+            assert claim_post["text"] == f"[claimed] {utf8_author} claimed WIN/DELIVERY."
+            assert branch not in claim_post["text"]
+            assert "dibs locked in Git" not in claim_post["text"]
             assert utf8_author in json.dumps(claim_post["blocks"], ensure_ascii=False)
 
             wait_proc = subprocess.Popen(

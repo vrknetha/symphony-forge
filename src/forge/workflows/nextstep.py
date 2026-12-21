@@ -265,7 +265,7 @@ def _report(top: Path, history: dict[str, Any] | None = None,
         merged_prs = board_facts.same_repo_branches(board_facts.merged_prs(github)) if trees else set()
         opened = [pr for pr in github["open"] if isinstance(pr.get("headRefName"), str)]
     prs = {pr["headRefName"]: pr for pr in opened
-           if isinstance(pr.get("url"), str) and pr.get("isCrossRepository") is not True}
+           if isinstance(pr.get("headRefName"), str) and pr.get("isCrossRepository") is not True}
     if trees:
         prs.update({pr["headRefName"]: {**pr, **prs.get(pr["headRefName"], {})}
                     for pr in (facts["checks"] if facts is not None else board._machine_prs(top))

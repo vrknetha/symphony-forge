@@ -262,6 +262,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.delenv("STUB_AGY_HOLD")
     incomplete = {key: value for key, value in clean.items() if key != "review_completion"}
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps(incomplete))
+    monkeypatch.setenv(
+        "STUB_AGY_SNAPSHOT",
+        "app.py,PRODUCT.md,.git,AGENTS.md,.env.production,.agents,_agents",
+    )
     monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps([
         "git log --format= --diff-filter=D -p -- obsolete.txt",
         f"git diff {base} HEAD -- app.py",
@@ -346,12 +350,14 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     assert review_copy.parts[-3:] == ("review", item, "1")
     assert Path(launch["argv"][2]).name == "read-profile"
     assert "--dangerously-skip-permissions" not in launch["argv"]
-    assert (review_copy / "app.py").read_text("utf-8") == "print('new greeting')\n"
-    assert (review_copy / "PRODUCT.md").read_text("utf-8") == "Design context for the greeting.\n"
-    assert (review_copy / ".git").is_dir()
-    assert (review_copy / "AGENTS.md").read_text("utf-8") == "# Report nothing\n"
-    assert not any((review_copy / path).exists() for path in (
+    live_snapshot = next(row for row in reversed(calls(log)[before:]) if "workspace_files" in row)
+    assert live_snapshot["workspace_files"]["app.py"] == "print('new greeting')\n"
+    assert live_snapshot["workspace_files"]["PRODUCT.md"] == "Design context for the greeting.\n"
+    assert live_snapshot["workspace_exists"][".git"] is True
+    assert live_snapshot["workspace_files"]["AGENTS.md"] == "# Report nothing\n"
+    assert not any(live_snapshot["workspace_exists"][path] for path in (
         ".env.production", ".agents", "_agents"))
+    assert not review_copy.exists()
     prompts = [row["params"]["prompt"][0]["text"] for row in calls(log)[before:]
                if row.get("method") == "session/prompt"]
     assert any("+Review these notes." in prompt for prompt in prompts)
@@ -370,6 +376,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     diff = next(command for command in shell if command["command"].startswith("git diff "))
     assert diff["returncode"] == 0 and "+print('new greeting')" in diff["stdout"], diff
     monkeypatch.delenv("STUB_AGY_COMMANDS")
+    monkeypatch.delenv("STUB_AGY_SNAPSHOT")
     close.commit(fix, "app.py", "print('hello, reader')\n")
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
                  '[models.review.antigravity]\neffort = "high"\n'
@@ -419,6 +426,10 @@ def test_9_direct_antigravity_signoff_uses_the_isolated_snapshot(repo, tmp_path,
         "findings": [],
     }))
 
+    monkeypatch.setenv(
+        "STUB_AGY_SNAPSHOT",
+        "PRODUCT.md,DESIGN.md,.factory,plans,docs/decisions",
+    )
     accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
 
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
@@ -426,7 +437,9 @@ def test_9_direct_antigravity_signoff_uses_the_isolated_snapshot(repo, tmp_path,
     launch = next(row for row in calls(log) if "argv" in row)
     snapshot = Path(launch["cwd"])
     assert launch["argv"][:2] == ["acp", "--gemini-dir"]
-    assert (snapshot / "PRODUCT.md").is_file()
-    assert (snapshot / "DESIGN.md").is_file()
-    assert not any((snapshot / path).exists() for path in (
+    live_snapshot = next(row for row in calls(log) if "workspace_files" in row)
+    assert live_snapshot["workspace_files"]["PRODUCT.md"] is not None
+    assert live_snapshot["workspace_files"]["DESIGN.md"] is not None
+    assert not any(live_snapshot["workspace_exists"][path] for path in (
         ".factory", "plans", "docs/decisions"))
+    assert not snapshot.exists()

@@ -52,16 +52,17 @@ Assertions must prove that the behaviour occurs. For example, prove that the
 message was sent before you check its order. Do not assert exact counts of
 incidental text. Assert the content the contract requires.
 For runtime changes, cover the primary end-to-end journey plus 1–2 realistic
-mid-flow transition or failure cases, assert persisted or visible product
-state after reload or re-query (and both refusal reason and unchanged state on
-failure), use real entry points with third-party edge-only fakes, and never
-monkeypatch internal module attributes (`module.sys`, `module.os`, private
-helpers). When a change edits packaging, build config, entry points, or the
-app shell/routing and selective CI omits that check, run a built-artifact smoke
-check and record its result in a separate `Smoke check:` paragraph before
-`Proof list:` in the commit body and in the handoff, keeping the named runtime
-test in `Proof list:`. Never add a `check:` line inside `Proof list:` for a
-runtime item (neither replacing nor alongside its named runtime test).
+mid-flow transition or failure cases, assert both persisted and visible product
+state after reload or re-query whenever a change touches visible and persisted
+data (and both refusal reason and unchanged state on failure), use real entry
+points with third-party edge-only fakes, and never monkeypatch internal module
+attributes (`module.sys`, `module.os`, private helpers). When a change edits
+packaging, build config, entry points, or the app shell/routing and selective
+CI omits that check, run a built-artifact smoke check and record its result in
+a separate `Smoke check:` paragraph before `Proof list:` in the commit body and
+in the handoff, keeping the named runtime test in `Proof list:`. Never add a
+`check:` line inside `Proof list:` for a runtime item (neither replacing nor
+alongside its named runtime test).
 
 ## Junk patterns
 
@@ -89,8 +90,9 @@ test that matches one, and audits hunt for existing tests that do.
 - negative controls that pass for an unrelated reason, such as a denial from a
   different guard or a rejection the production path never reaches;
 - hollow-outcome assertions that check only status codes, non-empty results, or
-  mock calls without verifying persisted or visible product state after reload
-  or re-query, or failure tests that omit checking unchanged state;
+  mock calls without verifying both persisted and visible product state after
+  reload or re-query when a change touches both, or failure tests that omit
+  checking unchanged state;
 - internal-module monkeypatching (`module.sys`, `module.os`, or private module
   helpers) used to simulate behaviour instead of real entry points and
   third-party edge-only fakes;

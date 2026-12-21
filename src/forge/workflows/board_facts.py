@@ -430,7 +430,7 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             # Repositories that needed older parts before will usually need them
             # again. Refresh that small inventory beside the weekly requests.
             older_read = (pool.submit(merged_before_weeks, top)
-                          if any(repo.forge_dir(top).glob("prs-older-*-cache.json")) else None)
+                          if any(repo.forge_dir(top).glob("prs-older-????-??-??-cache.json")) else None)
             lists = list(pool.map(week, starts))
             if older_read is not None:
                 older_read.result()
@@ -451,31 +451,47 @@ def prs(top: Path, *, fresh: bool = False, people: bool = False, merged_fields: 
             if current is None and people else current)
 
 
+def _fresh_list(top: Path, name: str, now: datetime, seconds: float = 86400) -> list[Item] | None:
+    try:
+        saved = json.loads((repo.forge_dir(top) / f"{name}.json").read_text(encoding="utf-8"))
+        at = time_records.when(saved.get("fetched_at"))
+        data = saved.get("data")
+        if at and 0 <= (now - at).total_seconds() < seconds and isinstance(data, list):
+            return data
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
 def merged_before_weeks(top: Path, branches: set[str] | None = None) -> dict[str, Item]:
-    """Older merged names, with bodies only for the parts the board still needs.
-    The list keeps its original 1,000-PR ceiling and daily lifetime."""
+    """Older merged names, or bodies directly for the parts an unfinished story still needs.
+    The bulk name list keeps its original 1,000-PR ceiling and daily lifetime."""
     now = time_records.when(repo.now()) or datetime.now(timezone.utc)
     cutoff = full_weeks(now, 6)[0] - timedelta(days=1)
-    def names(_now: datetime) -> list[Item] | None:
-        return _listing(top, "merged", "--search", f"merged:*..{cutoff:%Y-%m-%d}",
-                        fields="headRefName,number,mergedAt")
-    found = {pr["headRefName"]: pr for pr in _cached(
-        top, f"prs-older-{cutoff:%Y-%m-%d}-cache", names, seconds=86400) or []
-        if isinstance(pr.get("headRefName"), str)}
     if branches is None:
-        return found
-    needed = {branch: pr for branch, pr in found.items() if branch in branches}
+        def names(_now: datetime) -> list[Item] | None:
+            return _listing(top, "merged", "--search", f"merged:*..{cutoff:%Y-%m-%d}",
+                            fields="headRefName,number,mergedAt")
+        return {pr["headRefName"]: pr for pr in _cached(
+            top, f"prs-older-{cutoff:%Y-%m-%d}-cache", names, seconds=86400) or []
+            if isinstance(pr.get("headRefName"), str)}
     def read(branch: str) -> tuple[str, Item]:
-        if "body" in needed[branch]:
-            return branch, needed[branch]  # An unexpired full record from an earlier release.
+        key = branch.replace("/", "-")
+        cache = f"prs-older-{cutoff:%Y-%m-%d}-{key}-cache"
         def fetch(_now: datetime) -> list[Item] | None:
             # "*..day" rather than "<day": cmd.exe reads "<" in a gh.cmd argument as a redirect.
             return _listing(top, "merged", "--head", branch, "--search", f"merged:*..{cutoff:%Y-%m-%d}")
-        rows = _cached(top, f"prs-older-{cutoff:%Y-%m-%d}-{branch.replace('/', '-')}-cache",
-                       fetch, seconds=86400) or []
-        return branch, next((pr for pr in reversed(rows) if pr.get("headRefName") == branch), needed[branch])
+        if (rows := _fresh_list(top, cache, now)) is None:
+            prior = _fresh_list(top, f"prs-older-{cutoff - timedelta(days=7):%Y-%m-%d}-{key}-cache", now)
+            leaving = _fresh_list(top, f"prs-week-{cutoff - timedelta(days=6):%Y-%m-%d}", now)
+            if prior is not None and leaving is not None and len(leaving) < 1000:
+                matches = [pr for pr in leaving if pr.get("headRefName") == branch]
+                rows = [*prior, *matches] if all(isinstance(pr.get("body"), str) for pr in matches) else None
+        if rows is None:
+            rows = _cached(top, cache, fetch, seconds=86400) or []
+        return branch, next((pr for pr in reversed(rows) if pr.get("headRefName") == branch), {})
     with ThreadPoolExecutor(4) as pool:
-        return dict(pool.map(read, sorted(needed)))
+        return {branch: pr for branch, pr in pool.map(read, sorted(branches)) if pr}
 
 
 def details(top: Path) -> list[Item]:

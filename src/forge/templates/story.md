@@ -55,14 +55,16 @@ tightening it needs no new approval. -->
 
 <!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
 For runtime items, name: (a) the primary end-to-end journey plus 1–2 realistic mid-flow
-transition or failure cases with concrete observable assertions (persisted or visible state after
-reload or re-query; refusal reason and unchanged state on failure), (b) real entry points with
-third-party edge-only fakes and no internal-module monkeypatching, and (c) a built-artifact or
-production-build smoke command (run and recorded in a separate `Smoke check:` paragraph before
-`Proof list:` in the commit body and in the handoff, keeping the named runtime test in
-`Proof list:`; never add a `check:` line inside `Proof list:` for a runtime item, neither
-replacing nor alongside its named runtime test) when packaging, build, entry-point, or app-shell
-files change and selective CI omits it.
+transition or failure cases with concrete observable assertions (both persisted and visible state
+after reload or re-query whenever a change touches visible and persisted data; refusal reason and
+unchanged state on failure), and (b) real entry points with third-party edge-only fakes and no
+internal-module monkeypatching.
+Whenever packaging, build, entry-point, or app-shell files change and selective CI omits it
+(including packaging/build-only changes), name a built-artifact or production-build smoke command,
+run it, and record it in a separate `Smoke check:` paragraph before `Proof list:` in the commit
+body and in the handoff, keeping the named runtime test in `Proof list:`; never add a `check:`
+line inside `Proof list:` for a runtime item, neither replacing nor alongside its named runtime
+test.
 Workers and reviewers get the entries of the items they cover. An item with nothing to add has
 no entry. -->
 
