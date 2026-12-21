@@ -850,6 +850,7 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
         host=resolved_host,
         machine=resolved_machine,
         item=clean_item,
+        body=message_text,
     )
     pr_link = _local_pr_link(cwd, clean_item) if clean_item else None
     unblocks = (
