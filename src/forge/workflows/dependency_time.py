@@ -27,47 +27,52 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
     """The shared waiting-part admission rule, returning its base or refusal."""
     from forge import file_queue
 
-    effective, actual_flags = file_queue.effective_started_scopes(top, main, started)
+    key = item.split("/", 1)[0]
+    waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
     try:
-        key = item.split("/", 1)[0]
-        waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
-        overlap_others = []
-        for other, theirs in effective.items():
-            if other == item:
-                continue
-            b_actual = actual_flags.get(other, False)
-            if any(file_queue.shared_path(path, their, a_actual=False, b_actual=b_actual)
-                   for path in scope for their in theirs):
-                overlap_others.append(other)
-        blockers = [dep for dep in dict.fromkeys(waiting + overlap_others) if dep != item]
-        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
-            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
+        if len(waiting) > 1 and any(part.split("/", 1)[0] != key for part in waiting):
+            raise repo.Refused(f"{item} has open blockers: {', '.join(waiting)}. "
                                "Parts of another story must merge first.", "forge next")
         stacked = (stack_base(item, waiting, main, top)
                    if waiting and (for_timing or not os.environ.get("FORGE_RUNNER")) else None)
         if waiting and not stacked:
             repo.refuse(refusals.TASK["waiting"], item=item, deps=", ".join(waiting))
-        for other, theirs in effective.items():
-            if other == item or (stacked and other == waiting[0]):
-                continue
-            b_actual = actual_flags.get(other, False)
-            shared = list(dict.fromkeys(
-                hit for path in scope for their in theirs
-                if (hit := file_queue.shared_path(path, their, a_actual=False, b_actual=b_actual))
-            ))
-            if shared:
+        items = repo.command_fact(("file_queue items", main), top, lambda: file_queue.collect_items(top, main))
+        wait = file_queue.check_item(
+            top, item,
+            target_scope=scope,
+            target_after=waiting,
+            main=main,
+            items=items,
+            stacked_parent=waiting[0] if stacked else None,
+        )
+        if wait is not None:
+            if waiting and "/" in wait.blocker and wait.blocker.split("/", 1)[0] != key:
+                blockers = list(dict.fromkeys([*waiting, wait.blocker]))
                 raise repo.Refused(
-                    file_queue.format_wait(item, other, shared[0]),
-                    f"forge close {other}",
-                    entry=file_queue.WAIT_REFUSAL,
+                    f"{item} has open blockers: {', '.join(blockers)}. "
+                    "Parts of another story must merge first.",
+                    "forge next",
                 )
+            detail = f"{wait.message}\nScope overlap: {wait.path}." if not wait.unknown else wait.message
+            raise repo.Refused(detail, f"forge close {wait.blocker}", entry=file_queue.WAIT_REFUSAL)
         return stacked, None
     except repo.Refused as error:
+        if error.entry is file_queue.WAIT_REFUSAL:
+            return None, error
         shared = []
-        for other, theirs in effective.items():
+        items = repo.command_fact(("file_queue items", main), top, lambda: file_queue.collect_items(top, main))
+        by_name = {entry.item: entry for entry in items}
+        for other in dict.fromkeys([*waiting, *started]):
             if other == item:
                 continue
-            b_actual = actual_flags.get(other, False)
+            entry = by_name.get(other)
+            if entry is not None:
+                theirs = list(entry.effective_scope)
+                b_actual = entry.has_changes
+            else:
+                theirs = list(started.get(other) or ())
+                b_actual = False
             for a in scope:
                 for b in theirs:
                     if hit := file_queue.shared_path(a, b, a_actual=False, b_actual=b_actual):

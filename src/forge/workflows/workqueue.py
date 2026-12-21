@@ -400,14 +400,24 @@ def story_eligibility(
     def viewer_login() -> str | None:
         return task.github_login(top, warn=warn_login)
 
+    from forge import file_queue
+
     found: dict[str, PartEligibility] = {}
+    queue_items = repo.command_fact(("file_queue items", main), top, lambda: file_queue.collect_items(top, main))
     for part in names:
         item = f"{key}/{part}"
         spec = parts[part]
         after = spec["after"] if "after" in spec else plan_scope.after_parts(top, key, spec, parts, history)
         scope = spec["scope"] if "scope" in spec else task.cell_list(spec.get("Scope", ""))
-        pending = tuple(dep for dep in plan_scope.waits_for(item, after, scope, busy_map)
-                        if dep in active_children or not task._merged(main, dep, top))
+        explicit_pending = tuple(dep for dep in after
+                                 if dep != item and (dep in active_children or not task._merged(main, dep, top)))
+        queue_wait = file_queue.check_item(
+            top, item, target_scope=scope, target_after=explicit_pending, main=main, items=queue_items,
+        )
+        pending_list = list(explicit_pending)
+        if queue_wait is not None and queue_wait.blocker not in pending_list:
+            pending_list.append(queue_wait.blocker)
+        pending = tuple(pending_list)
         hold = (owner_stops.get(item) if owner_stops is not None
                 else (("Held", "You paused this work.") if stops.stopped(top, item) else None))
         if story_held and hold is None:
@@ -421,7 +431,8 @@ def story_eligibility(
         assignee = task.developer(spec) or story_owner
         who = assignee or "approver"
         manual_ready = hold is None and story_wait is None and manual_error is None
-        auto_ready = hold is None and story_wait is None and not pending and item not in blocked_items
+        auto_ready = (hold is None and story_wait is None and not explicit_pending
+                      and queue_wait is None and item not in blocked_items)
         approver_wait = False
         if assignee:
             if check_viewer and (manual_ready or auto_ready):

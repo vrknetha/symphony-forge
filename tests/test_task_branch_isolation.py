@@ -68,7 +68,12 @@ def test_2_close_names_other_open_task_commits(env, case):
 def test_3_start_names_every_overlapping_task(env):
     repo = configured(env)
     reviewed(env)
-    story(repo, doc=DOC, approved=DOC, key="SECOND")
+    # Give SECOND only task E (`other.py`) so unstarted approved sibling A (`app.py`) does not also block STACK/C.
+    second_doc = "\n".join(
+        line for line in DOC.splitlines()
+        if not line.startswith(("| A |", "| B |", "| C |", "| D |", "| F |"))
+    ) + "\n"
+    story(repo, doc=second_doc, approved=second_doc, key="SECOND")
     second = repo.forge("task", "start", "SECOND/E")
     assert second.returncode == 0, second.stdout + second.stderr
     wider = DOC.replace("| `app.py` | `tests/test_work.py` | A |", "| `app.py`, `other.py` | `tests/test_work.py` | A |")

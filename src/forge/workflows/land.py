@@ -322,6 +322,10 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     found = re.search(r"waiting for (\S+) on ", message)
                     say(message)
                     return land_outcome.publish(item, "wait", "dependency", found[1] if found else "", message=message)
+                if error.entry is file_queue.REFRESH_REFUSAL:
+                    message = str(error).partition("\nNext: ")[0]
+                    say(message)
+                    return land_outcome.publish(item, "wait", "network", message=message)
                 raise
             del step.tool
         else:

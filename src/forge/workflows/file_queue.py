@@ -12,8 +12,11 @@ from typing import Any
 from forge.workflows import event_log, plan_records, repo_runtime as repo, task_records
 
 WAIT_REFUSAL = ("{item} is waiting for {blocker} on {path}.", "forge close {blocker}")
+REFRESH_REFUSAL = ("Forge could not refresh origin before starting {item}.",
+                   "check your connection to origin, then retry forge work {item}")
 _EXCLUDED_PREFIXES = (".factory/", "plans/")
 _EXCLUDED_FILES = {".test_durations"}
+_FIX_SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
 @dataclass(frozen=True)
@@ -95,16 +98,19 @@ def _split_z(text: str) -> list[str]:
     return [entry for entry in text.split("\0") if entry]
 
 
-def _diff_base(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> str:
-    """Return the base commit excluding inherited parent changes and carried story files."""
+def _diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> list[str]:
+    """Return bases whose diff intersection excludes inherited, carried, and merged-main changes."""
+    bases: list[str] = []
+    found = repo.run("git", "merge-base", main, ref, cwd=top)
+    bases.append(found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else main)
     base = str(state.get("base") or "")
     if (state.get("stacked_on") and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base)
             and repo.run("git", "cat-file", "-e", f"{base}^{{commit}}", cwd=top).returncode == 0
             and repo.run("git", "merge-base", "--is-ancestor", base, ref, cwd=top).returncode == 0
             and repo.run("git", "merge-base", "--is-ancestor", base, main, cwd=top).returncode != 0):
-        return base
-    # When a branch begins with a separate Start commit adding only the item's state record,
-    # diffing from that commit excludes carried story docs, design files, and parent history.
+        bases.append(base)
+    # When a branch has a separate Start commit adding only the item's state record,
+    # intersecting against that commit excludes carried story docs and design files.
     start_log = repo.run(
         "git", "log", "--reverse", "--diff-filter=A", "--format=%H", ref,
         "--", repo.state_path(item), cwd=top,
@@ -116,9 +122,8 @@ def _diff_base(top: Path, main: str, ref: str, item: str, state: dict[str, Any])
             start_commit, cwd=top,
         )
         if added.returncode == 0 and all(_excluded(p) for p in _split_z(added.stdout)):
-            return start_commit
-    found = repo.run("git", "merge-base", main, ref, cwd=top)
-    return found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else main
+            bases.append(start_commit)
+    return list(dict.fromkeys(bases))
 
 
 def _own_changed_paths(top: Path, main: str, item: str, refs: Sequence[str], tree: Path | None,
@@ -126,10 +131,15 @@ def _own_changed_paths(top: Path, main: str, item: str, refs: Sequence[str], tre
     """Collect an item's own changed paths across refs and worktree, excluding records and plans."""
     paths: set[str] = set()
     for ref in refs:
-        base = _diff_base(top, main, ref, item, state)
-        diff = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, ref, cwd=top)
-        if diff.returncode == 0:
-            paths.update(_split_z(diff.stdout))
+        bases = _diff_bases(top, main, ref, item, state)
+        ref_paths: set[str] | None = None
+        for base in bases:
+            diff = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, ref, cwd=top)
+            if diff.returncode == 0:
+                found_paths = set(_split_z(diff.stdout))
+                ref_paths = found_paths if ref_paths is None else (ref_paths & found_paths)
+        if ref_paths:
+            paths.update(ref_paths)
     if tree is not None and tree.is_dir():
         for cmd in (
             ("git", "diff", "--cached", "--name-only", "--no-renames", "-z"),
@@ -142,10 +152,13 @@ def _own_changed_paths(top: Path, main: str, item: str, refs: Sequence[str], tre
     return tuple(sorted(_norm(path) for path in paths if not _excluded(path)))
 
 
-def refresh_refs(top: Path) -> None:
-    """Fetch published refs before dispatch so remote-only branches are visible."""
+def refresh_refs(top: Path) -> str | None:
+    """Fetch published refs before dispatch; return an error message when origin fails."""
     if repo.run("git", "remote", "get-url", "origin", cwd=top).returncode == 0:
-        repo.run("git", "fetch", "-q", "origin", cwd=top)
+        fetched = repo.run("git", "fetch", "-q", "origin", cwd=top)
+        if fetched.returncode != 0:
+            return (fetched.stderr or fetched.stdout).strip() or "git fetch origin failed"
+    return None
 
 
 def _registered_at(state: dict[str, Any], story_record: dict[str, Any] | None, kind: str) -> str:
@@ -234,8 +247,107 @@ def _landed_states(top: Path, main: str) -> set[str]:
     return repo.command_fact(("file_queue landed states", main), top, read)
 
 
+def _valid_item_state(kind: str, state: dict[str, Any]) -> bool:
+    if not state or state.get("status") in ("merged", "done", "dropped"):
+        return False
+    if kind == "fix":
+        return bool(state.get("kind") == "fix" or state.get("why") or state.get("status"))
+    return True
+
+
+def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
+                              landed: set[str]) -> list[QueueItem]:
+    """Collect eligible unstarted parts of currently approved stories."""
+    stories_local = plan_records.stories_here(top)
+    branch_keys: set[str] = set(stories_local)
+    raw_refs = repo.run(
+        "git", "for-each-ref", "--format=%(refname)",
+        "refs/heads/story/", "refs/remotes/origin/story/",
+        cwd=top,
+    )
+    if raw_refs.returncode == 0:
+        for ref in raw_refs.stdout.splitlines():
+            branch_keys.add(ref.split("/story/", 1)[1])
+    main_only_keys: list[str] = []
+    listed = repo.run("git", "ls-tree", "--name-only", main, "--", "plans/", cwd=top)
+    if listed.returncode == 0:
+        for entry in listed.stdout.splitlines():
+            if entry.startswith("plans/") and entry.endswith(".md"):
+                key = entry.removeprefix("plans/").removesuffix(".md")
+                if key not in branch_keys and plan_records.KEY.fullmatch(key):
+                    main_only_keys.append(key)
+    active_main_states: dict[str, dict[str, Any]] = {}
+    if main_only_keys:
+        specs = [f"{main}:{repo.state_path(key)}" for key in main_only_keys
+                 if repo.state_path(key) in landed]
+        if specs:
+            for spec, raw in repo.blob_texts(top, specs).items():
+                key = spec.split(":", 1)[1].split("/")[2]
+                try:
+                    parsed = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(parsed, dict) and parsed.get("status") not in ("done", "dropped", "planning", "reading"):
+                    if (parsed.get("approval") or {}).get("hash"):
+                        active_main_states[key] = parsed
+
+    found: list[QueueItem] = []
+    for key in sorted(k for k in (branch_keys | set(active_main_states)) if plan_records.KEY.fullmatch(k)):
+        if plan_records._dropped(key, top, None):
+            continue
+        doc_rel, state_rel = f"plans/{key}.md", repo.state_path(key)
+        if key in active_main_states:
+            source = main
+            story_record = active_main_states[key]
+            doc = task_records.show(source, doc_rel, top) or ""
+        else:
+            source = plan_records.plan_ref(top, key)
+            local_tree = stories_local.get(key) if source == f"story/{key}" else None
+            if local_tree is not None and local_tree.is_dir():
+                plan_file = local_tree / doc_rel
+                doc = plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
+                story_record = repo.read_state(key, local_tree) or {}
+            else:
+                doc = task_records.show(source, doc_rel, top) or ""
+                raw_state = task_records.show(source, state_rel, top) or ""
+                try:
+                    parsed = json.loads(raw_state) if raw_state else {}
+                except ValueError:
+                    parsed = {}
+                story_record = parsed if isinstance(parsed, dict) else {}
+        if not doc or not story_record:
+            continue
+        if story_record.get("status") in ("done", "dropped", "planning", "reading"):
+            continue
+        approval = story_record.get("approval") or {}
+        approved_hash = approval.get("hash")
+        if not approved_hash or approved_hash != task_records.approval_hash(doc):
+            continue
+        registered = str(approval.get("at") or "")
+        rows = task_records.rows(task_records.sections(doc))
+        for part, row in rows.items():
+            name = f"{key}/{part}"
+            if not repo.ITEM.fullmatch(name) or name in existing_names or repo.state_path(name) in landed:
+                continue
+            declared, after = _task_declared_and_after(doc, key, part, main, top)
+            found.append(QueueItem(
+                item=name,
+                kind="task",
+                branch=f"task/{key}-{part}",
+                state={},
+                tree=None,
+                refs=(),
+                registered_at=registered,
+                after=after,
+                declared_scope=declared,
+                actual_paths=(),
+                building=False,
+            ))
+    return found
+
+
 def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[QueueItem]:
-    """Collect active, unmerged tasks and fixes from worktrees and local/remote refs."""
+    """Collect active, unmerged tasks and fixes from worktrees, local/remote refs, and approved stories."""
     landed = _landed_states(top, main)
     landed_task_branches = {
         f"task/{match[1]}-{match[2]}"
@@ -249,6 +361,8 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             item = task_records.branch_item(branch, tree)
             if item is not None:
                 name, state = item
+                if "/" not in name and not _FIX_SLUG.fullmatch(name):
+                    continue
                 if repo.state_path(name) in landed:
                     continue
                 entry = grouped.setdefault(name, {"branch": branch, "refs": [], "tree": tree, "state": state})
@@ -286,22 +400,23 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
                             entry["refs"].append(ref)
             else:
                 name = branch.split("/", 1)[1]
-                if repo.state_path(name) in landed:
+                if not _FIX_SLUG.fullmatch(name) or repo.state_path(name) in landed:
                     continue
                 entry = grouped.setdefault(name, {"branch": branch, "refs": [], "tree": trees.get(branch)})
                 if ref not in entry["refs"]:
                     entry["refs"].append(ref)
 
     items: list[QueueItem] = []
+    seen_names: set[str] = set()
     for name, info in grouped.items():
         refs = tuple(dict.fromkeys(info["refs"]))
         tree = info["tree"]
         if repo.state_path(name) in landed:
             continue
         state = _read_state_from_refs(top, name, refs, tree)
-        if state.get("status") in ("merged", "done", "dropped"):
-            continue
         kind = "task" if "/" in name else "fix"
+        if not _valid_item_state(kind, state):
+            continue
         if kind == "task":
             key, part = name.split("/", 1)
             if plan_records._dropped(key, top, None):
@@ -318,6 +433,7 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             registered = _registered_at(state, None, "fix")
         actual = _own_changed_paths(top, main, name, refs, tree, state)
         building = state.get("status") in ("working", "fixing")
+        seen_names.add(name)
         items.append(QueueItem(
             item=name,
             kind=kind,
@@ -331,6 +447,8 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             actual_paths=actual,
             building=building,
         ))
+    if include_refs:
+        items.extend(_approved_unstarted_items(top, main, seen_names, landed))
     return items
 
 
@@ -374,9 +492,48 @@ def order_items(items: Sequence[QueueItem]) -> list[QueueItem]:
     return ordered
 
 
-def _wait_against(target: QueueItem, earlier: Sequence[QueueItem]) -> QueueWait | None:
+def _valid_stacked_parent(top: Path, main: str, target: QueueItem,
+                          earlier: Sequence[QueueItem]) -> str | None:
+    """Return target's validated saved same-story stacked parent, or None."""
+    if target.kind != "task":
+        return None
+    parent = str(target.state.get("stacked_on") or "")
+    if not parent or parent.partition("/")[0] != target.item.partition("/")[0] or parent not in target.after:
+        return None
+    base = str(target.state.get("base") or "")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", base):
+        return None
+    if repo.run("git", "cat-file", "-e", f"{base}^{{commit}}", cwd=top).returncode != 0:
+        return None
+    if repo.run("git", "merge-base", "--is-ancestor", base, main, cwd=top).returncode == 0:
+        return None
+    target_commits = list(target.refs)
+    if target.tree is not None and target.tree.is_dir():
+        target_commits.append("HEAD")
+    in_target = any(
+        repo.run(
+            "git", "merge-base", "--is-ancestor", base, ref,
+            cwd=(target.tree if ref == "HEAD" and target.tree is not None else top),
+        ).returncode == 0
+        for ref in target_commits
+    )
+    if not in_target:
+        return None
+    parent_entry = next((entry for entry in earlier if entry.item == parent), None)
+    if parent_entry is None:
+        return None
+    if parent_entry.refs and not any(
+        repo.run("git", "merge-base", "--is-ancestor", base, pref, cwd=top).returncode == 0
+        for pref in parent_entry.refs
+    ):
+        return None
+    return parent
+
+
+def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
+                  stacked_parent: str | None = None) -> QueueWait | None:
     for other in earlier:
-        if other.item == target.item:
+        if other.item == target.item or (stacked_parent and other.item == stacked_parent):
             continue
         if other.unknown_scope or target.unknown_scope:
             return QueueWait(
@@ -399,6 +556,14 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem]) -> QueueWait 
     return None
 
 
+def _raise_refresh_failure(item: str, error: str) -> None:
+    raise repo.Refused(
+        f"Forge could not refresh origin before starting {item}: {error}",
+        f"check your connection to origin, then retry forge work {item}",
+        entry=REFRESH_REFUSAL,
+    )
+
+
 def check_item(
     top: Path,
     target_item: str,
@@ -410,10 +575,12 @@ def check_item(
     main: str | None = None,
     refresh: bool = False,
     items: Sequence[QueueItem] | None = None,
+    stacked_parent: str | None = None,
 ) -> QueueWait | None:
     """Return a QueueWait when target_item must wait behind higher-priority overlapping work."""
     if refresh:
-        refresh_refs(top)
+        if err := refresh_refs(top):
+            _raise_refresh_failure(target_item, err)
     ref = main or plan_records.landed_ref(top)
     all_items = list(items) if items is not None else collect_items(top, ref)
     existing = next((entry for entry in all_items if entry.item == target_item), None)
@@ -437,34 +604,10 @@ def check_item(
         target = existing
     ordered = order_items(all_items)
     idx = next((i for i, entry in enumerate(ordered) if entry.item == target.item), len(ordered))
-    return _wait_against(target, ordered[:idx])
-
-
-def effective_started_scopes(top: Path, main: str,
-                             started: dict[str, list[str]]) -> tuple[dict[str, list[str]], dict[str, bool]]:
-    """Replace declared scopes with actual changed paths for started items when available."""
-    items = repo.command_fact(("file_queue items", main), top, lambda: collect_items(top, main))
-    by_name = {entry.item: entry for entry in items}
-    scopes: dict[str, list[str]] = {}
-    actual_flags: dict[str, bool] = {}
-    for name, declared in started.items():
-        entry = by_name.get(name)
-        if entry is not None and entry.has_changes:
-            scopes[name] = list(entry.actual_paths)
-            actual_flags[name] = True
-        else:
-            scopes[name] = list(declared)
-            actual_flags[name] = False
-    for entry in items:
-        if entry.item in scopes or "/" in entry.item:
-            continue
-        if entry.has_changes:
-            scopes[entry.item] = list(entry.actual_paths)
-            actual_flags[entry.item] = True
-        elif entry.declared_scope:
-            scopes[entry.item] = list(entry.declared_scope)
-            actual_flags[entry.item] = False
-    return scopes, actual_flags
+    earlier = ordered[:idx]
+    allowed_parent = (stacked_parent if stacked_parent is not None
+                      else _valid_stacked_parent(top, ref, target, earlier))
+    return _wait_against(target, earlier, stacked_parent=allowed_parent)
 
 
 def record_wait(top: Path, wait: QueueWait) -> str:
@@ -476,7 +619,10 @@ def record_wait(top: Path, wait: QueueWait) -> str:
 
 def check_dispatch(top: Path, item: str, *, refresh: bool = True) -> QueueWait | None:
     """Check whether item may start a build round right now, refreshing remote refs first."""
-    return check_item(top, item, refresh=refresh)
+    if refresh:
+        if err := refresh_refs(top):
+            _raise_refresh_failure(item, err)
+    return check_item(top, item, refresh=False)
 
 
 def check_fix_start(top: Path, name: str) -> QueueWait | None:
@@ -490,26 +636,45 @@ def check_story_approval(top: Path, key: str, doc: str) -> list[QueueWait]:
     """Evaluate every task of a newly approved story against the queue, recording any waits."""
     waits: list[QueueWait] = []
     main = plan_records.landed_ref(top)
-    items = collect_items(top, main)
+    landed = _landed_states(top, main)
+    existing_items = collect_items(top, main)
     rows = task_records.rows(task_records.sections(doc))
     story_state = repo.read_state(key, top) or {}
     approved_at = str((story_state.get("approval") or {}).get("at") or "")
     from forge.workflows import plan_scope
 
+    # Keep any started sibling items intact; replace or add all unstarted rows from the approved plan
+    # so sibling rows participate together in the shared ordering.
+    by_name = {entry.item: entry for entry in existing_items}
+    pending_names: list[str] = []
     for part, row in rows.items():
         name = f"{key}/{part}"
-        scope = task_records.cell_list(row.get("Scope", ""))
-        after = [dep for dep in plan_scope.after_parts(top, key, row, rows)
-                 if not task_records._merged(main, dep, top)]
-        wait = check_item(
-            top, name,
-            target_scope=scope,
-            target_after=after,
-            target_registered_at=approved_at,
-            target_kind="task",
-            main=main,
-            items=items,
+        if repo.state_path(name) in landed:
+            continue
+        existing = by_name.get(name)
+        if existing is not None and (existing.refs or existing.tree is not None):
+            continue
+        scope = tuple(_norm(p) for p in task_records.cell_list(row.get("Scope", "")))
+        after = tuple(dep for dep in plan_scope.after_parts(top, key, row, rows)
+                      if not task_records._merged(main, dep, top))
+        by_name[name] = QueueItem(
+            item=name,
+            kind="task",
+            branch=f"task/{key}-{part}",
+            state={},
+            tree=None,
+            refs=(),
+            registered_at=approved_at,
+            after=after,
+            declared_scope=scope,
+            actual_paths=(),
+            building=False,
         )
+        pending_names.append(name)
+
+    items = list(by_name.values())
+    for name in pending_names:
+        wait = check_item(top, name, main=main, items=items)
         if wait is not None:
             record_wait(top, wait)
             waits.append(wait)

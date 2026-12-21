@@ -1447,27 +1447,29 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
 
 
 def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_path, monkeypatch, claude_payload):
-    """Default ordering holds an overlapping part until merge, lets disjoint work advance,
-    and automatically starts the waiter after the blocker merges."""
+    """Default ordering keeps actual overlap held until merge, lets disjoint work advance,
+    and automatically starts both the held task and a held recorded-scope fix after merge."""
     _install_multi_gh(land, tmp_path)
-    # Give each branch's stubbed worker its own output file so disjoint stories stay disjoint.
+    # Keep the actual overlap real: SHOP-1, SHOP-2, and fix-shared all write shared.txt,
+    # while disjoint SHOP-3 writes other.txt.
     stub = land.repo.bin / "claude_agent_sdk" / "__init__.py"
     stub.write_text(
         stub.read_text(encoding="utf-8").replace(
-            'Path(f"work-{done + 1}.txt")',
-            'Path(subprocess.check_output(["git", "branch", "--show-current"], text=True).strip().replace("/", "-") + ".txt")',
+            'Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")',
+            'Path("other.txt" if "SHOP-3" in subprocess.check_output(["git", "branch", "--show-current"], text=True) else "shared.txt").write_text(subprocess.check_output(["git", "branch", "--show-current"], text=True).strip() + f" {done + 1}\\n", encoding="utf-8")',
         ),
         encoding="utf-8",
     )
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
-    _agent(land)
+    _agent(land, 'merge = "human"\n')
 
     plan_1 = OVERLAP_ONE.replace("First part lands", "First shared change lands")
     plan_2 = OVERLAP_ONE.replace("First part lands", "Second shared change lands")
     plan_3 = OVERLAP_ONE.replace("First part lands", "Disjoint change lands").replace("`shared.txt`", "`other.txt`")
 
-    # Approve SHOP-1 (shared.txt), SHOP-2 (shared.txt), and SHOP-3 (other.txt) on a fresh repo.
+    # Approve SHOP-1 (shared.txt), SHOP-2 (shared.txt), and SHOP-3 (other.txt) on a fresh repo,
+    # then register a recorded-scope fix touching shared.txt.
     folder_1 = _setup_two_part_story(land, key="SHOP-1", plan=plan_1, fresh=True)
     folder_2 = _setup_two_part_story(land, key="SHOP-2", plan=plan_2, fresh=False)
     folder_3 = _setup_two_part_story(land, key="SHOP-3", plan=plan_3, fresh=False)
@@ -1478,24 +1480,68 @@ def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_p
     _approve(land, folder_2, plan_2, claude_payload, monkeypatch)
     monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:10:00+00:00")
     _approve(land, folder_3, plan_3, claude_payload, monkeypatch)
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:15:00+00:00")
+    fix_res = land.repo.forge("fix", "start", "Fix shared", "--done", "Updated shared", "--slug", "fix-shared")
+    assert fix_res.returncode == 0, fix_res.stdout + fix_res.stderr
+    fix_tree = tmp_path / "repo-fix-fix-shared"
+    fix_state_path = fix_tree / ".factory/fixes/fix-shared.json"
+    fix_state = json.loads(fix_state_path.read_text(encoding="utf-8"))
+    fix_state["scope"] = ["shared.txt"]
+    fix_state_path.write_text(json.dumps(fix_state, indent=2) + "\n", encoding="utf-8")
+    land.repo.git("add", ".factory/fixes/fix-shared.json", cwd=fix_tree)
+    land.repo.git("commit", "-qm", "Record fix scope", cwd=fix_tree)
     monkeypatch.delenv("FORGE_NOW", raising=False)
 
-    # Confirm SHOP-2/ONE is held behind SHOP-1/ONE on shared.txt before runner starts.
-    assert land.repo.forge("task", "start", "SHOP-1/ONE").returncode == 0
+    # Confirm SHOP-2/ONE is held behind unstarted SHOP-1/ONE before runner starts.
     held = land.repo.forge("next")
     assert held.returncode == 0, held.stdout + held.stderr
     assert "SHOP-2/ONE is waiting for SHOP-1/ONE on shared.txt." in held.stdout
-    assert "Next: forge task start SHOP-3/ONE" in held.stdout
 
-    # Run the background runner: SHOP-1 and SHOP-3 merge, then SHOP-2 starts and merges automatically.
+    # Run the background runner: SHOP-1 and SHOP-3 build and wait for human merge,
+    # while SHOP-2 has NOT started and fix-shared has NOT built.
     monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
     assert land.repo.forge("lanes").returncode == 0
     _wait_for(
-        lambda: all((land.repo.bin / f"merged-task-{k}-ONE").exists() for k in ("SHOP-1", "SHOP-2", "SHOP-3"))
-        and _runner_exited(tmp_path),
+        lambda: "SHOP-1/ONE is ready; a human merges" in _runner_log(land)
+        and "SHOP-3/ONE is ready; a human merges" in _runner_log(land),
         timeout=90.0,
         detail=lambda: _runner_log(land),
     )
-    order = [json.loads(line) for line in (land.repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()]
-    assert order.index("task/SHOP-1-ONE") < order.index("task/SHOP-2-ONE")
-    assert "task/SHOP-3-ONE" in order
+    assert (tmp_path / "repo-SHOP-1-ONE" / "shared.txt").exists()
+    assert (tmp_path / "repo-SHOP-3-ONE" / "other.txt").exists()
+    assert not (tmp_path / "repo-SHOP-2-ONE").exists(), _runner_log(land)
+    assert "Started SHOP-2/ONE" not in _runner_log(land), _runner_log(land)
+    assert "fix-shared is ready; a human merges" not in _runner_log(land), _runner_log(land)
+
+    # Merge SHOP-1 and SHOP-3: SHOP-2 must start automatically while fix-shared stays held.
+    _human_merge(land, tmp_path, "task/SHOP-1-ONE")
+    _human_merge(land, tmp_path, "task/SHOP-3-ONE")
+    _wait_for(
+        lambda: "SHOP-2/ONE is ready; a human merges" in _runner_log(land),
+        timeout=90.0,
+        detail=lambda: _runner_log(land),
+    )
+    assert (tmp_path / "repo-SHOP-2-ONE" / "shared.txt").exists()
+    assert "fix-shared is ready; a human merges" not in _runner_log(land), _runner_log(land)
+
+    # Merge SHOP-2: the held recorded-scope fix must now build and become ready automatically.
+    _human_merge(land, tmp_path, "task/SHOP-2-ONE")
+    _wait_for(
+        lambda: "fix-shared is ready; a human merges" in _runner_log(land),
+        timeout=90.0,
+        detail=lambda: _runner_log(land),
+    )
+    assert (tmp_path / "repo-fix-fix-shared" / "shared.txt").exists()
+    _human_merge(land, tmp_path, "fix/fix-shared")
+    _wait_for(
+        lambda: _runner_exited(tmp_path),
+        timeout=90.0,
+        detail=lambda: _runner_log(land),
+    )
+    log = _runner_log(land)
+    assert log.index("SHOP-1/ONE is ready; a human merges") < log.index("Started SHOP-2/ONE")
+    assert log.index("SHOP-2/ONE is ready; a human merges") < log.index("fix-shared is ready; a human merges")
+    assert (land.repo.bin / "merged-task-SHOP-1-ONE").exists()
+    assert (land.repo.bin / "merged-task-SHOP-2-ONE").exists()
+    assert (land.repo.bin / "merged-task-SHOP-3-ONE").exists()
+    assert (land.repo.bin / "merged-fix-fix-shared").exists()

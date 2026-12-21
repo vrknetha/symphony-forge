@@ -141,9 +141,10 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     repo.git("worktree", "add", "-qb", "fix/old-fix", str(tmp_path / "old-fix-worktree"))
     repo.git("worktree", "add", "-qb", "task/LIVE-SAVE", str(tmp_path / "old-task-worktree"))
     # An ongoing item outside the default branch survives regardless of its age.
+    # Give it a disjoint scope so it does not hold LIVE/PENDING as an unknown-scope fix.
     repo.git("switch", "-qc", "fix/ongoing")
     repo.write(".factory/fixes/ongoing.json", json.dumps(
-        {**finished_fix("ongoing"), "status": "working"}))
+        {**finished_fix("ongoing"), "status": "working", "scope": ["src/ongoing.py"]}))
     repo.git("add", "-A")
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", OLD)

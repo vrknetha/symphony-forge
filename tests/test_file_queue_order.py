@@ -1,10 +1,17 @@
 """File queue ordering: declared vs actual paths, unknown scope, priority, and dispatch checks."""
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
+from conftest import _install
+from test_close import env  # noqa: F401 -- pytest fixture import
+from test_start_sorts_ideas import _back, _fix, _offer, _signed_off, intake, land  # noqa: F401 -- pytest fixture imports
 from test_task import story
 
 STORY = "FORGE-FILEQUEUE-1"
@@ -196,21 +203,54 @@ def test_4_fix_unknown_scope_waits_behind_and_holds_later_work(repo):
     assert "waiting for STORA/A on unknown files." in fix_res.stdout
     assert repo.git("branch", "--list", "fix/check-unknown-scope")
 
-    # After STORA/A merges, the unknown-scope fix is at the front and holds later work via forge work.
+    # After STORA/A merges, the unknown-scope fix is at the front and holds later work
+    # consistently across admission (task start), reporting (next), and dispatch.
     repo.git("merge", "-q", "--no-ff", "-m", "Merge STORA/A", "task/STORA-A")
     repo.git("push", "-q", "origin", "main")
 
-    # Start a later task with a different scope and confirm dispatch holds behind the unknown-scope fix.
     doc_b = _single_task_doc("Task B", "B", "`other.py`")
     story(repo, doc=doc_b, approved=doc_b, key="STORB")
     _set_story_approval_time(repo, "STORB", "2099-01-01T12:00:00+00:00")
     started_b = repo.forge("task", "start", "STORB/B")
-    assert started_b.returncode == 0, started_b.stdout + started_b.stderr
-    tree_b = Path(started_b.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    assert started_b.returncode == 1, started_b.stdout + started_b.stderr
+    assert "STORB/B is waiting for check-unknown-scope on unknown files." in started_b.stderr
+    assert not repo.git("branch", "--list", "task/STORB-B")
 
-    blocked_b = repo.forge("work", "STORB/B", cwd=tree_b)
-    assert blocked_b.returncode == 1, blocked_b.stdout + blocked_b.stderr
-    assert "STORB/B is waiting for check-unknown-scope on unknown files." in blocked_b.stderr
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert "STORB/B is waiting for check-unknown-scope on unknown files." in shown.stdout
+
+
+def _prepare_story_approval(repo, key: str, doc: str, *, when: str | None = None) -> Path:
+    story(repo, doc=doc, approved=None, key=key)
+    repo.git("checkout", "-q", f"story/{key}")
+    blob = repo.git("rev-parse", f"HEAD:plans/{key}.md")
+    repo.write(
+        f"plans/{key}.read.md",
+        f"---\nread_hash: {blob}\nround: 1\npassed: true\n---\n## Round 1\n\nNo findings.\n",
+    )
+    repo.git("add", f"plans/{key}.read.md")
+    repo.git("commit", "-qm", "Cold read passes")
+    repo.git("push", "-q", "origin", f"story/{key}")
+    story_tree = repo.path.parent / f"story-{key}"
+    repo.git("checkout", "-q", "main")
+    repo.git("worktree", "add", "-q", str(story_tree), f"story/{key}")
+    return story_tree
+
+
+def _approve_via_hook(repo, story_tree: Path, doc: str, event_id: str, monkeypatch=None, when: str | None = None):
+    if monkeypatch is not None and when is not None:
+        monkeypatch.setenv("FORGE_NOW", when)
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "ExitPlanMode",
+        "session_id": f"sess-{event_id}",
+        "tool_use_id": event_id,
+        "cwd": str(story_tree),
+        "tool_input": {"plan": doc},
+        "tool_response": {"status": "completed", "plan": doc, "isAgent": False},
+    }
+    return repo.forge("hook", "approval", input=json.dumps(payload), cwd=story_tree)
 
 
 def test_5_approval_records_wait_without_blocking_approval(repo):
@@ -220,33 +260,213 @@ def test_5_approval_records_wait_without_blocking_approval(repo):
     assert repo.forge("task", "start", "STORA/A").returncode == 0
 
     doc_b = _single_task_doc("Task B", "B", "`shared.py`")
-    story(repo, doc=doc_b, approved=None, key="STORB")
-    # Put a passing cold-read note on story/STORB so forge hook approval accepts it.
-    repo.git("checkout", "-q", "story/STORB")
-    blob = repo.git("rev-parse", "HEAD:plans/STORB.md")
-    repo.write(
-        "plans/STORB.read.md",
-        f"---\nread_hash: {blob}\nround: 1\npassed: true\n---\n## Round 1\n\nNo findings.\n",
-    )
-    repo.git("add", "plans/STORB.read.md")
-    repo.git("commit", "-qm", "Cold read passes")
-    repo.git("push", "-q", "origin", "story/STORB")
-    story_tree = repo.path.parent / "story-STORB"
-    repo.git("checkout", "-q", "main")
-    repo.git("worktree", "add", "-q", str(story_tree), "story/STORB")
-
-    payload = {
-        "hook_event_name": "PostToolUse",
-        "tool_name": "ExitPlanMode",
-        "session_id": "sess-1",
-        "tool_use_id": "evt-1",
-        "cwd": str(story_tree),
-        "tool_input": {"plan": doc_b},
-        "tool_response": {"status": "completed", "plan": doc_b, "isAgent": False},
-    }
-    approved = repo.forge("hook", "approval", input=json.dumps(payload), cwd=story_tree)
+    story_tree = _prepare_story_approval(repo, "STORB", doc_b)
+    approved = _approve_via_hook(repo, story_tree, doc_b, "evt-1")
     assert approved.returncode == 0, approved.stdout + approved.stderr
     assert "Recorded the approval of Task B." in approved.stdout
     assert "STORB/B is waiting for STORA/A on shared.py." in approved.stdout
     state = json.loads((story_tree / ".factory/stories/STORB/story.json").read_text(encoding="utf-8"))
     assert state["status"] == "approved"
+
+
+def test_6_fix_recorded_scope_compares_against_actual_paths(intake):
+    repo, top, *_ = intake
+    _signed_off(intake)
+    doc = _single_task_doc("Task A", "A", "`declared.py`")
+    parts = dict(re.findall(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", doc, re.M | re.S))
+    both = f"{parts['What changes for you'].strip()}\n{parts['Done when'].strip()}"
+    state = {"status": "approved", "approval": {
+        "by": "Ravi", "at": "2026-09-25T10:00:00+00:00",
+        "hash": hashlib.sha256(both.encode("utf-8")).hexdigest()}}
+    subprocess.run(["git", "checkout", "-qb", "story/STORA"], cwd=top, check=True)
+    (top / "plans").mkdir(parents=True, exist_ok=True)
+    (top / "plans/STORA.md").write_text(doc, encoding="utf-8")
+    state_path = top / ".factory/stories/STORA/story.json"
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=top, check=True)
+    subprocess.run(["git", "commit", "-qm", "Approve STORA"], cwd=top, check=True)
+    subprocess.run(["git", "push", "-q", "-u", "origin", "story/STORA"], cwd=top, check=True)
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=top, check=True)
+
+    started = repo.forge("task", "start", "STORA/A", cwd=top)
+    assert started.returncode == 0, started.stdout + started.stderr
+    tree_a = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Change actual.py only, leaving declared.py untouched.
+    _commit_file(tree_a, "actual.py", "ACTUAL = 1\n")
+
+    overlapping = _back(intake, _offer(intake, "Touch actual file"), _fix("Touch actual file") + "\nFile: actual.py")
+    assert overlapping.returncode == 0, overlapping.stdout + overlapping.stderr
+    assert "touch-actual-file is waiting for STORA/A on actual.py." in overlapping.stdout
+
+    unused = _back(intake, _offer(intake, "Touch unused declared"), _fix("Touch unused declared") + "\nFile: declared.py")
+    assert unused.returncode == 0, unused.stdout + unused.stderr
+    assert "waiting for" not in unused.stdout
+
+    disjoint = _back(intake, _offer(intake, "Touch disjoint file"), _fix("Touch disjoint file") + "\nFile: other.py")
+    assert disjoint.returncode == 0, disjoint.stdout + disjoint.stderr
+    assert "waiting for" not in disjoint.stdout
+
+
+def test_7_unstarted_approved_stories_and_siblings_order_at_approval(repo, monkeypatch):
+    _configure(repo)
+    doc_first = _single_task_doc("First story", "ONE", "`shared.py`")
+    first_tree = _prepare_story_approval(repo, "FIRST", doc_first)
+    res_first = _approve_via_hook(repo, first_tree, doc_first, "evt-first", monkeypatch, "2026-01-01T10:00:00+00:00")
+    assert res_first.returncode == 0, res_first.stdout + res_first.stderr
+    assert "waiting for" not in res_first.stdout
+
+    doc_second = (
+        "# Second story\n\n"
+        "## What changes for you\n\n"
+        "Second story ships.\n\n"
+        "Design: none (no screen)\n\n"
+        "## Why\n\n"
+        "Need second story.\n\n"
+        "## Done when\n\n"
+        "1. First part works.\n"
+        "2. Second part works.\n\n"
+        "## Tasks\n\n"
+        "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        "| ONE | First part | First part | 1 | `shared.py` | none | none | no |\n"
+        "| TWO | Second part | Second part | 2 | `sibling.py` | none | ONE | no |\n"
+        "| THREE | Third part | Third part | 2 | `sibling.py` | none | TWO | no |\n\n"
+        "New moving parts: none\n\n"
+        "## Risks\n\n"
+        "Risks: none\n"
+    )
+    second_tree = _prepare_story_approval(repo, "SECOND", doc_second)
+    res_second = _approve_via_hook(repo, second_tree, doc_second, "evt-second", monkeypatch, "2026-01-01T10:05:00+00:00")
+    assert res_second.returncode == 0, res_second.stdout + res_second.stderr
+    assert "SECOND/ONE is waiting for FIRST/ONE on shared.py." in res_second.stdout
+    assert "SECOND/THREE is waiting for SECOND/TWO on sibling.py." in res_second.stdout
+
+    # Starting SECOND/ONE before unstarted approved FIRST/ONE must wait.
+    blocked = repo.forge("task", "start", "SECOND/ONE")
+    assert blocked.returncode == 1, blocked.stdout + blocked.stderr
+    assert "SECOND/ONE is waiting for FIRST/ONE on shared.py." in blocked.stderr
+
+
+def test_8_stacked_child_dispatch_allows_parent_and_blocks_unrelated(env):
+    from test_stack_start import configured, reviewed, start
+
+    repo = configured(env)
+    reviewed(env)
+    child_tree, started = start(repo, "C")
+    assert "on top of STACK/A" in started.stdout
+
+    # Dispatch check must honor the validated saved stack relationship with STACK/A.
+    work_on_parent = repo.forge("work", "STACK/C", cwd=child_tree)
+    assert "waiting for STACK/A" not in work_on_parent.stderr
+
+    # An unrelated overlapping fix that already changed app.py still blocks dispatch.
+    fix_res = repo.forge("fix", "start", "Unrelated app fix", "--done", "Fixed app")
+    assert fix_res.returncode == 0, fix_res.stdout + fix_res.stderr
+    fix_line = next(line for line in fix_res.stdout.splitlines() if line.startswith("Started fix "))
+    fix_tree = Path(fix_line.rsplit(" in ", 1)[1])
+    _commit_file(fix_tree, "app.py", "FIX = 1\n")
+
+    work_blocked = repo.forge("work", "STACK/C", cwd=child_tree)
+    assert work_blocked.returncode == 1, work_blocked.stdout + work_blocked.stderr
+    assert "STACK/C is waiting for unrelated-app-fix on app.py." in work_blocked.stderr
+
+
+def test_9_unregistered_fix_branch_does_not_block_queue(repo):
+    _configure(repo)
+    repo.git("checkout", "-qb", "fix/login")
+    _commit_file(repo.path, "app.py", "LOGIN = 1\n", "Unregistered branch change")
+    repo.git("push", "-q", "origin", "fix/login")
+    repo.git("checkout", "-q", "main")
+
+    doc = _single_task_doc("Task A", "A", "`app.py`")
+    story(repo, doc=doc, approved=doc, key="STORA")
+    started = repo.forge("task", "start", "STORA/A")
+    assert started.returncode == 0, started.stdout + started.stderr
+    tree_a = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    work_res = repo.forge("work", "STORA/A", cwd=tree_a)
+    assert "waiting for login" not in work_res.stderr
+
+
+def test_10_merging_main_excludes_unrelated_changes_from_task_scope(repo):
+    _configure(repo)
+    doc_a = _single_task_doc("First task", "ONE", "`declared.py`")
+    doc_b = _single_task_doc("Second task", "TWO", "`unrelated.py`")
+    doc_c = _single_task_doc("Third task", "THREE", "`declared.py`")
+    story(repo, doc=doc_a, approved=doc_a, key="FIRST")
+    story(repo, doc=doc_b, approved=doc_b, key="SECOND")
+    story(repo, doc=doc_c, approved=doc_c, key="THIRD")
+    _set_story_approval_time(repo, "FIRST", "2026-01-01T09:00:00+00:00")
+    _set_story_approval_time(repo, "SECOND", "2026-01-01T10:00:00+00:00")
+    _set_story_approval_time(repo, "THIRD", "2026-01-01T11:00:00+00:00")
+
+    started_a = repo.forge("task", "start", "FIRST/ONE")
+    assert started_a.returncode == 0, started_a.stdout + started_a.stderr
+    tree_a = Path(started_a.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Another change lands on main touching unrelated.py, and FIRST/ONE merges main.
+    _commit_file(repo.path, "unrelated.py", "OTHER = 1\n", "Land unrelated change")
+    repo.git("push", "-q", "origin", "main")
+    subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=tree_a, check=True)
+    subprocess.run(["git", "merge", "-q", "--no-edit", "origin/main"], cwd=tree_a, check=True)
+
+    # Merged main's unrelated.py must NOT block SECOND/TWO.
+    started_b = repo.forge("task", "start", "SECOND/TWO")
+    assert started_b.returncode == 0, started_b.stdout + started_b.stderr
+
+    # And merged main must NOT replace FIRST/ONE's declared.py scope.
+    blocked_c = repo.forge("task", "start", "THIRD/THREE")
+    assert blocked_c.returncode == 1, blocked_c.stdout + blocked_c.stderr
+    assert "THIRD/THREE is waiting for FIRST/ONE on declared.py." in blocked_c.stderr
+
+
+def test_11_failed_origin_refresh_holds_dispatch(repo, gh, monkeypatch):
+    gh.respond("pr", "list", stdout="[]")
+    _configure(repo)
+    doc = _single_task_doc("Task A", "A", "`app.py`")
+    story(repo, doc=doc, approved=doc, key="STORA")
+    started = repo.forge("task", "start", "STORA/A")
+    assert started.returncode == 0, started.stdout + started.stderr
+    tree_a = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Fail only the dispatch `git fetch -q origin` refresh after task.require_active's earlier fetch passes.
+    real_git = shutil.which("git")
+    assert real_git is not None
+    counter = repo.path.parent / "fetch-count"
+    counter.write_text("0", encoding="utf-8")
+    fail_at = repo.path.parent / "fetch-fail-at"
+    fail_at.write_text("1", encoding="utf-8")
+    _install(
+        repo.bin,
+        "git",
+        f"#!{sys.executable}\n"
+        "import os, pathlib, sys\n"
+        "args = sys.argv[1:]\n"
+        'if args == ["fetch", "-q", "origin"]:\n'
+        f"    count_file = pathlib.Path({str(counter)!r})\n"
+        f"    limit = int(pathlib.Path({str(fail_at)!r}).read_text(encoding='utf-8'))\n"
+        '    n = int(count_file.read_text(encoding="utf-8"))\n'
+        '    count_file.write_text(str(n + 1), encoding="utf-8")\n'
+        "    if n >= limit:\n"
+        '        sys.stderr.write("fatal: origin unreachable\\n")\n'
+        "        sys.exit(128)\n"
+        f"os.execv({real_git!r}, [{real_git!r}, *args])\n",
+    )
+
+    work_res = repo.forge("work", "STORA/A", cwd=tree_a)
+    assert work_res.returncode == 1, work_res.stdout + work_res.stderr
+    assert "Forge could not refresh origin before starting STORA/A" in work_res.stderr
+    assert "fatal: origin unreachable" in work_res.stderr
+
+    counter.write_text("0", encoding="utf-8")
+    fail_at.write_text("2", encoding="utf-8")
+    result_file = repo.path.parent / "land-refresh.result"
+    monkeypatch.setenv("FORGE_RUNNER", "1")
+    monkeypatch.setenv("_FORGE_LAND_RESULT", json.dumps([str(result_file), "STORA/A"]))
+    land_res = repo.forge("land", "STORA/A", cwd=tree_a)
+    assert land_res.returncode == 0, land_res.stdout + land_res.stderr
+    assert "Forge could not refresh origin before starting STORA/A" in land_res.stdout
+    outcome = json.loads(result_file.read_text(encoding="utf-8"))
+    assert outcome[2] == "wait" and outcome[3] == "network"
