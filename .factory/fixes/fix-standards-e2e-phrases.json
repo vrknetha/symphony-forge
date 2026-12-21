@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-21T04:59:18.726885+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-21T04:59:57.994971+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "9e2ae805799b773891d4057a0f5bf80d7e67222c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Restore pinned end-to-end testing phrases in standards.md required by test_fix_end_to_end_test_guidance.py"
+  "why": "Restore pinned end-to-end testing phrases in standards.md required by test_fix_end_to_end_test_guidance.py",
+  "worker": "antigravity"
 }
