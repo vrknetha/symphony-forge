@@ -27,8 +27,14 @@ from test_story import hook
 
 STORY = "FORGE-RESOLVE-TITLE-1"
 
+# First sentence ends before char 70 with <5 words so read_notes.plain keeps both sentences
+# (normalizing ". K" to ": k") while first-sentence truncation drops the second sentence.
 LONG_WHY = (
-    "Review finding left open by OTHER-1/WORK: Keep the full untruncated follow-up title "
+    "Left open by OTHER-1/WORK. Keep the full untruncated follow-up title "
+    "beyond seventy characters so resolve accepts the suggested prompt"
+)
+EXPECTED_TITLE = (
+    "Left open by OTHER-1/WORK: keep the full untruncated follow-up title "
     "beyond seventy characters so resolve accepts the suggested prompt"
 )
 
@@ -105,14 +111,14 @@ def test_1_resolve_accepts_untruncated_followup_title_naming_another_stop(env, t
     nxt = env.repo.forge("next", cwd=where)
     assert nxt.returncode == 0, nxt.stderr
     next_prompt = _prompt_from(nxt.stdout)
-    assert LONG_WHY in next_prompt
+    assert EXPECTED_TITLE in next_prompt
 
     # Refusal without a recorded answer suggests the exact same untruncated prompt.
     refused = env.close(item, "--resolve", "more", "--reason", "Try one more round", verify=False)
     assert refused.returncode == 1
     refusal_prompt = _prompt_from(refused.stderr)
     assert refusal_prompt == next_prompt
-    assert LONG_WHY in refusal_prompt
+    assert EXPECTED_TITLE in refusal_prompt
 
     # Answering the exact suggested prompt must be accepted despite OTHER-1/WORK being open.
     _record_agy_answer(env.repo, monkeypatch, tmp_path / "agy-home-1", where, "conv-resolve-title-1",
