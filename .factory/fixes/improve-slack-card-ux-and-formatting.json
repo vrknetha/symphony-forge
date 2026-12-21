@@ -140,15 +140,15 @@
     }
   ],
   "land": {
-    "rounds": 1,
+    "rounds": 0,
     "stop": {
-      "at": "2026-12-21T03:12:50.873442+00:00",
+      "at": "2026-12-21T03:21:29.263470+00:00",
       "by": "owner",
       "choice": "more",
       "file": "src/forge/state/slack_format.py",
-      "reason": "One more round: fix bullet-item fenced blocks, escape Slack link labels, protect bold spans across section splits, ignore URL-only item matches in footer dedup, and check mrkdwn element type in metadata context tests.",
-      "wait_id": "9360d8d9-a97c-4ab6-9dd9-67cfc688f0b6",
-      "worker_round": 6
+      "reason": "One more round: keep Slack mentions and angle-bracket tokens outside generated <url|label> link delimiters and update test assertion.",
+      "wait_id": "1d3ac5d1-dcb8-48d6-91a4-82c166055c9f",
+      "worker_round": 7
     }
   },
   "review": {
@@ -186,7 +186,7 @@
     },
     "status": "blocked"
   },
-  "round": 7,
+  "round": 8,
   "status": "fixing",
   "steps": [
     {
@@ -299,6 +299,11 @@
       "choice": "more",
       "round": 7,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T03:29:58.967455+00:00",
+      "round": 8,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -311,10 +316,10 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "a7760246-b484-4ff0-9ac5-4167252cc154",
-    "head": "1c806972590aefbc7e1f4ede55f05d0ad2507171",
+    "close": "a3f088e2-00fc-422d-a674-d82adc045777",
+    "head": "a5c682e784fdfeb6ae5f5a9d0416cc4d7f20d1f5",
     "keys": {},
-    "round": 6
+    "round": 7
   },
   "touch_ids": [
     "04941cbff3f988671a128863",
