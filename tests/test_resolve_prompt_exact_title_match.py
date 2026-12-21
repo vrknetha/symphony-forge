@@ -153,16 +153,16 @@ def test_2_merged_historical_stop_is_excluded_from_pending_stops(env, tmp_path, 
     env.repo.git("push", "-q", "origin", "main", cwd=hist_dir)
     env.repo.git("fetch", "-q", "origin", cwd=where)
 
-    # Also keep the historical file present in the active tree to mirror stale copies.
-    local_hist = where / ".factory" / "fixes" / "old-historical-fix.json"
+    # Also keep the historical file present in the main checkout to mirror stale copies.
+    local_hist = env.repo.path / ".factory" / "fixes" / "old-historical-fix.json"
     local_hist.parent.mkdir(parents=True, exist_ok=True)
     local_hist.write_text(hist_state.read_text(encoding="utf-8"), encoding="utf-8")
 
     _set_agy(monkeypatch, "conv-resolve-title-2")
-    nxt = env.repo.forge("next", cwd=where)
+    nxt = env.repo.forge("next", cwd=env.repo.path)
     assert nxt.returncode == 0, nxt.stderr
     prompt = _prompt_from(nxt.stdout)
-    _record_agy_answer(env.repo, monkeypatch, tmp_path / "agy-home-2", where, "conv-resolve-title-2",
+    _record_agy_answer(env.repo, monkeypatch, tmp_path / "agy-home-2", env.repo.path, "conv-resolve-title-2",
                        prompt, ["One more round", "Split", "Accept"], "One more round")
     resolved = env.close(item, "--resolve", "more", "--reason", "Try one more round", verify=False)
     assert resolved.returncode == 0, resolved.stderr
