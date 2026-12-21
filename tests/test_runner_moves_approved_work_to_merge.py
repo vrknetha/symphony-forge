@@ -1454,13 +1454,30 @@ def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_p
     # Keep the actual overlap real: SHOP-1, SHOP-2, and fix-shared all write shared.txt,
     # while disjoint SHOP-3 writes other.txt.
     stub = land.repo.bin / "claude_agent_sdk" / "__init__.py"
+    stub_text = stub.read_text(encoding="utf-8")
+    log_line = 'log = here / ("claude-calls.jsonl" if options.permission_mode == "plan" else "claude-sdk-calls.jsonl")'
+    work_line = 'Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")'
+    assert log_line in stub_text and work_line in stub_text
     stub.write_text(
-        stub.read_text(encoding="utf-8").replace(
-            'Path(f"work-{done + 1}.txt").write_text("worked\\n", encoding="utf-8")',
+        stub_text.replace(
+            log_line,
+            log_line
+            + '\n    if options.permission_mode != "plan":'
+            + '\n        _inv = here / ("builder-invocations-" + Path.cwd().name + ".jsonl")'
+            + '\n        with _inv.open("a", encoding="utf-8") as _out:'
+            + '\n            _out.write(json.dumps({"cwd": os.getcwd(), "shop_1_merged": (here / "merged-task-SHOP-1-ONE").exists(), "shop_2_merged": (here / "merged-task-SHOP-2-ONE").exists()}) + "\\n")',
+        ).replace(
+            work_line,
             'Path("other.txt" if "SHOP-3" in subprocess.check_output(["git", "branch", "--show-current"], text=True) else "shared.txt").write_text(subprocess.check_output(["git", "branch", "--show-current"], text=True).strip() + f" {done + 1}\\n", encoding="utf-8")',
         ),
         encoding="utf-8",
     )
+
+    def _builder_invocations(tree: Path) -> list[dict]:
+        path = land.repo.bin / f"builder-invocations-{tree.name}.jsonl"
+        if not path.exists():
+            return []
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
     monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
     _agent(land, 'merge = "human"\n')
@@ -1512,6 +1529,7 @@ def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_p
     assert (tmp_path / "repo-SHOP-3-ONE" / "other.txt").exists()
     assert not (tmp_path / "repo-SHOP-2-ONE").exists(), _runner_log(land)
     assert "Started SHOP-2/ONE" not in _runner_log(land), _runner_log(land)
+    assert not _builder_invocations(fix_tree), _builder_invocations(fix_tree)
     assert "fix-shared is ready; a human merges" not in _runner_log(land), _runner_log(land)
 
     # Merge SHOP-1 and SHOP-3: SHOP-2 must start automatically while fix-shared stays held.
@@ -1523,6 +1541,7 @@ def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_p
         detail=lambda: _runner_log(land),
     )
     assert (tmp_path / "repo-SHOP-2-ONE" / "shared.txt").exists()
+    assert not _builder_invocations(fix_tree), _builder_invocations(fix_tree)
     assert "fix-shared is ready; a human merges" not in _runner_log(land), _runner_log(land)
 
     # Merge SHOP-2: the held recorded-scope fix must now build and become ready automatically.
@@ -1532,6 +1551,10 @@ def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_p
         timeout=90.0,
         detail=lambda: _runner_log(land),
     )
+    fix_invocations = _builder_invocations(fix_tree)
+    assert fix_invocations, _runner_log(land)
+    assert fix_invocations[0]["shop_1_merged"] is True, fix_invocations
+    assert fix_invocations[0]["shop_2_merged"] is True, fix_invocations
     assert (tmp_path / "repo-fix-fix-shared" / "shared.txt").exists()
     _human_merge(land, tmp_path, "fix/fix-shared")
     _wait_for(
