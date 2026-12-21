@@ -77,13 +77,13 @@
   "land": {
     "rounds": 0,
     "stop": {
-      "at": "2026-12-20T19:09:27.810738+00:00",
+      "at": "2026-12-21T02:35:56.444620+00:00",
       "by": "owner",
       "choice": "more",
       "file": "src/forge/state/slack_format.py",
-      "reason": "One more round: normalize tilde fences and double-backtick spans to Slack-compatible mrkdwn, fix fenced-span trailing newline before links, and tighten section-split boundary test.",
-      "wait_id": "6eea8790-602e-4714-ad3d-6f10401009e5",
-      "worker_round": 3
+      "reason": "One more round: escape literal triple backticks inside ordinary three-backtick fenced blocks in _normalize_fenced_block and add a test case.",
+      "wait_id": "982d3ebe-2a73-43cd-9ac0-fe041001faf0",
+      "worker_round": 4
     }
   },
   "review": {
@@ -121,7 +121,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -183,6 +183,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T02:41:54.590555+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -195,10 +200,10 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "eaf2191e-3e86-4fe4-afc4-ae86070a9587",
-    "head": "0861a37394c37434268b891f2646491b7f202940",
+    "close": "9844f5ce-3217-4dd0-9e60-6079c0e8adce",
+    "head": "36fe9168734bbe05169daa1dd14e9cc76443e7b1",
     "keys": {},
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "98f7b96b5ca8ffa035f69979",
