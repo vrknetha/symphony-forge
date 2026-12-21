@@ -1,0 +1,114 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tDispatch blocks manually stacked work on its reviewed prerequisite\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 389,
+      "text": "Dispatch blocks manually stacked work on its reviewed prerequisite",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tDispatch proceeds with stale remote refs when the refresh fails\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 148,
+      "text": "Dispatch proceeds with stale remote refs when the refresh fails",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tMerging the default branch into a task makes unrelated changes look like its own\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 119,
+      "text": "Merging the default branch into a task makes unrelated changes look like its own",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tNot done: At plan approval, fix start, and just before a builder starts, Forge compares declared scopes and uses actual changed paths\u2026\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 260,
+      "text": "Not done: At plan approval, fix start, and just before a builder starts, Forge compares declared scopes and uses actual changed paths\u2026",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tNot done: In the first release, Forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 464,
+      "text": "Not done: In the first release, Forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/file_queue.py\tUnregistered Git branches can become permanent queue blockers\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 301,
+      "text": "Unregistered Git branches can become permanent queue blockers",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_file_queue_order.py\tTest: Forge compares declared scopes and actual changed paths at fix start\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "tests/test_file_queue_order.py",
+      "line": 194,
+      "text": "Test: Forge compares declared scopes and actual changed paths at fix start",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: The runner waits for the earlier overlapping item to merge before automatically starting the next one\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "tests/test_runner_moves_approved_work_to_merge.py",
+      "line": 1500,
+      "text": "Test: The runner waits for the earlier overlapping item to merge before automatically starting the next one",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tFollow-up: Leading-wildcard declarations hide the known blocking filename",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 82,
+      "text": "Follow-up: Leading-wildcard declarations hide the known blocking filename",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_file_queue_order.py\tFollow-up: The worktree test does not prove carried plan files are excluded",
+      "kind": "edge",
+      "path": "tests/test_file_queue_order.py",
+      "line": 123,
+      "text": "Follow-up: The worktree test does not prove carried plan files are excluded",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
