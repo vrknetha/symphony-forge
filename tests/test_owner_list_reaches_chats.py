@@ -46,6 +46,10 @@ def test_9_owner_list_counts_other_stops_and_drops_a_merged_item(land, tmp_path,
     _start_fix(repo, "saved-fix")
     _owner_stop(repo, "saved-fix")
     _start_fix(repo, "runner-fix")
+    # Declare disjoint scopes so file-queue ordering lets runner-fix run while saved-fix is stopped.
+    for slug in ("saved-fix", "runner-fix"):
+        record = repo.path.parent / f"{repo.path.name}-fix-{slug}" / f".factory/fixes/{slug}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
     with monkeypatch.context() as waking:
         waking.delenv("FORGE_NO_RUNNER", raising=False)
         waking.setenv("FORGE_RUNNER_PASS", "0.05")

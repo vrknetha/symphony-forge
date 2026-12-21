@@ -157,7 +157,8 @@ def test_1_stop_messages_and_synced_guides_name_the_host_question_tool(land, gh,
 
     # 2. Review round-limit stop (normal task + split fix without Split) across all four host modes.
     _set_host(monkeypatch, "codex")
-    item, tree = land.start_approved_task(STORY_DOC)
+    # Disjoint from the unmerged tidy-readme fix's app.py so file-queue ordering allows starting T1.
+    item, tree = land.start_approved_task(STORY_DOC.replace("`app.py`", "`shop.py`"))
     state_path = tree / ".factory/stories/SHOP/tasks/T1.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state["stop"] = {"round": 2, "at": "2026-10-01T11:00:00+00:00", "wait_id": "task-stop"}

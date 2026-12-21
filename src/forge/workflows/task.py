@@ -594,10 +594,10 @@ def fix_start(args: argparse.Namespace) -> None:
         state["allow_large"] = "Prototype before sign-off"
     owner_choices.size_choice(top, name, state, getattr(args, "files", []))
     path = _new_checkout(name, f"fix/{name}", f"fix-{name}", base, state, f"Start the fix: {why}")
+    print(f"Started fix {name} on fix/{name} in {path}")
     from forge import file_queue
     if wait := file_queue.check_fix_start(top, name):
         print(wait.message)
-    print(f"Started fix {name} on fix/{name} in {path}")
     if stop := state.get("stop"):
         print(f'Ask the owner: {stop["question"]} Record the choice with forge fix allow-large "<reason>".')
         print(f'Next: cd {repo.quote(str(path))} && forge fix allow-large "<reason>"')

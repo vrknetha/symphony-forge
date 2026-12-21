@@ -781,10 +781,9 @@ and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 ## Build simple
 
 Git merges the roadmap and spotted list with `forge hook merge-roadmap` from PATH.
-Edits to different fields of an item merge; competing edits to the same field need a manual resolution.
-The shared rule keeps working after a worktree is removed.
-Doctor repairs both paths in Git's shared local attributes, including when an older
-repo's tracked attributes only name the roadmap, without enabling excluded git hooks.
+Edits to different item fields merge; same-field edits need manual resolution.
+The rule still works after worktree removal. Doctor repairs both paths in shared
+local git attributes (including older roadmap-only repos) without enabling excluded hooks.
 
 Read [standards.md](standards.md) beside this skill for Forge's principles, the client's app
 rules and the build-simple ladder. Apply its rules in every phase.
@@ -806,7 +805,7 @@ on the changed code still blocks under its own Raise line.
 
 ## Dropping a fix
 
-With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit changes, wait for local runs, and finish or drop stacked fixes first; merged fixes cannot be dropped). Forge pushes, records the drop, closes its PR, removes it from board/next/queue, and removes the clean worktree unless non-rebuildable ignored files remain. Land saves local commits before replay. Restore with `forge fix drop <fix> --undo` (re-run `forge close` if ready; teammates fetch to see it).
+With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit first, wait for local runs, finish or drop stacked fixes; not for merged fixes). It pushes, closes the PR, hides it from board/next/queue, and removes clean worktrees without kept ignored files. Land saves local commits before replay. Undo with `forge fix drop <fix> --undo`.
 
 ## Closing
 
@@ -831,7 +830,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 
 ### Run the coordinator on a VM
 
-On an authorized VM clone (Forge installed, Git/GitHub auth, approver or assignee identity), run `git fetch origin` (or `git pull --ff-only`) then plain `forge next`. Plain `forge next` wakes the detached runner as it returns so you can close the VM chat and laptop. A blocking `forge next --wait` alone cannot start the runner. From another clone, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Reconnect to the VM to answer (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`) under the repo's approval and merge rules; run `forge next --offline` on the VM for local notices and failures.
+On a VM clone with Forge, Git/GitHub auth, and approver or assignee identity, run `git fetch origin` then plain `forge next` to wake the detached runner (a blocking `forge next --wait` alone cannot). Elsewhere, run `git fetch origin` and keep one `forge next --wait` until `No work is left.`. Answer on the VM with `forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`; run `forge next --offline` there for local notices.
 
 ### Keep CI fast
 
@@ -845,7 +844,7 @@ See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
 The approver's runner starts unassigned parts. `forge task start` refuses a part assigned to another GitHub login or when your login is unavailable; the first confirmed remote branch creation claims the part and announces it in Slack when configured.
-Forge orders overlapping tasks and fixes at approval, fix start, task start, `forge next`, and just before dispatch (`forge work`, `forge land`, and the runner), replacing declared scopes with actual changed paths when they exist. When a file overlap holds an item, Forge waits for the earlier item to merge and shows `waiting for <item> on <file>` (or `on unknown files` for a fix without a recorded scope). Manual stacking remains available for an explicit same-story `After` prerequisite.
+Overlapping work waits at approval, fix/task start, `forge next`, and dispatch (`forge work`/`land`, runner) with `waiting for <item> on <file>` (or `unknown files`), using actual paths when present; same-story `After` stacking stays.
 
 ## Hotspots
 

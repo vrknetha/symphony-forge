@@ -255,9 +255,22 @@ def _valid_item_state(kind: str, state: dict[str, Any]) -> bool:
     return True
 
 
+def _withdrawn_parts(top: Path) -> set[str]:
+    """Return task branch names (KEY-TASK) that were explicitly withdrawn locally."""
+    listed = repo.run("git", "for-each-ref", "--format=%(refname)", "refs/forge/withdrawn/", cwd=top)
+    if listed.returncode != 0:
+        return set()
+    return {
+        parts[3]
+        for ref in listed.stdout.splitlines()
+        if len(parts := ref.split("/")) >= 5 and parts[3]
+    }
+
+
 def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
                               landed: set[str]) -> list[QueueItem]:
     """Collect eligible unstarted parts of currently approved stories."""
+    withdrawn = _withdrawn_parts(top)
     stories_local = plan_records.stories_here(top)
     branch_keys: set[str] = set(stories_local)
     raw_refs = repo.run(
@@ -277,22 +290,29 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
                 if key not in branch_keys and plan_records.KEY.fullmatch(key):
                     main_only_keys.append(key)
     active_main_states: dict[str, dict[str, Any]] = {}
-    if main_only_keys:
-        specs = [f"{main}:{repo.state_path(key)}" for key in main_only_keys
-                 if repo.state_path(key) in landed]
-        if specs:
-            for spec, raw in repo.blob_texts(top, specs).items():
-                key = spec.split(":", 1)[1].split("/")[2]
-                try:
-                    parsed = json.loads(raw)
-                except ValueError:
-                    continue
-                if isinstance(parsed, dict) and parsed.get("status") not in ("done", "dropped", "planning", "reading"):
-                    if (parsed.get("approval") or {}).get("hash"):
-                        active_main_states[key] = parsed
+    finished_keys: set[str] = set()
+    main_only_set = set(main_only_keys)
+    specs = [f"{main}:{repo.state_path(key)}" for key in sorted(main_only_set | branch_keys)
+             if plan_records.KEY.fullmatch(key) and repo.state_path(key) in landed]
+    if specs:
+        for spec, raw in repo.blob_texts(top, specs).items():
+            key = spec.split(":", 1)[1].split("/")[2]
+            try:
+                parsed = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(parsed, dict):
+                continue
+            if parsed.get("status") in ("done", "dropped"):
+                finished_keys.add(key)
+            elif (key in main_only_set
+                  and parsed.get("status") not in ("planning", "reading")
+                  and (parsed.get("approval") or {}).get("hash")):
+                active_main_states[key] = parsed
 
     found: list[QueueItem] = []
-    for key in sorted(k for k in (branch_keys | set(active_main_states)) if plan_records.KEY.fullmatch(k)):
+    for key in sorted(k for k in ((branch_keys - finished_keys) | set(active_main_states))
+                      if plan_records.KEY.fullmatch(k)):
         if plan_records._dropped(key, top, None):
             continue
         doc_rel, state_rel = f"plans/{key}.md", repo.state_path(key)
@@ -300,6 +320,8 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
             source = main
             story_record = active_main_states[key]
             doc = task_records.show(source, doc_rel, top) or ""
+            notes = task_records.show(source, f"plans/{key}.read.md", top) or ""
+            raw_state = json.dumps(story_record)
         else:
             source = plan_records.plan_ref(top, key)
             local_tree = stories_local.get(key) if source == f"story/{key}" else None
@@ -307,9 +329,14 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
                 plan_file = local_tree / doc_rel
                 doc = plan_file.read_text(encoding="utf-8") if plan_file.is_file() else ""
                 story_record = repo.read_state(key, local_tree) or {}
+                notes_file = local_tree / f"plans/{key}.read.md"
+                notes = notes_file.read_text(encoding="utf-8") if notes_file.is_file() else ""
+                state_file = local_tree / state_rel
+                raw_state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
             else:
                 doc = task_records.show(source, doc_rel, top) or ""
                 raw_state = task_records.show(source, state_rel, top) or ""
+                notes = task_records.show(source, f"plans/{key}.read.md", top) or ""
                 try:
                     parsed = json.loads(raw_state) if raw_state else {}
                 except ValueError:
@@ -323,11 +350,18 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
         approved_hash = approval.get("hash")
         if not approved_hash or approved_hash != task_records.approval_hash(doc):
             continue
+        from forge.workflows import read_notes
+        try:
+            if read_notes.rounds(notes, raw_state):
+                read_notes.gate(key, doc_rel, notes, repo.blob_hash(doc), doc, top)
+        except repo.Refused:
+            continue
         registered = str(approval.get("at") or "")
         rows = task_records.rows(task_records.sections(doc))
         for part, row in rows.items():
             name = f"{key}/{part}"
-            if not repo.ITEM.fullmatch(name) or name in existing_names or repo.state_path(name) in landed:
+            if (not repo.ITEM.fullmatch(name) or name in existing_names
+                    or repo.state_path(name) in landed or f"{key}-{part}" in withdrawn):
                 continue
             declared, after = _task_declared_and_after(doc, key, part, main, top)
             found.append(QueueItem(

@@ -1,4 +1,5 @@
 """Full worker briefs keep migration and browser guidance when the work may need it."""
+import json
 import re
 from pathlib import Path
 
@@ -41,7 +42,11 @@ def test_2_full_briefs_load_guidance_by_topic(repo, gh, tmp_path):
     def fix(item, why, done, *kind):
         started = repo.forge("fix", "start", why, "--done", done, *kind, cwd=client)
         assert started.returncode == 0, started.stdout + started.stderr
-        return brief(item, Path(re.search(r" in (.+)\n", started.stdout)[1]))
+        folder = Path(re.search(r" in (.+)\n", started.stdout)[1])
+        # Declare a unique scope so file-queue ordering lets unrelated brief checks run in sequence.
+        record = folder / f".factory/fixes/{item}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+        return brief(item, folder)
 
     mechanical = fix("trim-report-labels", "Trim report labels", "Report labels are shorter",
                      "--kind", "mechanical")
