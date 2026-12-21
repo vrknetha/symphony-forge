@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/workqueue.py\tThe queue preview in forge next shows a ready fix on a second clone as Waiting (\"Wait for the checks to finish.\") while the main report and forge board --json show it ready to merge.",
+      "kind": "bug",
+      "path": "src/forge/workflows/workqueue.py",
+      "line": 1,
+      "text": "The queue preview in forge next shows a ready fix on a second clone as Waiting (\"Wait for the checks to finish.\") while the main report and forge board --json show it ready to merge.",
+      "from": "worker",
+      "item": "review-finding-left-open-by-forge-board-2",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

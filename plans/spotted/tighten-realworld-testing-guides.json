@@ -1,0 +1,301 @@
+{
+  "items": [
+    {
+      "key": "bug\t.claude/skills/forge/standards.md\tThe checked-in standards miss source-template guidance on abstraction layers.",
+      "kind": "bug",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 83,
+      "text": "The checked-in standards miss source-template guidance on abstraction layers.",
+      "from": "worker",
+      "item": "FORGE-BAR-1/BARRULES",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\t.codex/skills/forge/standards.md\tGate: release allowance does not cover unrelated guidance changes\trelease-forge-v1-2-23-with-the-client-si",
+      "kind": "bug",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 85,
+      "text": "Gate: release allowance does not cover unrelated guidance changes",
+      "from": "blocking",
+      "item": "release-forge-v1-2-23-with-the-client-si",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\t.codex/skills/forge/standards.md\tThe checked-in standards miss source-template guidance on abstraction layers.",
+      "kind": "bug",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 83,
+      "text": "The checked-in standards miss source-template guidance on abstraction layers.",
+      "from": "worker",
+      "item": "FORGE-BAR-1/BARRULES",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\t.codex/skills/test-audit/SKILL.md\tFunctional: Keep the full-suite skill packaging test passing\ttrim-ci-builder-test-steps",
+      "kind": "bug",
+      "path": ".codex/skills/test-audit/SKILL.md",
+      "line": 146,
+      "text": "Functional: Keep the full-suite skill packaging test passing",
+      "from": "blocking",
+      "item": "trim-ci-builder-test-steps",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\tsrc/forge/standards.md\tGate: Exclude unrelated agent-ready guidance from this part\tFORGE-AGENTS-1/SKILL",
+      "kind": "bug",
+      "path": "src/forge/standards.md",
+      "line": 164,
+      "text": "Gate: Exclude unrelated agent-ready guidance from this part",
+      "from": "blocking",
+      "item": "FORGE-AGENTS-1/SKILL",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\tsrc/forge/standards.md\tThe client standards page has 325 lines against a limit of 320.",
+      "kind": "bug",
+      "path": "src/forge/standards.md",
+      "line": 1,
+      "text": "The client standards page has 325 lines against a limit of 320.",
+      "from": "worker",
+      "item": "FORGE-ROUNDNOTE-1/NOTE",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\ttests/test_realworld_testing_rules.py\tNot done: Plan check 8: The new smoke-check recording step triggers a mandatory review finding\tFORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "kind": "bug",
+      "path": "tests/test_realworld_testing_rules.py",
+      "line": 124,
+      "text": "Not done: Plan check 8: The new smoke-check recording step triggers a mandatory review finding",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\ttests/test_realworld_testing_rules.py\tTest: 3: New clients receive the observable-assertion and edge-only fake rules\tFORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "kind": "bug",
+      "path": "tests/test_realworld_testing_rules.py",
+      "line": 36,
+      "text": "Test: 3: New clients receive the observable-assertion and edge-only fake rules",
+      "from": "blocking",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "bug\ttests/test_realworld_testing_rules.py\tTest: prove the smoke requirement is independent of the runtime-items condition\ttighten-realworld-testing-guides",
+      "kind": "bug",
+      "path": "tests/test_realworld_testing_rules.py",
+      "line": 130,
+      "text": "Test: prove the smoke requirement is independent of the runtime-items condition",
+      "from": "blocking",
+      "item": "tighten-realworld-testing-guides",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_trim_skills.py\tNot done: proof list\tFORGE-LANES-1/TESTS",
+      "kind": "bug",
+      "path": "tests/test_trim_skills.py",
+      "line": 27,
+      "text": "Not done: proof list",
+      "from": "blocking",
+      "item": "FORGE-LANES-1/TESTS",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "edge\t.codex/skills/test-audit/SKILL.md\tRetain state verification when a change affects only persisted or only visible data",
+      "kind": "edge",
+      "path": ".codex/skills/test-audit/SKILL.md",
+      "line": 55,
+      "text": "Retain state verification when a change affects only persisted or only visible data",
+      "from": "review",
+      "item": "tighten-realworld-testing-guides",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/standards.md\tGate: Restore the test failure requirements removed by the standards trim",
+      "kind": "edge",
+      "path": "src/forge/standards.md",
+      "line": 264,
+      "text": "Gate: Restore the test failure requirements removed by the standards trim",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "edge\tsrc/forge/standards.md\tPreserve execution of the installed CLI in the wheel smoke check",
+      "kind": "edge",
+      "path": "src/forge/standards.md",
+      "line": 271,
+      "text": "Preserve execution of the installed CLI in the wheel smoke check",
+      "from": "review",
+      "item": "tighten-realworld-testing-guides",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/story.md\tNot done: 2. A built-artifact or production-build smoke check recorded when packaging, build, or app-shell files change",
+      "kind": "edge",
+      "path": "src/forge/templates/story.md",
+      "line": 57,
+      "text": "Not done: 2. A built-artifact or production-build smoke check recorded when packaging, build, or app-shell files change",
+      "from": "review",
+      "item": "FORGE-REALTEST-1/SCENARIOS-AND-ASSERTIONS",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tBoth checked-in host standards copies lag the shared template; unrelated sync changes were excluded.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 83,
+      "text": "Both checked-in host standards copies lag the shared template; unrelated sync changes were excluded.",
+      "from": "worker",
+      "item": "FORGE-SINGLECO-1/COMPANYGUIDE",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tBoth checked-in host standards copies omit existing source guidance on abstraction layers.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 83,
+      "text": "Both checked-in host standards copies omit existing source guidance on abstraction layers.",
+      "from": "worker",
+      "item": "FORGE-FEATURE-1/GUIDE",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tBoth checked-in standards copies differ from the existing shared template.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 1,
+      "text": "Both checked-in standards copies differ from the existing shared template.",
+      "from": "worker",
+      "item": "FORGE-SPECRULES-1/SPECRULES",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tThe checked-in standards omit existing template guidance about internal abstractions.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 83,
+      "text": "The checked-in standards omit existing template guidance about internal abstractions.",
+      "from": "worker",
+      "item": "a-repo-with-test-groups-still-runs-its-n",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tThe existing generated standards omit source guidance on abstraction layers.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 85,
+      "text": "The existing generated standards omit source guidance on abstraction layers.",
+      "from": "worker",
+      "item": "FORGE-JOURNEY-1/JOURNEY-GUIDE",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.claude/skills/forge/standards.md\tThe synced standards differ from their source template outside this release update.",
+      "kind": "improve",
+      "path": ".claude/skills/forge/standards.md",
+      "line": 1,
+      "text": "The synced standards differ from their source template outside this release update.",
+      "from": "worker",
+      "item": "release-forge-v1-2-23-with-the-client-si",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.codex/skills/forge/standards.md\tBoth host standards copies still lack unrelated abstraction guidance from the source template.",
+      "kind": "improve",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 82,
+      "text": "Both host standards copies still lack unrelated abstraction guidance from the source template.",
+      "from": "worker",
+      "item": "FORGE-EXPAND-1/EXPAND",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.codex/skills/forge/standards.md\tThe checked-in standards omit existing template guidance about internal abstractions.",
+      "kind": "improve",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 83,
+      "text": "The checked-in standards omit existing template guidance about internal abstractions.",
+      "from": "worker",
+      "item": "a-repo-with-test-groups-still-runs-its-n",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.codex/skills/forge/standards.md\tThe existing generated standards omit source guidance on abstraction layers.",
+      "kind": "improve",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 85,
+      "text": "The existing generated standards omit source guidance on abstraction layers.",
+      "from": "worker",
+      "item": "FORGE-JOURNEY-1/JOURNEY-GUIDE",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.codex/skills/forge/standards.md\tThe synced standards differ from their source template outside this release update.",
+      "kind": "improve",
+      "path": ".codex/skills/forge/standards.md",
+      "line": 1,
+      "text": "The synced standards differ from their source template outside this release update.",
+      "from": "worker",
+      "item": "release-forge-v1-2-23-with-the-client-si",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\t.codex/skills/test-audit/SKILL.md\tThe validation paragraph still says that CI runs the full suite.",
+      "kind": "improve",
+      "path": ".codex/skills/test-audit/SKILL.md",
+      "line": 160,
+      "text": "The validation paragraph still says that CI runs the full suite.",
+      "from": "worker",
+      "item": "FORGE-TESTPLACE-1/CISEL",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\tsrc/forge/standards.md\tThe standards and conventions/api.md still say a list returns page, limit, totalItems and totalPages, which no longer matches the keyset projects list.",
+      "kind": "improve",
+      "path": "src/forge/standards.md",
+      "line": 152,
+      "text": "The standards and conventions/api.md still say a list returns page, limit, totalItems and totalPages, which no longer matches the keyset projects list.",
+      "from": "worker",
+      "item": "FORGE-FEATURE-1/PAGING",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    },
+    {
+      "key": "improve\tsrc/forge/templates/story.md\tThe plan template tells workers to copy support.js beside the screens, so an old design folder keeps its own copy and never gets a renderer fix; running .forge/design/support.js on the folder needs no copy.",
+      "kind": "improve",
+      "path": "src/forge/templates/story.md",
+      "line": 17,
+      "text": "The plan template tells workers to copy support.js beside the screens, so an old design folder keeps its own copy and never gets a renderer fix; running .forge/design/support.js on the folder needs no copy.",
+      "from": "worker",
+      "item": "bug-1507-the-renderer-can-measure-and-sa",
+      "status": "done",
+      "closed_by": "tighten-realworld-testing-guides"
+    }
+  ]
+}
