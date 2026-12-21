@@ -404,9 +404,8 @@ Handback, exit or `forge stop` releases the lock and slot. After `forge stop`, s
 Stale rounds record nothing.
 
 **Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
-Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.
-Wait for the builder to finish. Its last message must start with `Report:` or the round stays open.
-Handback restores `forge.toml`. Follow the printed next step.
+Wait, then pass its `Report:` reply to `forge handback <item> --round <n> --subagent <id>` or `--text`. Handback restores `forge.toml`.
+When `forge.local.toml` changes a role's model or effort, Forge runs that round through the kit instead.
 In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.

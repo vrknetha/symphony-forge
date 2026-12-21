@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
-from forge.git.transport import blob_texts, git, root
+from forge.git.transport import _common_path, blob_texts, git, root
 from forge.state import refuse
 from forge.state.item_records import state_path
 from forge.state.settings import (
@@ -175,6 +176,89 @@ def subagent_defaults(cfg: dict[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _render(name: str, family: str, description: str, instructions: str,
+            model: str, effort: str, *, mark: str = MARK) -> str:
+    if family == "codex":
+        return "".join([
+            f"# {mark}\n", f"name = {json.dumps(name)}\n", f"description = {json.dumps(description)}\n",
+            f"model = {json.dumps(model)}\n" * bool(model),
+            f"model_reasoning_effort = {json.dumps(effort)}\n" * bool(effort),
+            f"developer_instructions = {json.dumps(instructions)}\n"])
+    return "".join([
+        f"---\n# {mark}\n", f"name: {name}\n", f"description: {json.dumps(description)}\n",
+        # Quoted, so no value from forge.toml can add a line such as tools to the frontmatter.
+        f"model: {json.dumps(model)}\n" * bool(model),
+        f"effort: {json.dumps(effort)}\n" * bool(effort),
+        f"---\n\n{instructions}\n"])
+
+
+def _role_settings(path: Path, family: str) -> tuple[str | None, str | None]:
+    """Read (model, effort) from a role file, or (None, None) when missing or unreadable."""
+    if not path.is_file():
+        return None, None
+    text = path.read_text(encoding="utf-8")
+    if family == "codex":
+        try:
+            data = tomllib.loads(text)
+        except tomllib.TOMLDecodeError:
+            return None, None
+        model, effort = data.get("model"), data.get("model_reasoning_effort")
+        return (model if isinstance(model, str) else None,
+                effort if isinstance(effort, str) else None)
+    match = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not match:
+        return None, None
+    fields: dict[str, str] = {}
+    for line in match.group(1).splitlines():
+        if line.startswith("#") or ": " not in line:
+            continue
+        key, raw = line.split(": ", 1)
+        raw = raw.strip()
+        if raw.startswith('"'):
+            try:
+                value = json.loads(raw)
+                if isinstance(value, str):
+                    fields[key] = value
+                    continue
+            except ValueError:
+                pass
+        fields[key] = raw.strip('"')
+    return fields.get("model"), fields.get("effort")
+
+
+def _role_targets(top: Path) -> list[Path]:
+    """Return working-tree roots where the coordinating host or subagent discovers roles."""
+    common = _common_path(top)
+    main = common.parent.resolve()
+    top_root = top.resolve()
+    targets: list[Path] = []
+    cwd = Path.cwd().resolve()
+    if _common_path(cwd) == common:
+        caller = next((folder for folder in (cwd, *cwd.parents) if (folder / ".git").exists()), None)
+        if caller is not None:
+            targets.append(caller)
+    if main != common and (main / ".git").exists() and main not in targets:
+        targets.append(main)
+    if top_root.is_dir() and top_root not in targets:
+        targets.append(top_root)
+    return targets
+
+
+def local_override_differs(top: Path, role: str, family: str, chosen: dict[str, str],
+                           *, has_local: bool) -> bool:
+    """True when a forge.local.toml override disagrees with any target checkout's committed role.
+
+    Both Codex and Claude Code load custom role files once at session startup, so a round with a
+    mismatched local override must run through the kit instead of spawning a new or stale role.
+    """
+    if not has_local:
+        return False
+    rel_dir, ext = (".codex/agents", "toml") if family == "codex" else (".claude/agents", "md")
+    wanted = (chosen.get("model") or None, chosen.get("effort") or None)
+    return any(_role_settings(target / rel_dir / f"{role}.{ext}", family) != wanted
+               for target in _role_targets(top))
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     wanted = {}
     for name, (kind, description, instructions) in ROLES.items():
@@ -184,18 +268,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
             model, effort = worker_models(cfg, kind, "codex").values()
         if building and (budget := subagent_defaults(cfg)):
             model, effort = budget["model"], budget["effort"]
-        wanted[f".codex/agents/{name}.toml"] = "".join([
-            f"# {MARK}\n", f"name = {json.dumps(name)}\n", f"description = {json.dumps(description)}\n",
-            f"model = {json.dumps(model)}\n" * bool(model),
-            f"model_reasoning_effort = {json.dumps(effort)}\n" * bool(effort),
-            f"developer_instructions = {json.dumps(instructions)}\n"])
+        wanted[f".codex/agents/{name}.toml"] = _render(name, "codex", description, instructions, model, effort)
         model, effort = _chosen(cfg, kind, "claude", building)
-        wanted[f".claude/agents/{name}.md"] = "".join([
-            f"---\n# {MARK}\n", f"name: {name}\n", f"description: {json.dumps(description)}\n",
-            # Quoted, so no value from forge.toml can add a line such as tools to the frontmatter.
-            f"model: {json.dumps(model)}\n" * bool(model),
-            f"effort: {json.dumps(effort)}\n" * bool(effort),
-            f"---\n\n{instructions}\n"])
+        wanted[f".claude/agents/{name}.md"] = _render(name, "claude", description, instructions, model, effort)
     return wanted
 
 

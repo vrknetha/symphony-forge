@@ -129,7 +129,7 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             out = given.stdout
             checkout = re.search(rf"background {role} subagent of this session, working in (.+)\.\r?\n",
                                  out)[1]
-            whole = Path(re.search(r"(?i)start a new \w+ subagent with: Read (.+\.fresh\.md) and follow it",
+            whole = Path(re.search(r"(?i)start a new [\w-]+ subagent with: Read (.+\.fresh\.md) and follow it",
                                    out)[1])
             assert checkout in whole.read_text("utf-8")
             base = repo.git("rev-parse", "HEAD", cwd=Path(checkout))
@@ -230,13 +230,10 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
 
         # A round that commits its work and a forge.toml change, pin included, hands back from
         # the item's checkout: no nudge, and the settings change is reversed in a new commit.
-        # forge.local.toml's model reaches the hand-out, which the role files can't carry.
-        local = "gpt-6-local" if tool == "codex" else "claude-local"
-        (repo.path / "forge.local.toml").write_text(
-            f'[models.build]\nmodel = "{local}"\neffort = "low"\n', "utf-8")
         given, _, number = handout("BOARD/HELP", "worker", "--note", "Blue.")
-        (repo.path / "forge.local.toml").unlink()
-        assert f"Start it on {local} at low effort, over the role's own model." in given.stdout
+        assert "start a new session in" not in given.stdout
+        assert repo.git("status", "--porcelain", "-uall", cwd=repo.path) == ""
+        assert repo.git("status", "--porcelain", "-uall", cwd=folder) == ""
         handed = repo.git("rev-parse", "HEAD", cwd=folder)
         (folder / "web/help.py").write_text("WORDS = {'done': 'Done'}\n", "utf-8")
         (folder / "forge.toml").write_text(settings.replace(version, "v9.9.9"), "utf-8")
