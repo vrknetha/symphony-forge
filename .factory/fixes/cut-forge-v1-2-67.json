@@ -21,6 +21,19 @@
       "security": false,
       "title": "Document Slack reauthorization for attachment access on upgrade",
       "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.67.md",
+      "file": "src/forge/release-notes/v1.2.67.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 11,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Document the Slack app reinstall required for attachment access",
+      "work": 1
     }
   ],
   "land": {
@@ -39,18 +52,18 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - An existing Slack workspace upgrades from v1.2.66 and tries to read an attached file.\nThe notes announce `files:read` and direct existing installations to upgrade or sync, but omit the required Slack reauthorization. [Slack's installation documentation](https://docs.slack.dev/app-management/distribution/) confirms that updating a manifest leaves existing tokens with their old scopes. [File downloads require `files:read`](https://docs.slack.dev/reference/scopes/files.read/). Tell existing users to apply the updated manifest and reinstall the Slack app in their workspace to grant the new permission.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - An existing Slack workspace upgrades Forge from v1.2.66 and sends a text attachment.\nThe notes announce attachment support and the new `files:read` scope, but the upgrade instructions omit the required Slack reauthorization. Existing tokens retain their previous permissions even after updating the manifest. [Slack's installation documentation](https://docs.slack.dev/app-management/distribution/) confirms that adding a scope requires reinstalling the app, and its [file documentation](https://docs.slack.dev/reference/objects/file-object/) requires `files:read` to download attachments. Tell existing users to apply the updated manifest and reinstall the Slack app to enable attachment reading.",
         "file": "src/forge/release-notes/v1.2.67.md",
         "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
         "line": 11,
         "priority": "P1",
-        "title": "Document Slack reauthorization for attachment access on upgrade",
+        "title": "Document the Slack app reinstall required for attachment access",
         "work": 1
       }
     ],
-    "id": "829280a1-43a7-4d0f-bdaa-3f43a361872a",
+    "id": "76844a82-9f0b-4b3e-a133-500f7592f9c1",
     "last_finding_number": 1,
     "review_inputs": {
       "cited": "fdd7f30c8f8e85fb84fb132d937e82ac2bfecb408319de1ec3c585c740bef43c",
@@ -80,7 +93,7 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-21T04:11:54.108282+00:00",
+      "at": "2026-12-21T04:12:00.755254+00:00",
       "step": "review"
     }
   ],
