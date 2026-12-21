@@ -75,8 +75,16 @@
     }
   ],
   "land": {
-    "rounds": 1,
-    "stop": null
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-20T19:09:27.810738+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/state/slack_format.py",
+      "reason": "One more round: normalize tilde fences and double-backtick spans to Slack-compatible mrkdwn, fix fenced-span trailing newline before links, and tighten section-split boundary test.",
+      "wait_id": "6eea8790-602e-4714-ad3d-6f10401009e5",
+      "worker_round": 3
+    }
   },
   "review": {
     "blocking_level": "P1",
@@ -136,7 +144,7 @@
     },
     "status": "blocked"
   },
-  "round": 3,
+  "round": 4,
   "status": "fixing",
   "steps": [
     {
@@ -177,6 +185,11 @@
       "choice": "more",
       "round": 3,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T02:23:33.352677+00:00",
+      "round": 4,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -189,10 +202,10 @@
     "worker_round": 3
   },
   "stuck": {
-    "close": "167fcf3e-3ea1-47ab-8d10-4ac0dbdd3755",
-    "head": "9d1cf27716aa056238814045d7d7ecebc97d687f",
+    "close": "eaf2191e-3e86-4fe4-afc4-ae86070a9587",
+    "head": "0861a37394c37434268b891f2646491b7f202940",
     "keys": {},
-    "round": 2
+    "round": 3
   },
   "touch_ids": [
     "98f7b96b5ca8ffa035f69979"
