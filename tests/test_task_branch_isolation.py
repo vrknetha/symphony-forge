@@ -19,7 +19,7 @@ def test_1_task_start_keeps_other_story_commits_out(env):
     # Incidental Scope overlap is not permission to take another story's history.
     refused = repo.forge("task", "start", "SECOND/A", cwd=first_path)
     assert refused.returncode == 1, refused.stdout + refused.stderr
-    assert "STACK/A" in refused.stderr and "hasn't merged yet" in refused.stderr
+    assert "STACK/A" in refused.stderr and "waiting for STACK/A on" in refused.stderr
     assert not repo.git("branch", "--list", "task/SECOND-A")
     second = repo.forge("task", "start", "SECOND/E", cwd=first_path)
     assert second.returncode == 0, second.stdout + second.stderr

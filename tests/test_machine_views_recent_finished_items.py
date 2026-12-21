@@ -263,7 +263,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     blocked_live = next(row for row in blocked["items"] if row["id"] == "LIVE")
     # The other story must merge, even after its task publishes a clean review.
     assert blocked_live["next"]["line"] == (
-        "LIVE/PENDING would change src/pending.py, which BUSY/HOLD is changing and hasn't merged yet.")
+        "LIVE/PENDING is waiting for BUSY/HOLD on src/pending.py.")
     assert blocked_live["next"]["command"] != "forge task start LIVE/PENDING"
     repo.git("worktree", "remove", "--force", str(busy))
     repo.git("branch", "-D", "task/BUSY-HOLD")

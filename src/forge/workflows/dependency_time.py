@@ -25,33 +25,53 @@ def _on_branch(top: Path, commit: str, head: str) -> bool:
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
               main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
+    from forge import file_queue
+
+    effective, actual_flags = file_queue.effective_started_scopes(top, main, started)
     try:
         key = item.split("/", 1)[0]
         waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
-        blockers = plan_scope.waits_for(item, waiting, scope, started)
+        overlap_others = []
+        for other, theirs in effective.items():
+            if other == item:
+                continue
+            b_actual = actual_flags.get(other, False)
+            if any(file_queue.shared_path(path, their, a_actual=False, b_actual=b_actual)
+                   for path in scope for their in theirs):
+                overlap_others.append(other)
+        blockers = [dep for dep in dict.fromkeys(waiting + overlap_others) if dep != item]
         if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
             raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
+        stacked = (stack_base(item, waiting, main, top)
+                   if waiting and (for_timing or not os.environ.get("FORGE_RUNNER")) else None)
         if waiting and not stacked:
             repo.refuse(refusals.TASK["waiting"], item=item, deps=", ".join(waiting))
-        for other, theirs in started.items():
-            if stacked and other == blockers[0]:
+        for other, theirs in effective.items():
+            if other == item or (stacked and other == waiting[0]):
                 continue
-            shared = [path for path in scope if any(task._overlap(path, their) for their in theirs)]
+            b_actual = actual_flags.get(other, False)
+            shared = list(dict.fromkeys(
+                hit for path in scope for their in theirs
+                if (hit := file_queue.shared_path(path, their, a_actual=False, b_actual=b_actual))
+            ))
             if shared:
-                repo.refuse(refusals.TASK["overlap"], item=item, paths=", ".join(shared), other=other)
+                raise repo.Refused(
+                    file_queue.format_wait(item, other, shared[0]),
+                    f"forge close {other}",
+                    entry=file_queue.WAIT_REFUSAL,
+                )
         return stacked, None
     except repo.Refused as error:
         shared = []
-        for other, theirs in started.items():
+        for other, theirs in effective.items():
             if other == item:
                 continue
+            b_actual = actual_flags.get(other, False)
             for a in scope:
                 for b in theirs:
-                    if task._overlap(a, b):
-                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
-                        shared.append(a if not left else b if not right else max((left, right), key=len))
+                    if hit := file_queue.shared_path(a, b, a_actual=False, b_actual=b_actual):
+                        shared.append(hit)
         if shared:
             problem, _, next_step = str(error).partition("\nNext: ")
             error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",

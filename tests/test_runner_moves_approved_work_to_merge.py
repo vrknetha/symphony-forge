@@ -1444,3 +1444,58 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
     land.repo.git("fetch", "-q", "origin", "main")
     landed = json.loads(land.repo.git("show", "origin/main:.factory/stories/SHOP-1/story.json"))
     assert landed["human_touches"] == 1
+
+
+def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_path, monkeypatch, claude_payload):
+    """Default ordering holds an overlapping part until merge, lets disjoint work advance,
+    and automatically starts the waiter after the blocker merges."""
+    _install_multi_gh(land, tmp_path)
+    # Give each branch's stubbed worker its own output file so disjoint stories stay disjoint.
+    stub = land.repo.bin / "claude_agent_sdk" / "__init__.py"
+    stub.write_text(
+        stub.read_text(encoding="utf-8").replace(
+            'Path(f"work-{done + 1}.txt")',
+            'Path(subprocess.check_output(["git", "branch", "--show-current"], text=True).strip().replace("/", "-") + ".txt")',
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FORGE_RUNNER_TICK", "0.05")
+    monkeypatch.setenv("FORGE_NETWORK_RETRY_WAIT", "0")
+    _agent(land)
+
+    plan_1 = OVERLAP_ONE.replace("First part lands", "First shared change lands")
+    plan_2 = OVERLAP_ONE.replace("First part lands", "Second shared change lands")
+    plan_3 = OVERLAP_ONE.replace("First part lands", "Disjoint change lands").replace("`shared.txt`", "`other.txt`")
+
+    # Approve SHOP-1 (shared.txt), SHOP-2 (shared.txt), and SHOP-3 (other.txt) on a fresh repo.
+    folder_1 = _setup_two_part_story(land, key="SHOP-1", plan=plan_1, fresh=True)
+    folder_2 = _setup_two_part_story(land, key="SHOP-2", plan=plan_2, fresh=False)
+    folder_3 = _setup_two_part_story(land, key="SHOP-3", plan=plan_3, fresh=False)
+
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:00:00+00:00")
+    _approve(land, folder_1, plan_1, claude_payload, monkeypatch)
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:05:00+00:00")
+    _approve(land, folder_2, plan_2, claude_payload, monkeypatch)
+    monkeypatch.setenv("FORGE_NOW", "2026-09-25T10:10:00+00:00")
+    _approve(land, folder_3, plan_3, claude_payload, monkeypatch)
+    monkeypatch.delenv("FORGE_NOW", raising=False)
+
+    # Confirm SHOP-2/ONE is held behind SHOP-1/ONE on shared.txt before runner starts.
+    assert land.repo.forge("task", "start", "SHOP-1/ONE").returncode == 0
+    held = land.repo.forge("next")
+    assert held.returncode == 0, held.stdout + held.stderr
+    assert "SHOP-2/ONE is waiting for SHOP-1/ONE on shared.txt." in held.stdout
+    assert "Next: forge task start SHOP-3/ONE" in held.stdout
+
+    # Run the background runner: SHOP-1 and SHOP-3 merge, then SHOP-2 starts and merges automatically.
+    monkeypatch.delenv("FORGE_NO_RUNNER", raising=False)
+    assert land.repo.forge("lanes").returncode == 0
+    _wait_for(
+        lambda: all((land.repo.bin / f"merged-task-{k}-ONE").exists() for k in ("SHOP-1", "SHOP-2", "SHOP-3"))
+        and _runner_exited(tmp_path),
+        timeout=90.0,
+        detail=lambda: _runner_log(land),
+    )
+    order = [json.loads(line) for line in (land.repo.bin / "merge-order.jsonl").read_text("utf-8").splitlines()]
+    assert order.index("task/SHOP-1-ONE") < order.index("task/SHOP-2-ONE")
+    assert "task/SHOP-3-ONE" in order
