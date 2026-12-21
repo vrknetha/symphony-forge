@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-21T09:42:18.452305+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-21T09:42:51.679211+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ea0def8a329d81e3087a26f8b2d91a234ab7ae21",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "forge close --resolve rejects its own suggested ask_question prompt when a follow-up fix title names another item or gets truncated"
+  "why": "forge close --resolve rejects its own suggested ask_question prompt when a follow-up fix title names another item or gets truncated",
+  "worker": "antigravity"
 }
