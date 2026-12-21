@@ -42,32 +42,18 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "19e62400ce16da3b47ee91ee4a43a409d4fc81b631e5bc0814e86e1f81bbab0a",
-    "changed": "ada119bb8e02d5bf369b21202284ff9af85c7956f0f413bf6b6a78ed437186ba",
-    "commit": "a78a7f26ec895190ca7179cbdc525ae7dfd2ecc0",
+    "branch_diff": "e79d88769dd8eb7ca9e949cbc253545f554007ef0bb6c043cf93250b073812f6",
+    "changed": "8fe0f7314366f4660ea5951be6140c97d141c832d3e1f12e363fca748cc5b82a",
+    "commit": "c24d59b027eab888ad7e227990455f75619c4e4f",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - An existing Slack workspace upgrades Forge from v1.2.66 and sends a text attachment.\nThe notes announce attachment support and the new `files:read` scope, but the upgrade instructions omit the required Slack reauthorization. Existing tokens retain their previous permissions even after updating the manifest. [Slack's installation documentation](https://docs.slack.dev/app-management/distribution/) confirms that adding a scope requires reinstalling the app, and its [file documentation](https://docs.slack.dev/reference/objects/file-object/) requires `files:read` to download attachments. Tell existing users to apply the updated manifest and reinstall the Slack app to enable attachment reading.",
-        "file": "src/forge/release-notes/v1.2.67.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 11,
-        "priority": "P1",
-        "title": "Document the Slack app reinstall required for attachment access",
-        "work": 1
-      }
-    ],
-    "id": "76844a82-9f0b-4b3e-a133-500f7592f9c1",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a0e785c1-bc98-4a2d-914b-ae039f5f3101",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "fdd7f30c8f8e85fb84fb132d937e82ac2bfecb408319de1ec3c585c740bef43c",
-      "product": "91cea6a3fcb35b2a9e9bb94d09c5addaff63b3c14c7911467cd1eb7aa8019127",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "21ce1e939c0799fb35a91deb66c0bcc8285b521b5ce88f6d45ccf0c7934e587e",
       "proof": "70736b6da03dd8ea917014fd498784837fd7579711a76f71c4e742542b4835a9",
       "requirements": "39fa08449626316ac258f4165fd9ffd12d617bebc3a10ea6354c61c3b947f04a",
       "review_level": "P1",
@@ -94,6 +80,10 @@
     },
     {
       "at": "2026-12-21T04:12:00.755254+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T04:14:08.024786+00:00",
       "step": "review"
     }
   ],
