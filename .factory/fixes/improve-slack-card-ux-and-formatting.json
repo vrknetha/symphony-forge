@@ -5,7 +5,7 @@
   "done_when": "forge-slack send converts standard Markdown (**bold**, headings, [label](url) links, and - / * bullet lists) to valid Slack mrkdwn while preserving code spans, fenced blocks, and Slack <@U...>/<!...>/<url|label> tokens; format_blocks renders clear visual hierarchy with header, body (split cleanly within Slack's 3000-char section limit), separate metadata context for PR links and Unblocks, and preserved forge:<user>:<session> block_id; format_signature deduplicates overlapping app/coordinator/person/session names, omits auto-detected noisy hostnames unless machine is configured in slack.toml, and omits item when already present in the card; automatic task claim notices are concise plain English without raw branch jargon or 'dibs locked in Git'; and skill.md + run-reference.md guide coordinators to write clean scannable cards without manual coordinator headers for new and upgraded repos.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 1,
+  "human_touches": 2,
   "kind": "fix",
   "known": [
     {
@@ -122,7 +122,7 @@
     "status": "blocked"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-20T18:48:13.842101+00:00",
@@ -176,12 +176,23 @@
       "at": "2026-12-21T02:35:56.444620+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-21T02:41:33.485780+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-21T02:35:56.444620+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/state/slack_format.py",
-    "wait_id": "982d3ebe-2a73-43cd-9ac0-fe041001faf0"
+    "reason": "One more round: escape literal triple backticks inside ordinary three-backtick fenced blocks in _normalize_fenced_block and add a test case.",
+    "wait_id": "982d3ebe-2a73-43cd-9ac0-fe041001faf0",
+    "worker_round": 4
   },
   "stuck": {
     "close": "eaf2191e-3e86-4fe4-afc4-ae86070a9587",
@@ -190,10 +201,11 @@
     "round": 3
   },
   "touch_ids": [
-    "98f7b96b5ca8ffa035f69979"
+    "98f7b96b5ca8ffa035f69979",
+    "d7fbc36c9f3a1608adddc888"
   ],
   "touch_tracking": true,
-  "touches": 1,
+  "touches": 2,
   "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides",
   "worker": "antigravity"
 }
