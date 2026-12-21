@@ -9,12 +9,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from conftest import _install
 from test_close import env  # noqa: F401 -- pytest fixture import
 from test_start_sorts_ideas import _back, _fix, _offer, _signed_off, intake, land  # noqa: F401 -- pytest fixture imports
 from test_task import story
 
 STORY = "FORGE-FILEQUEUE-1"
+pytestmark = pytest.mark.platform
 
 
 def _configure(repo):

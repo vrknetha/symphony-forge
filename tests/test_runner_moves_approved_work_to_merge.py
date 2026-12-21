@@ -1446,6 +1446,7 @@ def test_1_runner_moves_approved_work_to_merge(case, land, tmp_path, monkeypatch
     assert landed["human_touches"] == 1
 
 
+@pytest.mark.platform
 def test_15_overlapping_work_waits_for_merge_while_disjoint_advances(land, tmp_path, monkeypatch, claude_payload):
     """Default ordering keeps actual overlap held until merge, lets disjoint work advance,
     and automatically starts both the held task and a held recorded-scope fix after merge."""
