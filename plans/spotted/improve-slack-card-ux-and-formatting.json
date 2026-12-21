@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: Markdown link labels can produce malformed Slack links\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 550,
+      "text": "Not done: Markdown link labels can produce malformed Slack links",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/state/slack_format.py\tNot done: [label](url) links with parentheses lose part of their destination\timprove-slack-card-ux-and-formatting",
       "kind": "bug",
       "path": "src/forge/state/slack_format.py",
@@ -17,6 +28,28 @@
       "path": "src/forge/state/slack_format.py",
       "line": 472,
       "text": "Not done: body split cleanly within Slack's 3000-char section limit while preserving code and Slack tokens",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: fenced code blocks starting a bullet item lose their protection\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 427,
+      "text": "Not done: fenced code blocks starting a bullet item lose their protection",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: footer deduplication hides item keys found only in link destinations\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 359,
+      "text": "Not done: footer deduplication hides item keys found only in link destinations",
       "from": "blocking",
       "item": "improve-slack-card-ux-and-formatting",
       "status": "open",
@@ -45,11 +78,33 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/state/slack_format.py\tNot done: section splitting breaks bold phrases across Slack blocks\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "src/forge/state/slack_format.py",
+      "line": 802,
+      "text": "Not done: section splitting breaks bold phrases across Slack blocks",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_slack_card_markdown_and_ux.py\tTest: body split cleanly within Slack's 3000-char section limit\timprove-slack-card-ux-and-formatting",
       "kind": "bug",
       "path": "tests/test_slack_card_markdown_and_ux.py",
       "line": 169,
       "text": "Test: body split cleanly within Slack's 3000-char section limit",
+      "from": "blocking",
+      "item": "improve-slack-card-ux-and-formatting",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_ux2.py\tTest: separate metadata context must render clickable PR links\timprove-slack-card-ux-and-formatting",
+      "kind": "bug",
+      "path": "tests/test_slack_ux2.py",
+      "line": 2867,
+      "text": "Test: separate metadata context must render clickable PR links",
       "from": "blocking",
       "item": "improve-slack-card-ux-and-formatting",
       "status": "open",
