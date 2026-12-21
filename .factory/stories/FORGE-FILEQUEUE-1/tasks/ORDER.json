@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-21T07:56:10.024937+00:00",
   "branch": "task/FORGE-FILEQUEUE-1-ORDER",
-  "human_touches": 2,
+  "human_touches": 3,
   "known": [
     {
       "area": "collect_items() in src/forge/workflows/file_queue.py",
@@ -191,8 +191,8 @@
       "gain": 3,
       "harm": 3,
       "line": 270,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
       "round": 5,
       "security": false,
       "title": "Test: Plan approval uses actual changed paths as soon as they exist",
@@ -242,7 +242,7 @@
       {
         "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a task merges an updated default branch and then restores a file to its original contents as part of its own work.\nThe intersection at line 140 removes that file because it matches the start commit, even though it differs from the current merge base. The same happens when a task removes a file introduced by the merged default branch. If the task also changes another file, its declared scope is discarded and an overlapping builder can start. This is distinct from the previously fixed false positive for imported default-branch changes. Exclude carried and inherited changes without discarding the task's own differences from the updated base.",
         "file": "src/forge/workflows/file_queue.py",
-        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "follow_up": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
         "gain": 4,
         "harm": 3,
         "line": 140,
@@ -275,6 +275,7 @@
       {
         "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an earlier task has stopped using a declared file and has changed a different file before another plan is approved.\nThe approval test starts STORA/A but never changes its files. Both plans declare shared.py. The sibling approval test also uses declarations alone. Both would pass if approval ignored actual paths entirely, even though this behavior is explicitly required at approval. Extend the hook test to verify that the newly changed path blocks approval's queued work and the unused declaration no longer does, while approval is still recorded.",
         "file": "tests/test_file_queue_order.py",
+        "follow_up": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
         "gain": 3,
         "harm": 3,
         "line": 270,
@@ -304,10 +305,10 @@
       "review_level": "P1",
       "tests_workflows": "d9831af93d5a6e7e2f7eb3f50592cdb537552dffd81e3ba7f117e0616464905c"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -549,12 +550,24 @@
       "at": "2026-12-21T16:43:43.101050+00:00",
       "round": 4,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-21T16:50:51.074906+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 4,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-21T16:43:43.101050+00:00",
+    "by": "owner",
+    "choice": "split",
     "file": "tests/test_file_queue_order.py",
-    "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7"
+    "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
+    "reason": "Split the two remaining edge cases so FORGE-FILEQUEUE-1/ORDER can run CI and merge now.",
+    "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7",
+    "worker_round": 4
   },
   "stuck": {
     "close": "fbc1a5f9-b73e-4626-9380-0764170714dd",
@@ -563,10 +576,11 @@
     "round": 3
   },
   "touch_ids": [
+    "69c163bc2df17db7ae238182",
     "c45b41320e01a44667f32181",
     "fc3601d871e4f706f61d2aae"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "worker": "antigravity"
 }
