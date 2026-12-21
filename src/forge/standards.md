@@ -249,10 +249,11 @@ Windows checklist:
 - File operations in tests use the repo's lock-safe helpers where it has them.
 
 - Docs-only changes need no new behaviour test; check claims, commands and links.
-- Every Done-when item needs an end-to-end test via its real entry point when it changes runtime
-  behaviour (CLI, or running API, real database, and Playwright). Settings, docs, deletions and
-  test-only items use the check they name. Bug fixes add a test that fails without the fix. Fake
-  only third-party services at their edge.
+- Every Done-when item needs an end-to-end test through the real entry point when it changes
+  runtime behaviour: Forge's own command; for client apps, the running API with a real database and
+  user flows in a browser through Playwright. Settings, docs, deletions and test-only items use the
+  check they name. Bug fixes add a test that fails without the fix. Fake only third-party services
+  at their edge.
 - **Scenarios & assertions:** name the primary end-to-end scenario, 1–2 realistic mid-flow
   transition or failure cases (setting/role/provider switch, reload, retry, unauthorized, upgrade),
   and exact observable assertions.
@@ -269,7 +270,8 @@ Windows checklist:
   alongside its runtime test).
 - Each user-facing Done-when item gets one Playwright browser test when it changes runtime
   behaviour; items without a UI get an HTTP test against the running app and a real database.
-  Unit tests cover pure logic only—never an item's only proof (P1 `Not done`).
+  Unit tests are only for pure logic with many cases, never an item's only proof. Review reports an
+  item proven only by unit tests as a P1 `Not done` and never asks for unit tests of helpers.
 - Tests own and clean up every process they start, even after a crash. Isolate host-side
   configuration (`HOME`, `XDG_CONFIG_HOME`, repos list) to a temp dir. Only setup and cleanup file
   operations retry briefly on Windows file locks; persistent failures still fail; never retry
