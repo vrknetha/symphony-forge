@@ -10,7 +10,7 @@
       "gain": 5,
       "harm": 3,
       "line": 406,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,41 +37,28 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "be694bfc82a1fba7d5e3a26100c3af1dcfa84532303a1f50cd59bd7bce551d78",
-    "changed": "e523b6dcd9191599d44643329fec771970d385c53e1e3bf591569df704bfb47f",
-    "commit": "2b75fcba057e638f76660400973bca1cd2579064",
+    "branch_diff": "a98608b5738a8aebe265cf286533792ded61d48ee97abffa2bf96260917782b2",
+    "changed": "91e1625cc2935d5bd0a40b931c4181cb8da558ee2e427899f4658687dc6c7e68",
+    "commit": "724a5750c64a0f1ed477015325ea972811f2e02c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - A Codex coordinator runs `forge work` with a local override for the first time in an existing session.\nThe repair puts the role in the correct checkout, but `roles.py:278\u2013282` creates it during the round and `native_offer.py:283\u2013285` immediately directs the same session to spawn it. Codex [loads roles when constructing its configuration](https://github.com/openai/codex/blob/main/codex-rs/core/src/config/mod.rs#L4115-L4116), [clones the current turn's configuration for a spawn](https://github.com/openai/codex/blob/main/codex-rs/core/src/agent/child_config.rs#L152-L154), and [rejects an unknown role before reading its file](https://github.com/openai/codex/blob/main/codex-rs/core/src/agent/role.rs#L43-L53). Consequently, a newly created `forge-local-worker`, `forge-local-fixer`, or `forge-local-frontend` is unavailable to that turn. The test's fresh filesystem walk succeeds despite this failure. Ensure Codex has registered the effective role before handing out the round, or use a supported delegation path that applies the override without requiring a newly registered role.",
-        "file": "src/forge/templates/skill.md",
-        "gain": 5,
-        "harm": 3,
-        "line": 408,
-        "priority": "P1",
-        "title": "Not done: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
-        "work": 3
-      }
-    ],
-    "id": "2c2a8bee-b2b4-4c8f-96a5-a6ddc86c8497",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "81ffce10-24f5-44fe-a026-1a41c6e11bb6",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "1afe25913d4811790ce8d3d7bfcb7b419461bea55902a3651f4e1b0beb3f0305",
-      "product": "4a23485d481f19874a4f383b82758a284fceda018a1740978dec701792e88688",
-      "proof": "3a6410663a09adeaa4e7a6fd4b5aae5d0acfb56417912f3e5efba5c684c7a51e",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "55988b76fa379f276b47abb1859238cbe825df8ba80053ac5731e6adfbb0b4af",
+      "proof": "224c9b7c1bd26f85b55988a106e7886c36e6fc27da0e58ae45130e6c43373794",
       "requirements": "407749710093843f12808df2e8078e5ceb423ca5a6dfe9c6404194625f839e71",
       "review_level": "P1",
-      "tests_workflows": "ad5b9e878f04822e62b24aa784ec4e391fbf95ed6495f0492e95d11a415a9f0b"
+      "tests_workflows": "94391044f4a29f80d4811e666155854c411dc0de64378dee32c4d43cc9de88cd"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 6,
   "stacked_on": "FORGE-TOOLS-1/WORK",
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-10-12T18:01:17.269820+00:00",
@@ -158,6 +145,10 @@
       "at": "2026-12-21T11:26:20.749210+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T11:40:50.196830+00:00",
+      "step": "review"
     }
   ],
   "stop": {
