@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-21T09:42:18.465862+00:00",
+  "base": "2453cc8e9c06e98e4f78886a8b8f4480c93734a2",
+  "branch": "fix/fix-resolve-prompt-title-match",
+  "done_when": "1) ask_tool._question_matches_stop accepts an exact subject match against own_titles even when another stop's identifier appears as a substring inside this stop's own title (such as 'Review finding left open by FORGE-TOOLS-1/WORK: ...'); 2) ask_tool._pending_stops excludes already-merged items so historical merged stops cannot cause false conflicts; 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches; 4) new and existing client repos get this on init/adoption and upgrade.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-21T09:42:18.452305+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "forge close --resolve rejects its own suggested ask_question prompt when a follow-up fix title names another item or gets truncated"
+}
