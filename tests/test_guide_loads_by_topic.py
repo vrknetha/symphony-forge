@@ -82,6 +82,11 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
                     "Dropped unlisted bot mentions: unavailable (older listener; restart with: forge-slack stop && forge-slack listen --background)",
                     "forge-slack stop && forge-slack listen --background",
                     "deliver = \"all\"",
+                    "%APPDATA%\\forge\\slack.toml",
+                    "owner-only NTFS permissions",
+                    "authenticated loopback connection on Windows",
+                    "native Windows without WSL",
+                    "authenticated loopback shutdown request on Windows",
                 ):
                     assert expected in text, expected
 
@@ -98,7 +103,7 @@ def test_1_init_ships_a_smaller_guide_with_topic_references(repo, gh, tmp_path):
             "conflict",
             "claim",
             "`forge assign <KEY/TASK> <login>`",
-            "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)",
+            "`forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows)",
             "`files:read`",
             "unlisted bot mentions warn & count in `status`",
             "item cards & anti-noise",

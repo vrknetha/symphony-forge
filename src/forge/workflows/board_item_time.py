@@ -219,6 +219,19 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     completed.update({key: state for key, state in roadmap.items() if state.get("status") == "done"})
     completed.update({STATE.fullmatch(rel)["key"]: state for rel, (state, _) in best.items()
                       if rel.endswith("/story.json") and state.get("status") == "done"})
+    # An unfinished story's parts merged before the weekly searches still bring their PR bodies,
+    # even when an older cache entry kept the part visible without its body.
+    missing_bodies = {
+        branch for rel, (state, _) in best.items()
+        if (match := STATE.fullmatch(rel))["task"] and match["key"] not in completed
+        and (rel in history["expired"] or state.get("branch") in remembered)
+        and not isinstance(by_branch.get(
+            branch := state.get("branch") or f"task/{match['key']}-{match['task']}", {}).get("body"), str)
+    }
+    if missing_bodies:
+        by_branch.update({branch: {**by_branch.get(branch, {}), **pr}
+                          for branch, pr in board_facts.merged_before_weeks(top, missing_bodies).items()
+                          if isinstance(pr.get("body"), str)})
     recorded, by_item = _event_history(top)
     story_event_dates: dict[str, list[Any]] = {}
     for event in recorded:
@@ -656,10 +669,6 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
     older = [(rel, state, match["key"], match["task"], state.get("branch") or f"task/{match['key']}-{match['task']}")
              for rel, (state, _) in best.items() if rel in history["expired"]
              and (match := STATE.fullmatch(rel))["task"] and match["key"] in items]
-    # An unfinished story's parts merged before the weekly searches still bring their records.
-    if needed := {branch for _, _, key, _, branch in older if branch not in by_branch and key not in completed}:
-        by_branch.update({branch: pr for branch, pr in board_facts.merged_before_weeks(top, needed).items()
-                          if branch not in by_branch})
     for rel, state, key, tid, branch in older:
         if rel in merged or branch in merged_prs or key in completed:
             state = {**state, "status": "merged"}
