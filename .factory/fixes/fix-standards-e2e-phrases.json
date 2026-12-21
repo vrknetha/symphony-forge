@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-21T04:59:18.740064+00:00",
+  "base": "30044e09767556825b52fa5edd938125197beabc",
+  "branch": "fix/fix-standards-e2e-phrases",
+  "done_when": "src/forge/standards.md (<=320 lines, synced to .claude/skills/forge/standards.md and .codex/skills/forge/standards.md) passes tests/test_fix_end_to_end_test_guidance.py alongside tests/test_standards.py, tests/test_client_rules_apply_to_every_repo.py, tests/test_fix_forge_says_end_to_end_tests_come_first_b.py, tests/test_outside_scope_and_runtime_tests.py, and tests/test_realworld_testing_rules.py.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-21T04:59:18.726885+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Restore pinned end-to-end testing phrases in standards.md required by test_fix_end_to_end_test_guidance.py"
+}
