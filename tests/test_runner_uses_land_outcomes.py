@@ -188,6 +188,9 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
             pr = land.repo.bin / f"pr-fix-{ITEM}.json"
             _wait_for(pr.is_file, timeout=90, detail=lambda: _runner_log(land))
         if case == "dropped_dependency":
+            # Wait for the runner's turn on BASE to stop so it does not push mid-drop.
+            _wait_for(lambda: f"[stop {BASE} " in _runner_log(land),
+                      timeout=90, detail=lambda: _runner_log(land))
             with monkeypatch.context() as without_runner:
                 without_runner.setenv("FORGE_NO_RUNNER", "1")
                 dropped = land.repo.forge("fix", "drop", BASE, "--because", "The base is no longer needed",

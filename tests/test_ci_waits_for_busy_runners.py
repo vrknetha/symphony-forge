@@ -332,3 +332,91 @@ if args[:4] == ["api", "--paginate", "--jq", ".check_runs[]"]:
             except OSError:
                 pass
         _end_left(env.tmp)
+
+
+def test_5_check_wait_compat_reports_pools_and_shares_wait_for_reset(tmp_path):
+    """The forge.github.check_wait compatibility wrapper binds the workflow CI-pool writer,
+    keeps wait_for_reset identity with forge.git.github, and git.github refuses missing writers."""
+    home = tmp_path / "home"
+    home.mkdir()
+    top = tmp_path / "repo"
+    top.mkdir()
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "XDG_CONFIG_HOME": str(home / "config"),
+    }
+    subprocess.run(["git", "init", "-q", "-b", "main", str(top)], env=env, check=True)
+    script = """
+import json
+import sys
+import time
+from pathlib import Path
+from forge import github
+from forge.git import github as git_github
+from forge.workflows import ci_pools
+
+top = Path(sys.argv[1])
+reset_at = int(time.time()) + 3600
+github._quota = lambda cwd, fresh=False: {
+    "core": {"remaining": 5000, "limit": 5000, "reset": reset_at},
+    "graphql": {"remaining": 5000, "limit": 5000, "reset": reset_at},
+}
+github.wait_for_reset = True
+shared_flag = git_github.wait_for_reset is True and github.wait_for_reset is True
+signals = []
+
+def slot(value):
+    signals.append(value)
+
+slot._pools = True
+
+with github.check_wait(top, slot, poll=1.0, item="FIX-COMPAT") as (_, _, report_pools):
+    report_pools({"ubuntu-24.04"}, {"gpu"}, False)
+    active = ci_pools.ci_pool_state(top)
+    active_summary = {
+        "queued": sorted(active["queued_pools"]),
+        "running": sorted(active["running_pools"]),
+        "unknown": active["unknown_queued"],
+        "waiting": sorted(active["waiting_items"]),
+        "signals": list(signals),
+    }
+
+cleared = ci_pools.ci_pool_state(top)
+cleared_summary = {
+    "queued": sorted(cleared["queued_pools"]),
+    "waiting": sorted(cleared["waiting_items"]),
+    "signals": list(signals),
+}
+
+direct_error = ""
+with git_github.check_wait(top, slot, poll=1.0, item="FIX-DIRECT") as (_, _, report_pools):
+    try:
+        report_pools({"ubuntu-24.04"}, set(), False)
+    except ValueError as exc:
+        direct_error = str(exc)
+
+print(json.dumps({
+    "shared_flag": shared_flag,
+    "active": active_summary,
+    "cleared": cleared_summary,
+    "direct_error": direct_error,
+}))
+"""
+    done = subprocess.run([sys.executable, "-c", script, str(top)], env=env,
+                          check=True, capture_output=True, text=True)
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    assert result["shared_flag"] is True
+    assert result["active"] == {
+        "queued": ["ubuntu-24.04"],
+        "running": ["gpu"],
+        "unknown": False,
+        "waiting": ["FIX-COMPAT"],
+        "signals": ["pools"],
+    }
+    assert result["cleared"] == {
+        "queued": [],
+        "waiting": [],
+        "signals": ["pools", "pools"],
+    }
+    assert "write_ci_pool" in result["direct_error"]

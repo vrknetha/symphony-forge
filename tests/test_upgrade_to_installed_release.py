@@ -774,9 +774,12 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert "pull_request_target:" not in tests_workflow
         assert "  merge_group:" in tests_workflow
         assert "  database-tests:" in tests_workflow
+        assert "needs.docs-check.outputs.reuse != 'true'" in tests_workflow
+        assert "REUSE: ${{ needs.docs-check.outputs.reuse }}" in tests_workflow
+        assert "PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}" in tests_workflow
         assert "python -I -S .forge/pr-database.py select" in tests_workflow
         assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
-            ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
+            ROOT / "src/forge/workflows/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
         upgraded_selector = upgrade.show(".forge/review-tests.py", f"fix/{name}")
         assert upgraded_selector == (ROOT / ".forge/review-tests.py").read_text(encoding="utf-8").rstrip("\n")
         selector_probe = tmp_path / "upgraded-selector-probe"
@@ -836,7 +839,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
-            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
+            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows)" in guide
             assert "`files:read`" in guide
             assert "unlisted bot mentions warn & count in `status`" in guide
             assert "item cards & anti-noise" in guide

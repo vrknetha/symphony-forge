@@ -185,7 +185,8 @@ for line in sys.stdin:
                          json.loads(os.environ.get("STUB_AGY_COMMANDS", "[]"))]
         if names := os.environ.get("STUB_AGY_SNAPSHOT"):
             record(workspace_files={name: Path(name).read_text("utf-8") if Path(name).is_file() else None
-                                    for name in names.split(",")})
+                                    for name in names.split(",")},
+                   workspace_exists={name: Path(name).exists() for name in names.split(",")})
         if outside := os.environ.get("STUB_AGY_OUTSIDE_READ"):
             send(id="read-outside", method="session/request_permission", params={
                 "toolCall": {"kind": "read", "locations": [{"path": outside}]},
@@ -309,6 +310,8 @@ for line in sys.stdin:
         if (not os.environ.get("STUB_AGY_NO_CACHE") and not (
                 os.environ.get("STUB_AGY_OMIT_CACHE_AFTER_FIRST_PROMPT") and prompt_count > 1)):
             usage["cachedReadTokens"] = 1000
+        if cache_write := os.environ.get("STUB_AGY_CACHE_WRITE"):
+            usage["cachedWriteTokens"] = int(cache_write)
         result = {"stopReason": "end_turn", "usage": usage}
     else:
         send(id=identifier, error={"code": -32601, "message": "Unknown method"})

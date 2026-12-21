@@ -1,6 +1,7 @@
 """Read and write item records in Git checkouts."""
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -115,3 +116,29 @@ def _work_branch(top: Path) -> str:
     if not branch or (born and branch == default_branch(top)):
         refuse(REFUSALS["default_branch"], branch=branch or "a detached HEAD")
     return branch
+
+
+def fix_base(top: Path, state: dict[str, Any], base: str, *tips: str) -> str:
+    """Exclude the unmerged parent and incoming default changes from a stacked fix's size."""
+    # With several tips, git takes the merge base with a merge of all of them.
+    fork = git("merge-base", base, *tips, cwd=top)
+    start, parent = str(state.get("base", "")), str(state.get("stacked_on", ""))
+    if not (ITEM.fullmatch(parent) and re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", start)
+            and run("git", "merge-base", "--is-ancestor", start, tips[0], cwd=top).returncode == 0
+            and not merged(fork, parent, top)):
+        return fork
+    if run("git", "merge-base", "--is-ancestor", fork, start, cwd=top).returncode == 0:
+        return start
+    # Default-only merges need both inherited trees; conflict resolutions count as own changes.
+    # shortcut: this merge order needs Git 2.38+, add a fallback if older Git clients need it.
+    tree_merge = run("git", "merge-tree", "--write-tree", start, fork, cwd=top)
+    if tree_merge.returncode not in (0, 1):
+        tree_merge.check_returncode()
+    tree = tree_merge.stdout.splitlines()[0]
+    # Reuse the inherited tree once close has connected it to the child's history.
+    for entry in git("log", "--format=%H %T", tips[0], "--not", start, fork, cwd=top).splitlines():
+        commit, inherited = entry.split()
+        if inherited == tree:
+            return commit
+    return git("-c", "user.name=Forge", "-c", "user.email=forge@localhost",
+               "commit-tree", tree, "-p", start, "-p", fork, "-m", "Fix size baseline", cwd=top)

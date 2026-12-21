@@ -925,9 +925,9 @@ with open_fn(endpoint_path) as server:
                 time.sleep(0.05)
         assert recovered and recovered.get("ok") is True
 
-        # 6. Authenticated shutdown stops serve() cleanly.
+        # 6. Authenticated shutdown stops serve() cleanly (via legacy 2-arg shim on Windows).
         if os.name == "nt":
-            assert slack_inbox.request_shutdown(endpoint_path) is True
+            assert slack_platform.stop_listener_process(os.getpid(), endpoint_path) is True
         else:
             shut = _rpc({"action": "shutdown"})
             assert shut and shut.get("ok") is True
@@ -1028,7 +1028,32 @@ if os.name != "nt":
                 assert json.loads(cs.readline())["message"]["text"] == "posix 1"
                 assert local.deliver("CWIN001", "main", {"ts": "3.2", "text": "posix 2"})[0] == "delivered"
                 assert json.loads(cs.readline())["message"]["text"] == "posix 2"
-            assert slack_inbox.request_shutdown(default_path) is True
+            # Exercise the legacy 2-arg Windows shutdown shim and canonical refusal on POSIX.
+            from forge.state import slack_platform as _state_sp
+            assert slack_platform._INBOX_TOKENS is _state_sp._INBOX_TOKENS
+            assert slack_platform._INBOX_TOKENS_LOCK is _state_sp._INBOX_TOKENS_LOCK
+            _saved_name = os.name
+            _saved_connect = _state_sp.connect_inbox
+
+            def _posix_connect(path, payload, *, timeout=2.0):
+                os.name = _saved_name
+                try:
+                    return _saved_connect(path, payload, timeout=timeout)
+                finally:
+                    os.name = "nt"
+
+            _state_sp.connect_inbox = _posix_connect
+            os.name = "nt"
+            try:
+                try:
+                    _state_sp.stop_listener_process(999999, default_path)
+                    raise AssertionError("canonical stop_listener_process allowed missing shutdown on Windows")
+                except ValueError as err:
+                    assert "shutdown" in str(err), err
+                assert slack_platform.stop_listener_process(999999, default_path) is True
+            finally:
+                os.name = _saved_name
+                _state_sp.connect_inbox = _saved_connect
             t2.join(timeout=5.0)
             assert not t2.is_alive()
         finally:
@@ -1862,9 +1887,9 @@ print("ok")
             assert len(posts_after_claim) == 1
             claim_post = posts_after_claim[0]
             assert claim_post["channel"] == "C1"
-            assert "WIN/DELIVERY" in claim_post["text"]
-            assert branch in claim_post["text"]
-            assert utf8_author in claim_post["text"]
+            assert claim_post["text"] == f"[claimed] {utf8_author} claimed WIN/DELIVERY."
+            assert branch not in claim_post["text"]
+            assert "dibs locked in Git" not in claim_post["text"]
             assert utf8_author in json.dumps(claim_post["blocks"], ensure_ascii=False)
 
             wait_proc = subprocess.Popen(

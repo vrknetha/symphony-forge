@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from test_ssh_build_round import _stub, _task, pytestmark
+from test_ssh_build_round import ROOT, _stub, _task, pytestmark
 
 STORY = "REMOTE-2"
 
@@ -133,6 +133,40 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         preview = repo.forge("lanes", "--box", "off")
         assert preview.returncode == 0 and "still running" not in preview.stdout
         gh.respond("pr", "list", stdout="[]")
+        compat_out = repo.path.parent / "compat.json"
+        compat = subprocess.Popen(
+            [sys.executable, "-c",
+             "import json, os, sys\n"
+             "from pathlib import Path\n"
+             "if hasattr(os, 'getloadavg'):\n"
+             "    os.getloadavg = lambda: (0.0, 0.0, 0.0)\n"
+             f"sys.path.insert(0, {json.dumps(str(ROOT / 'src'))})\n"
+             "from forge import machine\n"
+             "from forge.workflows import machine as wf_machine\n"
+             "entry = machine.join('read', repo=Path.cwd(), item=None, model=None, effort=None)\n"
+             f"Path({json.dumps(compat_out.as_posix())}).write_text(json.dumps({{"
+             "'id': entry['id'], 'admitted': bool(entry.get('admitted')), "
+             "'same_module': machine is wf_machine, "
+             "'in_entries': any(row['id'] == entry['id'] for row in machine.entries())"
+             "}), encoding='utf-8')\n"
+             "sys.stdin.read()\n"
+             "machine.leave(entry)\n"],
+            cwd=repo.path, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        processes.append(compat)
+        deadline = time.monotonic() + 20
+        while not compat_out.exists() and compat.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert compat_out.exists(), compat.stderr.read() if compat.poll() is not None else "timed out waiting for compat join"
+        compat_data = json.loads(compat_out.read_text(encoding="utf-8"))
+        assert compat_data["same_module"] and compat_data["admitted"] and compat_data["in_entries"], compat_data
+        compat_lanes = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
+        assert any(entry["id"] == compat_data["id"] for entry in compat_lanes), compat_lanes
+        compat.stdin.close()
+        assert compat.wait(timeout=20) == 0, compat.stderr.read()
+        after_compat = json.loads(repo.forge("lanes", "--json").stdout)["agents"]["entries"]
+        assert not any(entry["id"] == compat_data["id"] for entry in after_compat), after_compat
+
         host.fail("result.json")
         blocked = repo.forge("land", item)
         assert blocked.returncode == 1 and "cannot collect the build on devbox" in blocked.stderr
@@ -140,6 +174,8 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
         for gate in gates:
             gate.touch()
         for process in processes:
+            if process.stdin and not process.stdin.closed:
+                process.stdin.close()
             try:
                 process.wait(timeout=25)
             except subprocess.TimeoutExpired:

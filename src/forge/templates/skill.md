@@ -115,7 +115,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows): tag `<@USER_ID>`/`--to <name>`, not plain names; `deliver = "all"` sends ordinary posts to `sessions[0]` (`via: "channel_all"`); `files:read` downloads attachments; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
+| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows): tag `<@USER_ID>`/`--to <name>`, not plain names; no manual coordinator headers (auto mrkdwn/footers); `deliver = "all"` to `sessions[0]`; `files:read` fetches files; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -141,12 +141,9 @@ read cold, answers blocking notes, and repeats until the plan is ready or needs 
 coordinator does not write these plans, start their cold reads, or answer their notes.
 The runner starts ready parts of approved stories and runs `forge land` on started parts and fixes.
 Leave routine builds and close checks to the runner.
-If the reviewer helped build, the runner saves an independent choice or stops with a next step.
-Forge retries cancelled checks twice. A quota or usage limit switches reviewers at once and
-costs no attempt. Close tries the named backup after one review with no verdict. Without a
-backup, two unreadable replies can also trigger a switch. Set `review_backup` to `codex`,
-`claude` or `antigravity`. The next reviewer must be signed in, allowed by `tools` and have
-built no round. Close shows where it saved unreadable replies.
+If the reviewer helped build, the runner picks an independent choice or stops.
+If no unbuilt family is installed and signed in, close uses a non-latest builder; if one is but unavailable (e.g. out of quota), pass `--reviewer <non-latest> --reason "<why>"`.
+Forge retries cancelled checks twice. Quota limits switch reviewers free. Close tries `review_backup` (`codex`, `claude`, `antigravity`) after one verdictless review, or switches after two unreadable replies. The backup must be signed in, allowed by `tools`, and unbuilt. Close shows where unreadable replies are saved.
 Close retries the selected reviewer on temporary capacity or network errors. If a reviewer
 outage or confirmed CI interruption exhausts retries, evidence stays pending. Run the command
 shown. Forge keeps evidence for the same revision.

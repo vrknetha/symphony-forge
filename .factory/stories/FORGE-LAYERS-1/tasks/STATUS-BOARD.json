@@ -1,0 +1,96 @@
+{
+  "accounting_since": "2026-12-19T16:52:26.898439+00:00",
+  "branch": "task/FORGE-LAYERS-1-STATUS-BOARD",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "needs_you() in src/forge/workflows/board_facts.py",
+      "file": "src/forge/workflows/board_facts.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 923,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the remaining dependency from shared board facts back to the next-step view",
+      "work": 2
+    },
+    {
+      "area": "src/forge/workflows/nextstep.py",
+      "file": "src/forge/workflows/nextstep.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 22,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Remove the remaining mutual imports between the moved status views",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6c13060cec672d5c730c01ce985fc00acfda151a9f292b5e0120f99c6e697798",
+    "changed": "acbefd8752a89666fb001c377f7eb4c51527f9c504a27b3397b320b8089d547a",
+    "commit": "826bed63e9122e73fcc8bd6144426f16e7444764",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2ccb693c-7e0c-441b-95a0-19dda43d9762",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "ad6107bc6f661ce87c5b1c83d6e500b87f14d7d5be6fb331cddd39f7335233ab",
+      "proof": "2588244fc1cd6c4fb0275443d1678010b76aea6301601a903ac7ccbdcf222d8f",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-FACTS",
+      "ended_at": "2026-12-19T16:48:05.620051+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f8c34272-1335-4fd0-8e99-6dea80ba3f4e"
+    },
+    {
+      "at": "2026-12-19T16:52:26.880693+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T16:53:10.669702+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:02:53.056103+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T17:03:00.854541+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:13:59.155738+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6a0e4915-61a9-4f42-9356-e27033b9ca32",
+    "head": "04bdcb38217a745b4b97acb4da06d36e00590360",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

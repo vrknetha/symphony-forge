@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/sync.py\tKeep guide subprocesses compatible with pre-move source checkouts\tFORGE-LAYERS-1/COMMANDS",
+      "kind": "bug",
+      "path": "src/forge/workflows/sync.py",
+      "line": 845,
+      "text": "Keep guide subprocesses compatible with pre-move source checkouts",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/cli.py\tFollow-up: Use declaration ownership consistently during partial moves",
+      "kind": "edge",
+      "path": "src/forge/cli.py",
+      "line": 246,
+      "text": "Follow-up: Use declaration ownership consistently during partial moves",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/commands.py\tFollow-up: Remove the new circular import through command discovery",
+      "kind": "edge",
+      "path": "src/forge/workflows/commands.py",
+      "line": 11,
+      "text": "Follow-up: Remove the new circular import through command discovery",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_next_reuses_command_work.py\tGate: Unrelated runner test change falls outside command discovery scope",
+      "kind": "edge",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 246,
+      "text": "Gate: Unrelated runner test change falls outside command discovery scope",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

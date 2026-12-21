@@ -29,6 +29,7 @@ THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"
 SEND_LOCK = threading.Lock()
+FORKED_HELPERS = {}
 
 
 def log(**entry):
@@ -60,7 +61,47 @@ def receive_steer(message):
     reply(message, {"turnId": TURN})
 
 
-def finish_turn(config, status, overloaded=False, cwd=".", test=None):
+def emit_helpers(ran, *, before_vanish=False):
+    by_turn = os.environ.get("STUB_CODEX_HELPERS_BY_TURN")
+    if by_turn:
+        helpers = json.loads(by_turn).get(str(ran), [])
+    elif raw := os.environ.get("STUB_CODEX_HELPERS"):
+        helpers = json.loads(raw)
+    else:
+        return
+    for index, helper in enumerate(helpers, 1):
+        if bool(helper.get("before_vanish")) != before_vanish:
+            continue
+        tool = helper.get("tool", "spawnAgent")
+        hids = list(helper.get("threadIds") or ([helper["threadId"]] if helper.get("threadId") else []))
+        states = helper.get("agentsStates") or {}
+        collab = {"type": "collabAgentToolCall", "id": f"collab-{ran}-{index}", "tool": tool,
+                  "status": "inProgress", "senderThreadId": THREAD, "receiverThreadIds": hids,
+                  "agentsStates": states, "startedAtMs": 1000}
+        if helper.get("model"):
+            collab["model"] = helper["model"]
+        if helper.get("forkedFromId") and hids:
+            FORKED_HELPERS[hids[0]] = helper["forkedFromId"]
+        if helper.get("threadStarted") and hids:
+            thread = {
+                "id": hids[0], "cliVersion": VERSION, "createdAt": 0, "updatedAt": 0,
+                "cwd": ".", "ephemeral": False, "modelProvider": "openai", "preview": "",
+                "sessionId": "stub-session", "source": "appServer",
+                "status": {"type": "idle"}, "parentThreadId": THREAD, "turns": [],
+            }
+            if helper.get("forkedFromId"):
+                thread["forkedFromId"] = helper["forkedFromId"]
+            notify("thread/started", thread=thread)
+        notify("item/started", threadId=THREAD, turnId=TURN, item=collab)
+        if helper.get("usage") and hids:
+            notify("thread/tokenUsage/updated", threadId=hids[0], turnId=f"helper-turn-{ran}-{index}",
+                   tokenUsage={"last": helper["usage"], "total": helper["usage"]})
+        if not before_vanish:
+            notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3,
+                   item={**collab, "status": helper.get("status", "completed"), "completedAtMs": 2500})
+
+
+def finish_turn(config, status, overloaded=False, cwd=".", test=None, ran=1):
     if test:
         notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=2, item=test)
         if gate := os.environ.get("STUB_CODEX_WAIT_FOR"):
@@ -88,9 +129,12 @@ def finish_turn(config, status, overloaded=False, cwd=".", test=None):
     patch = {"type": "fileChange", "id": "patch-1", "status": "declined",
              "changes": [{"path": "web/board.py", "kind": {"type": "update"}, "diff": ""}]}
     notify("item/completed", threadId=THREAD, turnId=TURN, completedAtMs=3, item=patch)
+    emit_helpers(ran, before_vanish=False)
     if not os.environ.get("STUB_CODEX_NO_USAGE"):
         last = {"inputTokens": 1200, "cachedInputTokens": 1000, "outputTokens": 300,
                 "reasoningOutputTokens": 0, "totalTokens": 1500}
+        if custom := json.loads(os.environ.get("STUB_CODEX_USAGE_BY_TURN", "{}")).get(str(ran), {}):
+            last = custom.get("total") or last
         notify("thread/tokenUsage/updated", threadId=THREAD, turnId=TURN,
                tokenUsage={"last": last, "total": last})
     turn = {"id": TURN, "items": [], "status": status, "startedAt": 1, "completedAt": 4}
@@ -202,10 +246,11 @@ def main():
                         subprocess.run(["git", "commit", "-q", "-m", "Worker round"], cwd=cwd,
                                        check=True, stdout=sys.stderr)
                 if status == "vanish":
+                    emit_helpers(ran, before_vanish=True)
                     return
                 finish_args = (config, status,
                                turns <= int(os.environ.get("STUB_CODEX_OVERLOADED", "0")), cwd,
-                               test)
+                               test, ran)
                 if os.environ.get("STUB_CODEX_WAIT_FOR"):
                     threading.Thread(target=finish_turn, args=finish_args, daemon=True).start()
                 else:
@@ -213,7 +258,15 @@ def main():
             continue
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
+        resumed_call = False
         if method == "thread/resume":
+            resumed_call = True
+            if usage_by_turn := os.environ.get("STUB_CODEX_USAGE_BY_TURN"):
+                so_far = sum("turn_started" in entry for entry in LOG.read_text(encoding="utf-8").splitlines()) if LOG.exists() else 0
+                replay = json.loads(usage_by_turn).get(str(so_far + 1), {}).get("replay")
+                if replay:
+                    notify("thread/tokenUsage/updated", threadId=THREAD, turnId="previous-turn",
+                           tokenUsage={"last": replay, "total": replay})
             method = "thread/start"  # resumed as it starts one
         if "id" not in message:  # a notification, such as initialized
             continue
@@ -223,15 +276,28 @@ def main():
                 return
             reply(message, {"userAgent": "codex_app_server/" + VERSION,
                             "serverInfo": {"name": "codex", "version": VERSION}})
+        elif method == "account/read":
+            mode = os.environ.get("STUB_CODEX_ACCOUNT", "")
+            if mode == "error":
+                send(id=message["id"], error={"code": -32601, "message": "stub: no account/read"})
+            elif mode in ("plan", "chatgpt"):
+                reply(message, {"account": {"type": "chatgpt", "planType": "pro"},
+                                "requiresOpenaiAuth": True})
+            elif mode in ("api_key", "apiKey"):
+                reply(message, {"account": {"type": "apiKey"}, "requiresOpenaiAuth": True})
+            else:
+                reply(message, {"account": None, "requiresOpenaiAuth": True})
         elif method == "thread/start":
             if status == "hold":
                 time.sleep(120)
                 return
             cwd, config = params.get("cwd", "."), params.get("config")
+            prior = ([{"id": "previous-turn", "items": [], "status": "completed"}]
+                     if resumed_call and os.environ.get("STUB_CODEX_RESUME_TURNS") else [])
             thread = {"id": THREAD, "cliVersion": VERSION, "createdAt": 0, "updatedAt": 0,
                       "cwd": cwd, "ephemeral": False, "modelProvider": "openai", "preview": "",
                       "sessionId": "stub-session", "source": "appServer",
-                      "status": {"type": "idle"}, "turns": [], "stubUnknownField": True}
+                      "status": {"type": "idle"}, "turns": prior, "stubUnknownField": True}
             reply(message, {"approvalPolicy": params.get("approvalPolicy", "on-request"),
                             "approvalsReviewer": "user", "cwd": cwd,
                             "model": (config or {}).get("model", "stub-model"),
@@ -254,6 +320,17 @@ def main():
             reply(message, {"data": listed})
         elif method == "thread/name/set":
             reply(message, {})
+        elif method == "thread/read":
+            tid = params.get("threadId", THREAD)
+            thread = {"id": tid, "cliVersion": VERSION, "createdAt": 0,
+                      "updatedAt": 0, "cwd": cwd, "ephemeral": False, "modelProvider": "openai",
+                      "preview": "", "sessionId": "stub-session", "source": "appServer",
+                      "status": {"type": "idle"},
+                      "turns": [{"id": TURN, "items": [], "status": "interrupted"}],
+                      "stubUnknownField": True}
+            if tid in FORKED_HELPERS:
+                thread["forkedFromId"] = FORKED_HELPERS[tid]
+            reply(message, {"thread": thread})
         elif method == "turn/start":
             turns += 1
             log(turn_started=time.time(), cwd=cwd)

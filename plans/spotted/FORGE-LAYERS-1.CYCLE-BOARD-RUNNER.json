@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/cli.py\tGate: proof list\tFORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "kind": "bug",
+      "path": "src/forge/cli.py",
+      "line": 30,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/board_item_time.py\tPreserve existing behavior when callers omit the new workflow callbacks\tFORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "kind": "bug",
+      "path": "src/forge/workflows/board_item_time.py",
+      "line": 33,
+      "text": "Preserve existing behavior when callers omit the new workflow callbacks",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/board_server.py\tNot done: Keep existing import paths working through thin re-exports.\tFORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "kind": "bug",
+      "path": "src/forge/workflows/board_server.py",
+      "line": 499,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/board_server.py\tRestore the snapshot cache decorator to machine_board\tFORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "kind": "bug",
+      "path": "src/forge/workflows/board_server.py",
+      "line": 499,
+      "text": "Restore the snapshot cache decorator to machine_board",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_reads.py\tMust: Break the remaining import cycle between board_reads and task",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_reads.py",
+      "line": 31,
+      "text": "Must: Break the remaining import cycle between board_reads and task",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board.py\tGate: test_26_board does not verify snapshot caching",
+      "kind": "edge",
+      "path": "tests/test_board.py",
+      "line": 218,
+      "text": "Gate: test_26_board does not verify snapshot caching",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-BOARD-RUNNER",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

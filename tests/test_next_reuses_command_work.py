@@ -234,11 +234,16 @@ def _read_trace(log: Path) -> list[list[str]]:
 
 
 def _pass_done(calls: list[list[str]]) -> bool:
-    """True once a fetch and both post-fetch queue-order reads (eligibility + dispatch) have finished."""
+    """True once a fetch and the post-fetch eligibility queue-order read have finished.
+
+    Old contract waited for two post-fetch forge.queueOrder reads (eligibility plus dispatch).
+    After runner._loop moved to runner_batch.order_ready, dispatch skips forge.queueOrder when
+    at most one item is visible, so waiting for eligibility's read avoids hanging idle passes.
+    """
     fetch = next((i for i, call in enumerate(calls) if call[:1] == ["fetch"]), None)
     if fetch is None:
         return False
-    return sum(call[:1] == ["config"] and "forge.queueOrder" in call for call in calls[fetch + 1:]) >= 2
+    return any(call[:1] == ["config"] and "forge.queueOrder" in call for call in calls[fetch + 1:])
 
 
 def _wait_pass(log: Path, start: int, detail) -> list[list[str]]:
