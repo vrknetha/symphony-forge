@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 31,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,63 +54,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9a05e336c545bf92c44faca451c5b13dcea2691d6b1d5d1cfedbf031c17970c3",
-    "changed": "5dab06f97434c7500c4abd4a50657e0d6f6d9d82d078f7f4bf1a7b39108f8f4f",
-    "commit": "8f91569e7fa665d19076b280ea3e80c981f026ed",
+    "branch_diff": "396ea78fa278f62e9e35fa525802676d7a05dfdcb0eada580bdcf8d8524b9ef2",
+    "changed": "a17df2a3519b60f9da406722fbb28a87dffd66d59952fde6a4e379e49c8c6202",
+    "commit": "5967c6369e92532e4171f752db6508dd4fc175be",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A follow-up fix has a multi-sentence explanation.\nLONG_WHY exceeds 70 characters but contains no sentence boundary. Both tests would pass if the character limit were removed while first-sentence truncation remained. The test's own audit explicitly claims coverage of that regression. Put a sentence boundary before character 70 and retain the existing full-title assertions and successful resolution check.",
-        "file": "tests/test_resolve_prompt_exact_title_match.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 31,
-        "priority": "P1",
-        "title": "Test: 3) close.py verify_resolve and _refusal_message use the same untruncated stop title that forge next prints and _pending_stops matches",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - New clients adopt Forge and existing clients upgrade.\nThe proof list maps the two new tests to title matching, truncation and merged-stop filtering. Neither entry accounts for Done-when item 4. Both tests use the same client_item setup. Identify the existing installation and upgrade coverage that establishes delivery of the shared command changes, and map it to item 4. This does not require duplicating the ordinary behaviour tests across earlier-adopted repos.",
-        "file": "tests/test_resolve_prompt_exact_title_match.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 88,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Gate\nCase: normal use - Both new command-level tests record an owner answer through the hook.\nThe helper requires a .git/forge/resolve-exchanges directory containing a JSON file. A behaviour-preserving change to exchange storage would fail both tests, and an unrelated exchange file satisfies this assertion. Remove the private storage check and verify the observable result of the recorded choice through close --resolve and a subsequent command showing that the stop has cleared.",
-        "file": "tests/test_resolve_prompt_exact_title_match.py",
-        "gain": 3,
-        "harm": 2,
-        "line": 71,
-        "priority": "P1",
-        "title": "Gate: resolve tests depend on the private exchange storage layout",
-        "work": 2
-      }
-    ],
-    "id": "c2443599-97f2-4695-9148-d2d908acd1a2",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5cf91767-01e0-4386-8ac6-c0388177e796",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "4a3471c379fee4b43c90c9bfab8f0a21444ca3e1347f517e939d1542887fd49b",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "a00e6b060f4d34f8ad4be57913633893b6843b408c442841aa3ef571421ac258",
-      "proof": "bd292ab6a05e65b447a967c16e7edf2a570cb4defb83edbaf9f9d642917675fc",
+      "proof": "0139b4c7c4cc52f246154697959d6e8d8a4ba51db549816de2d9573d4c56efcf",
       "requirements": "dabefe7e2b7731238031998d5867edebfbe97864f656ecb375dd89a869522d78",
       "review_level": "P1",
-      "tests_workflows": "907479dcc7042241240d651355d23e9dc69f1290feb9c29d544c957a0677b0a4"
+      "tests_workflows": "a62012503c85cdd8d4667471724f09d33249dfac43358f3500c582f239a16bad"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-21T09:42:18.452305+00:00",
@@ -129,6 +93,10 @@
       "at": "2026-12-21T09:53:29.988724+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T09:58:11.761309+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
