@@ -92,7 +92,7 @@
       "gain": 4,
       "harm": 3,
       "line": 550,
-      "outcome": "open",
+      "outcome": "fixed in round 7",
       "reason": "",
       "round": 5,
       "security": false,
@@ -153,41 +153,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f403573dded7673653f278e54b9df3515d8db430c3154eaeeaad635c1605c792",
-    "changed": "345cb4f4a97c020c14a65817e89d8924f8e4d772a35171c195f8b998976869ec",
-    "commit": "3c5b67969302d5d270e0177d80dbe29dca2414cf",
+    "branch_diff": "cb1980bc9495b1674c785edec64865b91fc2455480133926b19228c1e0a307ff",
+    "changed": "4bd4f3d8a9f8492d23a7e39bfa4383eacbe677c293bd241c86ea167f85b66411",
+    "commit": "31f3c77b8ad86fc2b06ccfe7fed2a855181b545b",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a coordinator includes a teammate mention in a descriptive link label.\nThe new assertion at tests/test_slack_card_markdown_and_ux.py:301 explicitly expects `<https://example.com/ops|ping <@U2> -&gt; ops>`. [Slack's documented parsing rules](https://docs.slack.dev/messaging/formatting-message-text/#notes-on-retrieving-formatted-messages) terminate the outer token at the first `>`, so the mention breaks the link and leaves the remaining label outside it. The repair escapes literal angle brackets but restores protected tokens inside the generated link. Keep mentions and other Slack tokens outside the link delimiters and update the CLI assertion to require valid, independently parseable tokens.",
-        "file": "src/forge/state/slack_format.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 588,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Markdown link labels can produce malformed Slack links",
-        "work": 2
-      }
-    ],
-    "id": "2377f039-9cc3-40f2-8c94-5549ae86f3ed",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2e246cd1-2ce3-4999-a041-1364c1a4479d",
     "last_finding_number": 10,
     "review_inputs": {
-      "cited": "f40794608da23fa7ceff34e012f5404e9318d3bcc324c6cca65c398aec0499e6",
-      "product": "5b035f8180b869d6a16aa351d1f63344db78ab1309858a6eeeb160d6c22fa2e9",
-      "proof": "d1cbd9281847fec2bfa54b0d25460934ab58accecb3c642c02c7b57506d12d29",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "38a002bd64896ec7de830366487071d6da7b667c86351702cb84fcc67d6a6fb1",
+      "proof": "6aaf5f10c12fa17fc2f98bc54fdb3a1351a14eac2762833a8ddac159aee5d57d",
       "requirements": "95fdd1c1e2282e016debde932fb477ba9962d5370382adf38ceaeca81397a73b",
       "review_level": "P1",
-      "tests_workflows": "e3d9f0e96a7817801e89cec6430c98be2aea567668666bb10e4139d4f66508ba"
+      "tests_workflows": "3c4e4b6878249e6ab2564cfc6f07d641dea2da58b7eb0fb0be65c0cea2930c11"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-20T18:48:13.842101+00:00",
@@ -304,6 +290,10 @@
       "at": "2026-12-21T03:29:58.967455+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T03:35:31.659031+00:00",
+      "step": "review"
     }
   ],
   "stop": {
