@@ -87,7 +87,7 @@
       "gain": 4,
       "harm": 3,
       "line": 1500,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -153,40 +153,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "e41ac137d1e4c798618fa94bd33c41f692b2749681d93278b05b72622701ae52",
-    "changed": "be59c3028e897e7c88fdf8627c194821052b6049d5ac7322993f4efdd32a3a70",
-    "commit": "b1f7009ec0f8b13af188711777ea58b9eb568fa7",
+    "branch_diff": "5f8dc081e28940bfa2ba11858d7fc6d3d2997dd5ee8b16f94e0430357333ab88",
+    "changed": "f91f759c6c907ed12829126f7b899adf10a97794ff772066bb88dacb0664a4ad",
+    "commit": "a35485add9f60ccd7c2d8beb18d64620766e98c9",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner dispatches fix-shared before SHOP-2 merges but reports it ready afterward.\nLines 1515 and 1526 still check only that the fix is not ready for merge. Both assertions pass if its builder has already run and review remains pending. The final shared.txt check cannot establish when the builder ran. Record the fix's invocation in the existing builder stub, assert no invocation before either blocking merge, and verify its first invocation occurs after SHOP-2 merges.",
-        "file": "tests/test_runner_moves_approved_work_to_merge.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 1526,
-        "priority": "P1",
-        "title": "Test: The runner waits for the earlier overlapping item to merge before automatically starting the next one",
-        "work": 2
-      }
-    ],
-    "id": "37c53a88-c48a-4f45-8806-b73fb1a15e80",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b1087798-b10f-47e2-993b-8a26e0fbe4a4",
     "last_finding_number": 11,
     "review_inputs": {
-      "cited": "efc081e412d886e506b1b43894c083ba5ae98c21cbb7752826802e5342185508",
-      "product": "f871206c601e642b0d20352af986bc74fbf33472f658c87d2f5e29d3aa2ef225",
-      "proof": "4f5efa788336712babd70e2091b8778ef4114dbb4a3a52265d637965006b84f6",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "2655cbff0eb304d56fa2925b7ec39c3d95a8d91aab56b3cf361b59f988f13145",
+      "proof": "e0cd55b568cfa761905c8dc301e37c09b5eea939d03f419f508cbdd9e48a8c5d",
       "requirements": "c3ed2719f46ff0996d41e568dd8704fcde4540eb390a358fc0442d410809b49c",
       "review_level": "P1",
-      "tests_workflows": "db3b17b7b970fcc0a66efce6c952ec8344d25fbf165d6e4f88aab408171bc7f6"
+      "tests_workflows": "c9ee617e6e4c14b6613483dd754b6b5564ad8c0782a2f9f3b52d44e18edc1c83"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -410,6 +397,10 @@
       "at": "2026-12-21T15:42:23.870378+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T15:48:20.893061+00:00",
+      "step": "review"
     }
   ],
   "stop": {
