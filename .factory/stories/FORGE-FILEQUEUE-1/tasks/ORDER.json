@@ -153,18 +153,17 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2f4fa5a46c1af9fa8aa4376ce6ee96f3f386d2fa7fd82c450647c2cca588dd82",
-    "changed": "899b8c63c57effb091603d3ff17b276f25b06cd0e16eb3780d4eedf7a9247aa7",
-    "commit": "0af6870b624b84d7a9d32540b975b7f4c7775603",
+    "branch_diff": "e41ac137d1e4c798618fa94bd33c41f692b2749681d93278b05b72622701ae52",
+    "changed": "be59c3028e897e7c88fdf8627c194821052b6049d5ac7322993f4efdd32a3a70",
+    "commit": "b1f7009ec0f8b13af188711777ea58b9eb568fa7",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7,
-      "2": 11
+      "1": 7
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner dispatches the recorded-scope fix before SHOP-2 merges but only reports it ready afterward.\nThe revised test proves SHOP-2 has not started before SHOP-1 merges. For fix-shared, lines 1515 and 1526 only check that the ready-for-merge message is absent. A builder could already have run while close or review remained pending. The final shared.txt existence check cannot establish when that happened. Assert that the fix's worker has not started before each blocking merge, then observe its first invocation after SHOP-2 merges.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - the runner dispatches fix-shared before SHOP-2 merges but reports it ready afterward.\nLines 1515 and 1526 still check only that the fix is not ready for merge. Both assertions pass if its builder has already run and review remains pending. The final shared.txt check cannot establish when the builder ran. Record the fix's invocation in the existing builder stub, assert no invocation before either blocking merge, and verify its first invocation occurs after SHOP-2 merges.",
         "file": "tests/test_runner_moves_approved_work_to_merge.py",
         "gain": 4,
         "harm": 3,
@@ -172,24 +171,13 @@
         "priority": "P1",
         "title": "Test: The runner waits for the earlier overlapping item to merge before automatically starting the next one",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - admission correctly holds an unknown-scope fix's successor, but an already-started successor reaches the builder, or a reviewed stacked child fails before reaching its builder.\nThe revised test_4 ends with forge next at line 224 and removes its only forge work assertion despite claiming dispatch coverage. Test_8 at line 365 checks only that one refusal string is absent, so an unrelated failure also passes. Exercise dispatch on an already-created task behind an unknown-scope fix and verify the refusal and absence of builder activity. For the validated stack, assert successful builder invocation before introducing the unrelated blocker.",
-        "file": "tests/test_file_queue_order.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 224,
-        "priority": "P1",
-        "title": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
-        "work": 2
       }
     ],
-    "id": "d000c5ac-18a9-4bd0-9748-f4b331a05277",
+    "id": "37c53a88-c48a-4f45-8806-b73fb1a15e80",
     "last_finding_number": 11,
     "review_inputs": {
-      "cited": "ba1dd37d4e6e064198a8958393882e472804ada258b64494865503afd2098e89",
-      "product": "96708c99017d0d10e528066eea1b33aa492b5235974afa02452c92c4a89854e3",
+      "cited": "efc081e412d886e506b1b43894c083ba5ae98c21cbb7752826802e5342185508",
+      "product": "f871206c601e642b0d20352af986bc74fbf33472f658c87d2f5e29d3aa2ef225",
       "proof": "4f5efa788336712babd70e2091b8778ef4114dbb4a3a52265d637965006b84f6",
       "requirements": "c3ed2719f46ff0996d41e568dd8704fcde4540eb390a358fc0442d410809b49c",
       "review_level": "P1",
@@ -198,7 +186,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -401,16 +389,21 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T09:25:58.860471+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T09:25:58.861525+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-21T08:52:22.989512+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-21T09:25:58.861525+00:00",
     "file": "tests/test_runner_moves_approved_work_to_merge.py",
-    "reason": "One more round",
-    "wait_id": "dcc557d5-21da-45ce-9b38-6572f51c3cc6",
-    "worker_round": 2
+    "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee"
   },
   "stuck": {
     "close": "6edaf13c-8267-4004-9407-afe604097c53",
