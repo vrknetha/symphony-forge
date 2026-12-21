@@ -145,6 +145,71 @@
       "security": false,
       "title": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
       "work": 2
+    },
+    {
+      "area": "_own_changed_paths() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 140,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 5,
+      "security": false,
+      "title": "Not done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+      "work": 2
+    },
+    {
+      "area": "story_eligibility() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Registered fixes lack a current file-queue decision in forge next",
+      "work": 2
+    },
+    {
+      "area": "can_start() in src/forge/workflows/dependency_time.py",
+      "file": "src/forge/workflows/dependency_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 58,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Queue refusals tell users to close work that has never started",
+      "work": 1
+    },
+    {
+      "area": "test_5_approval_records_wait_without_blocking_approval() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 270,
+      "outcome": "open",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Test: Plan approval uses actual changed paths as soon as they exist",
+      "work": 2
+    },
+    {
+      "area": "collect_items() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 446,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "The queue repeats Git history and diff scans for identical local and published heads",
+      "work": 2
     }
   ],
   "land": {
@@ -161,27 +226,88 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5f8dc081e28940bfa2ba11858d7fc6d3d2997dd5ee8b16f94e0430357333ab88",
-    "changed": "f91f759c6c907ed12829126f7b899adf10a97794ff772066bb88dacb0664a4ad",
-    "commit": "a35485add9f60ccd7c2d8beb18d64620766e98c9",
+    "branch_diff": "cd26aa9e965deabc3d73957d8050e78334f201faa36d5953f0d18076ab323dfa",
+    "changed": "b12b5c5a75aa6c78baeb487ffc39d7539361cb7e9bb760a176ba00e27f474251",
+    "commit": "d1be7b95053bbba198e1d208157b07c230b58f34",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "b1087798-b10f-47e2-993b-8a26e0fbe4a4",
-    "last_finding_number": 11,
+    "finding_numbers": {
+      "1": 12,
+      "2": 13,
+      "3": 14,
+      "4": 15,
+      "5": 16
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a task merges an updated default branch and then restores a file to its original contents as part of its own work.\nThe intersection at line 140 removes that file because it matches the start commit, even though it differs from the current merge base. The same happens when a task removes a file introduced by the merged default branch. If the task also changes another file, its declared scope is discarded and an overlapping builder can start. This is distinct from the previously fixed false positive for imported default-branch changes. Exclude carried and inherited changes without discarding the task's own differences from the updated base.",
+        "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 140,
+        "priority": "P1",
+        "title": "Not done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a registered fix initially has a disjoint scope, then an earlier task starts changing the fix's file.\nThe reporting integration at workqueue.py:408\u2013416 constructs only story-part keys. For fixes, the new checks run at registration and worker dispatch. Neither supplies a fresh reporting decision between those commands. Consequently the fix can become blocked without forge next identifying its current blocker and file. Apply the shared decision when reporting pending fixes as well. The existing next assertion in test_file_queue_order.py:224 covers a waiting story part, not a waiting fix.",
+        "file": "src/forge/workflows/workqueue.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 408,
+        "priority": "P1",
+        "title": "Registered fixes lack a current file-queue decision in forge next",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - two overlapping stories are approved before either has a task branch.\nThe refusal always recommends `forge close <blocker>`. The new queue explicitly includes unstarted approved parts, as demonstrated by test_file_queue_order.py:347\u2013351. Those blockers have no checkout or changes to close. The same invalid recommendation appears in worker.py:238 and the WAIT_REFUSAL template in file_queue.py:14. Use an actionable next step for unstarted blockers, such as `forge next`, while retaining close where appropriate.",
+        "file": "src/forge/workflows/dependency_time.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 58,
+        "priority": "P1",
+        "title": "Queue refusals tell users to close work that has never started",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - an earlier task has stopped using a declared file and has changed a different file before another plan is approved.\nThe approval test starts STORA/A but never changes its files. Both plans declare shared.py. The sibling approval test also uses declarations alone. Both would pass if approval ignored actual paths entirely, even though this behavior is explicitly required at approval. Extend the hook test to verify that the newly changed path blocks approval's queued work and the unused declaration no longer does, while approval is still recorded.",
+        "file": "tests/test_file_queue_order.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 270,
+        "priority": "P1",
+        "title": "Test: Plan approval uses actual changed paths as soon as they exist",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Scale\nCase: normal use - a repository has 20 open task worktrees whose branches have been pushed.\nThe queue deduplicates ref names at line 446, but local and origin names remain distinct even when they identify the same commit. Each then runs the merge-base, history, start-commit and diff commands at lines 104\u2013140. For 20 matching pairs this repeats at least 80 Git processes per fresh queue collection, in addition to the worktree and state scans. This cost recurs during admission, reporting and dispatch. Collect object IDs with the ref listing and perform the committed-path calculation once per distinct head, preserving genuinely different published changes.",
+        "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 446,
+        "priority": "P1",
+        "title": "The queue repeats Git history and diff scans for identical local and published heads",
+        "work": 2
+      }
+    ],
+    "id": "275eb881-76e3-42f6-a301-fc2aca9bbbc8",
+    "last_finding_number": 16,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "2655cbff0eb304d56fa2925b7ec39c3d95a8d91aab56b3cf361b59f988f13145",
-      "proof": "e0cd55b568cfa761905c8dc301e37c09b5eea939d03f419f508cbdd9e48a8c5d",
+      "cited": "b4089e7ae6c18889f6ff6ff04845008ce78910e9b544b71705fd05f830bb5ef6",
+      "product": "1203c0d98e0b07ccd9be4d8a7645f9b430092d0909fd1a872d3226425cfcf037",
+      "proof": "ef7c80d9a12e6e4907f2e41c37f27a3aef1cf97f6c2769c7e94de40c46a286d1",
       "requirements": "c3ed2719f46ff0996d41e568dd8704fcde4540eb390a358fc0442d410809b49c",
       "review_level": "P1",
-      "tests_workflows": "c9ee617e6e4c14b6613483dd754b6b5564ad8c0782a2f9f3b52d44e18edc1c83"
+      "tests_workflows": "d9831af93d5a6e7e2f7eb3f50592cdb537552dffd81e3ba7f117e0616464905c"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -414,16 +540,21 @@
       "at": "2026-12-21T16:12:21.910073+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-21T16:43:43.099862+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T16:43:43.101050+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-21T09:25:58.861525+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "tests/test_runner_moves_approved_work_to_merge.py",
-    "reason": "One more round",
-    "wait_id": "153c56ad-9a40-4e80-b097-49ac01edbcee",
-    "worker_round": 2
+    "at": "2026-12-21T16:43:43.101050+00:00",
+    "file": "tests/test_file_queue_order.py",
+    "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7"
   },
   "stuck": {
     "close": "fbc1a5f9-b73e-4626-9380-0764170714dd",

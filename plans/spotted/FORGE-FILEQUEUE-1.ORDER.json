@@ -78,6 +78,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_file_queue_order.py\tTest: Plan approval uses actual changed paths as soon as they exist\tFORGE-FILEQUEUE-1/ORDER",
+      "kind": "bug",
+      "path": "tests/test_file_queue_order.py",
+      "line": 270,
+      "text": "Test: Plan approval uses actual changed paths as soon as they exist",
+      "from": "blocking",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_moves_approved_work_to_merge.py\tTest: The runner waits for the earlier overlapping item to merge before automatically starting the next one\tFORGE-FILEQUEUE-1/ORDER",
       "kind": "bug",
       "path": "tests/test_runner_moves_approved_work_to_merge.py",
@@ -89,11 +100,55 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/dependency_time.py\tQueue refusals tell users to close work that has never started",
+      "kind": "edge",
+      "path": "src/forge/workflows/dependency_time.py",
+      "line": 58,
+      "text": "Queue refusals tell users to close work that has never started",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/file_queue.py\tFollow-up: Leading-wildcard declarations hide the known blocking filename",
       "kind": "edge",
       "path": "src/forge/workflows/file_queue.py",
       "line": 82,
       "text": "Follow-up: Leading-wildcard declarations hide the known blocking filename",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tNot done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 140,
+      "text": "Not done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tThe queue repeats Git history and diff scans for identical local and published heads",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 446,
+      "text": "The queue repeats Git history and diff scans for identical local and published heads",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/workqueue.py\tRegistered fixes lack a current file-queue decision in forge next",
+      "kind": "edge",
+      "path": "src/forge/workflows/workqueue.py",
+      "line": 408,
+      "text": "Registered fixes lack a current file-queue decision in forge next",
       "from": "review",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
