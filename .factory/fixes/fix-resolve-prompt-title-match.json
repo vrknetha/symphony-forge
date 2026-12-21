@@ -49,7 +49,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -109,7 +109,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -124,13 +124,18 @@
     {
       "at": "2026-12-21T09:53:22.212931+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-21T09:53:29.988724+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "ea0def8a329d81e3087a26f8b2d91a234ab7ae21",
+    "close": "4999c4a5-8ce1-4359-9629-3109c91cf8f4",
+    "head": "77a6e333d5f06fe98431e6a4c3a272b7d01e76fc",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "forge close --resolve rejects its own suggested ask_question prompt when a follow-up fix title names another item or gets truncated",
