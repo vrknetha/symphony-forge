@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-21T07:56:10.024937+00:00",
   "branch": "task/FORGE-FILEQUEUE-1-ORDER",
-  "human_touches": 3,
+  "human_touches": 4,
   "known": [
     {
       "area": "collect_items() in src/forge/workflows/file_queue.py",
@@ -217,8 +217,8 @@
       "gain": 5,
       "harm": 3,
       "line": 192,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
       "round": 7,
       "security": false,
       "title": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
@@ -279,8 +279,8 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6bac310fc8825af3e425650f5eaf4b476d8a9773a4d99017d1ffe04c641285c1",
-    "changed": "510256b520c6a6e83ef80e4ea6d71a01582ea06790bbef6e1046e3dab66e8008",
+    "branch_diff": "69521ae8c1faaf23f28c670faf110195265a7b65d352f3cc4987f01a173e11b9",
+    "changed": "840ea434c38f71addaddd37f6212ad5e39f2052f87f051c1c8ee490ad10a1c26",
     "commit": "14398e7aeb28811faf75588f4b63405ca9e6f573",
     "dismissals": [],
     "family": "codex",
@@ -294,6 +294,7 @@
       {
         "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a runner uses a single-branch or shallow clone while another host publishes overlapping work.\nThe dispatch refresh runs `git fetch -q origin` with the clone's configured fetch refspec. A single-branch clone normally fetches only its selected branch, so this succeeds without fetching the other host's task or fix branches. The subsequent ref scan cannot see their changes and permits the overlapping builder. Fetch the queue's required branch namespaces explicitly and cover this with a remote-only overlap in a restricted-refspec clone. This differs from the previously repaired case where fetch returned an error.",
         "file": "src/forge/workflows/file_queue.py",
+        "follow_up": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
         "gain": 5,
         "harm": 3,
         "line": 192,
@@ -341,14 +342,14 @@
       "cited": "6b9dc756b744862b73ada96ed02787807c5e75c1e01869a6930393e9466bd77a",
       "product": "47bb3594c4e0bca08cfaafd01ca0ae8b7f0b196adb627e0f968551ed1230f125",
       "proof": "5cd6f3e8de7cd80acd94519e0f07176f6a6bd02f2d2e5e9daae57ee301ec1c76",
-      "requirements": "8816219e32f21f11fc2c2eea70b8eb33bb28ceed4cab3c0168fcf253e5aacdf3",
+      "requirements": "324f623597390760fd1c00fd5ee64aac012ba8843cc8a10c6510de2ed28937d1",
       "review_level": "P1",
       "tests_workflows": "6050e7e1e03a45bd83f3767236a6fc2f3b0a78142cc9f50043106c53464f62c4"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -615,12 +616,24 @@
       "at": "2026-12-21T18:38:36.216362+00:00",
       "round": 5,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T02:36:54.397503+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 5,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-21T18:38:36.216362+00:00",
+    "by": "owner",
+    "choice": "split",
     "file": "src/forge/workflows/file_queue.py",
-    "wait_id": "e942dabd-ef3a-4d54-8ade-b6b4e612c8e3"
+    "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
+    "reason": "Split the single-branch clone fetch refspec edge case into KEEP so ORDER can run CI and merge now.",
+    "wait_id": "e942dabd-ef3a-4d54-8ade-b6b4e612c8e3",
+    "worker_round": 5
   },
   "stuck": {
     "close": "a4cf030d-ea0c-489c-87b2-8653756f997f",
@@ -631,9 +644,10 @@
   "touch_ids": [
     "69c163bc2df17db7ae238182",
     "c45b41320e01a44667f32181",
+    "f3ee70e5870f947b87f65a95",
     "fc3601d871e4f706f61d2aae"
   ],
   "touch_tracking": true,
-  "touches": 3,
+  "touches": 4,
   "worker": "antigravity"
 }
