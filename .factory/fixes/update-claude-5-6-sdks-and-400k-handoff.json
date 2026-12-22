@@ -20,12 +20,134 @@
   "fix_kind_explicit": false,
   "human_touches": 1,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings() in tests/test_codex_model_upgrade_notice.py",
+      "file": "tests/test_codex_model_upgrade_notice.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 97,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits the SDK upgrade and Claude doctor checks",
+      "work": 1
+    },
+    {
+      "area": "_model() in src/forge/workflows/review_retry.py",
+      "file": "src/forge/workflows/review_retry.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 239,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: verify the review_retry Opus 5.6 fallback",
+      "work": 2
+    },
+    {
+      "area": "test_1_new_repo_and_antigravity_defaults_and_skill_size() in tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 41,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise Antigravity defaults on initialized repositories and repair rounds",
+      "work": 2
+    },
+    {
+      "area": "test_2_claude_1m_handoff_nudges_at_400k_and_keeps_50_percent_elsewhere() in tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 85,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: verify the retained handoff threshold for smaller and non-Claude windows",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f31928ed01c5ed9e9e376efada774749a40cd796e45af8c728cbaa852881c40e",
+    "changed": "3013bb1cc45932653d51725c8a7b274295917310a09087d547b36bd19075f2fa",
+    "commit": "dfe45ad84777c66e437773d849d431e35b480c96",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - an existing repository upgrades Forge and installs both pinned SDKs.\nThe proof list names test_codex_setup.py but omits test_codex_model_upgrade_notice.py, which explicitly verifies installation of both new versions and preservation of existing settings. It also omits test_tools_missing.py, which exercises Claude SDK repair. Despite its docstring, the new combined test contains no SDK version assertions. Add the existing upgrade and doctor tests to the proof list so those required outcomes are checked by close.",
+        "file": "tests/test_codex_model_upgrade_notice.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 97,
+        "priority": "P1",
+        "title": "Gate: proof list omits the SDK upgrade and Claude doctor checks",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Claude review selection reaches the fallback without a model.\nThe changed fallback selects claude-opus-5-6, but the named test_claude_opus_review_default.py assertions both expect Sonnet 5.6. Reverting this fallback alone would leave those assertions passing. Add proof for the missing-model fallback that distinguishes it from the ordinary unconfigured Sonnet review route.",
+        "file": "src/forge/workflows/review_retry.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 239,
+        "priority": "P1",
+        "title": "Test: verify the review_retry Opus 5.6 fallback",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a newly initialized repository runs an Antigravity fix and its subsequent repair round.\nThe new test reads the initialized client's Claude settings, then writes a separate minimal forge.toml and runs only the first fix round. That exercises the lite route. The updated test_antigravity_build.py assertion covers a build, but the supplied changes never assert gemini-helium on a subsequent fix round. An incorrect initialized Antigravity selection or repair-round default could therefore escape the named proof. Run the worker against the initialized configuration and verify the model on both rounds.",
+        "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 41,
+        "priority": "P1",
+        "title": "Test: exercise Antigravity defaults on initialized repositories and repair rounds",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator crosses half of a 200K Claude window or reaches 400K in a 1M non-Claude window.\nThe new threshold test ends with silence at 100,000 tokens and creates only Claude assistant records. It would pass if 200K chats stopped warning altogether or if the 40% rule also applied to non-Claude 1M chats. Complete this proof with a warning just above 100,000 and a non-Claude token_count record that stays silent at 400K and warns above half.",
+        "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 85,
+        "priority": "P1",
+        "title": "Test: verify the retained handoff threshold for smaller and non-Claude windows",
+        "work": 2
+      }
+    ],
+    "id": "13d63e47-7134-4424-9a7b-10c855d27559",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "89bc8c41faab39aa95758224479603537b2d07a2c9692493f269768a80c32fac",
+      "product": "c0f8b4eee1d12aa5221734e70a15f7350def754dbc3b63452308ad8757762b30",
+      "proof": "e78b620bbf13bcf2aaad5b456b5dbfa99b104bbaf3396c4c4fd96c2082546660",
+      "requirements": "cf6d453247f134cf1404af868ba24d65f59476aeae97d6f021aebac0f94fc5f5",
+      "review_level": "P1",
+      "tests_workflows": "cda2d5f66078d6d81cdc520a7f08d2a1afe1c4207ba5b243b63898471744a782"
+    },
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T03:09:21.503924+00:00",
@@ -40,6 +162,10 @@
       "at": "2026-12-22T03:14:19.217275+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T03:23:42.188966+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
