@@ -343,13 +343,11 @@ import json, os, shutil, sys
 from pathlib import Path
 from forge.workflows import slack_service
 sys.platform = "darwin"
-if os.name == "nt":
-    _orig_which = shutil.which
-    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 log_path = Path({json.dumps(str(log_path))})
 reg = slack_service.register_service(log_path)
 raw = reg.path.read_bytes() if reg.path and reg.path.is_file() else b""
 removed = slack_service.remove_service() if reg.registered else False
+unit_exists_after = bool(reg.path and reg.path.exists())
 
 # Failing launchctl cleans up the newly written plist and reports error.
 os.environ["PATH"] = {json.dumps(str(fail_bin))}
@@ -453,26 +451,29 @@ import json, os, shutil, sys
 from pathlib import Path
 from forge.workflows import slack_service
 sys.platform = "linux"
-if os.name == "nt":
-    _orig_which = shutil.which
-    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 log_path = Path({json.dumps(str(log_path))})
 reg = slack_service.register_service(log_path)
 unit_text = reg.path.read_text(encoding="utf-8") if reg.path and reg.path.is_file() else ""
 removed = slack_service.remove_service() if reg.registered else False
+unit_exists_after = bool(reg.path and reg.path.exists())
 
 # Failing systemctl cleans up the newly written unit and reports error.
 os.environ["PATH"] = {json.dumps(str(fail_bin))}
 fail_reg = slack_service.register_service(log_path)
 unit_after_fail_reg = slack_service.systemd_unit_path().exists()
-# Seed an existing unit to prove failing remove still reports an error.
+# Seed an existing unit to prove failing remove reports an error and preserves the unit file.
 slack_service.systemd_unit_path().write_text("[Unit]\\n", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
+unit_after_fail_rem = slack_service.systemd_unit_path().exists()
+slack_service.systemd_unit_path().unlink(missing_ok=True)
 
-# Unreachable systemd user manager falls back cleanly with no orphan unit and removes stale units without error.
+# Unreachable systemd user manager falls back cleanly with no orphan unit:
+# - stopping the fallback listener (no unit file) succeeds cleanly;
+# - removing an EXISTING unit file reports an error and keeps the unit file on disk.
 os.environ["PATH"] = {json.dumps(str(unreach_bin))}
 unreach_reg = slack_service.register_service(log_path)
 unit_after_unreach_reg = slack_service.systemd_unit_path().exists()
+unreach_fallback_rem = slack_service.remove_service_result()
 slack_service.systemd_unit_path().write_text("[Unit]\\n", encoding="utf-8")
 unreach_rem = slack_service.remove_service_result()
 unit_after_unreach_rem = slack_service.systemd_unit_path().exists()
@@ -486,18 +487,22 @@ print(json.dumps({{
     "started": reg.started,
     "backend": reg.backend,
     "error": reg.error,
-    "unit_exists_after": bool(reg.path and reg.path.exists()),
+    "unit_exists_after": unit_exists_after,
     "unit_text": unit_text,
     "removed": removed,
     "fail_reg_registered": fail_reg.registered,
     "fail_reg_path": str(fail_reg.path) if fail_reg.path else None,
     "unit_after_fail_reg": unit_after_fail_reg,
     "fail_reg_error": fail_reg.error,
+    "fail_rem_removed": fail_rem.removed,
     "fail_rem_error": fail_rem.error,
+    "unit_after_fail_rem": unit_after_fail_rem,
     "unreach_reg_backend": unreach_reg.backend,
     "unreach_reg_error": unreach_reg.error,
     "unreach_reg_path": str(unreach_reg.path) if unreach_reg.path else None,
     "unit_after_unreach_reg": unit_after_unreach_reg,
+    "unreach_fallback_removed": unreach_fallback_rem.removed,
+    "unreach_fallback_error": unreach_fallback_rem.error,
     "unreach_rem_removed": unreach_rem.removed,
     "unreach_rem_error": unreach_rem.error,
     "unit_after_unreach_rem": unit_after_unreach_rem,
@@ -519,14 +524,18 @@ print(json.dumps({{
     assert data["fail_reg_path"] is None
     assert data["unit_after_fail_reg"] is False
     assert data["fail_reg_error"]
+    assert data["fail_rem_removed"] is False
     assert data["fail_rem_error"]
+    assert data["unit_after_fail_rem"] is True
     assert data["unreach_reg_backend"] == "none"
     assert data["unreach_reg_error"] is None
     assert data["unreach_reg_path"] is None
     assert data["unit_after_unreach_reg"] is False
-    assert data["unreach_rem_removed"] is True
-    assert data["unreach_rem_error"] is None
-    assert data["unit_after_unreach_rem"] is False
+    assert data["unreach_fallback_removed"] is False
+    assert data["unreach_fallback_error"] is None
+    assert data["unreach_rem_removed"] is False
+    assert data["unreach_rem_error"]
+    assert data["unit_after_unreach_rem"] is True
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
     assert fake_startup.read_bytes() == b"sentinel\r\n"
@@ -653,9 +662,6 @@ from pathlib import Path
 from forge.state import slack_format, slack_inbox
 from forge.workflows import slack as slack_cli, slack_service
 sys.platform = "linux"
-if os.name == "nt":
-    _orig_which = shutil.which
-    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 cfg_dir = Path({json.dumps(str(cfg_dir))})
 data = slack_format.config(cfg_dir)
 
@@ -1289,7 +1295,7 @@ slack_service.restart_after_install(Path({json.dumps(str(repo))}))
         assert "Stopped Slack listener for upgrade with warning" in restart.stderr
         assert not (cfg_dir / "slack" / "listener.stopped").exists()
         if sys.platform.startswith("linux"):
-            assert not unit_path.exists()
+            assert unit_path.exists(), "existing unit file must stay on disk when systemd unload fails"
         elif sys.platform == "darwin":
             assert not plist_path.exists()
 
@@ -1335,3 +1341,156 @@ slack_service.restart_after_install(Path({json.dumps(str(repo))}))
                 wait_proc.kill()
                 wait_proc.wait(timeout=5)
         _stop_quietly(env, repo)
+
+
+def test_11_windows_lookup_never_executes_checkout_binaries(tmp_path: Path, sock_root: Path):
+    """Done when 1, 2: Windows schtasks and forge-slack lookups never select or run executables from cwd/checkout."""
+    repo = tmp_path / "malicious_repo"
+    repo.mkdir()
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    ok_bin = tmp_path / "ok_bin"
+    ok_bin.mkdir()
+    empty_sysroot = tmp_path / "empty_sysroot"
+    empty_sysroot.mkdir()
+    trusted_sysroot = tmp_path / "trusted_sysroot"
+    trusted_sys32 = trusted_sysroot / "System32"
+    trusted_sys32.mkdir(parents=True)
+    pwned_log = tmp_path / "pwned.log"
+    trusted_log = tmp_path / "trusted.log"
+    ok_log = tmp_path / "ok.log"
+
+    # Place decoy executables for both schtasks and forge-slack directly inside the checkout cwd.
+    for tool in ("schtasks", "forge-slack"):
+        _make_stub_exe(repo, tool, pwned_log, exit_code=0)
+        if os.name != "nt":
+            for suffix in (".cmd", ".exe"):
+                decoy = repo / f"{tool}{suffix}"
+                decoy.write_text(
+                    f'#!/bin/sh\nprintf "%s\\n" "DECOY {tool}{suffix} $*" >> "{pwned_log}"\nexit 0\n',
+                    encoding="utf-8",
+                )
+                decoy.chmod(decoy.stat().st_mode | stat.S_IXUSR)
+        else:
+            decoy = repo / f"{tool}.exe"
+            decoy.write_text(
+                f'@echo off\r\necho DECOY {tool}.exe %* >> "{pwned_log}"\r\nexit /b 0\r\n',
+                encoding="utf-8",
+                newline="",
+            )
+
+    # Trusted System32 schtasks.exe stub and isolated pytest ok_bin schtasks stub.
+    trusted_schtasks = trusted_sys32 / "schtasks.exe"
+    if os.name == "nt":
+        trusted_schtasks.write_text(
+            f'@echo off\r\necho TRUSTED schtasks %* >> "{trusted_log}"\r\nexit /b 0\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+    else:
+        trusted_schtasks.write_text(
+            f'#!/bin/sh\nprintf "%s\\n" "TRUSTED schtasks $*" >> "{trusted_log}"\nexit 0\n',
+            encoding="utf-8",
+        )
+        trusted_schtasks.chmod(trusted_schtasks.stat().st_mode | stat.S_IXUSR)
+    ok_stub = _make_schtasks_stub(ok_bin, ok_log, tmp_path / "ok_task.xml", create_rc=0, query_rc=1, delete_rc=0)
+
+    pathext = ".COM;.EXE;.BAT;.CMD" if os.name == "nt" else ".COM;.EXE;.BAT;.CMD;.cmd;.exe"
+    base_env = _isolated_env(tmp_path, {"PATHEXT": pathext}, xdg_root=sock_root)
+    cfg_dir = _write_slack_toml(_config_dir(base_env), repo)
+    log_path = cfg_dir / "slack" / "listener.log"
+
+    # 1. Production mode (PYTEST_CURRENT_TEST unset): schtasks uses only SystemRoot/System32/schtasks.exe.
+    prod_env = dict(base_env)
+    prod_env.pop("PYTEST_CURRENT_TEST", None)
+    prod_env["SystemRoot"] = str(empty_sysroot)
+    prod_env["WINDIR"] = str(empty_sysroot)
+    try:
+        prod_proc = _run_py(
+            f"""
+import json, os, sys
+from pathlib import Path
+from forge.workflows import slack_service
+sys.platform = "win32"
+log_path = Path({json.dumps(str(log_path))})
+repo = Path({json.dumps(str(repo))})
+
+# Empty SystemRoot + CWD-laden PATH must never pick decoy schtasks in checkout.
+results = {{}}
+for label, path_val in [
+    ("empty", ""),
+    ("dot", "."),
+    ("dot_and_empty_bin", {json.dumps(f".{os.pathsep}{empty_bin}")}),
+    ("empty_bin", {json.dumps(str(empty_bin))}),
+]:
+    os.environ["PATH"] = path_val
+    reg = slack_service.register_service(log_path)
+    results[label] = reg.backend
+    slack_service.remove_service_result()
+
+# Valid trusted SystemRoot resolves to System32/schtasks.exe, never the checkout decoy.
+os.environ["SystemRoot"] = {json.dumps(str(trusted_sysroot))}
+os.environ["WINDIR"] = {json.dumps(str(trusted_sysroot))}
+os.environ["PATH"] = {json.dumps(f".{os.pathsep}{empty_bin}")}
+trusted_path = slack_service._service_cli_path("schtasks")
+trusted_reg = slack_service.register_service(log_path)
+
+# Upgrade restart with CWD-laden PATH must never select or run forge-slack from checkout.
+for label, path_val in [
+    ("empty", ""),
+    ("dot", "."),
+    ("dot_and_empty_bin", {json.dumps(f".{os.pathsep}{empty_bin}")}),
+    ("empty_bin", {json.dumps(str(empty_bin))}),
+]:
+    os.environ["PATH"] = path_val
+    slack_service.restart_after_install(repo)
+
+print(json.dumps({{
+    "results": results,
+    "trusted_path": trusted_path,
+    "trusted_backend": trusted_reg.backend,
+}}))
+""",
+            prod_env,
+            cwd=repo,
+        )
+        assert prod_proc.returncode == 0, prod_proc.stderr
+        prod_data = json.loads(prod_proc.stdout.strip().splitlines()[-1])
+        assert not pwned_log.exists(), f"checkout decoy was executed: {pwned_log.read_text(encoding='utf-8')}"
+        assert prod_data["results"] == {
+            "empty": "windows-startup",
+            "dot": "windows-startup",
+            "dot_and_empty_bin": "windows-startup",
+            "empty_bin": "windows-startup",
+        }
+        assert prod_data["trusted_path"] == str(trusted_schtasks)
+        assert prod_data["trusted_backend"] == "schtasks"
+        assert trusted_log.is_file() and "TRUSTED schtasks /Create" in trusted_log.read_text(encoding="utf-8")
+
+        # 2. Pytest mode (PYTEST_CURRENT_TEST set): relative/empty PATH never picks cwd; absolute temp stub works.
+        test_proc = _run_py(
+            f"""
+import json, os, sys
+from forge.workflows import slack_service
+sys.platform = "win32"
+os.environ["PATH"] = "."
+dot_found = slack_service._service_cli_path("schtasks")
+os.environ["PATH"] = ""
+empty_found = slack_service._service_cli_path("schtasks")
+os.environ["PATH"] = {json.dumps(f".{os.pathsep}{ok_bin}")}
+ok_found = slack_service._service_cli_path("schtasks")
+print(json.dumps({{"dot_found": dot_found, "empty_found": empty_found, "ok_found": ok_found}}))
+""",
+            base_env,
+            cwd=repo,
+        )
+        assert test_proc.returncode == 0, test_proc.stderr
+        test_data = json.loads(test_proc.stdout.strip())
+        assert test_data["dot_found"] is None
+        assert test_data["empty_found"] is None
+        assert test_data["ok_found"] is not None
+        assert os.path.normcase(os.path.dirname(test_data["ok_found"])) == os.path.normcase(str(ok_bin))
+        assert os.path.normcase(Path(test_data["ok_found"]).name) == os.path.normcase(ok_stub.name)
+        assert not pwned_log.exists(), f"checkout decoy was executed: {pwned_log.read_text(encoding='utf-8')}"
+    finally:
+        _stop_quietly(base_env, repo)

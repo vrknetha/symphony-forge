@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import plistlib
 import shlex
-import shutil
 import signal
 import stat
 import subprocess
@@ -152,8 +151,65 @@ def _service_cli_allowed(cmd_path: str | None) -> bool:
     return True
 
 
+def _is_abs_search_dir(entry: str) -> bool:
+    if not entry or not os.path.isabs(entry):
+        return False
+    if os.name == "nt":
+        return bool(os.path.splitdrive(entry)[0])
+    return True
+
+
+def _which_without_cwd(name: str, *, path: str | None = None) -> str | None:
+    """Resolve an executable from absolute PATH entries only, never searching CWD."""
+    if os.sep in name or (os.altsep and os.altsep in name):
+        return None
+    raw_path = os.environ.get("PATH", "") if path is None else path
+    if not raw_path:
+        return None
+    if sys.platform == "win32" or os.name == "nt":
+        pathext_raw = os.environ.get("PATHEXT")
+        if pathext_raw is None:
+            exts = [".COM", ".EXE", ".BAT", ".CMD"]
+        else:
+            sep = ";" if ";" in pathext_raw else os.pathsep
+            exts = [ext.strip() for ext in pathext_raw.split(sep) if ext.strip()]
+        lower_name = name.lower()
+        if any(lower_name.endswith(ext.lower()) for ext in exts):
+            candidates = [name, *(name + ext for ext in exts)]
+        else:
+            candidates = [*(name + ext for ext in exts), name]
+    else:
+        candidates = [name]
+    for entry in raw_path.split(os.pathsep):
+        cleaned = entry.strip('"') if (sys.platform == "win32" or os.name == "nt") else entry
+        if not _is_abs_search_dir(cleaned):
+            continue
+        for candidate_name in candidates:
+            candidate = os.path.join(cleaned, candidate_name)
+            if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                return candidate
+    return None
+
+
+def _forge_slack_executable() -> str | None:
+    """Resolve forge-slack from absolute PATH entries or sys.executable's directory."""
+    found = _which_without_cwd("forge-slack")
+    if found:
+        return found
+    return _which_without_cwd("forge-slack", path=str(Path(sys.executable).resolve().parent))
+
+
 def _service_cli_path(name: str) -> str | None:
-    exe = shutil.which(name)
+    if sys.platform == "win32" and name.lower() in ("schtasks", "schtasks.exe"):
+        if not os.environ.get("PYTEST_CURRENT_TEST"):
+            sysroot = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+            if not _is_abs_search_dir(sysroot):
+                sysroot = r"C:\Windows"
+            candidate = Path(sysroot) / "System32" / "schtasks.exe"
+            if candidate.is_file() and _service_cli_allowed(str(candidate)):
+                return str(candidate)
+            return None
+    exe = _which_without_cwd(name)
     return exe if _service_cli_allowed(exe) else None
 
 
@@ -438,26 +494,28 @@ def _remove_systemd() -> ServiceRemoval:
     existed = slack_platform.lstat_if_exists(unit_path) is not None
     has_cli = _service_cli_path("systemctl") is not None
     removed = False
+    unload_failed = False
     errors: list[str] = []
     if has_cli:
         disable_res = _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
         if disable_res is not None and disable_res.returncode == 0:
             removed = True
-        elif existed and not _is_systemd_unavailable(disable_res):
+        elif existed:
+            unload_failed = True
             detail = _cmd_detail(disable_res, "systemctl failed to run")
             errors.append(f"systemctl --user disable --now {SYSTEMD_UNIT} failed ({detail})")
-    if existed:
+    if existed and not unload_failed:
         try:
             slack_platform.unlink_retry(unit_path)
             removed = True
         except OSError as exc:
             errors.append(f"could not remove {unit_path}: {exc}")
-    if (removed or existed) and has_cli:
+    if removed and has_cli:
         reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
-        if (reload_res is None or reload_res.returncode != 0) and not _is_systemd_unavailable(reload_res):
+        if reload_res is None or reload_res.returncode != 0:
             detail = _cmd_detail(reload_res, "systemctl failed to run")
             errors.append(f"systemctl --user daemon-reload failed ({detail})")
-    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
+    return ServiceRemoval(removed=removed and not unload_failed, error="; ".join(errors) or None)
 
 
 def _register_windows(log_path: Path) -> ServiceResult:
@@ -716,7 +774,7 @@ def restart_after_install(top: Path) -> None:
         data = slack_format.config(directory)
     except (ValueError, OSError):
         return
-    forge_slack = shutil.which("forge-slack")
+    forge_slack = _forge_slack_executable()
     if not forge_slack:
         return
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
