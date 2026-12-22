@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-19T14:19:02.411273+00:00",
   "branch": "task/FORGE-COST-1-NATIVE",
-  "human_touches": 2,
+  "human_touches": 3,
   "known": [
     {
       "area": "_record_claude_stop_on_item() in src/forge/native_usage.py",
@@ -232,7 +232,7 @@
     "status": "blocked"
   },
   "round": 5,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -363,12 +363,23 @@
       "at": "2026-12-22T16:16:24.045535+00:00",
       "round": 5,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T16:17:52.461862+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-22T16:16:24.045535+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_setup.py",
-    "wait_id": "b780df69-5236-4b28-bcc6-9590c249fde8"
+    "reason": "One more round",
+    "wait_id": "b780df69-5236-4b28-bcc6-9590c249fde8",
+    "worker_round": 5
   },
   "stuck": {
     "close": "39b9849f-d9c5-4792-aae4-d5f8ee5f7a7a",
@@ -383,9 +394,10 @@
   },
   "touch_ids": [
     "59d41a95a081d6ccf109bbb0",
+    "846bc8cb063857e05474e352",
     "e692f64df5e216ad664c1865"
   ],
   "touch_tracking": true,
-  "touches": 2,
+  "touches": 3,
   "worker": "antigravity"
 }
