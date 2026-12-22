@@ -74,17 +74,40 @@ def task_outcomes(top: Path, landed: str, newest: dict[str, tuple[str, str]]) ->
     return {path: "".join(outcomes[commit]) for path, commit in tasks.items()}
 
 
-def worktree_changed_files(path: Path) -> set[str] | None:
-    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
+def _parse_status_paths(output: str) -> tuple[str, ...]:
+    paths: set[str] = set()
+    entries = output.split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        status = entry[:2]
+        paths.add(entry[3:])
+        if ("R" in status or "C" in status) and i < len(entries) and entries[i]:
+            paths.add(entries[i])
+            i += 1
+    return tuple(sorted(paths))
+
+
+def worktree_status_paths(path: Path) -> tuple[str, ...] | None:
+    """Return changed and untracked paths in `path`, or None if the worktree vanished mid-scan."""
     try:
-        return set(repo.git("diff", "HEAD", "--name-only", "--no-renames", "-z",
-                            "--", ".factory", cwd=path).split("\0"))
+        output = repo.git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no", cwd=path)
+        return _parse_status_paths(output)
     except (FileNotFoundError, NotADirectoryError):
         return None
     except (subprocess.CalledProcessError, repo.Refused):
         if not (path / ".git").exists():
             return None
         raise
+
+
+def worktree_changed_files(path: Path) -> set[str] | None:
+    """Return `.factory` paths changed in `path`, or None if the worktree vanished mid-scan."""
+    found = worktree_status_paths(path)
+    return None if found is None else {p for p in found if p == ".factory" or p.startswith(".factory/")}
 
 
 def _blob_texts(top: Path, specs: list[str], *, follow_notes: bool = False) -> dict[str, str]:
@@ -218,9 +241,12 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
                          else tuple(f"refs/heads/{branch}" for branch in trees if branch.startswith(_PREFIXES)))
         listing = repo.git("for-each-ref", "--format=%(refname) %(tree) %(objectname)",
                            *(f"refs/remotes/origin/{prefix}" for prefix in _PREFIXES),
-                           *head_patterns, landed_ref, cwd=top)
-        refs = {line.split()[0]: line.split()[1] for line in listing.splitlines()}
-        tips = {line.split()[0]: line.split()[2] for line in listing.splitlines()}
+                           *head_patterns, "refs/forge/withdrawn/", landed_ref, cwd=top)
+        entries = [line.split() for line in listing.splitlines()]
+        withdrawn = {parts[0] for parts in entries if parts[0].startswith("refs/forge/withdrawn/")}
+        branch_entries = [parts for parts in entries if not parts[0].startswith("refs/forge/withdrawn/")]
+        refs = {parts[0]: parts[1] for parts in branch_entries}
+        tips = {parts[0]: parts[2] for parts in branch_entries}
         refs[landed] = refs.pop(landed_ref)
         snap = read_ref_snapshot(top, landed, refs, tips, omitted)
     except Exception:
@@ -231,9 +257,13 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     work = [(branch, path) for branch, path in trees.items() if branch.startswith(_PREFIXES)]
     if work:
         with ThreadPoolExecutor(max_workers=4) as pool:
-            changes = dict(zip((path for _, path in work), pool.map(worktree_changed_files, (path for _, path in work))))
+            statuses = dict(zip((path for _, path in work), pool.map(worktree_status_paths, (path for _, path in work))))
+        changes = {
+            path: None if found is None else {p for p in found if p == ".factory" or p.startswith(".factory/")}
+            for path, found in statuses.items()
+        }
     else:
-        changes = {}
+        statuses, changes = {}, {}
     for branch, path in work:
         saved = state_files.get(refs.get(f"refs/heads/{branch}"), {})
         changed = changes[path]
@@ -258,6 +288,8 @@ def _copies(top: Path, landed: str, history: Item | None = None) -> list[tuple[s
     found.extend(snap["ref_copies"])
     if history is not None:
         history["tips"] = snap["tips"]
+        history["withdrawn"] = withdrawn
+        history["worktree_status"] = statuses
         history["worktrees"] = {b: p for b, p in trees.items() if changes.get(p, set()) is not None}
         history["ref_states"] = snap["ref_states"]
         history["docs"] = snap["docs"]

@@ -6,7 +6,7 @@ STORY = "while-merges-are-the-human-s-there-s-no"
 
 
 def test_1_next_shows_the_link_beside_each_ready_item(env):
-    fix, _ = env.start_fix()
+    fix, _ = env.start_fix({"README.md": "# Shop\n"})
     task, _ = env.start_approved_task(env.repo.path.joinpath("plans/SHOP.md").read_text("utf-8"))
     env.reviews(CLEAN)
     for item in (fix, task):

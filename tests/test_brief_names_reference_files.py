@@ -1,4 +1,5 @@
 """The first worker brief points to shared guidance and keeps screen design inline."""
+import json
 import re
 from pathlib import Path
 
@@ -41,6 +42,11 @@ def test_1_first_brief_names_reference_files(repo, gh, item, screen, command):
     story(repo, doc=doc, approved=doc)
     started = repo.forge(*command)
     assert started.returncode == 0, started.stdout + started.stderr
+    if not item.startswith("BOARD/"):
+        state_file = repo.path.parent / f"{repo.path.name}-fix-{item}/.factory/fixes/{item}.json"
+        state = json.loads(state_file.read_text("utf-8"))
+        state["scope"] = [f"{item}.py"]
+        state_file.write_text(json.dumps(state), encoding="utf-8")
     worked = repo.forge("work", item)
     assert worked.returncode == 0, worked.stdout + worked.stderr
     brief = calls(log)[-1]["brief"]

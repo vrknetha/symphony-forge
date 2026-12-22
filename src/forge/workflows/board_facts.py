@@ -38,8 +38,14 @@ STATE_PATHS = (".factory/stories", ".factory/fixes")
 
 
 def landed_fixes(top: Path, landed: str) -> set[str]:
-    return repo.command_fact(("landed fix paths", landed), top, lambda: set(repo.git(
-        "ls-tree", "-r", "--name-only", landed, "--", FIX_PATH, cwd=top).splitlines()))
+    def read() -> set[str]:
+        all_paths = repo.command_fact(
+            ("ls-tree", landed), top,
+            lambda: repo.git("ls-tree", "-r", "-z", "--name-only", landed, cwd=top),
+        ).split("\0")
+        return {p for p in all_paths if p.startswith(FIX_PATH)}
+
+    return repo.command_fact(("landed fix paths", landed), top, read)
 
 
 def unreleased_commits(top: Path, landed: str, merges: dict[str, tuple[str, str]],

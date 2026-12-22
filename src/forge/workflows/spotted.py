@@ -86,9 +86,11 @@ def _parse(raw: bytes) -> list[dict[str, Any]]:
 def read(top: Path, ref: str | None = None) -> list[dict[str, Any]]:
     """Join the old list and flat per-change records; a done copy wins, then its file path."""
     if ref is not None:
-        paths = repo.git("ls-tree", "-r", "--name-only", "-z", ref, "--", DIRECTORY + "/",
-                         cwd=top).split("\0")
-        paths = [path for path in paths if Path(path).parent.as_posix() == DIRECTORY
+        all_paths = repo.command_fact(
+            ("ls-tree", ref), top,
+            lambda: repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top),
+        ).split("\0")
+        paths = [path for path in all_paths if Path(path).parent.as_posix() == DIRECTORY
                  and path.endswith(".json")]
         texts = repo.blob_bytes(top, [f"{ref}:{path}" for path in [*paths, PATH]])
         if f"{ref}:{PATH}" in texts:
@@ -162,8 +164,12 @@ def before_signoff(top: Path, ref: str, offline: bool = False) -> set[str]:
     cfg = repo.default_config(top, ref if offline else None)
     if cfg["repo"] != "client":
         return set()
-    names = repo.git("ls-tree", "-r", "--name-only", ref, "--", "docs/decisions", cwd=top)
-    for name in sorted(names.splitlines(), reverse=True):
+    all_paths = repo.command_fact(
+        ("ls-tree", ref), top,
+        lambda: repo.git("ls-tree", "-r", "-z", "--name-only", ref, cwd=top),
+    ).split("\0")
+    names = [p for p in all_paths if p.startswith("docs/decisions/")]
+    for name in sorted(names, reverse=True):
         if (name != cfg["signoff"] if cfg["signoff"] else not repo.SIGNOFF.fullmatch(name)):
             continue
         def accepted(commit: str) -> bool:

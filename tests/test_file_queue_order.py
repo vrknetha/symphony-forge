@@ -473,3 +473,76 @@ def test_11_failed_origin_refresh_holds_dispatch(repo, gh, monkeypatch):
     assert "Forge could not refresh origin before starting STORA/A" in land_res.stdout
     outcome = json.loads(result_file.read_text(encoding="utf-8"))
     assert outcome[2] == "wait" and outcome[3] == "network"
+
+
+def test_12_removed_story_part_branch_does_not_block_queue(repo):
+    _configure(repo)
+    story_doc = (
+        "# Two parts\n\n"
+        "## What changes for you\n\n"
+        "Two parts ship.\n\n"
+        "Design: none (no screen)\n\n"
+        "## Why\n\n"
+        "Need this change.\n\n"
+        "## Done when\n\n"
+        "1. Kept part works.\n"
+        "2. Removed part works.\n\n"
+        "## Tasks\n\n"
+        "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        "| KEEP | Kept part | Kept part | 1 | `keep.py` | none | none | no |\n"
+        "| GONE | Removed part | Removed part | 2 | `gone.py` | none | none | no |\n\n"
+        "New moving parts: none\n\n"
+        "## Risks\n\n"
+        "Risks: none\n"
+    )
+    story(repo, doc=story_doc, approved=story_doc, key="STORA")
+    started = repo.forge("task", "start", "STORA/GONE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    gone_tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Update the authoritative story plan so GONE is removed from its Tasks table.
+    updated_doc = _single_task_doc("Two parts", "KEEP", "`keep.py`")
+    repo.git("checkout", "-q", "story/STORA")
+    repo.write("plans/STORA.md", updated_doc)
+    state_rel = ".factory/stories/STORA/story.json"
+    state = json.loads((repo.path / state_rel).read_text(encoding="utf-8"))
+    parts = dict(re.findall(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", updated_doc, re.M | re.S))
+    both = f"{parts['What changes for you'].strip()}\n{parts['Done when'].strip()}"
+    state["approval"]["hash"] = hashlib.sha256(both.encode("utf-8")).hexdigest()
+    repo.write(state_rel, json.dumps(state, indent=2) + "\n")
+    repo.git("add", "plans/STORA.md", state_rel)
+    repo.git("commit", "-qm", "Remove GONE from STORA")
+    repo.git("push", "-q", "origin", "story/STORA")
+    repo.git("checkout", "-q", "main")
+
+    # 1. Retained empty branch/worktree for the removed part must not block later fixes or tasks.
+    fix_res = repo.forge("fix", "start", "Fix after removed part", "--done", "Fixed it")
+    assert fix_res.returncode == 0, fix_res.stdout + fix_res.stderr
+    assert "waiting for STORA/GONE" not in fix_res.stdout
+
+    # 2. Retained branch/worktree with committed edits for the removed part must also not block.
+    _commit_file(gone_tree, "shared.py", "GONE = 1\n", "Obsolete edit on removed part")
+    subprocess.run(["git", "push", "-q", "origin", "task/STORA-GONE"], cwd=gone_tree, check=True)
+    doc_c = _single_task_doc("Task C", "C", "`shared.py`")
+    story(repo, doc=doc_c, approved=doc_c, key="STORC")
+    started_c = repo.forge("task", "start", "STORC/C")
+    assert started_c.returncode == 0, started_c.stdout + started_c.stderr
+    assert "waiting for STORA/GONE" not in started_c.stdout + started_c.stderr
+
+
+def test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item(repo):
+    _configure(repo)
+    blocker = repo.forge("fix", "start", "Earlier unknown fix", "--done", "Fixed earlier")
+    assert blocker.returncode == 0, blocker.stdout + blocker.stderr
+
+    repair_why = "The default branch fails these tests: tests/test_broken.py::test_example"
+    repair = repo.forge("fix", "start", repair_why, "--done", "These tests pass on the default branch")
+    assert repair.returncode == 0, repair.stdout + repair.stderr
+    assert "waiting for earlier-unknown-fix" not in repair.stdout
+    repair_line = next(line for line in repair.stdout.splitlines() if line.startswith("Started fix "))
+    repair_slug = repair_line.split()[2]
+    repair_tree = Path(repair_line.rsplit(" in ", 1)[1])
+
+    work_res = repo.forge("work", repair_slug, cwd=repair_tree)
+    assert "waiting for earlier-unknown-fix" not in work_res.stderr

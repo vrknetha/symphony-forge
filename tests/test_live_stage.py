@@ -119,6 +119,7 @@ def test_2_live_repo_gets_no_prototype_rules(request, repo, rule):
         state = json.loads(state_file.read_text("utf-8"))
         assert "allow_large" not in state
         state["allow_large"] = "Prototype before sign-off"  # even a fix carrying the old allowance
+        state["scope"] = ["login.py"]
         state_file.write_text(json.dumps(state), encoding="utf-8")
         worked = repo.forge("work", "fix-the-login-typo")
         assert worked.returncode == 0, worked.stdout + worked.stderr

@@ -116,18 +116,35 @@ def _split_z(text: str) -> list[str]:
     return [entry for entry in text.split("\0") if entry]
 
 
-def _ref_diff_paths(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> tuple[str, ...]:
-    """Collect committed changed paths on one ref, skipping start-commit lookup when already clean."""
-    found = repo.run("git", "merge-base", main, ref, cwd=top)
-    merge_base = found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else main
-    diff = repo.run("git", "diff", "--name-only", "--no-renames", "-z", merge_base, ref, cwd=top)
-    if diff.returncode != 0:
-        return ()
-    ref_paths = {p for p in _split_z(diff.stdout) if not _excluded(p)}
+def _ref_diff_paths(
+    top: Path,
+    main: str,
+    ref: str,
+    item: str,
+    state: dict[str, Any],
+    *,
+    oid: str | None = None,
+    kind: str | None = None,
+    extra_bases_out: set[str] | None = None,
+) -> tuple[str, ...]:
+    """Collect committed changed paths on one ref, sharing the main...oid diff fact."""
+    target = oid or ref
+    # Share the exact command_fact key used by nextstep._overlaps for the same main...oid diff.
+    raw = repo.command_fact(
+        ("commits", "overlap files", target),
+        top,
+        lambda: repo.run(
+            "git", "diff", "--name-only", "--no-renames", "-z", f"{main}...{target}", cwd=top
+        ).stdout,
+    )
+    ref_paths = {p for p in _split_z(raw) if not _excluded(p)}
     if not ref_paths:
         return ()
-    for base in _extra_diff_bases(top, main, ref, item, state):
-        extra = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, ref, cwd=top)
+    item_kind = kind or ("task" if "/" in item else "fix")
+    for base in _extra_diff_bases(top, main, target, item, state, kind=item_kind):
+        if extra_bases_out is not None:
+            extra_bases_out.add(base)
+        extra = repo.run("git", "diff", "--name-only", "--no-renames", "-z", base, target, cwd=top)
         if extra.returncode == 0:
             ref_paths &= {p for p in _split_z(extra.stdout) if not _excluded(p)}
             if not ref_paths:
@@ -135,7 +152,15 @@ def _ref_diff_paths(top: Path, main: str, ref: str, item: str, state: dict[str, 
     return tuple(sorted(_norm(path) for path in ref_paths))
 
 
-def _extra_diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str, Any]) -> list[str]:
+def _extra_diff_bases(
+    top: Path,
+    main: str,
+    ref: str,
+    item: str,
+    state: dict[str, Any],
+    *,
+    kind: str = "task",
+) -> list[str]:
     """Return stacked and start-commit bases whose intersection excludes inherited/carried changes."""
     bases: list[str] = []
     base = str(state.get("base") or "")
@@ -144,35 +169,57 @@ def _extra_diff_bases(top: Path, main: str, ref: str, item: str, state: dict[str
             and repo.run("git", "merge-base", "--is-ancestor", base, ref, cwd=top).returncode == 0
             and repo.run("git", "merge-base", "--is-ancestor", base, main, cwd=top).returncode != 0):
         bases.append(base)
-    # When a branch has a separate Start commit adding only the item's state record,
+    if kind != "task":
+        return list(dict.fromkeys(bases))
+    # When a task branch has a separate Start commit adding only the item's state record,
     # intersecting against that commit excludes carried story docs and design files.
     start_log = repo.run(
-        "git", "log", "--reverse", "--diff-filter=A", "--format=%H", ref,
-        "--", repo.state_path(item), cwd=top,
+        "git", "log", "--diff-filter=A", "--format=%x00%H%x00", "--name-only", "-z",
+        ref, "--", repo.state_path(item), cwd=top,
     )
-    if start_log.returncode == 0 and (start_lines := start_log.stdout.splitlines()):
-        start_commit = start_lines[0].strip()
-        added = repo.run(
-            "git", "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames",
-            start_commit, cwd=top,
+    if start_log.returncode == 0 and start_log.stdout:
+        tokens = [tok.lstrip("\r\n") for tok in start_log.stdout.split("\0")]
+        tokens = [tok for tok in tokens if tok]
+        # git log outputs newest-first; find the oldest commit hash token.
+        last_idx = max(
+            (i for i, tok in enumerate(tokens) if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", tok)),
+            default=-1,
         )
-        if added.returncode == 0 and all(_excluded(p) for p in _split_z(added.stdout)):
-            bases.append(start_commit)
+        if last_idx >= 0:
+            start_commit = tokens[last_idx]
+            added_paths = tokens[last_idx + 1:]
+            if added_paths and all(_excluded(p) for p in added_paths):
+                bases.append(start_commit)
     return list(dict.fromkeys(bases))
 
 
-def _worktree_dirty_paths(tree: Path | None) -> tuple[str, ...]:
+def _worktree_dirty_paths(tree: Path | None, *, history: dict[str, Any] | None = None) -> tuple[str, ...]:
     if tree is None or not tree.is_dir():
         return ()
+    if history is not None and "worktree_status" in history and tree in history["worktree_status"]:
+        cached = history["worktree_status"][tree]
+        if cached is not None:
+            return tuple(sorted(_norm(path) for path in cached if not _excluded(path)))
+    result = repo.run(
+        "git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no",
+        cwd=tree,
+    )
+    if result.returncode != 0:
+        return ()
     paths: set[str] = set()
-    for cmd in (
-        ("git", "diff", "--cached", "--name-only", "--no-renames", "-z"),
-        ("git", "diff", "--name-only", "--no-renames", "-z"),
-        ("git", "ls-files", "--others", "--exclude-standard", "-z"),
-    ):
-        result = repo.run(*cmd, cwd=tree)
-        if result.returncode == 0:
-            paths.update(_split_z(result.stdout))
+    entries = result.stdout.split("\0")
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        status = entry[:2]
+        paths.add(entry[3:])
+        if "R" in status or "C" in status:
+            if i < len(entries) and entries[i]:
+                paths.add(entries[i])
+            i += 1
     return tuple(sorted(_norm(path) for path in paths if not _excluded(path)))
 
 
@@ -221,15 +268,21 @@ def _read_state_from_refs(top: Path, item: str, refs: Sequence[str], tree: Path 
     return {}
 
 
-def _story_doc_and_state(top: Path, key: str, refs: Sequence[str],
-                         tree: Path | None) -> tuple[str, dict[str, Any]]:
+def _story_doc_and_state(
+    top: Path,
+    key: str,
+    refs: Sequence[str],
+    tree: Path | None,
+    *,
+    history: dict[str, Any] | None = None,
+) -> tuple[str, dict[str, Any]]:
     doc_rel, state_rel = f"plans/{key}.md", repo.state_path(key)
     doc = ""
     raw_state = ""
     # Prefer the authoritative story ref so a stale copy in a task worktree cannot
     # keep reserving scope for a part removed from the current story plan.
     try:
-        source = plan_records.plan_ref(top, key)
+        source = plan_records.plan_ref(top, key, history=history)
     except Exception:
         source = ""
     if source:
@@ -273,8 +326,11 @@ def _task_declared_and_after(doc: str, key: str, part: str, main: str, top: Path
     return scope, after
 
 
-def _landed_states(top: Path, main: str) -> set[str]:
+def _landed_states(top: Path, main: str, *, history: dict[str, Any] | None = None) -> set[str]:
     """Return every state record path already on the default branch in one cached git call."""
+    if history is not None and history.get("landed") == main and "states" in history:
+        return set(history["states"])
+
     def read() -> set[str]:
         listed = repo.run(
             "git", "ls-tree", "-r", "--name-only", main, "--", ".factory/stories", ".factory/fixes",
@@ -293,52 +349,77 @@ def _valid_item_state(kind: str, state: dict[str, Any]) -> bool:
     return True
 
 
-def _withdrawn_parts(top: Path) -> set[str]:
+def _withdrawn_parts(top: Path, *, ref_tips: tuple[tuple[str, str], ...] | None = None) -> set[str]:
     """Return task branch names (KEY-TASK) that were explicitly withdrawn locally."""
-    listed = repo.run("git", "for-each-ref", "--format=%(refname)", "refs/forge/withdrawn/", cwd=top)
-    if listed.returncode != 0:
-        return set()
-    return {
-        parts[3]
-        for ref in listed.stdout.splitlines()
-        if len(parts := ref.split("/")) >= 5 and parts[3]
-    }
+    if ref_tips is not None:
+        return {
+            parts[3]
+            for ref, _oid in ref_tips
+            if ref.startswith("refs/forge/withdrawn/")
+            and len(parts := ref.split("/")) >= 5 and parts[3]
+        }
+
+    def read() -> set[str]:
+        listed = repo.run("git", "for-each-ref", "--format=%(refname)", "refs/forge/withdrawn/", cwd=top)
+        if listed.returncode != 0:
+            return set()
+        return {
+            parts[3]
+            for ref in listed.stdout.splitlines()
+            if len(parts := ref.split("/")) >= 5 and parts[3]
+        }
+
+    return repo.command_fact(("file_queue withdrawn parts",), top, read)
 
 
-def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
-                              landed: set[str]) -> list[QueueItem]:
+def _approved_unstarted_items(
+    top: Path,
+    main: str,
+    existing_names: set[str],
+    landed: set[str],
+    *,
+    ref_tips: tuple[tuple[str, str], ...] | None = None,
+    history: dict[str, Any] | None = None,
+) -> list[QueueItem]:
     """Collect eligible unstarted parts of currently approved stories."""
-    withdrawn = _withdrawn_parts(top)
+    withdrawn = _withdrawn_parts(top, ref_tips=ref_tips)
     stories_local = plan_records.stories_here(top)
     branch_keys: set[str] = set(stories_local)
-    raw_refs = repo.run(
-        "git", "for-each-ref", "--format=%(refname)",
-        "refs/heads/story/", "refs/remotes/origin/story/",
-        cwd=top,
-    )
-    if raw_refs.returncode == 0:
-        for ref in raw_refs.stdout.splitlines():
-            branch_keys.add(ref.split("/story/", 1)[1])
+    if ref_tips is not None:
+        for ref, _oid in ref_tips:
+            if ref.startswith(("refs/heads/story/", "refs/remotes/origin/story/")):
+                branch_keys.add(ref.split("/story/", 1)[1])
+    else:
+        raw_refs = repo.run(
+            "git", "for-each-ref", "--format=%(refname)",
+            "refs/heads/story/", "refs/remotes/origin/story/",
+            cwd=top,
+        )
+        if raw_refs.returncode == 0:
+            for ref in raw_refs.stdout.splitlines():
+                branch_keys.add(ref.split("/story/", 1)[1])
+    has_history = history is not None and history.get("landed") == main
     main_only_keys: list[str] = []
-    listed = repo.run("git", "ls-tree", "--name-only", main, "--", "plans/", cwd=top)
-    if listed.returncode == 0:
-        for entry in listed.stdout.splitlines():
-            if entry.startswith("plans/") and entry.endswith(".md"):
-                key = entry.removeprefix("plans/").removesuffix(".md")
-                if key not in branch_keys and plan_records.KEY.fullmatch(key):
-                    main_only_keys.append(key)
+    if has_history and "stories" in history:
+        for key in history["stories"]:
+            if key not in branch_keys and plan_records.KEY.fullmatch(key):
+                main_only_keys.append(key)
+    else:
+        listed = repo.run("git", "ls-tree", "--name-only", main, "--", "plans/", cwd=top)
+        if listed.returncode == 0:
+            for entry in listed.stdout.splitlines():
+                if entry.startswith("plans/") and entry.endswith(".md"):
+                    key = entry.removeprefix("plans/").removesuffix(".md")
+                    if key not in branch_keys and plan_records.KEY.fullmatch(key):
+                        main_only_keys.append(key)
     active_main_states: dict[str, dict[str, Any]] = {}
     finished_keys: set[str] = set()
     main_only_set = set(main_only_keys)
-    specs = [f"{main}:{repo.state_path(key)}" for key in sorted(main_only_set | branch_keys)
-             if plan_records.KEY.fullmatch(key) and repo.state_path(key) in landed]
-    if specs:
-        for spec, raw in repo.blob_texts(top, specs).items():
-            key = spec.split(":", 1)[1].split("/")[2]
-            try:
-                parsed = json.loads(raw)
-            except ValueError:
+    if has_history and "states" in history:
+        for key in sorted(main_only_set | branch_keys):
+            if not plan_records.KEY.fullmatch(key):
                 continue
+            parsed = history["states"].get(repo.state_path(key))
             if not isinstance(parsed, dict):
                 continue
             if parsed.get("status") in ("done", "dropped"):
@@ -347,11 +428,29 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
                   and parsed.get("status") not in ("planning", "reading")
                   and (parsed.get("approval") or {}).get("hash")):
                 active_main_states[key] = parsed
+    else:
+        specs = [f"{main}:{repo.state_path(key)}" for key in sorted(main_only_set | branch_keys)
+                 if plan_records.KEY.fullmatch(key) and repo.state_path(key) in landed]
+        if specs:
+            for spec, raw in repo.blob_texts(top, specs).items():
+                key = spec.split(":", 1)[1].split("/")[2]
+                try:
+                    parsed = json.loads(raw)
+                except ValueError:
+                    continue
+                if not isinstance(parsed, dict):
+                    continue
+                if parsed.get("status") in ("done", "dropped"):
+                    finished_keys.add(key)
+                elif (key in main_only_set
+                      and parsed.get("status") not in ("planning", "reading")
+                      and (parsed.get("approval") or {}).get("hash")):
+                    active_main_states[key] = parsed
 
     found: list[QueueItem] = []
     for key in sorted(k for k in ((branch_keys - finished_keys) | set(active_main_states))
                       if plan_records.KEY.fullmatch(k)):
-        if plan_records._dropped(key, top, None):
+        if plan_records._dropped(key, top, history if has_history else None):
             continue
         doc_rel, state_rel = f"plans/{key}.md", repo.state_path(key)
         if key in active_main_states:
@@ -361,7 +460,7 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
             notes = task_records.show(source, f"plans/{key}.read.md", top) or ""
             raw_state = json.dumps(story_record)
         else:
-            source = plan_records.plan_ref(top, key)
+            source = plan_records.plan_ref(top, key, history=history if has_history else None)
             local_tree = stories_local.get(key) if source == f"story/{key}" else None
             if local_tree is not None and local_tree.is_dir():
                 read_doc = _read_text_or_none(local_tree / doc_rel)
@@ -424,7 +523,21 @@ def _approved_unstarted_items(top: Path, main: str, existing_names: set[str],
     return found
 
 
-def _read_ref_tips(top: Path, main: str) -> tuple[tuple[str, str], ...]:
+def _read_ref_tips(
+    top: Path,
+    main: str,
+    *,
+    history: dict[str, Any] | None = None,
+) -> tuple[tuple[str, str], ...]:
+    if history is not None and history.get("landed") == main and "tips" in history:
+        pairs = list(history["tips"].items())
+        if "withdrawn" in history:
+            for ref in sorted(history["withdrawn"]):
+                pairs.append((ref, ""))
+        else:
+            for part in sorted(_withdrawn_parts(top)):
+                pairs.append((f"refs/forge/withdrawn/{part}/tip", ""))
+        return tuple(pairs)
     main_ref = f"refs/remotes/{main}" if main.startswith("origin/") else f"refs/heads/{main}"
     listed = repo.run(
         "git", "for-each-ref", "--format=%(refname) %(objectname)",
@@ -460,9 +573,18 @@ def _local_story_sig(stories_local: dict[str, Path]) -> tuple[Any, ...]:
     return tuple(sig)
 
 
-def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], ...],
-                        *, include_refs: bool) -> dict[str, Any]:
-    landed = _landed_states(top, main)
+def _build_ref_snapshot(
+    top: Path,
+    main: str,
+    ref_tips: tuple[tuple[str, str], ...],
+    *,
+    include_refs: bool,
+    history: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    has_history = history is not None and history.get("landed") == main
+    landed = _landed_states(top, main, history=history if has_history else None)
+    ref_states = history.get("ref_states") if has_history else None
+    oid_by_ref = dict(ref_tips)
     landed_task_branches = {
         f"task/{match[1]}-{match[2]}"
         for rel in landed
@@ -482,8 +604,12 @@ def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], .
                 if branch in landed_task_branches:
                     continue
                 # Match exact task state files because both KEY and TASK may contain hyphens.
-                listed = repo.run("git", "ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top)
-                for rel in listed.stdout.splitlines():
+                if ref_states is not None and ref in ref_states:
+                    rel_paths = ref_states[ref]
+                else:
+                    listed = repo.run("git", "ls-tree", "-r", "--name-only", ref, "--", ".factory/stories", cwd=top)
+                    rel_paths = listed.stdout.splitlines()
+                for rel in rel_paths:
                     match = re.fullmatch(r"\.factory/stories/([^/]+)/tasks/([^/]+)\.json", rel)
                     if match and f"task/{match[1]}-{match[2]}" == branch:
                         name = f"{match[1]}/{match[2]}"
@@ -511,12 +637,16 @@ def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], .
             continue
         if kind == "task":
             key, part = name.split("/", 1)
-            if plan_records._dropped(key, top, None):
+            if plan_records._dropped(key, top, history if has_history else None):
                 continue
-            doc, story_record = _story_doc_and_state(top, key, refs, None)
+            doc, story_record = _story_doc_and_state(
+                top, key, refs, None, history=history if has_history else None,
+            )
             if not doc:
                 declared, after = (), ()
             else:
+                if part not in task_records.rows(task_records.sections(doc)):
+                    continue
                 declared, after = _task_declared_and_after(doc, key, part, main, top)
             registered = _registered_at(state, story_record, "task")
         else:
@@ -524,8 +654,17 @@ def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], .
             after = ()
             registered = _registered_at(state, None, "fix")
         ref_paths: set[str] = set()
+        seen_oids: set[str] = set()
+        seen_bases: set[str] = set()
         for ref in refs:
-            ref_paths.update(_ref_diff_paths(top, main, ref, name, state))
+            oid = oid_by_ref.get(ref) or ref
+            if oid in seen_oids or oid in seen_bases:
+                continue
+            seen_oids.add(oid)
+            ref_paths.update(_ref_diff_paths(
+                top, main, ref, name, state,
+                oid=oid_by_ref.get(ref), kind=kind, extra_bases_out=seen_bases,
+            ))
         ref_items[name] = {
             "branch": info["branch"],
             "refs": refs,
@@ -536,7 +675,13 @@ def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], .
             "declared_scope": declared,
             "ref_paths": tuple(sorted(ref_paths)),
         }
-    unstarted = _approved_unstarted_items(top, main, set(ref_items), landed) if include_refs else []
+    unstarted = (
+        _approved_unstarted_items(
+            top, main, set(ref_items), landed,
+            ref_tips=ref_tips, history=history if has_history else None,
+        )
+        if include_refs else []
+    )
     return {
         "landed": landed,
         "ref_items": ref_items,
@@ -546,7 +691,9 @@ def _build_ref_snapshot(top: Path, main: str, ref_tips: tuple[tuple[str, str], .
 
 def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[QueueItem]:
     """Collect active, unmerged tasks and fixes from worktrees, local/remote refs, and approved stories."""
-    ref_tips = _read_ref_tips(top, main) if include_refs else ()
+    history = repo.transport.history_snapshot(top)
+    has_history = history is not None and history.get("landed") == main
+    ref_tips = _read_ref_tips(top, main, history=history if has_history else None) if include_refs else ()
     stories_local = plan_records.stories_here(top) if include_refs else {}
     common = repo._common_path(top)
     cache_key = (main, include_refs, ref_tips, _local_story_sig(stories_local))
@@ -557,7 +704,10 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             if cached is not None and cached.get("key") == cache_key:
                 snapshot = cached["data"]
     if snapshot is None:
-        snapshot = _build_ref_snapshot(top, main, ref_tips, include_refs=include_refs)
+        snapshot = _build_ref_snapshot(
+            top, main, ref_tips,
+            include_refs=include_refs, history=history if has_history else None,
+        )
         if include_refs:
             with _REF_CACHE_LOCK:
                 _REF_CACHE[common] = {"key": cache_key, "data": snapshot}
@@ -602,19 +752,23 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
             if base is not None:
                 declared, after, registered = base["declared_scope"], base["after"], base["registered_at"]
             else:
-                if plan_records._dropped(key, top, None):
+                if plan_records._dropped(key, top, history if has_history else None):
                     continue
-                doc, story_record = _story_doc_and_state(top, key, refs, tree)
+                doc, story_record = _story_doc_and_state(
+                    top, key, refs, tree, history=history if has_history else None,
+                )
                 if not doc:
                     declared, after = (), ()
                 else:
+                    if part not in task_records.rows(task_records.sections(doc)):
+                        continue
                     declared, after = _task_declared_and_after(doc, key, part, main, top)
                 registered = _registered_at(state, story_record, "task")
         else:
             declared = tuple(_norm(path) for path in (state.get("scope") or ()))
             after = ()
             registered = _registered_at(state, None, "fix")
-        dirty = _worktree_dirty_paths(tree)
+        dirty = _worktree_dirty_paths(tree, history=history if has_history else None)
         ref_paths = base["ref_paths"] if base is not None else ()
         actual = tuple(sorted({*ref_paths, *dirty}))
         building = state.get("status") in ("working", "fixing")
@@ -751,6 +905,12 @@ def _raise_refresh_failure(item: str, error: str) -> None:
     )
 
 
+def _is_main_red_repair(item: QueueItem) -> bool:
+    from forge.workflows import mainred
+
+    return item.kind == "fix" and str(item.state.get("why") or "").startswith(mainred.WHY)
+
+
 def check_item(
     top: Path,
     target_item: str,
@@ -789,6 +949,8 @@ def check_item(
         all_items.append(target)
     else:
         target = existing
+    if _is_main_red_repair(target):
+        return None
     ordered = order_items(all_items)
     idx = next((i for i, entry in enumerate(ordered) if entry.item == target.item), len(ordered))
     earlier = ordered[:idx]
