@@ -22,7 +22,7 @@ from typing import Any
 
 from forge import design_skills, roles
 from forge.workflows import repo_runtime as repo
-from forge.workflows import commands, companion, resources, sync_helpers
+from forge.workflows import commands, companion, plain_english, resources, sync_helpers
 from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 from forge.workflows.sync_helpers import (
     ACCESS_COMMENT,
@@ -327,6 +327,10 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs.update({resources.CI_SETUP_PATH, resources.FALLBACK_PATH,
                    ".claude/skills/forge/migrate-skill.md",
                    ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
+    retired = {f"{host}/{plain_english.RETIRED_SKILL}/{name}"
+               for host in (".claude", ".codex") for name in plain_english.RETIRED_FILES}
+    if retired.intersection(paths):
+        inputs.update(retired)
     hooks = resources.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -520,6 +524,18 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
     return content
 
 
+def _unlink_retired(top: Path, rel: str) -> bool:
+    target = top / rel
+    if plain_english.has_symlink_ancestor(top, target):
+        return False
+    target.unlink()
+    parent = target.parent
+    while parent != top and parent.name != "skills" and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
+    return True
+
+
 def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
           ui_paths: Collection[str] | None = None) -> list[str]:
     """Write the files that differ from what sync makes, except those in keep; returns them. Never
@@ -550,20 +566,22 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
     if changed:
         repo._work_branch(top)  # the shared rule: a born default branch or a detached HEAD refuses
         roles.refuse_foreign(top, changed)
+    applied = []
     for rel in changed:
         if wanted[rel]:
             write_file(top, rel, wanted[rel])
+            applied.append(rel)
             if rel == resources.CI_SETUP_PATH and repo.run(
                 "git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top
             ).returncode == 0:
                 # Commit the new client action with the workflow that calls it.
                 repo.git("add", "--", rel, cwd=top)
-        else:
-            (top / rel).unlink()
+        elif _unlink_retired(top, rel):
+            applied.append(rel)
     shared = cfg.get("shared", cfg)
     if _client_tests_in_ci(top, shared):
         _warn_local_tests(top, shared)
-    return changed + [rel for rel in links if rel not in changed]
+    return applied + [rel for rel in links if rel not in applied]
 
 
 def check_guides(top: Path, changed_files: list[str]) -> None:
@@ -607,20 +625,50 @@ def refresh_merged_guides(top: Path, before: str) -> None:
     is_source = repo.config(top)["repo"] == "forge-source"
     package = top / "src" if is_source else resources.PACKAGE.parent
     options = {} if is_source else {"ui_paths": ()}
-    script = f"""import sys
+    script = f"""import os, stat, sys
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
+def _is_link_or_junction(path):
+    if path.is_symlink():
+        return True
+    if os.name != 'nt':
+        return False
+    isjunction = getattr(os.path, 'isjunction', None)
+    if callable(isjunction):
+        try:
+            return bool(isjunction(path))
+        except OSError:
+            return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if not (getattr(st, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x0400)):
+        return False
+    tag = getattr(st, 'st_reparse_tag', 0)
+    return tag == getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003) if tag else stat.S_ISDIR(st.st_mode)
 top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}
 changed = sync.differing(top, wanted)
+applied = []
 for rel in changed:
     if wanted[rel]:
         sync.write_file(top, rel, wanted[rel])
+        applied.append(rel)
     else:
-        (top / rel).unlink()
-if changed:
-    repo.git('add', '--', *changed, cwd=top)
+        target = top / rel
+        if (not target.parent.is_relative_to(top)
+                or any(_is_link_or_junction(p) for p in target.parents if p != top and p.is_relative_to(top))):
+            continue
+        target.unlink()
+        parent = target.parent
+        while parent != top and parent.name != 'skills' and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+            parent = parent.parent
+        applied.append(rel)
+if applied:
+    repo.git('add', '--', *applied, cwd=top)
     repo.git('commit', '-q', '--amend', '--no-edit', cwd=top)
 """
     repo.run(sys.executable, "-B", "-c", script, cwd=top).check_returncode()

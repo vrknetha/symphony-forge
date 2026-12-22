@@ -364,10 +364,6 @@ Give each question one line of context and a header of 12 characters or less. Us
 that say what happens, with the recommended one first for decisions. Use no IDs, paths or slugs in
 questions; write for the human's choice.
 
-Write text that people read with the simplified-technical-english skill: a story's What changes
-for you, Why and Done when, a fix's why and Done when, pull request summaries, questions to the
-human, and board and `forge next` lines. Briefs, guides and code stay as they are.
-
 Give status updates in one shape: `Ready to merge (n): ... · Needs you (n): ...`.
 
 ## Tools
