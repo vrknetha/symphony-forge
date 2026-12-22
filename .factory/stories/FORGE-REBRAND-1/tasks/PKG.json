@@ -31,7 +31,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -79,7 +79,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -107,13 +107,20 @@
     {
       "at": "2026-12-22T18:38:00.611794+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-22T18:38:15.758661+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "015a46a2de0b397fa3cc54e40a5db54ffaf34573",
-    "keys": {},
-    "round": null
+    "close": "efb0ac58-2a21-4898-9f12-877d8bd43c7a",
+    "head": "7027c41780dbb3223979b63c17ffacb2afc86733",
+    "keys": {
+      "the open P0 test: verify the built transition wheel installs the matching symphonyforge core in tests/test_companion_release.py": 1
+    },
+    "round": 2
   },
   "touch_tracking": true,
   "worker": "antigravity"
