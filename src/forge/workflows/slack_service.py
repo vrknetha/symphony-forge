@@ -26,6 +26,11 @@ MANUAL_STOP_MARKER = "listener.stopped"
 SUPERVISOR_LOCK_FILE = "supervisor.lock"
 MANAGED_SERVICE_ENV = "FORGE_SLACK_MANAGED_SERVICE"
 _SYSTEM_BIN_PREFIXES = ("/bin/", "/usr/bin/", "/sbin/", "/usr/sbin/", "/system/", "/library/")
+_SYSTEMD_UNAVAILABLE_MARKERS = (
+    "failed to connect to bus",
+    "failed to connect to user scope bus",
+    "system has not been booted with systemd",
+)
 _SKIP_RESTART_ENV = ("FORGE_NO_RUNNER", "FORGE_BOX_GUEST", "CI")
 
 
@@ -157,6 +162,23 @@ def _cmd_detail(result: subprocess.CompletedProcess[str] | None, fallback: str) 
         return fallback
     text = (result.stderr or result.stdout or "").strip()
     return text or f"exit code {result.returncode}"
+
+
+def _is_systemd_unavailable(result: subprocess.CompletedProcess[str] | None) -> bool:
+    if result is None or result.returncode == 0:
+        return False
+    text = f"{result.stderr or ''}\n{result.stdout or ''}".lower()
+    return any(marker in text for marker in _SYSTEMD_UNAVAILABLE_MARKERS)
+
+
+def _unlink_if_created(path: Path, existed: bool) -> Path | None:
+    if existed:
+        return path
+    try:
+        slack_platform.unlink_retry(path)
+        return None
+    except OSError:
+        return path
 
 
 def _run_service_cmd(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProcess[str] | None:
@@ -325,6 +347,7 @@ def _register_launchd(log_path: Path) -> ServiceResult:
         return ServiceResult(registered=False, started=False, backend="none", path=None)
     ensure_private_log_file(log_path)
     plist_path = launchd_plist_path()
+    existed = slack_platform.lstat_if_exists(plist_path) is not None
     try:
         plist_path.parent.mkdir(parents=True, exist_ok=True)
         slack_platform.write_private_text(plist_path, "launchd", build_launchd_plist(log_path).decode("utf-8"))
@@ -341,9 +364,10 @@ def _register_launchd(log_path: Path) -> ServiceResult:
     fallback = _run_service_cmd(["launchctl", "load", "-w", str(plist_path)])
     if fallback is not None and fallback.returncode == 0:
         return ServiceResult(registered=True, started=True, backend="launchd", path=plist_path)
+    remaining_path = _unlink_if_created(plist_path, existed)
     detail = _cmd_detail(fallback if fallback is not None else res, "launchctl failed to run")
     return ServiceResult(
-        registered=False, started=False, backend="launchd", path=plist_path,
+        registered=False, started=False, backend="launchd", path=remaining_path,
         error=f"launchctl could not load {plist_path.name} ({detail})",
     )
 
@@ -379,6 +403,7 @@ def _register_systemd(log_path: Path) -> ServiceResult:
         return ServiceResult(registered=False, started=False, backend="none", path=None)
     ensure_private_log_file(log_path)
     unit_path = systemd_unit_path()
+    existed = slack_platform.lstat_if_exists(unit_path) is not None
     try:
         unit_path.parent.mkdir(parents=True, exist_ok=True)
         slack_platform.write_private_text(unit_path, "systemd", build_systemd_unit(log_path))
@@ -389,17 +414,21 @@ def _register_systemd(log_path: Path) -> ServiceResult:
         )
     reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
     if reload_res is None or reload_res.returncode != 0:
+        remaining_path = _unlink_if_created(unit_path, existed)
+        if _is_systemd_unavailable(reload_res):
+            return ServiceResult(registered=False, started=False, backend="none", path=remaining_path)
         detail = _cmd_detail(reload_res, "systemctl failed to run")
         return ServiceResult(
-            registered=False, started=False, backend="systemd", path=unit_path,
+            registered=False, started=False, backend="systemd", path=remaining_path,
             error=f"systemctl --user daemon-reload failed ({detail})",
         )
     enable_res = _run_service_cmd(["systemctl", "--user", "enable", "--now", SYSTEMD_UNIT])
     if enable_res is not None and enable_res.returncode == 0:
         return ServiceResult(registered=True, started=True, backend="systemd", path=unit_path)
+    remaining_path = _unlink_if_created(unit_path, existed)
     detail = _cmd_detail(enable_res, "systemctl failed to run")
     return ServiceResult(
-        registered=False, started=False, backend="systemd", path=unit_path,
+        registered=False, started=False, backend="systemd", path=remaining_path,
         error=f"systemctl --user enable --now {SYSTEMD_UNIT} failed ({detail})",
     )
 
@@ -414,7 +443,7 @@ def _remove_systemd() -> ServiceRemoval:
         disable_res = _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
         if disable_res is not None and disable_res.returncode == 0:
             removed = True
-        elif existed:
+        elif existed and not _is_systemd_unavailable(disable_res):
             detail = _cmd_detail(disable_res, "systemctl failed to run")
             errors.append(f"systemctl --user disable --now {SYSTEMD_UNIT} failed ({detail})")
     if existed:
@@ -425,7 +454,7 @@ def _remove_systemd() -> ServiceRemoval:
             errors.append(f"could not remove {unit_path}: {exc}")
     if (removed or existed) and has_cli:
         reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
-        if reload_res is None or reload_res.returncode != 0:
+        if (reload_res is None or reload_res.returncode != 0) and not _is_systemd_unavailable(reload_res):
             detail = _cmd_detail(reload_res, "systemctl failed to run")
             errors.append(f"systemctl --user daemon-reload failed ({detail})")
     return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
@@ -672,6 +701,10 @@ def supervise_listener(
             signal.signal(sig, prev)
 
 
+def _listener_running(inbox_path: Path) -> bool:
+    return slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None
+
+
 def restart_after_install(top: Path) -> None:
     """Restart a running forge-slack listener (or start if unstopped) via PATH after upgrade."""
     if any(os.environ.get(name) for name in _SKIP_RESTART_ENV):
@@ -687,7 +720,7 @@ def restart_after_install(top: Path) -> None:
     if not forge_slack:
         return
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
-    running = slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None
+    running = _listener_running(inbox_path)
     if not running and is_manually_stopped(directory):
         return
     clean_env = {k: v for k, v in os.environ.items() if k.upper() not in slack_platform._TOKEN_ENV_VARS}
@@ -700,13 +733,20 @@ def restart_after_install(top: Path) -> None:
             )
             if stopped.returncode != 0:
                 detail = (stopped.stderr or stopped.stdout or "").strip()
+                if _listener_running(inbox_path):
+                    msg = (
+                        f"forge: Could not stop Slack listener for upgrade ({detail})."
+                        if detail
+                        else "forge: Could not stop Slack listener for upgrade."
+                    )
+                    print(msg, file=sys.stderr)
+                    return
                 msg = (
-                    f"forge: Could not stop Slack listener for upgrade ({detail})."
+                    f"forge: Stopped Slack listener for upgrade with warning ({detail})."
                     if detail
-                    else "forge: Could not stop Slack listener for upgrade."
+                    else "forge: Stopped Slack listener for upgrade with warning."
                 )
                 print(msg, file=sys.stderr)
-                return
         start = subprocess.run(
             [forge_slack, "listen", "--background"],
             cwd=top, env=clean_env,

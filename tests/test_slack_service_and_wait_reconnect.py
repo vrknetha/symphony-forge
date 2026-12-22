@@ -171,20 +171,23 @@ def _init_git_repo(repo: Path) -> Path:
     return repo.resolve()
 
 
-def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int = 0) -> Path:
+def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int = 0, stderr: str = "") -> Path:
     bin_dir.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
         script = bin_dir / f"{name}.cmd"
+        err_line = f"echo {stderr} 1>&2\r\n" if stderr else ""
         script.write_text(
-            f'@echo off\r\necho {name} %* >> "{log_file}"\r\nexit /b {exit_code}\r\n',
+            f'@echo off\r\necho {name} %* >> "{log_file}"\r\n{err_line}exit /b {exit_code}\r\n',
             encoding="utf-8",
             newline="",
         )
         return script
     script = bin_dir / name
+    err_line = f'printf "%s\\n" "{stderr}" >&2\n' if stderr else ""
     script.write_text(
         "#!/bin/sh\n"
         f'printf "%s\\n" "{name} $*" >> "{log_file}"\n'
+        f"{err_line}"
         f"exit {exit_code}\n",
         encoding="utf-8",
     )
@@ -330,9 +333,12 @@ reg = slack_service.register_service(log_path)
 raw = reg.path.read_bytes() if reg.path and reg.path.is_file() else b""
 removed = slack_service.remove_service() if reg.registered else False
 
-# Failing launchctl reports error on register and remove.
+# Failing launchctl cleans up the newly written plist and reports error.
 os.environ["PATH"] = {json.dumps(str(fail_bin))}
 fail_reg = slack_service.register_service(log_path)
+plist_after_fail_reg = slack_service.launchd_plist_path().exists()
+# Seed an existing plist to prove failing remove still reports an error.
+slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
 
 # Unavailable launchctl reports backend="none" and no error.
@@ -349,6 +355,8 @@ print(json.dumps({{
     "raw": raw.decode("utf-8"),
     "removed": removed,
     "fail_reg_registered": fail_reg.registered,
+    "fail_reg_path": str(fail_reg.path) if fail_reg.path else None,
+    "plist_after_fail_reg": plist_after_fail_reg,
     "fail_reg_error": fail_reg.error,
     "fail_rem_error": fail_rem.error,
     "unavail_backend": unavail_reg.backend,
@@ -367,6 +375,8 @@ print(json.dumps({{
     assert data["removed"] is True
     assert data["plist_exists_after"] is False
     assert data["fail_reg_registered"] is False
+    assert data["fail_reg_path"] is None
+    assert data["plist_after_fail_reg"] is False
     assert data["fail_reg_error"]
     assert data["fail_rem_error"]
     assert data["unavail_backend"] == "none"
@@ -395,12 +405,18 @@ def test_2_linux_systemd_service_register_and_remove(tmp_path: Path):
     """Done when 1: Linux systemd --user unit enables Restart=always without tokens, dispatches on sys.platform, and reports failures."""
     bin_dir = tmp_path / "bin"
     fail_bin = tmp_path / "fail_bin"
+    unreach_bin = tmp_path / "unreach_bin"
     empty_bin = tmp_path / "empty_bin"
     empty_bin.mkdir()
     calls_log = tmp_path / "systemctl.log"
     fail_log = tmp_path / "systemctl_fail.log"
+    unreach_log = tmp_path / "systemctl_unreach.log"
     _make_stub_exe(bin_dir, "systemctl", calls_log, exit_code=0)
     _make_stub_exe(fail_bin, "systemctl", fail_log, exit_code=1)
+    _make_stub_exe(
+        unreach_bin, "systemctl", unreach_log, exit_code=1,
+        stderr="Failed to connect to bus: No medium found",
+    )
     env = _isolated_env(tmp_path, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "FORGE_SLACK_APP_TOKEN": "xapp-secret-env",
@@ -427,10 +443,21 @@ reg = slack_service.register_service(log_path)
 unit_text = reg.path.read_text(encoding="utf-8") if reg.path and reg.path.is_file() else ""
 removed = slack_service.remove_service() if reg.registered else False
 
-# Failing systemctl reports error on register and remove.
+# Failing systemctl cleans up the newly written unit and reports error.
 os.environ["PATH"] = {json.dumps(str(fail_bin))}
 fail_reg = slack_service.register_service(log_path)
+unit_after_fail_reg = slack_service.systemd_unit_path().exists()
+# Seed an existing unit to prove failing remove still reports an error.
+slack_service.systemd_unit_path().write_text("[Unit]\\n", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
+
+# Unreachable systemd user manager falls back cleanly with no orphan unit and removes stale units without error.
+os.environ["PATH"] = {json.dumps(str(unreach_bin))}
+unreach_reg = slack_service.register_service(log_path)
+unit_after_unreach_reg = slack_service.systemd_unit_path().exists()
+slack_service.systemd_unit_path().write_text("[Unit]\\n", encoding="utf-8")
+unreach_rem = slack_service.remove_service_result()
+unit_after_unreach_rem = slack_service.systemd_unit_path().exists()
 
 # Unavailable systemctl reports backend="none" and no error.
 os.environ["PATH"] = {json.dumps(str(empty_bin))}
@@ -445,8 +472,17 @@ print(json.dumps({{
     "unit_text": unit_text,
     "removed": removed,
     "fail_reg_registered": fail_reg.registered,
+    "fail_reg_path": str(fail_reg.path) if fail_reg.path else None,
+    "unit_after_fail_reg": unit_after_fail_reg,
     "fail_reg_error": fail_reg.error,
     "fail_rem_error": fail_rem.error,
+    "unreach_reg_backend": unreach_reg.backend,
+    "unreach_reg_error": unreach_reg.error,
+    "unreach_reg_path": str(unreach_reg.path) if unreach_reg.path else None,
+    "unit_after_unreach_reg": unit_after_unreach_reg,
+    "unreach_rem_removed": unreach_rem.removed,
+    "unreach_rem_error": unreach_rem.error,
+    "unit_after_unreach_rem": unit_after_unreach_rem,
     "unavail_backend": unavail_reg.backend,
     "unavail_error": unavail_reg.error,
 }}))
@@ -462,8 +498,17 @@ print(json.dumps({{
     assert data["removed"] is True
     assert data["unit_exists_after"] is False
     assert data["fail_reg_registered"] is False
+    assert data["fail_reg_path"] is None
+    assert data["unit_after_fail_reg"] is False
     assert data["fail_reg_error"]
     assert data["fail_rem_error"]
+    assert data["unreach_reg_backend"] == "none"
+    assert data["unreach_reg_error"] is None
+    assert data["unreach_reg_path"] is None
+    assert data["unit_after_unreach_reg"] is False
+    assert data["unreach_rem_removed"] is True
+    assert data["unreach_rem_error"] is None
+    assert data["unit_after_unreach_rem"] is False
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
     assert fake_startup.read_bytes() == b"sentinel\r\n"
@@ -1118,6 +1163,151 @@ def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path):
         assert wait_proc.returncode != 0
         assert "Starting Slack listener in the background." in wait_err
         assert "manually stopped" in wait_err
+    finally:
+        if wait_proc is not None and wait_proc.poll() is None:
+            wait_proc.terminate()
+            try:
+                wait_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                wait_proc.kill()
+                wait_proc.wait(timeout=5)
+        _stop_quietly(env, repo)
+
+
+def test_10_upgrade_restarts_fallback_listener_when_service_removal_errors(tmp_path: Path):
+    """Done when 1, 2, 3: failed registration leaves no orphan file, and upgrade still restarts a stopped fallback listener when service removal reports an error."""
+    repo = _init_git_repo(tmp_path / "repo")
+    site_dir = _write_fake_site(tmp_path)
+    bin_dir = tmp_path / "bin"
+    _make_forge_slack_wrapper(bin_dir, site_dir)
+    svc_bin = tmp_path / "svc_bin"
+    fail_svc_bin = tmp_path / "fail_svc_bin"
+    svc_log = tmp_path / "svc.log"
+    fail_svc_log = tmp_path / "fail_svc.log"
+    events_file = tmp_path / "events.jsonl"
+
+    base_extra = {
+        "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
+        "FORGE_TEST_EVENTS_FILE": str(events_file),
+    }
+    if sys.platform.startswith("linux"):
+        _make_stub_exe(
+            svc_bin, "systemctl", svc_log, exit_code=1,
+            stderr="Failed to connect to bus: No medium found",
+        )
+        _make_stub_exe(fail_svc_bin, "systemctl", fail_svc_log, exit_code=1, stderr="Unit access denied")
+    elif sys.platform == "darwin":
+        _make_stub_exe(svc_bin, "launchctl", svc_log, exit_code=1, stderr="Boot-out failed")
+        _make_stub_exe(fail_svc_bin, "launchctl", fail_svc_log, exit_code=1, stderr="Boot-out failed")
+    else:
+        _make_schtasks_stub(svc_bin, svc_log, tmp_path / "unused_task.xml", create_rc=1, query_rc=0, delete_rc=1)
+        _make_schtasks_stub(fail_svc_bin, fail_svc_log, tmp_path / "unused_task2.xml", create_rc=1, query_rc=0, delete_rc=1)
+
+    base_extra["PATH"] = f"{svc_bin}{os.pathsep}{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
+    env = _isolated_env(tmp_path, base_extra)
+    cfg_dir = _write_slack_toml(_config_dir(env), repo)
+    unit_path = Path(env["XDG_CONFIG_HOME"]) / "systemd" / "user" / "forge-slack-listener.service"
+    plist_path = Path(env["HOME"]) / "Library" / "LaunchAgents" / "dev.symphony-forge.slack-listener.plist"
+    wait_proc = None
+    try:
+        start = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "listen", "--background"],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+        )
+        assert start.returncode == 0, start.stderr
+        if sys.platform.startswith("linux"):
+            assert not unit_path.exists(), "failed systemd registration left an orphaned unit file"
+            assert "Could not register keep-alive service" not in start.stdout
+        elif sys.platform == "darwin":
+            assert not plist_path.exists(), "failed launchd registration left an orphaned plist file"
+
+        first_status = _poll_json_status(env, repo, lambda s: s.get("running") and s.get("connected"))
+        first_pid = first_status["pid"]
+
+        wait_proc = subprocess.Popen(
+            [sys.executable, "-m", "forge.slack", "wait", "main"],
+            cwd=repo,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        _poll_json_status(
+            env, repo,
+            lambda s: any(item["session"] == "main" and item["mode"] == "wait" and item["armed"] for item in s.get("sessions", [])),
+        )
+
+        # Simulate a leftover unit/plist from an earlier Forge release plus a failing service CLI on stop.
+        if sys.platform.startswith("linux"):
+            unit_path.parent.mkdir(parents=True, exist_ok=True)
+            unit_path.write_text("[Unit]\n", encoding="utf-8")
+        elif sys.platform == "darwin":
+            plist_path.parent.mkdir(parents=True, exist_ok=True)
+            plist_path.write_text("<plist/>\n", encoding="utf-8")
+
+        restart_env = {
+            **env,
+            "PATH": f"{fail_svc_bin}{os.pathsep}{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+        }
+        restart = _run_py(
+            f"""
+from pathlib import Path
+from forge.workflows import slack_service
+slack_service.restart_after_install(Path({json.dumps(str(repo))}))
+""",
+            restart_env,
+            cwd=repo,
+            timeout=45,
+        )
+        assert restart.returncode == 0, restart.stderr
+        assert "Stopped Slack listener for upgrade with warning" in restart.stderr
+        assert not (cfg_dir / "slack" / "listener.stopped").exists()
+        if sys.platform.startswith("linux"):
+            assert not unit_path.exists()
+        elif sys.platform == "darwin":
+            assert not plist_path.exists()
+
+        second_status = _poll_json_status(
+            env, repo,
+            lambda s: (
+                s.get("running")
+                and s.get("connected")
+                and s.get("pid") != first_pid
+                and any(item["session"] == "main" and item["mode"] == "wait" and item["armed"] for item in s.get("sessions", []))
+            ),
+            timeout=15.0,
+        )
+        assert second_status["pid"] != first_pid
+
+        event_payload = {
+            "envelope_id": "env-after-removal-warn",
+            "payload": {
+                "team_id": "T001",
+                "event_id": "evt-after-removal-warn",
+                "event": {
+                    "type": "message",
+                    "channel": "C001",
+                    "user": "UOWNER01",
+                    "text": "<@UOWNER01> main: hello after fallback upgrade",
+                    "ts": "1700000002.000100",
+                },
+            },
+        }
+        events_file.write_text(json.dumps(event_payload) + "\n", encoding="utf-8")
+
+        out, err = wait_proc.communicate(timeout=10)
+        assert wait_proc.returncode == 0, err
+        delivered = json.loads(out)
+        assert delivered["event_id"] == "evt-after-removal-warn"
+        assert "hello after fallback upgrade" in delivered["text"]
     finally:
         if wait_proc is not None and wait_proc.poll() is None:
             wait_proc.terminate()
