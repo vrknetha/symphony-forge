@@ -43,6 +43,17 @@
       "item": "update-claude-5-6-sdks-and-400k-handoff",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/review_retry.py\tRemove dead Opus 5.6 fallback shadowed by settings.CLAUDE_REVIEW_DEFAULT.",
+      "kind": "simplify",
+      "path": "src/forge/workflows/review_retry.py",
+      "line": 238,
+      "text": "Remove dead Opus 5.6 fallback shadowed by settings.CLAUDE_REVIEW_DEFAULT.",
+      "from": "worker",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
