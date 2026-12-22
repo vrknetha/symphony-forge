@@ -16,7 +16,15 @@
     "start": "f3d1ddd3a0e2082fff50d0b3e2103597bda7e4e2"
   },
   "doc": "plans/FORGE-MERGEWAIT-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:18:31.365601+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963511 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-07T08:08:51.350040+00:00",
