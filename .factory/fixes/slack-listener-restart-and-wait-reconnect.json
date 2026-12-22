@@ -222,7 +222,7 @@
     },
     "status": "blocked"
   },
-  "round": 5,
+  "round": 6,
   "status": "fixing",
   "steps": [
     {
@@ -305,6 +305,11 @@
       "choice": "more",
       "round": 5,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T08:54:53.461920+00:00",
+      "round": 6,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -317,12 +322,12 @@
     "worker_round": 5
   },
   "stuck": {
-    "close": "f484f48d-2a0e-4d29-ba0e-1565aa8ba413",
-    "head": "96e34ad76e10e79f5ddbefbdfe11ce55f01e0065",
+    "close": "011aae3f-e8ef-427d-acbb-2b989cb34979",
+    "head": "5e9157d53dcea69c8ec944ee43ce2825bee53ac0",
     "keys": {
-      "the open P0 prevent windows checkouts from supplying service and upgrade executables in src/forge/workflows/slack_service.py": 1
+      "the open P0 prevent windows checkouts from supplying service and upgrade executables in src/forge/workflows/slack_service.py": 2
     },
-    "round": 4
+    "round": 5
   },
   "touch_ids": [
     "32a2f7ece415b515ed0380cb",
