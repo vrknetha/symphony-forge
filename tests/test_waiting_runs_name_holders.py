@@ -47,7 +47,10 @@ def test_1_waiting_run_names_each_holder_and_the_command_that_frees_it(
         made = repo.forge("fix", "start", name, "--done", "The typo is corrected", "--kind", "mechanical")
         assert made.returncode == 0, made.stdout + made.stderr
         item = name.lower().replace(" ", "-")
-        jobs.append((item, worktree(repo, "fix/" + item).name))
+        tree = worktree(repo, "fix/" + item)
+        record = tree / f".factory/fixes/{item}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+        jobs.append((item, tree.name))
     hold_agents(env)
     processes = []
     host = None

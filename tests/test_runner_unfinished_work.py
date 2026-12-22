@@ -143,6 +143,7 @@ _clk_t.time = _clk_time
             "why": "Refresh a stale pin",
             "done_when": "The stale pin is refreshed and merged",
             "kind": "mechanical",
+            "scope": ["stale-pin.txt"],
             "steps": [{"step": "start", "at": "2026-11-01T00:00:00+00:00"}],
         }),
         "Start stale-pin-fix",
@@ -155,6 +156,7 @@ _clk_t.time = _clk_time
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
     old_item, old_name = make_work(land.repo, "Old work fix")
     old_tree = tmp_path / old_name
+    land.repo.git("push", "-q", "-u", "origin", f"fix/{old_item}", cwd=old_tree)
     _legacy_park(land, old_item, old_tree, "The default branch moved and checks need a new run after merging.")
 
     # 3. Seed a remote-only item with a recoverable stop on an open Forge pull request.
@@ -168,6 +170,9 @@ _clk_t.time = _clk_time
         "fix", "start", "Recover remote work", "--done", "Remote work is recovered and merged",
         "--slug", remote_item,
     ).returncode == 0
+    remote_tree = peer_path.parent / f"{peer_path.name}-fix-{remote_item}"
+    remote_record = remote_tree / f".factory/fixes/{remote_item}.json"
+    remote_record.write_text(json.dumps({**json.loads(remote_record.read_text("utf-8")), "scope": [f"{remote_item}.txt"]}), "utf-8")
     assert _run_forge(land.repo.bin, peer_path, peer_env, "work", remote_item).returncode == 0
     assert _run_forge(land.repo.bin, peer_path, peer_env, "close", remote_item).returncode == 0
     remote_head = land.repo.git("ls-remote", "--heads", "origin", f"refs/heads/{remote_branch}").split()[0]

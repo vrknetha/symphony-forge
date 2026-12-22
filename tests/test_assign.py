@@ -37,8 +37,9 @@ def test_2_assignments_publish_and_order_the_assignees_next_parts(env, history):
         client(env, history == "earlier-adoption")
     setup(repo, kind="forge-source" if history == "forge-source" else "client",
           keys=("IDEA", "SHOP"))
-    approve_story(repo, PLAN, "IDEA")
-    approve_story(repo, PLAN, "SHOP")
+    # Give each story disjoint scopes so all four parts stay ready together under file-queue ordering.
+    approve_story(repo, PLAN.replace("`app.py`", "`idea_app.py`").replace("`show.py`", "`idea_show.py`"), "IDEA")
+    approve_story(repo, PLAN.replace("`app.py`", "`shop_app.py`").replace("`show.py`", "`shop_show.py`"), "SHOP")
     story_tree = worktree(repo, "story/SHOP")
     second = env.tmp / "developer-clone"
     repo.git("clone", "-q", repo.git("remote", "get-url", "origin"), second.as_posix())

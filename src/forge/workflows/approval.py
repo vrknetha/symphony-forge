@@ -525,6 +525,9 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
             "git", "push", "-q", "origin", f"story/{key}", cwd=path).returncode:
         print(f"Forge couldn't push story/{key}; run git push origin story/{key} so tasks see "
               "this approval.")
+    from forge import file_queue
+    for wait in file_queue.check_story_approval(path, key, doc):
+        print(wait.message)
     _to_promoted(key, path)
 
 

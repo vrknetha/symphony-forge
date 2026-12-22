@@ -1,0 +1,652 @@
+{
+  "accounting_since": "2026-12-21T07:56:10.024937+00:00",
+  "branch": "task/FORGE-FILEQUEUE-1-ORDER",
+  "human_touches": 4,
+  "known": [
+    {
+      "area": "collect_items() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 260,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: At plan approval, fix start, and just before a builder starts, Forge compares declared scopes and uses actual changed paths\u2026",
+      "work": 3
+    },
+    {
+      "area": "effective_started_scopes() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 464,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: In the first release, Forge waits for the earlier overlapping item to merge and shows \u201cwaiting for <item> on <file>\u201d\u2026",
+      "work": 3
+    },
+    {
+      "area": "_wait_against() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 389,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dispatch blocks manually stacked work on its reviewed prerequisite",
+      "work": 2
+    },
+    {
+      "area": "collect_items() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 301,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unregistered Git branches can become permanent queue blockers",
+      "work": 2
+    },
+    {
+      "area": "_diff_base() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 119,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Merging the default branch into a task makes unrelated changes look like its own",
+      "work": 2
+    },
+    {
+      "area": "refresh_refs() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 148,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Dispatch proceeds with stale remote refs when the refresh fails",
+      "work": 2
+    },
+    {
+      "area": "test_15_overlapping_work_waits_for_merge_while_disjoint_advances() in tests/test_runner_moves_approved_work_to_merge.py",
+      "file": "tests/test_runner_moves_approved_work_to_merge.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1500,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The runner waits for the earlier overlapping item to merge before automatically starting the next one",
+      "work": 2
+    },
+    {
+      "area": "test_4_fix_unknown_scope_waits_behind_and_holds_later_work() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 194,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Forge compares declared scopes and actual changed paths at fix start",
+      "work": 2
+    },
+    {
+      "area": "shared_path() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 82,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Leading-wildcard declarations hide the known blocking filename",
+      "work": 1
+    },
+    {
+      "area": "test_2_worktree_edits_renames_deletes_new_files_and_test_file_overlap() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 123,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: The worktree test does not prove carried plan files are excluded",
+      "work": 1
+    },
+    {
+      "area": "test_4_fix_unknown_scope_waits_behind_and_holds_later_work() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 224,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Verify actual builder dispatch for unknown-scope fixes and manually stacked children",
+      "work": 2
+    },
+    {
+      "area": "_own_changed_paths() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 140,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 5,
+      "security": false,
+      "title": "Not done: Forge compares declared scopes and uses actual changed paths as soon as they exist",
+      "work": 2
+    },
+    {
+      "area": "story_eligibility() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Registered fixes lack a current file-queue decision in forge next",
+      "work": 2
+    },
+    {
+      "area": "can_start() in src/forge/workflows/dependency_time.py",
+      "file": "src/forge/workflows/dependency_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 58,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Queue refusals tell users to close work that has never started",
+      "work": 1
+    },
+    {
+      "area": "test_5_approval_records_wait_without_blocking_approval() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 270,
+      "outcome": "follow-up",
+      "reason": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
+      "round": 5,
+      "security": false,
+      "title": "Test: Plan approval uses actual changed paths as soon as they exist",
+      "work": 2
+    },
+    {
+      "area": "collect_items() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 446,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "The queue repeats Git history and diff scans for identical local and published heads",
+      "work": 2
+    },
+    {
+      "area": "refresh_refs() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 192,
+      "outcome": "follow-up",
+      "reason": "Split into follow-up task FORGE-FILEQUEUE-1/KEEP",
+      "round": 7,
+      "security": false,
+      "title": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+      "work": 2
+    },
+    {
+      "area": "_read_state_from_refs() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 218,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "A stale local fix record overrides a newer published drop and keeps work blocked",
+      "work": 2
+    },
+    {
+      "area": "_wait_against() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 725,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Paused unstarted parts can stall the entire queue behind an unknown-scope fix",
+      "work": 2
+    },
+    {
+      "area": "shared_path() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 96,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 7,
+      "security": false,
+      "title": "Actual edits to the same coordinator guide bypass overlap ordering",
+      "work": 2
+    },
+    {
+      "area": "_task_declared_and_after() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 267,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Removed story parts can continue blocking overlapping work indefinitely",
+      "work": 2
+    },
+    {
+      "area": "_ref_diff_paths() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 132,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "The start-commit intersection can discard a real change against the updated default branch",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-21T16:43:43.101050+00:00",
+      "by": "owner",
+      "choice": "split",
+      "file": "tests/test_file_queue_order.py",
+      "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
+      "reason": "Split the two remaining edge cases so FORGE-FILEQUEUE-1/ORDER can run CI and merge now.",
+      "wait_id": "6cb6384f-f5e5-41ee-808b-a9d35c114ad7",
+      "worker_round": 4
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "41d4b48d205b54c852bce8c8280041309099960d01cf9884743d6e156e395b5f",
+    "changed": "ec4fa8ca6c657114958987743169ee9975b67f7f2b54c41345b5ef4596c40c39",
+    "commit": "fe6f43d64ef22d5cf67079ecae7d4f03786015b0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5cc7c9cc-356d-4e0a-97ff-56eafafe722d",
+    "last_finding_number": 22,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "4494f3280b03c60065072e5ed33dc33c4fc40f9fed85702ec7f9f79ecbad1335",
+      "proof": "39f320dcaff74706ead5abe5a557dafd01fc0d6de19e45518db3871a4d879b62",
+      "requirements": "324f623597390760fd1c00fd5ee64aac012ba8843cc8a10c6510de2ed28937d1",
+      "review_level": "P1",
+      "tests_workflows": "f2a088d3449f07da0ae76693fc286af4f78dfd856cb09dc1d6f25a8782ec8402"
+    },
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-15T01:13:04.172056+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/EVENTS",
+      "ended_at": "2026-12-15T16:12:07Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "46ed5dd2-8ff7-4950-8c1b-897418728cec"
+    },
+    {
+      "at": "2026-12-15T01:13:04.172118+00:00",
+      "dependency": "FORGE-SLACK-1/SEND-CLAIM",
+      "ended_at": "2026-12-15T04:48:04Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b4715227-34e7-4a20-8ef9-740aa377be41"
+    },
+    {
+      "at": "2026-12-15T07:04:31.784647+00:00",
+      "dependency": "FORGE-LANDOUTCOME-1/REPAIR",
+      "ended_at": "2026-12-15T08:53:06Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "22e43c35-a6c4-45fa-9233-b6691d387021"
+    },
+    {
+      "at": "2026-12-15T08:55:39.110223+00:00",
+      "dependency": "FORGE-ORPHAN-1/FIND-PICKUP",
+      "ended_at": "2026-12-15T09:40:40Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e8800f74-9b40-4dd8-834a-907899c673ae"
+    },
+    {
+      "at": "2026-12-15T16:17:09.999635+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SLOTS",
+      "ended_at": "2026-12-15T18:32:39Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3cfd2bad-07db-4dc2-b594-dfce1dcb869c"
+    },
+    {
+      "at": "2026-12-15T18:37:31.543889+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/SSH",
+      "ended_at": "2026-12-15T20:09:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b646937e-87fa-4d56-a2c7-cb1ec63be7a3"
+    },
+    {
+      "at": "2026-12-16T02:18:20.309060+00:00",
+      "dependency": "FORGE-ORPHAN-1/RESUME",
+      "ended_at": "2026-12-16T08:09:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b3844c50-6001-4881-9517-39896ba33b03"
+    },
+    {
+      "at": "2026-12-16T08:15:07.047810+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/MERGES",
+      "ended_at": "2026-12-16T11:48:19Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6693e95f-5795-4dec-9f01-aa8f046fb1c7"
+    },
+    {
+      "at": "2026-12-16T12:32:58.007788+00:00",
+      "dependency": "FORGE-RUNNER-EVENTS-1/VM",
+      "ended_at": "2026-12-16T16:09:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a46dfd74-9f41-4042-a331-f01b0b1612b0"
+    },
+    {
+      "at": "2026-12-16T16:14:10.291986+00:00",
+      "dependency": "FORGE-ESCAPES-1/LINK",
+      "ended_at": "2026-12-16T18:26:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9559737d-1d22-4891-a25d-6f7fc6646486"
+    },
+    {
+      "at": "2026-12-16T16:20:11.451726+00:00",
+      "dependency": "FORGE-DISPATCH-1/QUEUE",
+      "ended_at": "2026-12-16T17:45:30Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b5ada607-588b-46b1-a042-58d99577e688"
+    },
+    {
+      "at": "2026-12-16T18:02:32.336710+00:00",
+      "dependency": "FORGE-SIMPLICITY-1/SIMPLER",
+      "ended_at": "2026-12-16T18:54:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "69ebff0b-717d-4841-aac6-e982dcd454aa"
+    },
+    {
+      "at": "2026-12-17T01:53:31.331342+00:00",
+      "dependency": "FORGE-DISPATCH-1/HOSTS",
+      "ended_at": "2026-12-17T02:21:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6d40e3eb-a5e1-4bbd-a635-28fd6b6cd576"
+    },
+    {
+      "at": "2026-12-18T13:14:43.561189+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "74041529-cd30-4505-ad80-d90bb13fe5b5"
+    },
+    {
+      "at": "2026-12-18T23:07:04.566614+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:47:21+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "aa8406d9-0944-4a1c-a323-30a7e6b7188c"
+    },
+    {
+      "at": "2026-12-19T02:03:36.447941+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/MERGES",
+      "ended_at": "2026-12-19T03:17:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f5a3cd74-cf01-4358-a9d5-5eb4e3f8a303"
+    },
+    {
+      "at": "2026-12-19T07:28:28.523394+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "747d092b-17e0-48c5-a3c8-963e30cc622b"
+    },
+    {
+      "at": "2026-12-19T12:04:36.004650+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-COMMANDS",
+      "ended_at": "2026-12-19T12:51:48Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24b6b659-8ed6-421a-9457-7753f53f4954"
+    },
+    {
+      "at": "2026-12-19T12:53:17.729889+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:44:51Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "36fc8782-f5dc-4bbf-a403-8f98f405b3b4"
+    },
+    {
+      "at": "2026-12-19T14:18:21.625963+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:53:09Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ded4d32a-aa78-46f9-a41f-ba47b6248f6b"
+    },
+    {
+      "at": "2026-12-19T15:42:10.777913+00:00",
+      "dependency": "FORGE-LAYERS-1/MERGE",
+      "ended_at": "2026-12-19T16:02:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "94898e3c-dd88-4b3b-ba19-b207b12dfbf1"
+    },
+    {
+      "at": "2026-12-21T07:56:10.011326+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-21T07:56:43.371407+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T08:17:24.525424+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T08:17:33.585225+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T08:52:22.988432+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T08:52:22.989512+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T09:22:34.085908+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T09:25:58.860471+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T09:25:58.861525+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T15:42:06.835658+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T15:42:23.870378+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T15:48:20.893061+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T16:12:21.910073+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T16:43:43.099862+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T16:43:43.101050+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T16:50:51.074906+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T16:51:48.770938+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T17:35:35.126709+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T18:38:36.214976+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T18:38:36.216362+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T02:36:54.397503+00:00",
+      "by": "owner",
+      "choice": "split",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T03:17:32.702742+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T06:46:20.645400+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:14:05.110638+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T07:58:42.356501+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T08:13:44.129456+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-21T18:38:36.216362+00:00",
+    "by": "owner",
+    "choice": "split",
+    "file": "src/forge/workflows/file_queue.py",
+    "follow_up_task": "FORGE-FILEQUEUE-1/KEEP",
+    "reason": "Split the single-branch clone fetch refspec edge case into KEEP so ORDER can run CI and merge now.",
+    "wait_id": "e942dabd-ef3a-4d54-8ade-b6b4e612c8e3",
+    "worker_round": 5
+  },
+  "stuck": {
+    "close": "aeaf7281-253c-412d-bb6e-9e919e807140",
+    "head": "b2b16ca7b54d8e23fa1d8207b364f600f968532e",
+    "keys": {},
+    "round": 7
+  },
+  "touch_ids": [
+    "69c163bc2df17db7ae238182",
+    "c45b41320e01a44667f32181",
+    "f3ee70e5870f947b87f65a95",
+    "fc3601d871e4f706f61d2aae"
+  ],
+  "touch_tracking": true,
+  "touches": 4,
+  "worker": "antigravity"
+}

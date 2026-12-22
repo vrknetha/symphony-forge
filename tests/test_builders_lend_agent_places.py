@@ -49,7 +49,7 @@ def test_1_builder_lends_its_place_and_reclaims_it_before_continuing(env, tmp_pa
         f'pathlib.Path({(tmp_path / "tests-held").as_posix()!r}).touch()\n'
         'while not gate.exists(): time.sleep(0.05)\n', 'utf-8')
     holder, _ = env.start('test-holder', 'fix/test-holder', '.factory/fixes/test-holder.json',
-        {'kind': 'fix', 'why': 'Hold tests', 'done_when': 'Tests finish'}, {'app.py': 'x=1\n'})
+        {'kind': 'fix', 'why': 'Hold tests', 'done_when': 'Tests finish', 'scope': ['app.py']}, {'app.py': 'x=1\n'})
     holder_where = worktree(repo, 'fix/' + holder)
     settings = holder_where / 'forge.toml'
     settings.write_text('fast_test = ' + json.dumps(shell([sys.executable, str(script)])) + '\n' + settings.read_text('utf-8'), 'utf-8')

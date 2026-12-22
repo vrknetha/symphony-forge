@@ -43,7 +43,10 @@ def make_work(repo, name):
     made = repo.forge("fix", "start", name, "--done", "The typo is corrected", "--kind", "mechanical")
     assert made.returncode == 0, made.stderr
     item = name.lower().replace(" ", "-")
-    return item, worktree(repo, "fix/" + item).name
+    tree = worktree(repo, "fix/" + item)
+    record = tree / f".factory/fixes/{item}.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+    return item, tree.name
 
 
 def _record_failed_test(repo, item):

@@ -13,6 +13,8 @@ def test_1_continued_fix_round_is_short_and_fresh_conversation_has_full_brief(
     started = repo.forge("fix", "start", "Show a greeting", "--done", "The page greets visitors")
     assert started.returncode == 0, started.stderr
     fix = repo.path.parent / "repo-fix-show-a-greeting"
+    state_file = fix / ".factory/fixes/show-a-greeting.json"
+    state_file.write_text(json.dumps({**json.loads(state_file.read_text("utf-8")), "scope": ["built.py"]}), "utf-8")
 
     monkeypatch.setenv("STUB_CODEX_COMMIT", "built.py")
     first = repo.forge("work", "show-a-greeting")

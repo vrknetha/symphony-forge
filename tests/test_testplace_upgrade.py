@@ -103,6 +103,8 @@ def test_10_previous_adoption_uses_the_place_selected_by_its_checks(
         started = env.repo.forge("fix", "start", "Check upgraded worker guidance", "--done",
                                  "The worker leaves related tests to CI", "--kind", "mechanical")
         assert started.returncode == 0, started.stdout + started.stderr
+        record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/check-upgraded-worker-guidance.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": ["guidance.txt"]}), "utf-8")
         worked = env.repo.forge("work", "check-upgraded-worker-guidance")
         assert worked.returncode == 0, worked.stdout + worked.stderr
         brief = " ".join(calls(log)[-1]["brief"].split()).lower()

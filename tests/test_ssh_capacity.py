@@ -143,6 +143,10 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
     for name in fixes:
         started = repo.forge("fix", "start", name.replace("-", " ").title(), "--done", f"Finish {name}")
         assert started.returncode == 0, started.stdout + started.stderr
+        tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        record = tree / f".factory/fixes/{name}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{name}.txt"]}), "utf-8")
+        repo.git("commit", "-qam", f"Record {name} scope", cwd=tree)
 
     gates: list[Path] = []
     processes: list[subprocess.Popen[str]] = []

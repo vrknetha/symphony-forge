@@ -285,9 +285,11 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
         with (home / "config.toml").open("a", encoding="utf-8") as trusted:
             trusted.write(f'[projects.{json.dumps(str(fix))}]\ntrust_level = "trusted"\n')
         # Close's failed test run makes this round a fix round.
+        # Declare scope so file-queue ordering lets tidy-words run beside BOARD/HELP.
         record = fix / ".factory/fixes/tidy-words.json"
         record.write_text(json.dumps({**json.loads(record.read_text("utf-8")),
-                                      "tests": "FAILED tests/test_words.py"}), "utf-8")
+                                      "tests": "FAILED tests/test_words.py",
+                                      "scope": ["words.txt"]}), "utf-8")
         gh.respond("pr", "list", stdout="[]")
         landed = host.forge("land", "tidy-words")
         assert landed.returncode == 0, landed.stdout + landed.stderr

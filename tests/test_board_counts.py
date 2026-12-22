@@ -139,7 +139,7 @@ def test_1_every_item_has_one_state_and_the_same_counts_on_every_machine(env, mo
     approve_story(env.repo, PLAN)
     env.repo.git("merge", "-q", "--no-edit", "story/SHOP")
     env.repo.git("push", "-q", "origin", "main")
-    approve_story(env.repo, ONE_PART, key="CART")
+    approve_story(env.repo, ONE_PART.replace("`app.py`", "`cart.py`"), key="CART")
     read_story(env.repo, "WAIT", ONE_PART)
     edited = read_story(env.repo, "EDIT", ONE_PART)
     env.commit(edited, "plans/EDIT.md", ONE_PART.replace("come back to it", "come back to it later"))
