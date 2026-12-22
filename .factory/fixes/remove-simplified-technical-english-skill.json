@@ -23,7 +23,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -60,7 +60,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -80,13 +80,20 @@
     {
       "at": "2026-12-22T04:25:53.110684+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-22T04:26:00.925797+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "06750c681969b825fc0c4d98a8dd2934409d77f9",
-    "keys": {},
-    "round": null
+    "close": "ae7af449-f4d7-41d0-8913-53943dd2eee2",
+    "head": "448ea4d466bac8c1b5b76e2aa6fa35ef68b3064e",
+    "keys": {
+      "the open P0 retiring a symlinked skill can delete files outside the client repository in src/forge/workflows/plain_english.py": 1
+    },
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Remove the bundled simplified-technical-english skill and its prompt instructions because it adds bloat and confuses Opus 5.6",
