@@ -155,6 +155,17 @@
       "closed_by": "slack-listener-restart-and-wait-reconnect"
     },
     {
+      "key": "edge\tsrc/forge/workflows/slack_service.py\tFollow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 281,
+      "text": "Follow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tGate: Windows executable lookup test cannot run its trusted schtasks stub",
       "kind": "edge",
       "path": "tests/test_slack_service_and_wait_reconnect.py",
