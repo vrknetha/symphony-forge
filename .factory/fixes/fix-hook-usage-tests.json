@@ -7,6 +7,7 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [],
   "regression": {
     "commit": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
     "item": null,
@@ -14,8 +15,29 @@
     "origin": "8a92ace68",
     "pr": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "00cc5caf3798e96d88ea6514cdb20543ad58d99a101a017874dd6a5014d51a37",
+    "changed": "68fdc4721c8be97dc08424b1c56aa0dfd14f4d1c181ac42c93b86f2aac191184",
+    "commit": "3878e967d761fa944554bf87124d55dbbe594d78",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5cbffb2f-0558-4811-ae09-0d9cec4d202d",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "80735f728821704ce0a94ee2e958e43cff24258e0146bf8451413c90b894ef56",
+      "requirements": "f36726a66cab016e006bf603fd5655c037b6cb6976a7c676b0e7df5cf079486c",
+      "review_level": "P1",
+      "tests_workflows": "0af408aaed8db7a2eac848f7622fde84569590603960f98e31751ba67ccb8d12"
+    },
+    "status": "clean"
+  },
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T19:37:29.877520+00:00",
@@ -25,6 +47,10 @@
       "at": "2026-12-22T19:38:10.963511+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T19:39:48.896284+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
