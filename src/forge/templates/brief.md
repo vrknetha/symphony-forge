@@ -693,10 +693,6 @@ is.
 
 When a forge command refuses, say in your last message what it refused, why, and the fix it named, in plain words. Say so when the refusal looks like a fault in Forge itself.
 
-Write text that people read with the simplified-technical-english skill: a story's What changes
-for you, Why and Done when, a fix's why and Done when, pull request summaries, questions to the
-human, and board and `forge next` lines. Briefs, guides and code stay as they are.
-
 Note anything you spot outside your item instead of fixing it: end a commit message's body with
 one line each, `Spotted: <bug|simplify|edge|improve> <path>:<line> <one plain sentence>`. Never
 widen this change for one, and never edit the spotted records; Forge keeps them. The one
