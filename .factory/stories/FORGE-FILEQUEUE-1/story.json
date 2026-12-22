@@ -16,7 +16,15 @@
     "start": "77467cfa3142b19f9fad2617c74348aed70945e6"
   },
   "doc": "plans/FORGE-FILEQUEUE-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:18:42.166210+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963522 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-07T08:15:25.763190+00:00",
