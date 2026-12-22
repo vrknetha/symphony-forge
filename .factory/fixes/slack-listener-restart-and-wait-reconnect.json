@@ -172,7 +172,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -234,6 +234,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T08:11:19.855101+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -246,12 +251,12 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "23127dd0-626c-497f-84d8-1285096bc994",
-    "head": "4c2cd7a2bc0ece6caac2db44e46db511d89287f0",
+    "close": "f484f48d-2a0e-4d29-ba0e-1565aa8ba413",
+    "head": "96e34ad76e10e79f5ddbefbdfe11ce55f01e0065",
     "keys": {
-      "the open P0 not done: upgrade leaves fallback listeners offline when systemd is unavailable in src/forge/workflows/slack_service.py": 1
+      "the open P0 prevent windows checkouts from supplying service and upgrade executables in src/forge/workflows/slack_service.py": 1
     },
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "826f9c1239148b475ca94e2a",
