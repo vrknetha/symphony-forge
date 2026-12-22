@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-22T03:09:21.519632+00:00",
+  "base": "36951ee221af01f43d8e9d3ebe102f546121971f",
+  "branch": "fix/update-claude-5-6-sdks-and-400k-handoff",
+  "done_when": "1) Bump claude_sdk.SDK_PIN to 0.2.201 and codex.SDK_PIN to 0.179.0 (preserving both probes and existing upgrade/doctor behavior); 2) Switch Forge built-in and init Claude defaults from claude-sonnet-5-5 to claude-sonnet-5-6 (and review_retry Opus fallback from claude-opus-5-5 to claude-opus-5-6, plus forge.toml and synced coordinator/settings/run guides while keeping skill.md under 61,500 bytes, keeping claude-haiku-5-5 for explore/subagents, and keeping Antigravity on default); 3) In contextsize.py, nudge Claude 1M-window coordinator chats to hand off starting at 400K tokens (40% of 1M) instead of 500K while keeping 50% for 200K and non-Claude windows; 4) New and adopted repos get these defaults and SDK pins at setup, and existing repos get the updated SDK pins, 400K handoff cue, and 5-6 fallback for unconfigured Claude routes on forge upgrade while keeping explicit forge.toml entries untouched.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T03:09:21.503924+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Update Claude defaults to 5.6, bump Claude Agent SDK to 0.2.201 and Codex SDK to 0.179.0, and nudge Claude 1M chat handoff at 400K"
+}
