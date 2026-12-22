@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/backfill.py\tPreserve workflow behavior when callers omit the new callbacks\tFORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "kind": "bug",
+      "path": "src/forge/workflows/backfill.py",
+      "line": 278,
+      "text": "Preserve workflow behavior when callers omit the new callbacks",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/ci_pools.py\tTest: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.\tFORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "kind": "bug",
+      "path": "src/forge/workflows/ci_pools.py",
+      "line": 12,
+      "text": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_close.py\tGate: test_18_close mocks the repaired workflow outcomes",
+      "kind": "edge",
+      "path": "tests/test_close.py",
+      "line": 1049,
+      "text": "Gate: test_18_close mocks the repaired workflow outcomes",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

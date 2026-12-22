@@ -1,0 +1,76 @@
+{
+  "accounting_since": "2026-12-19T17:18:13.651885+00:00",
+  "branch": "task/FORGE-LAYERS-1-RUNNER-SUPPORT",
+  "human_touches": 0,
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "93dffdf0fdab193c044972d4a2918df21d8d7a9003331deca67275b1f97ebf8d",
+    "changed": "4374e9492e016a290bc5bf76bfc453945b5777c55ec393c5e56673e5a9bd9552",
+    "commit": "89ff427d7dfa297dff152fbf62f5b25e05e46499",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a881d205-e2be-44c6-b134-9e0e792ef8db",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d14bf13fd06bae64e4e0a3fb66a02b049fad30b84253f3e3a0491e5ebf98a051",
+      "proof": "93005548d458409e1afb68d3deb354857c83c576ec73c8c07d3b5dd773588ce7",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-BOARD",
+      "ended_at": "2026-12-19T17:14:03.553047+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3af9f445-56d7-42e3-8377-17e94f822bfc"
+    },
+    {
+      "at": "2026-12-19T02:03:35.709878+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/MERGES",
+      "ended_at": "2026-12-19T03:17:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fe0ca9bd-01f1-4ddf-989f-3cd8ef795c67"
+    },
+    {
+      "at": "2026-12-19T04:34:20.107304+00:00",
+      "dependency": "FORGE-LAYERS-1/ADAPTERS-EXTRA",
+      "ended_at": "2026-12-19T04:58:29Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5d56ff04-d757-425b-968d-d79697e3bc58"
+    },
+    {
+      "at": "2026-12-19T17:18:13.635414+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T17:18:37.611257+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T17:41:37.338219+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "779ef2e70689339209b12fa9a6af3ccf03f8f83b",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

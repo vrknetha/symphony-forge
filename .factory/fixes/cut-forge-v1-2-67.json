@@ -1,0 +1,117 @@
+{
+  "accounting_since": "2026-12-20T18:45:47.889927+00:00",
+  "allow_large": "Cut Forge v1.2.67 release pins across version, install scripts, plugin manifests, and synced workflows",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/cut-forge-v1-2-67",
+  "done_when": "src/forge/__init__.py sets __version__ to 1.2.67, forge.toml and all release pins are refreshed via scripts/refresh-release-pins.py and forge sync, README results are refreshed via scripts/refresh_readme_results.py, src/forge/release-notes/v1.2.67.md covers all client-visible changes since v1.2.66 without internal work, tests, or client names, and .github/release-notes-check.py v1.2.67 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.67.md",
+      "file": "src/forge/release-notes/v1.2.67.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 11,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Document Slack reauthorization for attachment access on upgrade",
+      "work": 1
+    },
+    {
+      "area": "src/forge/release-notes/v1.2.67.md",
+      "file": "src/forge/release-notes/v1.2.67.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 11,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Document the Slack app reinstall required for attachment access",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5768e4e7af6215d4230b2e6aeaea434427d964698a43ebc93169976a13000f8d",
+    "changed": "5cc8bb5da811339e3d3f399ec54dce59b13388827ae05e4c1727c9301958e425",
+    "commit": "337197fd96fb3489488c769de1c7a514a1a08efb",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8a8b855a-de77-4f7f-a000-4b9b6008d5b7",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "1f49dc9d434657b4ff9c4354290f066c14312b6a926f8e5bc67b0284bec306c0",
+      "proof": "70736b6da03dd8ea917014fd498784837fd7579711a76f71c4e742542b4835a9",
+      "requirements": "39fa08449626316ac258f4165fd9ffd12d617bebc3a10ea6354c61c3b947f04a",
+      "review_level": "P1",
+      "tests_workflows": "caae531a09b2a4a58c0c1bec0b1c3adcc34ea25ead8616fc1d8193e88b64bc5c"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T18:45:47.875075+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T18:46:34.772768+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T03:57:15.139627+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T04:12:00.755254+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T04:14:08.024786+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T05:02:03.230729+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T05:08:25.805036+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7bfaa201-e2f8-4b5c-b681-c34681eb4343",
+    "head": "9c3bc75a1ab9988a50ff340974658b71fd424819",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "0dd986c5c8b149441dec4ede"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Cut Forge v1.2.67 with release notes covering all client-visible changes since v1.2.66",
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-20T18:49:16.438175+00:00",
+    "question": "Question: Allow this fix to change these 7 release-pin code files with `forge fix allow-large`, and how should we refresh the README results without `gh` on this host?\n- Record `forge fix allow-large` and refresh README results on a host with `gh`\n- Record `forge fix allow-large` and keep the current README results table for v1.2.67\n- Convert this fix into a story instead",
+    "wait_id": "3fb9bb17-d51a-4bdf-ac62-c15bfb763793"
+  }
+}

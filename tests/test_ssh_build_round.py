@@ -241,7 +241,7 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
     assert still_running, "the remote turn ended before the laptop received progress"
     assert not final_before_release, "the final result reached the laptop before progress was checked"
 
-    assert run_directory is not None and (run_directory / ".done").read_text(encoding="utf-8") == "0"
+    assert run_directory is not None and not run_directory.exists()
     family = {"claude": "Claude", "antigravity": "Antigravity"}.get(case, "Codex")
     assert f"Building BOARD/PAGE with {family}" in built.stdout and "on devbox" in built.stdout
     if family == "Codex":
@@ -256,8 +256,6 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
     assert run_worktree.is_relative_to(host.home / "forge-host")
     assert "/runs/" in run_worktree.as_posix() and run_worktree.name == "worktree"
     assert proof["worker"] == "1"
-    remote_head = host.git("-C", str(run_worktree), "rev-parse", "HEAD")
-    assert repo.git("rev-parse", "HEAD", cwd=task) == remote_head
     if case == "hooks":
         remote_calls = _stub(host.home / ".local/bin/codex-app-server.jsonl")
         listed = [entry for call in remote_calls for entry in call.get("listed", [])]
@@ -266,7 +264,7 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
                    for hook in hooks), remote_calls
     if case == "advanced_base":
         assert advanced is not None
-        assert host.git("-C", str(run_worktree), "rev-parse", "origin/main") == advanced
+        assert host.git("-C", str(clone), "rev-parse", "origin/main") == advanced
     assert repo.git("status", "--porcelain", cwd=task) == ""
     assert any("uv tool dir" in call for call in host.calls())
     assert any("-I -m forge.box_rounds --version" in call for call in host.calls())
@@ -278,16 +276,14 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
         assert again.returncode == 0, again.stdout + again.stderr
         proof = json.loads((task / "remote-proof.json").read_text("utf-8"))
         assert Path(proof["cwd"]) != run_worktree and proof["worker"] == "1"
-        assert repo.git("rev-parse", "HEAD", cwd=task) == host.git("-C", proof["cwd"], "rev-parse", "HEAD")
+        assert not Path(proof["cwd"]).parent.exists()
         calls = [call for call in _stub(host.home / ".local/bin/agy-calls.jsonl") if "argv" in call]
         assert len({call["cwd"] for call in calls if "/runs/" in call["cwd"]}) == 2
         assert {Path(call["argv"][2]) for call in calls} == {clone.parent / "antigravity"}
     assert not any("pid" in call for call in _stub(local_log))
     assert clone.exists()
     receipts, totals = _receipts(repo.path, "BOARD/PAGE")
-    guest_result = json.loads((run_directory / "result.json").read_text(encoding="utf-8"))
-    assert isinstance(guest_result.get("usage"), list) and guest_result["usage"]
-    assert all("starter" not in entry for entry in guest_result["usage"])
+    assert receipts and all(r.get("attempt_id") for r in receipts)
     assert all(r["activity"] == "build" and r["starter"] == "Laptop Builder" for r in receipts)
     assert totals["attempts"] == len(receipts)
     if case == "claude":
@@ -299,8 +295,7 @@ def test_1_build_tests_logs_and_commits_follow_the_selected_tool(
                    and r["cache_read_tokens"] == 1000 and r["output_tokens"] == 300
                    and r["reasoning_tokens"] == 120 for r in receipts), receipts
     else:
-        assert any(r["family"] == "codex" and r["attempt_id"] == guest_result["usage"][0]["attempt_id"]
-                   for r in receipts), (receipts, guest_result["usage"])
+        assert any(r["family"] == "codex" for r in receipts), receipts
 
 
 def test_2_unavailable_host_explains_laptop_fallback(repo, monkeypatch, sdk_data, tmp_path):
@@ -506,7 +501,7 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
     repo.git("init", "-q", "--bare", str(empty_bare))
 
     assert any("rev-parse --verify -q" in cmd and base_ref in cmd for cmd in host.calls()[before:])
-    expected_head = pre_head if run_worktree is None else host.git("-C", str(run_worktree), "rev-parse", "HEAD~1")
+    expected_head = pre_head if run_worktree is None else repo.git("rev-parse", "HEAD~1", cwd=task)
     if case == "older_base":
         assert len(transfers) == len(captured) == 1
         prereqs, heads = _bundle_header(captured[0])
@@ -542,5 +537,5 @@ def test_8_incremental_ssh_bundle_and_full_fallback(repo, monkeypatch, sdk_data,
 
     if run_worktree is not None:
         assert _git(task, "merge-base", "--is-ancestor", pre_head, expected_head).returncode == 0
-        assert host.git("-C", str(run_worktree), "rev-parse", "origin/main") == expected_base
-        assert host.git("-C", str(run_worktree), "rev-parse", "HEAD") == repo.git("rev-parse", "HEAD", cwd=task)
+        assert host.git("-C", str(clone), "rev-parse", "origin/main") == expected_base
+        assert not run_worktree.parent.exists()

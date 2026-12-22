@@ -38,9 +38,6 @@ ROLE_FILES = {f"{folder}/{name}{suffix}" for name in (
 # The adapter files the spec lists for both hosts, plus the generated workflow and the
 # test-audit skill with its licence notice.
 # .gitattributes carries the roadmap's merge rule; .forge/hooks.sh finds forge for the host hooks.
-# The bundled plain English skill's files, the same in both hosts.
-PLAIN_ENGLISH = ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.md",
-                 "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")
 LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forge/review-tests.py", ".forge/records-only/action.yml", ".claude/settings.json", ".claude/skills/forge/SKILL.md",
           ".claude/skills/forge/standards.md", ".codex/skills/forge/standards.md",
           ".claude/skills/app-baseline/SKILL.md", ".codex/skills/app-baseline/SKILL.md",
@@ -53,9 +50,7 @@ LISTED = {"AGENTS.md", ".gitattributes", ".gitignore", ".forge/hooks.sh", ".forg
           ".github/workflows/forge-review.yml",
           ".github/actions/forge-setup/action.yml",
           *(f"{host}/skills/test-audit/{name}" for host in (".claude", ".codex")
-            for name in ("SKILL.md", "NOTICE.md")),
-          *(f"{host}/skills/simplified-technical-english/{name}" for host in (".claude", ".codex")
-            for name in PLAIN_ENGLISH), *ROLE_FILES}
+            for name in ("SKILL.md", "NOTICE.md")), *ROLE_FILES}
 LISTED.add(".forge/design/support.js")
 LISTED.update((".agents/skills.json", ".agents/hooks.json"))
 LISTED.update((".forge/design/ui-checks.js", ".forge/design/render-check.mjs", ".forge/design/render-check.d.mts"))

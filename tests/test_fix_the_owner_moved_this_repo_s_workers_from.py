@@ -25,7 +25,7 @@ STORY = "the-owner-moved-this-repo-s-workers-from"
 # retain literal expectations so a model regression cannot validate itself.
 # No new test, duplicate boundary coverage or production seam is needed.
 SOL = {"model": "gpt-6.2-sol", "effort": "low"}
-SONNET = {"model": "claude-sonnet-5-5", "effort": "low"}
+SONNET = {"model": "claude-sonnet-5-6", "effort": "low"}
 CLAUDE_BUILD = {**SONNET, "subagents": "claude-haiku-5-5", "subagent_effort": "high"}
 
 
@@ -95,7 +95,7 @@ def test_2_forge_doctor_passes_on_this_repos_forge_toml(repo, gh, tmp_path, monk
     for name in ("worker", "fixer", "coder", "frontend", "tester", "refactorer"):
         assert _settings(repo.path, name) == (
             ("gpt-6-luna", "max"),
-            ("claude-sonnet-5-5", "high" if name == "frontend" else "low")), name
+            ("claude-sonnet-5-6", "high" if name == "frontend" else "low")), name
     # Explorer uses read-only explore settings; implementation roles use Sonnet.
     assert _settings(repo.path, "explorer") == (
         ("gpt-6.2-sol", "medium"), ("claude-haiku-5-5", "high"))

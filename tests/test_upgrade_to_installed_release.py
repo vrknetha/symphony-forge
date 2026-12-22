@@ -127,6 +127,24 @@ from test_setup import _fresh_client
 STORY = "upgrade-no-install-no-refusal"
 
 
+def _restrict_private_path(path: Path, *, is_dir: bool) -> None:
+    if os.name != "nt":
+        os.chmod(path, 0o700 if is_dir else 0o600)
+        return
+    subprocess.run(
+        [
+            sys.executable, "-c",
+            "from pathlib import Path; from forge.slack_platform import restrict_private_path; "
+            f"restrict_private_path(Path({str(path)!r}), is_dir={is_dir!r})",
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=30,
+    )
+
+
 @pytest.mark.platform
 @pytest.mark.parametrize("starter", ["react", "python"], ids=["typescript", "python"])
 def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
@@ -248,26 +266,26 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     )
     uv_stub.write_text(stub_source.replace(old_install_branch, real_install_branch, 1), encoding="utf-8")
 
-    legacy_cfg: Path | None = None
-    legacy_bytes: bytes | None = None
-    if os.name == "posix":
-        legacy_dir = tmp_path / "config" / "forge"
-        legacy_dir.mkdir(parents=True, exist_ok=True)
-        legacy_cfg = legacy_dir / "slack.toml"
-        legacy_cfg.write_text(
-            'app_token = "xapp-1-legacy"\n'
-            'bot_token = "xoxb-legacy"\n'
-            'team_id = "T_LEGACY"\n'
-            'user_id = "U_LEGACY"\n\n'
-            '[bots]\n'
-            'B_LEGACY = "U_LEGACY"\n\n'
-            f'[projects."{client.resolve()}"]\n'
-            'channel = "C_LEGACY"\n'
-            'sessions = ["main"]\n',
-            encoding="utf-8",
-        )
-        os.chmod(legacy_cfg, 0o600)
-        legacy_bytes = legacy_cfg.read_bytes()
+    config_env_var = "APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"
+    legacy_config_root = tmp_path / "config"
+    legacy_dir = legacy_config_root / "forge"
+    legacy_dir.mkdir(parents=True, exist_ok=True)
+    _restrict_private_path(legacy_dir, is_dir=True)
+    legacy_cfg = legacy_dir / "slack.toml"
+    legacy_cfg.write_text(
+        'app_token = "xapp-1-legacy"\n'
+        'bot_token = "xoxb-legacy"\n'
+        'team_id = "T_LEGACY"\n'
+        'user_id = "U_LEGACY"\n\n'
+        '[bots]\n'
+        'B_LEGACY = "U_LEGACY"\n\n'
+        f'[projects.{json.dumps(str(client.resolve()))}]\n'
+        'channel = "C_LEGACY"\n'
+        'sessions = ["main"]\n',
+        encoding="utf-8",
+    )
+    _restrict_private_path(legacy_cfg, is_dir=False)
+    legacy_bytes = legacy_cfg.read_bytes()
 
     upgraded = subprocess.run(
         [sys.executable, str(upgrade.repo.bin / "uv"),
@@ -325,6 +343,19 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         audit = (client_upgrade.folder / host / "skills/test-audit/SKILL.md").read_text(
             encoding="utf-8")
         assert "forge test --handback" in audit
+        upgraded_guide = (client_upgrade.folder / host / "skills/forge/SKILL.md").read_text(
+            encoding="utf-8")
+        assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows)" in upgraded_guide
+        upgraded_run_ref = (client_upgrade.folder / host / "skills/forge/run-reference.md").read_text(
+            encoding="utf-8")
+        for expected in (
+            "%APPDATA%\\forge\\slack.toml",
+            "owner-only NTFS permissions",
+            "authenticated loopback connection on Windows",
+            "native Windows without WSL",
+            "authenticated loopback shutdown request on Windows",
+        ):
+            assert expected in upgraded_run_ref, expected
     assert len([call for call in client_upgrade.uv()
                 if call["args"][-1:] == [requirement]]) == 1
     forge_slack = tool_bin / forge_slack_name
@@ -335,6 +366,11 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     slack_env = {
         **installed_env,
         "XDG_CONFIG_HOME": str(tmp_path / "no-slack-config"),
+        "APPDATA": str(tmp_path / "no-slack-config"),
+    }
+    legacy_slack_env = {
+        **installed_env,
+        config_env_var: str(legacy_config_root),
     }
     slack_help = subprocess.run(
         [str(forge_slack), "--help"],
@@ -346,32 +382,31 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
     assert "codex resume" in slack_help.stdout
     for subcommand in ("setup", "status", "stop"):
         assert subcommand in slack_help.stdout, subcommand
+    assert legacy_cfg.read_bytes() == legacy_bytes
     if os.name == "posix":
-        assert legacy_cfg is not None and legacy_bytes is not None
-        assert legacy_cfg.read_bytes() == legacy_bytes
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
-        legacy_status = subprocess.run(
-            [str(forge_slack), "status", "--json"],
-            env=installed_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
-        )
-        assert legacy_status.returncode == 0, legacy_status.stdout + legacy_status.stderr
-        status_payload = json.loads(legacy_status.stdout)
-        assert status_payload["running"] is False
-        assert status_payload["projects"][0]["channel"] == "C_LEGACY"
-        assert status_payload["projects"][0]["sessions"] == ["main"]
-        assert legacy_cfg.read_bytes() == legacy_bytes
+    legacy_status = subprocess.run(
+        [str(forge_slack), "status", "--json"],
+        env=legacy_slack_env, capture_output=True, text=True, encoding="utf-8", timeout=30,
+    )
+    assert legacy_status.returncode == 0, legacy_status.stdout + legacy_status.stderr
+    status_payload = json.loads(legacy_status.stdout)
+    assert status_payload["running"] is False
+    assert status_payload["projects"][0]["channel"] == "C_LEGACY"
+    assert status_payload["projects"][0]["sessions"] == ["main"]
+    assert legacy_cfg.read_bytes() == legacy_bytes
+    if os.name == "posix":
         assert stat.S_IMODE(legacy_cfg.stat().st_mode) == 0o600
 
     # Upgraded repos accept non-secret [slack] (including name) in forge.toml across sync and forge-slack, and refuse invalid name/tokens loudly.
     upgraded_toml = client_upgrade.folder / "forge.toml"
     original_upgraded_toml = upgraded_toml.read_bytes()
     try:
-        upgraded_toml.write_text(
-            original_upgraded_toml.decode("utf-8")
-            + '\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
-            + '[slack.bots]\nBUP = "U2"\n'
-            + '[slack.people]\nsakshi = "U2"\n',
-            encoding="utf-8",
+        upgraded_toml.write_bytes(
+            original_upgraded_toml
+            + b'\n[slack]\nname = "Upgraded App"\nchannel = "CUPGRADED1"\nalias = "upgraded"\n'
+            + b'[slack.bots]\nBUP = "U2"\n'
+            + b'[slack.people]\nsakshi = "U2"\n',
         )
         synced_slack = subprocess.run(
             [str(installed_forge), "sync"],
@@ -381,38 +416,37 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         assert synced_slack.returncode == 0, synced_slack.stdout + synced_slack.stderr
         assert 'name = "Upgraded App"' in upgraded_toml.read_text(encoding="utf-8")
         assert 'channel = "CUPGRADED1"' in upgraded_toml.read_text(encoding="utf-8")
-        if os.name == "posix":
-            upgraded_xdg = tmp_path / f"upgraded-slack-{starter}"
-            upgraded_dir = upgraded_xdg / "forge"
-            upgraded_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-            upgraded_priv = upgraded_dir / "slack.toml"
-            upgraded_priv.write_text(
-                'app_token = "xapp-upgraded"\n'
-                'bot_token = "xoxb-upgraded"\n'
-                'team_id = "T1"\n'
-                'user_id = "U1"\n\n'
-                '[bots]\n'
-                'B1 = "U1"\n\n'
-                f'[projects.{json.dumps(str(client_upgrade.folder.resolve()))}]\n'
-                'sessions = ["main"]\n',
-                encoding="utf-8",
-            )
-            upgraded_priv.chmod(0o600)
-            upgraded_slack_env = {**installed_env, "XDG_CONFIG_HOME": str(upgraded_xdg)}
-            upgraded_status = subprocess.run(
-                [str(forge_slack), "status", "--json"],
-                cwd=client_upgrade.folder, env=upgraded_slack_env,
-                capture_output=True, text=True, encoding="utf-8", timeout=30,
-            )
-            assert upgraded_status.returncode == 0, upgraded_status.stdout + upgraded_status.stderr
-            upgraded_payload = json.loads(upgraded_status.stdout)
-            assert upgraded_payload["projects"][0]["channel"] == "CUPGRADED1"
-            assert upgraded_payload["projects"][0]["alias"] == "upgraded"
-
-        upgraded_toml.write_text(
-            original_upgraded_toml.decode("utf-8")
-            + '\n[extra]\napp_token = "xapp-bad"\n',
+        upgraded_config_root = tmp_path / f"upgraded-slack-{starter}"
+        upgraded_dir = upgraded_config_root / "forge"
+        upgraded_dir.mkdir(parents=True, exist_ok=True)
+        _restrict_private_path(upgraded_dir, is_dir=True)
+        upgraded_priv = upgraded_dir / "slack.toml"
+        upgraded_priv.write_text(
+            'app_token = "xapp-upgraded"\n'
+            'bot_token = "xoxb-upgraded"\n'
+            'team_id = "T1"\n'
+            'user_id = "U1"\n\n'
+            '[bots]\n'
+            'B1 = "U1"\n\n'
+            f'[projects.{json.dumps(str(client_upgrade.folder.resolve()))}]\n'
+            'sessions = ["main"]\n',
             encoding="utf-8",
+        )
+        _restrict_private_path(upgraded_priv, is_dir=False)
+        upgraded_slack_env = {**installed_env, config_env_var: str(upgraded_config_root)}
+        upgraded_status = subprocess.run(
+            [str(forge_slack), "status", "--json"],
+            cwd=client_upgrade.folder, env=upgraded_slack_env,
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        assert upgraded_status.returncode == 0, upgraded_status.stdout + upgraded_status.stderr
+        upgraded_payload = json.loads(upgraded_status.stdout)
+        assert upgraded_payload["projects"][0]["channel"] == "CUPGRADED1"
+        assert upgraded_payload["projects"][0]["alias"] == "upgraded"
+
+        upgraded_toml.write_bytes(
+            original_upgraded_toml
+            + b'\n[extra]\napp_token = "xapp-bad"\n',
         )
         refused_sync = subprocess.run(
             [str(installed_forge), "sync"],
@@ -421,14 +455,13 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         )
         assert refused_sync.returncode != 0
         assert "app_token" in refused_sync.stderr and "0600" in refused_sync.stderr
-        if os.name == "posix":
-            refused_slack = subprocess.run(
-                [str(forge_slack), "status", "--json"],
-                cwd=client_upgrade.folder, env=upgraded_slack_env,
-                capture_output=True, text=True, encoding="utf-8", timeout=30,
-            )
-            assert refused_slack.returncode != 0
-            assert "app_token" in refused_slack.stderr and "0600" in refused_slack.stderr
+        refused_slack = subprocess.run(
+            [str(forge_slack), "status", "--json"],
+            cwd=client_upgrade.folder, env=upgraded_slack_env,
+            capture_output=True, text=True, encoding="utf-8", timeout=30,
+        )
+        assert refused_slack.returncode != 0
+        assert "app_token" in refused_slack.stderr and "0600" in refused_slack.stderr
     finally:
         upgraded_toml.write_bytes(original_upgraded_toml)
     slack_manifest = subprocess.run(
@@ -479,8 +512,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     dispatch = "UPGRADE-QUEUE"
     first, held, last = (f"{dispatch}/{part}" for part in ("T2", "HELD", "T1"))
-    # SHOP/T1 already owns app.py in this upgrade fixture.
-    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace("| T1 | yes |", "| — | yes |").replace(
+    # SHOP/T1 already owns app.py and SHOP/T2 owns show.py in this upgrade fixture.
+    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace(
+        "`show.py`", "`upgrade_show.py`"
+    ).replace("| T1 | yes |", "| — | yes |").replace(
         "\n\nNew moving parts: none",
         "\n| HELD | Keep a basket note | Notes stay with the basket | 1 | `note.py` | none | — | no |"
         "\n\nNew moving parts: none",
@@ -524,7 +559,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             upgrade.on_main(path, upgrade.show(path, "main").replace("forge-db-ignore", "old-rule") + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
-        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
+        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-6"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
     # History.story installs a reader model. Replace it with the earlier release's selection
@@ -548,9 +583,22 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                       'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
-    retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
+    retired_fixture = ROOT / "tests/fixtures/simplified-technical-english"
+    retired_guides = (
+        ".claude/skills/forge/migrate-skill.md",
+        ".codex/skills/forge/migrate-skill.md",
+        *(f"{host}/skills/simplified-technical-english/{name}"
+          for host in (".claude", ".codex")
+          for name in ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.md",
+                       "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")),
+    )
     for path in retired_guides:
-        upgrade.on_main(path, "# Retired migration guide\nRun `forge migrate`.\n")
+        if "/skills/simplified-technical-english/" in path:
+            rel_name = path.split("/skills/simplified-technical-english/", 1)[1]
+            content = (retired_fixture / rel_name).read_text(encoding="utf-8")
+        else:
+            content = "# Retired guide\n"
+        upgrade.on_main(path, content)
     preserved_old_files = {
         "factory/forge.sh": "#!/bin/sh\necho old forge\n",
         ".gstack/config.json": '{"mode": "legacy"}\n',
@@ -732,6 +780,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert subprocess.run(["git", "cat-file", "-e", f"fix/{name}:{path}"],
                                   cwd=upgrade.repo.path).returncode != 0
         for host in (".claude", ".codex"):
+            assert subprocess.run(
+                ["git", "cat-file", "-e", f"fix/{name}:{host}/skills/simplified-technical-english"],
+                cwd=upgrade.repo.path).returncode != 0
+        for host in (".claude", ".codex"):
             for skill in ("animate", "animate-expo", "write-swift"):
                 assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
         workflows = ".github/workflows"
@@ -767,7 +819,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert "PARENT_CONCLUSION: ${{ needs.docs-check.outputs.parent-conclusion }}" in tests_workflow
         assert "python -I -S .forge/pr-database.py select" in tests_workflow
         assert upgrade.show(".forge/pr-database.py", f"fix/{name}") == (
-            ROOT / "src/forge/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
+            ROOT / "src/forge/workflows/pr_database.py").read_text(encoding="utf-8").rstrip("\n")
         upgraded_selector = upgrade.show(".forge/review-tests.py", f"fix/{name}")
         assert upgraded_selector == (ROOT / ".forge/review-tests.py").read_text(encoding="utf-8").rstrip("\n")
         selector_probe = tmp_path / "upgraded-selector-probe"
@@ -827,12 +879,13 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "pass mechanical review without a model" in guide
             assert "](prototype-reference.md#mainline-deploy)" in guide
             assert "](run-reference.md#slack-coordinator-setup)" in guide
-            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`)" in guide
+            assert "`forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows)" in guide
             assert "`files:read`" in guide
             assert "unlisted bot mentions warn & count in `status`" in guide
             assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
+            assert "simplified-technical-english" not in guide
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
@@ -888,7 +941,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert queue.stdout.count(published_item) == 1, queue.stdout
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
-            assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
+            assert 'model: "claude-sonnet-5-6"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
         assert rule in upgrade.show("AGENTS.md", f"fix/{name}")

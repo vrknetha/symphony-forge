@@ -155,6 +155,9 @@ def test_1_link_confirmed_regressions_on_fixes(repo, gh, tmp_path, monkeypatch):
     res = repo.forge("fix", "start", "Repair billing regression", "--slug", "reg-item",
                      "--done", "Billing totals match", "--regression-of", "PAY-1/BILL")
     assert res.returncode == 0, res.stdout + res.stderr
+    # Declare disjoint scopes so file-queue ordering lets unrelated regression checks run together.
+    reg_record = repo.path.with_name(f"{repo.path.name}-fix-reg-item") / ".factory/fixes/reg-item.json"
+    reg_record.write_text(json.dumps({**json.loads(reg_record.read_text("utf-8")), "scope": ["reg-item.txt"]}), "utf-8")
     assert _fix_state(repo, "reg-item")["regression"] == {
         "origin": "PAY-1/BILL", "kind": "fix-forward", "commit": task_commit,
         "item": "PAY-1/BILL", "pr": 41,
@@ -240,6 +243,9 @@ def test_1_link_confirmed_regressions_on_fixes(repo, gh, tmp_path, monkeypatch):
                          "--done", "Questioned done-when stays intact", "--tool", "claude")
     assert q_start.returncode == 0, q_start.stdout + q_start.stderr
     q_checkout = repo.path.with_name(f"{repo.path.name}-fix-question-fix")
+    for slug in ("reg-revert", "reg-pr", "reg-sha", "waiting-fix", "question-fix"):
+        rec = repo.path.with_name(f"{repo.path.name}-fix-{slug}") / f".factory/fixes/{slug}.json"
+        rec.write_text(json.dumps({**json.loads(rec.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
     q_text = "Question: Should this fix narrow its scope with forge fix amend?"
     monkeypatch.setenv("STUB_CLAUDE_RESULT", "\n\n" + q_text)
     asked = repo.forge("work", "question-fix", "--tool", "claude", cwd=q_checkout)

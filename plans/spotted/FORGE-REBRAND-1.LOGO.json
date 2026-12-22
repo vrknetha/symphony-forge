@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_branding_assets.py\tTest: 4. The branding test accepts diagrams without the emblem and badges without the approved bars\tFORGE-REBRAND-1/LOGO",
+      "kind": "bug",
+      "path": "tests/test_branding_assets.py",
+      "line": 75,
+      "text": "Test: 4. The branding test accepts diagrams without the emblem and badges without the approved bars",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/LOGO",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_branding_assets.py\tGate: Restore the single-word SymphonyForge wordmark check",
+      "kind": "edge",
+      "path": "tests/test_branding_assets.py",
+      "line": 141,
+      "text": "Gate: Restore the single-word SymphonyForge wordmark check",
+      "from": "review",
+      "item": "FORGE-REBRAND-1/LOGO",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

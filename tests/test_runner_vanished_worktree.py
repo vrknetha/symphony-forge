@@ -65,7 +65,7 @@ def test_1_order_ready_and_conflicts_survive_vanished_worktree(tmp_path: Path) -
 import json
 from pathlib import Path
 from forge import runner_batch
-from forge.git import github
+from forge.workflows import ci_pools
 from forge.workqueue import EligibilityPlan
 
 top = Path({top.as_posix()!r})
@@ -81,15 +81,15 @@ local = {{
 ordered = runner_batch.order_ready(top, ["gone", "no-git", "live"], local, EligibilityPlan(parts=()))
 
 cache = {{}}
-wait_vanished = github.runner_conflicts_with_waiting(
+wait_vanished = ci_pools.runner_conflicts_with_waiting(
     top, "main", "live", live_tree, {{"status": "ready"}},
     {{"gone": gone_tree, "no-git": bare_dir}}, cache,
 )
-cand_gone = github.runner_conflicts_with_waiting(
+cand_gone = ci_pools.runner_conflicts_with_waiting(
     top, "main", "gone", gone_tree, {{"status": "ready"}},
     {{"live": live_tree}}, cache,
 )
-cand_no_git = github.runner_conflicts_with_waiting(
+cand_no_git = ci_pools.runner_conflicts_with_waiting(
     top, "main", "no-git", bare_dir, {{"status": "ready"}},
     {{"live": live_tree}}, cache,
 )

@@ -679,15 +679,10 @@ lines that name its ID in the same change.
 
 For a docs-only fix, use this form in the Proof list:
 `- Done when: check: I read the README and found the corrected spelling.`
-Eligible in-place edits to ordinary `docs/` Markdown or client-facing release-note bullets pass a mechanical review check without calling a model; the accuracy and completeness of the prose remain the author's responsibility, and required tests and pull-request checks still run.
+Eligible edits to ordinary `docs/` Markdown or client release notes use a mechanical check with no model call; prose accuracy and required checks still apply.
 
-Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report into a commit only when you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (a fix uses `- Done when:`, and `- 1, 3:` covers two items), naming a pytest node ID or file, or a Vitest or Playwright file with an optional title in backticks, such as `path.test.ts::title` or `path.spec.ts::suite > title`; the decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for an item that changes only settings, docs or tests, or whose proof can exist only after the merge (naming the check).
-Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Every commit's `Proof list:` carries
-the previous one forward and adds to it, even in a small repair commit; never list only the latest
-change. Forge copies it into the pull request and gives it to
-the reviewer. The first review checks every entry and reports every missing case it finds in
-that one round. When a commit message mentions -n or --no-verify, give it from a file or a quoted
-heredoc (`git commit -F - <<'EOF'`); the shell-command guard checks an unquoted one as commands.
+Before close, put a `Proof list:` paragraph in your last commit message (close reads commit messages only, not your report; `forge handback` copies a Proof list from your report only if you wrote none): each covered item has a numbered line `- <n>: <test> (<decision>)` (fix: `- Done when:`; two items: `- 1, 3:`), naming a pytest node ID/file or a Vitest/Playwright file with optional title in backticks (`path.test.ts::title`, `path.spec.ts::suite > title`); decision is `reuse`, `extend <closest test>`, or `new; closest <test or none>; proves <outcome>`, and `check:` replaces the test only for settings/docs/tests items or post-merge proof (naming the check).
+Write no test results: close refuses an item with no test, a named test that is not on the branch, and a named pytest test that did not run, failed or was skipped. Name any other check with its result. Record a supplemental built-artifact smoke check in a separate `Smoke check:` paragraph before `Proof list:` in the commit body and in the handoff; never add a `check:` line inside `Proof list:` for a runtime item (neither replacing nor alongside its runtime test). Every commit's `Proof list:` carries the previous one forward and adds to it, even in a small repair commit; never list only the latest change. Forge copies it to the PR and reviewer. First review checks every entry and reports all gaps in that round. If a commit message mentions -n or --no-verify, use a file or quoted heredoc (`git commit -F - <<'EOF'`).
 
 When CI treats a change as docs only and skips tests, forge-pr-check checks only that each named
 test is on the branch and says so. This accepted limit gives no proof that the tests ran.
@@ -697,10 +692,6 @@ it, and name anything you left out on purpose. Report the work done only when ev
 is.
 
 When a forge command refuses, say in your last message what it refused, why, and the fix it named, in plain words. Say so when the refusal looks like a fault in Forge itself.
-
-Write text that people read with the simplified-technical-english skill: a story's What changes
-for you, Why and Done when, a fix's why and Done when, pull request summaries, questions to the
-human, and board and `forge next` lines. Briefs, guides and code stay as they are.
 
 Note anything you spot outside your item instead of fixing it: end a commit message's body with
 one line each, `Spotted: <bug|simplify|edge|improve> <path>:<line> <one plain sentence>`. Never

@@ -7,10 +7,160 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge.git import github, transport
-from forge.state import refuse
+from forge.git import github, settings, transport
+from forge.state import Refused, refuse
 from forge.state.agychat import coordinator_app
 from forge.state.settings import REFUSALS
+
+COMMIT_NUDGE = ("Your turn ended with changes left uncommitted, so the review can't see them. "
+                "Before you stop, $test_step "
+                "End your turn only once nothing is left uncommitted.\n")
+
+
+def _last(done: subprocess.CompletedProcess[str] | Exception) -> str:
+    if not isinstance(done, (subprocess.CompletedProcess, subprocess.CalledProcessError)):
+        return str(done).partition("\nNext: ")[0]
+    return ((done.stderr or "").strip() or (done.stdout or "").strip() or f"exit code {done.returncode}").splitlines()[-1]
+
+
+def saved_commit(top: Path, head: str) -> bool:
+    """A matching tree alone cannot prove that a local commit was pushed."""
+    return bool(transport.git("for-each-ref", "--count=1", f"--contains={head}", "--format=%(refname)",
+                              "refs/remotes/origin", cwd=top)) or run(
+        "git", "merge-base", "--is-ancestor", head, transport.landed_ref(top), cwd=top).returncode == 0
+
+
+def _ancestor_pids() -> set[int]:
+    """Return this process and its direct ancestor PIDs (e.g. a pin-handoff parent waiting on merge)."""
+    import sys
+
+    pids = {os.getpid()}
+    pid = os.getppid()
+    for _ in range(32):
+        if pid <= 1 or pid in pids:
+            break
+        pids.add(pid)
+        if sys.platform == "linux":
+            try:
+                stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+                pid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                break
+        elif sys.platform == "darwin":
+            done = subprocess.run(["/bin/ps", "-o", "ppid=", "-p", str(pid)], capture_output=True, text=True)
+            if done.returncode or not done.stdout.strip().isdigit():
+                break
+            pid = int(done.stdout.strip())
+        else:
+            break
+    return pids
+
+
+def _is_ancestor_cat_file(pid: int, ancestors: set[int]) -> bool:
+    """A parent forge process waiting on a pin handoff keeps a read-only git cat-file --batch open."""
+    import sys
+
+    if not ancestors:
+        return False
+    if sys.platform == "linux":
+        try:
+            stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            ppid = int(stat_text.rsplit(")", 1)[1].split()[1])
+            if ppid not in ancestors:
+                return False
+            argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+            return len(argv) >= 3 and Path(os.fsdecode(argv[0])).name == "git" and argv[1:3] == [b"cat-file", b"--batch"]
+        except (OSError, ValueError, IndexError):
+            return False
+    if sys.platform == "darwin":
+        done = subprocess.run(["/bin/ps", "-o", "ppid=,command=", "-p", str(pid)], capture_output=True, text=True)
+        parts = done.stdout.strip().split(None, 1)
+        if done.returncode or len(parts) < 2 or not parts[0].isdigit() or int(parts[0]) not in ancestors:
+            return False
+        argv = parts[1].split()
+        return len(argv) >= 3 and Path(argv[0]).name == "git" and argv[1:3] == ["cat-file", "--batch"]
+    return False
+
+
+def _checkout_in_use(path: Path, *, ignore_ancestors: bool = False) -> bool:
+    """A process with this working directory can still write after the worktree moves."""
+    import sys
+    from contextlib import suppress
+
+    folder = path.resolve()
+    ignored = _ancestor_pids() if ignore_ancestors else set()
+    if sys.platform == "darwin":
+        cwd = subprocess.run(["/usr/sbin/lsof", "-a", "-u", str(os.getuid()), "-d", "cwd", "-Fpn0"],
+                             capture_output=True, timeout=5, check=True)
+        current_pid = -1
+        for raw_field in cwd.stdout.split(b"\0"):
+            field = raw_field.lstrip(b"\r\n")
+            if field.startswith(b"p") and field[1:].isdigit():
+                current_pid = int(field[1:])
+            elif field.startswith(b"n/"):
+                if (current_pid not in ignored
+                        and Path(os.fsdecode(field[1:])).is_relative_to(folder)
+                        and not _is_ancestor_cat_file(current_pid, ignored)):
+                    return True
+        return False
+    if sys.platform == "linux":
+        proc = Path("/proc")
+        if not (proc / "self/cwd").is_symlink(): return True
+        for process in proc.iterdir():
+            if not process.name.isdecimal(): continue
+            pid = int(process.name)
+            if pid in ignored: continue
+            with suppress(OSError):
+                if ((process / "cwd").readlink().is_relative_to(folder)
+                        and not _is_ancestor_cat_file(pid, ignored)):
+                    return True
+        return False
+    # Windows holds a process's current directory open so Git cannot move it.
+    return os.name != "nt"
+
+
+def questions(*answers: str) -> str:
+    """The trailing Question: blocks of a round's last messages, each once."""
+    return "\n\n".join(dict.fromkeys(match[1] for answer in answers
+        if (match := re.search(r"(?:\A|\n\s*\n)(Question:.*)\Z", answer.strip(), re.S))))
+
+
+def _git_status(top: Path, *args: str) -> str:
+    # The owner can commit a stop while the worker checks its checkout.
+    return transport.git("status", "--porcelain", *args, cwd=top, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+
+
+def _test_place(top: Path) -> str:
+    default = transport.default_branch(top)
+    try:
+        return settings.default_config(top, at=f"origin/{default}")["test_place"]
+    except Refused as exc:
+        if exc.entry != REFUSALS["no_config"]:
+            raise
+        return settings.config(top)["test_place"]
+
+
+def sample_proof() -> str:
+    """The same sample-data proof in the full brief and an unfinished-round reminder."""
+    brief = Path(__file__).resolve().parents[1] / "templates" / "brief.md"
+    return brief.read_text(encoding="utf-8").split("<!-- sample-data-proof -->\n", 1)[1].strip()
+
+
+def commit_nudge(top: Path, base: str, incoming: str = "") -> str:
+    """Ask the worker to finish the round using its repo's selected test place."""
+    from string import Template
+    from forge.workflows import roles
+
+    merging = transport.merge_open(top)
+    cfg = settings.config(top, ref="HEAD" if merging else None)
+    sample = settings.sample_data(top, cfg)
+    lead = ("Git has a merge open. Resolve the merge conflicts and stage the files. "
+            "Keep the incoming forge.toml unless this change allows settings edits. "
+            "Commit the merge with the Git hooks enabled. Follow these check instructions. $test_step\n"
+            if merging else COMMIT_NUDGE)
+    place = "sample" if sample else _test_place(top)
+    prompt = Template(lead).substitute(test_step=roles.worker_test_step(place, base, incoming))
+    return prompt + ("\n" + sample_proof() + "\n" if sample else "")
 
 
 def run(*args: str, cwd: str | os.PathLike[str] | None = None,
@@ -138,3 +288,23 @@ def leave_folder(folder: Path, destination: Path) -> bool:
         os.chdir(destination)
         return True
     return False
+
+
+def settings_allowed(item: str, top: Path, state: dict[str, Any]) -> bool:
+    """Only this item's own Done-when can permit forge.toml edits."""
+    from forge.state.item_records import ITEM, rows, sections
+    from forge.workflows import plan_records
+
+    done = state.get("done_when", "")
+    if (match := ITEM.fullmatch(item))["task"]:
+        text = (top / "plans" / f"{match['key']}.md").read_text(encoding="utf-8")
+        row = rows(sections(text)).get(match["task"], {})
+        covers = {int(n) for n in re.findall(r"\d+", row.get("Covers", ""))}
+        try:
+            parsed = plan_records.parse(text)
+        except ValueError as exc:
+            refuse(plan_records.STORY_REFUSALS["bad_doc"], doc=f"plans/{match['key']}.md", problem=exc)
+        done = "\n".join(
+            f"{n}. {parsed['done'][n]}" + (f"\n   {more}" if (more := parsed["details"].get(n)) else "")
+            for n in parsed["done"] if n in covers)
+    return "forge.toml" in done

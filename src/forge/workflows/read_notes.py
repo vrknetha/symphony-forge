@@ -5,10 +5,92 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from forge import repo
-from forge.state import score
+from forge.workflows import repo_runtime as repo
+from forge.state import agychat, score
 from forge.state.item_records import rows as table_rows, sections as record_sections
 from forge.workflows import plan_records
+
+ANTIGRAVITY_TOOL = "ask_question"
+CLAUDE_TOOL = "AskUserQuestion"
+CODEX_TOOL = "request_user_input"
+PATHLIKE = re.compile(r"(?:\s(?:at|in|on|from|see))?\s*\(?(?:(?:[\w.-]+/)+[\w.-]*\.\w+|\b[\w-]+\.[A-Za-z]{1,5}"
+                      r"(?=:\d))(?::[\d,-]+)?\)?|\s*\(?\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b\)?")
+
+
+def plain(title: str, body: str = "") -> str:
+    """A note or finding in plain words: its title and up to two sentences of its body, without
+    markdown, labels, file paths or hashes."""
+    def sentences(text: str, keep: int) -> str:
+        text = " ".join(text.replace("**", "").replace("`", "").split())
+        text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)  # a markdown link keeps its words
+        text = re.sub(r"^(?:(?:Blocking|Raise|Advisory):\s*|(?:Not done|Gate|Standard|Functional|Test|"
+                      r"Security|Scale|Data loss|Later|Follow-up)\s*[.:\u2014\u2013-]+\s*)+", "", text, flags=re.I)
+        text = re.sub(r"\s+([,.;:!?])", r"\1", re.sub(r"\(\s*\)", "", PATHLIKE.sub("", text)))
+        first, *rest = re.split(r"(?<=[.!?])\s", text.strip())
+        # ponytail: a lead-in under five words ("The owner's setting.") takes the next sentence too.
+        if keep == 1 and rest and len(first.split()) < 5:
+            return f"{first.rstrip('.!?:')}: " + (rest[0] if rest[0][1:2].isupper() else
+                                                 rest[0][:1].lower() + rest[0][1:])
+        return " ".join([first, *rest][:keep])  # a second sentence often says who is affected
+    title, body = sentences(title, 1), sentences(score.strip(body), 2)
+    if not body:
+        return title
+    return f"{title.rstrip('.!?:')}: " + (body if body[1:2].isupper() else body[:1].lower() + body[1:])
+
+
+def active_host() -> str | None:
+    """Return the active coordinator host ('antigravity', 'claude', 'codex') or None."""
+    return agychat.coordinator_app()
+
+
+def resolve_id(target: str) -> str:
+    """Deterministic Codex Plan Mode request_user_input id for a stop target."""
+    slug = re.sub(r"[^a-z0-9]+", "_", (target or "").lower()).strip("_")
+    return f"resolve_{slug or 'stop'}"
+
+
+def _quoted(options: list[str]) -> str:
+    return ", ".join(f'"{option}"' for option in options)
+
+
+def _stop_instruction(prompt: str, options: list[str], *, target: str, codex_choices: str,
+                      switch_note: bool = False) -> str:
+    host = active_host()
+    shown_target = target or "<target>"
+    quoted = _quoted(options)
+    qid = resolve_id(target)
+    typed = f"resolve {shown_target} <{codex_choices}>"
+    extra = f" (or `resolve {shown_target} switch <claude|codex|antigravity>` for another builder)" if switch_note else ""
+    if host == "antigravity":
+        return f'Ask the owner with {ANTIGRAVITY_TOOL} (single-choice), prompt "{prompt}", options: {quoted}.'
+    if host == "claude":
+        return f'Ask the owner with {CLAUDE_TOOL} (single-choice), prompt "{prompt}", options: {quoted}.'
+    if host == "codex":
+        return (f"In Codex Default chat, ask the owner to reply with `{typed}`{extra}; "
+                f'in Codex Plan Mode, use {CODEX_TOOL} (id "{qid}", prompt "{prompt}", options: {quoted}).')
+    return (f'Ask the owner with {ANTIGRAVITY_TOOL} (Antigravity) or {CLAUDE_TOOL} (Claude Code), '
+            f'prompt "{prompt}", options: {quoted}; or in Codex ask them to reply with `{typed}`{extra} '
+            f'in Default chat or use {CODEX_TOOL} (id "{qid}") in Plan Mode.')
+
+
+def format_stop_question(name: str, delivers: str, flagged: list[str], who: str, accept: str,
+                         parts: str = "Done when", *, can_split: bool = True, target: str = "") -> str:
+    """Format a review, cold-read, or sign-off round-limit stop question with the active host route."""
+    options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
+    codex_choices = "more|split|accept" if can_split else "more|accept"
+    prompt = f"How should Forge handle {name}?" if name else "How should Forge handle this stop?"
+    instruction = _stop_instruction(prompt, options, target=target, codex_choices=codex_choices)
+    return "\n".join([
+        who,
+        f"{name}: {delivers}" if delivers else name,
+        *(["It still has these problems:", *flagged] if flagged else []),
+        "One more round, split or accept?" if can_split else "One more round or accept?",
+        f"- One more round: repair these cases in its {parts} and run one more round.",
+        *(["- Split: move these cases into a new story or fix of their own; this one goes on "
+           "without them."] if can_split else []),
+        f"- Accept: {accept}",
+        instruction,
+    ])
 
 DISPOSITION = re.compile(r"^[ \t]*(?:[-*][ \t]+)?\**disposition:\**[ \t]*(cut|defer|keep)\b"
                          r"[ \t:\u2014\u2013-]*([^\r\n]*)", re.I | re.M)
@@ -255,26 +337,25 @@ def _notes(record: dict[str, str], findings: str) -> str:
 def read_question(doc: str, notes: str, *, target: str = "") -> str:
     """A stopped cold-read loop's question: the doc's title and promise, and the latest round's
     blocking notes."""
-    from forge import review
-
     flagged = []
     record, findings = _record(notes)
     latest = _latest(record, findings)
     for number, block in open_notes(findings).items():
         title, _, body = FINDING.sub("", block, count=1).partition("\n")
         if number in latest:
-            flagged.append((number, review.plain(title, "\n".join(line for line in body.splitlines()
-                                                   if not DISPOSITION.match(line))), score.parse(body)))
+            flagged.append((number, plain(title, "\n".join(line for line in body.splitlines()
+                                                 if not DISPOSITION.match(line))), score.parse(body)))
     title = re.search(r"^# (.+)$", doc, re.M)
     found = record_sections(doc)
-    gives = review.plain(found.get("What changes for you") or found.get("Behaviour", ""))
-    return review.question(review.plain(title[1]) if title else "", gives, score.table(flagged),
-                           "Ask the human to choose one more round, split or accept before another read, "
-                           "in these words:",
-                           "keep these problems as known and mark the read accepted; approving or "
-                           "confirming the doc is still a separate step.",
-                           "Done when" if "What changes for you" in found else
-                           "Behaviour and Acceptance criteria", target=target)
+    gives = plain(found.get("What changes for you") or found.get("Behaviour", ""))
+    return format_stop_question(
+        plain(title[1]) if title else "", gives, score.table(flagged),
+        "Ask the human to choose one more round, split or accept before another read, "
+        "in these words:",
+        "keep these problems as known and mark the read accepted; approving or "
+        "confirming the doc is still a separate step.",
+        "Done when" if "What changes for you" in found else
+        "Behaviour and Acceptance criteria", target=target)
 
 
 def read_loop(target: str, doc: str, notes: str, where: Path | None = None) -> list[str]:
@@ -349,3 +430,36 @@ def gate(target: str, rel: str, notes: str, doc_hash: str, text: str | None = No
                     round=record.get("round") or 1)
     if plan_records.changed_since_read(record["read_hash"], doc_hash, text, top):
         repo.refuse(plan_records.STORY_REFUSALS["changed"], doc=rel, target=target)
+
+
+def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
+    """The story-doc part of forge-pr-check: the problem with the first bad story doc among the
+    pull request's changed paths, or None. Everything is read from head, as data."""
+    docs = [re.sub(r"\.read\.md$", ".md", path) for path in changed]
+    for path in dict.fromkeys(docs):
+        match = re.fullmatch(r"plans/([A-Z][A-Z0-9-]*)\.md", path)
+        text = plan_records.show(top, head, path) if match else None
+        if text is None:
+            continue
+        try:
+            plan_records.parse(text, top, head, key=match[1])
+        except ValueError as exc:
+            return f"The story doc {path} is malformed: {exc}."
+        notes = plan_records.show(top, head, f"plans/{match[1]}.read.md")
+        findings = _record(notes or "")[1]
+        if problem := invalid(findings, text):
+            return plan_records.STORY_REFUSALS["bad_must_prove"][0].format(number=problem[0],
+                notes=f"plans/{match[1]}.read.md", reason=problem[1])
+        number = undisposed(findings)
+        if number:
+            return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
+        approval = plan_records.json_of(plan_records.show(top, head, repo.state_path(match[1]))).get("approval") or {}
+        if approval.get("hash") != plan_records.approval_hash(text):
+            return f'The approval of {path} doesn\'t match its "What changes for you" and "Done when".'
+        if rounds(notes, plan_records.show(top, head, repo.state_path(match[1]))):
+            try:
+                gate(match[1], path, notes or "", repo.git("rev-parse", f"{head}:{path}", cwd=top),
+                     text, top)
+            except repo.Refused as refusal:
+                return str(refusal).partition("\nNext: ")[0]
+    return None

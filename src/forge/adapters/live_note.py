@@ -10,13 +10,15 @@ import subprocess
 import tempfile
 import threading
 from collections.abc import Callable, Iterator
+from datetime import datetime
 from multiprocessing import AuthenticationError
 from multiprocessing.connection import Client, Listener
 from pathlib import Path
 from typing import Any
 
+from forge.adapters import process_control
 from forge.git import transport as repo
-from forge.state import Refused
+from forge.state import Refused, event_log as state_event_log
 from forge.state.item_records import ITEM, now as utc_now
 
 COMMANDS = [{"words": "note", "run": "note", "changes_state": False,
@@ -26,9 +28,17 @@ COMMANDS = [{"words": "note", "run": "note", "changes_state": False,
     "listing": '| `forge note <item> "<text>"` | Send a note to a local Codex builder, fixer or plan reader. Use `forge note ask "<text>"` for a question in this checkout. Forge never queues a refused note. |'}]
 
 
-def note(args: Any) -> None:
-    from forge import event_log, time_records
+def _when(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed if parsed.tzinfo else None
+    except ValueError:
+        return None
 
+
+def note(args: Any) -> None:
     item = args.item
     if not args.text.strip():
         raise Refused("The note text is empty.", 'forge note <item> "<text>"')
@@ -36,7 +46,17 @@ def note(args: Any) -> None:
         raise Refused("Invalid item. Use a task, fix, plan name or ask.", "forge next")
 
     top = repo.root().resolve()
-    events = event_log.read(top)
+    folder = repo._common_path(top) / "forge"
+
+    def interrupted(open_runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [
+            start for start in open_runs
+            if (process_control.identity(start["process"]["pid"]) is None
+                if "started" not in start["process"]
+                else process_control._alive(start["process"]) is False)
+        ]
+
+    events = state_event_log.read(folder, interrupted) if folder.is_dir() else []
     ended = {e.get("run_id") for e in events if e.get("event") == "run end"}
     runs = [e for e in events if e.get("event") == "run start" and e["id"] not in ended
             and isinstance(e.get("process"), dict) and isinstance(e["process"].get("pid"), int)]
@@ -68,8 +88,8 @@ def note(args: Any) -> None:
         raise Refused(f"{tool} cannot take a note during its turn.", step)
     progress = next((e for e in reversed(events) if e.get("event") == "progress"
                      and e.get("run_id") == run["id"]), {})
-    retry = time_records.when(progress.get("retry_at"))
-    now = time_records.when(utc_now())
+    retry = _when(progress.get("retry_at"))
+    now = _when(utc_now())
     if retry and now and retry > now:
         raise Refused("Codex is at capacity. The turn is between attempts.", step)
     reply = send(top, run["id"], args.text)

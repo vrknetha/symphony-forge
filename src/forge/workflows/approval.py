@@ -20,8 +20,12 @@ from io import StringIO
 from pathlib import Path
 from typing import Any
 
-from forge import __version__, agychat, machine, owner_touches, repo
-from forge.workflows import ask_tool, design, story, task
+from forge import __version__, agychat, owner_touches
+from forge.workflows import repo_runtime as repo
+
+from forge.workflows import lane_state as machine
+from forge.workflows import ask_tool, design, story
+from forge.workflows import plan_records as task
 
 REFUSALS = {
     "agy_unproven": ("Forge cannot verify who sent this approval. Nothing was recorded. "
@@ -166,12 +170,9 @@ def terminal(args: Any) -> int:
     return 0
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+from forge.workflows import approval_ships
 
-    return {".claude/skills/remote-approval/SKILL.md":
-            sync._synced_text(".claude/skills/remote-approval/SKILL.md",
-                              "skills/remote-approval/SKILL.md")}
+ships = approval_ships.ships
 
 
 def _antigravity_input(payload: dict[str, Any]) -> bool:
@@ -241,22 +242,7 @@ def runner_is_approver(top: Path, key: str, approval: dict[str, Any]) -> bool:
     return bool(email and email[1].casefold() == person["email"].casefold())
 
 
-def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
-    """The story doc's section hash when the story waits for a first or renewed approval."""
-    state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
-    if state is None or not doc.is_file():
-        return None
-    text = doc.read_text(encoding="utf-8")
-    digest = story.approval_hash(text)
-    if state.get("status") == "dropped":
-        return digest if include_dropped else None
-    if (state.get("approval") or {}).get("hash") == digest:
-        try:
-            design.check(top, text, required=False)
-        except (repo.Refused, ValueError):
-            return digest
-        return None
-    return digest
+waiting_digest = design.waiting_digest
 
 
 def last_refusal(top: Path) -> Path:
@@ -526,11 +512,11 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
         print(f"Recorded the approval of {title}.")
     # A version mismatch warns only after the approval is recorded.
     if pinned.removeprefix("v") != __version__:
-        from forge import upgrade
+        from forge.workflows import release_notes
 
         installed, checkout = f"v{__version__}", machine.main_checkout(path)
         advice = (f"Ask your agent to install Forge {pinned}."
-                  if upgrade._numbers(pinned) > upgrade._numbers(installed)  # pyright: ignore[reportPrivateUsage] -- shared version tuple helper
+                  if release_notes._key(pinned) > release_notes._key(installed)
                   else f"Ask your agent to upgrade {checkout} to {installed}.")
         print(OTHER_VERSION.format(repo=checkout, pinned=pinned, installed=installed,
                                    advice=advice), file=sys.stderr)
@@ -539,6 +525,9 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
             "git", "push", "-q", "origin", f"story/{key}", cwd=path).returncode:
         print(f"Forge couldn't push story/{key}; run git push origin story/{key} so tasks see "
               "this approval.")
+    from forge import file_queue
+    for wait in file_queue.check_story_approval(path, key, doc):
+        print(wait.message)
     _to_promoted(key, path)
 
 

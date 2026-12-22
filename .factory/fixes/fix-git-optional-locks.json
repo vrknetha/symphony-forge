@@ -1,0 +1,87 @@
+{
+  "accounting_since": "2026-12-22T14:27:36.595449+00:00",
+  "base": "775f8cd3b196193aeb6f8483597b08307748cbc6",
+  "branch": "fix/fix-git-optional-locks",
+  "done_when": "Git inspection through transport.run (including worktree_status_paths and file_queue dirty scans) passes GIT_OPTIONAL_LOCKS=0 so read-only status checks never lock index.lock or race concurrent git add, commit, or merge calls in the same worktree.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_git_status_inspection_never_takes_optional_index_lock() in tests/test_wait_with_read_only_git.py",
+      "file": "tests/test_wait_with_read_only_git.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 76,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    }
+  ],
+  "regression": {
+    "commit": "29cf12376479a51db38d691273566f515312b8a3",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "29cf12376",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e5db25f2e81099b5f20bd961154c56e58bc4478da1631abf272e1a147fb25851",
+    "changed": "2b1e8593df7f759347f08dcb676f34b58264b3ebdd61df4bfc91246e36113e19",
+    "commit": "5d8f7916cf34a3b2cbe07aca039f38e50f3d34a3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "a8be9f73-9dd3-4c09-9538-cd5763ef3d5b",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "25e203d88d541cc2cf20a2b92817b48826a67cd22d0699e8b4268b2748e7ffd3",
+      "proof": "77145721020145b75638af39416ccadfd226846947fa634b80041819578ffd08",
+      "requirements": "4ba9225b4d3d31881fa9dc4846fa018346f248b9fd1fbf6df006fd5a2905647b",
+      "review_level": "P1",
+      "tests_workflows": "c327560379ce4166c81dc4ed7e19ea13f823609fe39058c2f7dbd61cfc03524b"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T14:27:36.581213+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T14:28:19.823445+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T14:34:55.108700+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T14:36:56.500428+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T14:44:13.790480+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "06bb52b0e08bb7b7be802f246179bb6423690827",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: test_5_wait_returns_on_first_new_stop, test_4_runner_restarts_without_waiter_and_recovers_every_seeded_item, and test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout with fatal index.lock File exists because transport.run runs git status without GIT_OPTIONAL_LOCKS=0 while concurrent workers run git add/commit/merge in the same worktree.",
+  "worker": "antigravity"
+}

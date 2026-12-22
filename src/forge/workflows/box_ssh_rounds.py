@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 from forge.adapters import box, box_ssh
 from forge.adapters.box import TURN_NAMES, Request, Result
 from forge.adapters.box_ssh import PYTHON
@@ -88,7 +88,7 @@ with (run / 'output.log').open('rb') as log, EventWaiter(prefer_kqueue=True) as 
 
 CAPACITY = """import json, sys, threading, time
 from pathlib import Path
-from forge import machine
+from forge.workflows import lane_state as machine
 from forge.runner_events import EventWaiter
 
 closed = threading.Event()
@@ -219,6 +219,199 @@ def stop(saved: dict[str, Any], item: str) -> None:
         raise repo.Refused(f"Forge {problem} on {host}.", retry)
 
 
+MIN_FREE_BYTES = 5 * 1024**3
+ABANDONED_AGE_SECONDS = 600
+
+SWEEP_AND_DISK = """import hashlib, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+clone = Path(sys.argv[1])
+active_rounds = set(json.loads(sys.argv[2]))
+active_roots = json.loads(sys.argv[3])
+max_age = float(sys.argv[4])
+now = time.time()
+
+def _remove_run(run_dir, keep_metadata=False):
+    removed = False
+    wt = run_dir / 'worktree'
+    if clone.is_dir():
+        had_wt = wt.exists() or wt.is_symlink()
+        subprocess.run(
+            ['git', '-C', str(clone), 'worktree', 'remove', '--force', str(wt)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        if had_wt and not (wt.exists() or wt.is_symlink()):
+            removed = True
+        prefix = f'refs/heads/forge-round/{run_dir.name}/'
+        listed = subprocess.run(
+            ['git', '-C', str(clone), 'for-each-ref', '--format=%(refname:short)', prefix],
+            capture_output=True, text=True,
+        )
+        if listed.returncode == 0:
+            for branch in listed.stdout.splitlines():
+                if branch:
+                    deleted = subprocess.run(
+                        ['git', '-C', str(clone), 'branch', '-D', branch],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    )
+                    if deleted.returncode == 0:
+                        removed = True
+    if keep_metadata:
+        if wt.exists() or wt.is_symlink():
+            if wt.is_symlink() or not wt.is_dir():
+                wt.unlink(missing_ok=True)
+            else:
+                shutil.rmtree(wt, ignore_errors=True)
+            removed = True
+        for extra in list(run_dir.glob('*.bundle')):
+            if extra.is_symlink() or extra.is_file():
+                extra.unlink(missing_ok=True)
+                removed = True
+    else:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        removed = True
+    return removed
+
+runs_dir = clone.parent / 'runs'
+swept = 0
+if runs_dir.is_dir() and not runs_dir.is_symlink():
+    for run_dir in list(runs_dir.iterdir()):
+        if run_dir.is_symlink() or not run_dir.is_dir():
+            continue
+        if run_dir.name in active_rounds:
+            continue
+        req_file = run_dir / 'request.json'
+        done_file = run_dir / '.done'
+        try:
+            if done_file.is_file() and req_file.is_file():
+                req = json.loads(req_file.read_text(encoding='utf-8'))
+                if isinstance(req, dict) and req.get('operation') in ('review', 'read'):
+                    if now - done_file.stat().st_mtime > max_age:
+                        if _remove_run(run_dir, keep_metadata=True):
+                            swept += 1
+            elif not req_file.exists() and not done_file.exists():
+                if now - run_dir.stat().st_mtime > max_age:
+                    if _remove_run(run_dir):
+                        swept += 1
+        except (OSError, ValueError):
+            continue
+
+if clone.is_dir():
+    subprocess.run(
+        ['git', '-C', str(clone), 'worktree', 'prune'],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+active_agy_keys = set()
+for raw in active_roots:
+    try:
+        resolved = Path(raw).resolve()
+        active_agy_keys.add(hashlib.sha256(os.fsencode(resolved)).hexdigest()[:12])
+        git_file = resolved / '.git'
+        if git_file.is_file():
+            text = git_file.read_text(encoding='utf-8', errors='ignore').strip()
+            if text.startswith('gitdir:'):
+                gitdir = Path(text.split(':', 1)[1].strip())
+                if not gitdir.is_absolute():
+                    gitdir = (resolved / gitdir).resolve()
+                if gitdir.parent.name == 'worktrees' and gitdir.parent.parent.name == '.git':
+                    main = gitdir.parent.parent.parent.resolve()
+                    active_agy_keys.add(hashlib.sha256(os.fsencode(main)).hexdigest()[:12])
+    except OSError:
+        continue
+
+data_roots = []
+xdg = os.environ.get('XDG_DATA_HOME')
+if xdg:
+    data_roots.append(Path(xdg) / 'forge' / 'antigravity')
+default_root = Path.home() / '.local' / 'share' / 'forge' / 'antigravity'
+if default_root not in data_roots:
+    data_roots.append(default_root)
+
+for agy_root in data_roots:
+    if not agy_root.is_dir() or agy_root.is_symlink():
+        continue
+    for hashed in list(agy_root.iterdir()):
+        if hashed.is_symlink() or not hashed.is_dir() or hashed.name in active_agy_keys:
+            continue
+        review_dir = hashed / 'review'
+        if review_dir.is_dir() and not review_dir.is_symlink():
+            try:
+                if now - review_dir.stat().st_mtime > max_age:
+                    shutil.rmtree(review_dir, ignore_errors=True)
+                    swept += 1
+                    try:
+                        hashed.rmdir()
+                    except OSError:
+                        pass
+            except OSError:
+                continue
+
+target = clone if clone.exists() else clone.parent
+try:
+    free_bytes = shutil.disk_usage(target).free
+except OSError:
+    free_bytes = None
+print(json.dumps({'free_bytes': free_bytes, 'swept': swept}))
+"""
+
+
+def _safe_round_id(round_id: Any) -> bool:
+    return (isinstance(round_id, str) and bool(round_id)
+            and "/" not in round_id and "\\" not in round_id and round_id not in (".", ".."))
+
+
+def cleanup(saved: dict[str, Any]) -> None:
+    """Best-effort removal of a remote round's worktree, temporary branch and run directory."""
+    host = saved.get("host")
+    clone = saved.get("clone")
+    round_id = saved.get("round_id")
+    if not host or not clone or not _safe_round_id(round_id):
+        return
+    run = folder(saved)
+    branch_cmd = (f'git -C "$clone" branch -D {shlex.quote(_branch(saved))} >/dev/null 2>&1 || true'
+                  if saved.get("branch") else ":")
+    script = f'''clone={shlex.quote(clone)}
+run={shlex.quote(run)}
+if [ -d "$clone" ]; then
+    git -C "$clone" worktree remove --force "$run/worktree" >/dev/null 2>&1 || true
+    {branch_cmd}
+fi
+rm -rf "$run"
+if [ -d "$clone" ]; then
+    git -C "$clone" worktree prune >/dev/null 2>&1 || true
+fi
+'''
+    try:
+        box_ssh.ssh(host, script)
+    except (box.ProviderError, OSError):
+        return
+
+
+def _sweep_and_check_disk(host: str, clone: str, active: list[str], active_roots: list[str]) -> None:
+    script = (f"{PYTHON}\n"
+              f'exec "$python" -I -c {shlex.quote(SWEEP_AND_DISK)} '
+              f"{shlex.quote(clone)} {shlex.quote(json.dumps(active))} "
+              f"{shlex.quote(json.dumps(active_roots))} {ABANDONED_AGE_SECONDS}")
+    try:
+        checked = box_ssh.ssh(host, script)
+    except (box.ProviderError, OSError):
+        return
+    if checked.returncode:
+        return
+    try:
+        data = json.loads(checked.stdout)
+        free_bytes = data.get("free_bytes")
+    except (ValueError, TypeError, AttributeError):
+        return
+    if isinstance(free_bytes, (int, float)) and free_bytes < MIN_FREE_BYTES:
+        free_gib = ((int(free_bytes) * 10) // (1024**3)) / 10
+        raise box.ProviderError(
+            "readiness",
+            f"{host} has only {free_gib:.1f} GiB free disk space (minimum 5 GiB required)",
+        )
+
+
 def folder(saved: dict[str, Any]) -> str:
     return posixpath.join(posixpath.dirname(saved["clone"]), "runs", saved["round_id"])
 
@@ -230,7 +423,7 @@ def _branch(saved: dict[str, Any]) -> str:
 def _remote_pressure(info: Any) -> str | None:
     if not isinstance(info, dict):
         return None
-    from forge.workflows import machine
+    from forge.workflows import lane_state as machine
 
     reading = info.get("memory")
     if isinstance(reading, dict):
@@ -278,12 +471,17 @@ forge lanes --json || exit 5''')
             if not run["free"] and not run["waiting"]
             and run.get("checkout_root") and Path(run["checkout_root"]).name == "worktree"
         })
+        active_roots = sorted({
+            run["checkout_root"]
+            for run in entries
+            if not run["free"] and not run["waiting"] and run.get("checkout_root")
+        })
         busy = bool(status["busy"]) or occupied >= size
         pressure = _remote_pressure(status.get("machine"))
     except (ValueError, KeyError, TypeError) as error:
         raise box.ProviderError("readiness", f"{host} could not check its capacity") from error
     if not busy and operation == "work":
-        from forge.workflows import machine
+        from forge.workflows import lane_state as machine
 
         outstanding = sum(
             1 for run in machine.entries(read_only=True)
@@ -312,6 +510,7 @@ except (repo.Refused, OSError) as error:
         if done.returncode:
             hint = "; ".join(done.stdout.splitlines()) or "run forge doctor"
             raise box.ProviderError("readiness", f"{host} needs the pinned Autoreview helper. On {host}, {hint}")
+    _sweep_and_check_disk(host, saved["clone"], active, active_roots)
     if busy:
         error = box.ProviderError("busy", f"{host} is busy")
         error.wait_reason = pressure or "all worker places are in use"  # type: ignore[attr-defined] -- carries busy reason to queue wait metadata
@@ -342,11 +541,15 @@ cd "$run/worktree"
 git init -q --object-format={shlex.quote(object_format)}
 git index-pack --stdin >/dev/null
 '''
-    with tempfile.TemporaryFile() as pack:
-        subprocess.run(["git", "pack-objects", "--revs", "--stdout"], input=(head + "\n").encode(),
-                       cwd=tree, stdout=pack, stderr=subprocess.PIPE, check=True)
-        pack.seek(0)
-        box_ssh.send(saved["host"], script, pack)
+    try:
+        with tempfile.TemporaryFile() as pack:
+            subprocess.run(["git", "pack-objects", "--revs", "--stdout"], input=(head + "\n").encode(),
+                           cwd=tree, stdout=pack, stderr=subprocess.PIPE, check=True)
+            pack.seek(0)
+            box_ssh.send(saved["host"], script, pack)
+    except (box.ProviderError, OSError, subprocess.CalledProcessError):
+        cleanup(saved)
+        raise
     return base, head
 
 
@@ -448,9 +651,17 @@ def prepare(top: Path, saved: dict[str, Any]) -> str:
             return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=incremental)
         except box.ProviderError as error:
             if not incremental or _FETCH_FAILED not in str(error):
+                cleanup(saved)
                 raise
             repo.git("bundle", "create", str(bundle), "HEAD", base, cwd=top)
-            return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=False)
+            try:
+                return _send_bundle(top, saved, bundle, base, directory, clone, branch, incremental=False)
+            except (box.ProviderError, OSError, subprocess.CalledProcessError):
+                cleanup(saved)
+                raise
+        except (OSError, subprocess.CalledProcessError):
+            cleanup(saved)
+            raise
 
 
 def launch(request: Request, saved: dict[str, Any], started: Callable[[int], None],

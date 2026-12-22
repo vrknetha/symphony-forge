@@ -1,0 +1,487 @@
+{
+  "accounting_since": "2026-12-22T07:11:10.510738+00:00",
+  "base": "87f4b43f8cf0268035b63476c70cf1d7fcf6a58c",
+  "branch": "fix/slack-listener-restart-and-wait-reconnect",
+  "done_when": "1) Register an OS login/keep-alive service (macOS LaunchAgent, Linux systemd user unit when available, Windows scheduled logon task / startup fallback) when forge-slack listen --background starts, and cleanly unload/remove it on forge-slack stop so the listener survives reboots and crashes but stays stopped when intentionally stopped; 2) Automatically restart a running forge-slack listener on forge upgrade (alongside runner.resume_after_install) and auto-start the listener when forge-slack wait/channel/bind runs if slack.toml exists and no manual stop was recorded; 3) Make forge-slack wait <session> automatically reconnect (with backoff and dropped-message warning, failing loudly on checkout mismatch or invalid config) when the listener restarts instead of exiting and leaving chats silent; 4) Update skill.md, run-reference.md, docs/slack-pilot.md, and add cross-platform behavior tests covering service registration/removal, upgrade restart, and wait auto-reconnect across listener restarts (new and existing clients get it via forge-slack listen --background, forge upgrade, and forge sync).",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 6,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "restart_after_install() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 336,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Upgrade restarts terminate armed Slack waits",
+      "work": 3
+    },
+    {
+      "area": "_register_windows() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 263,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Windows listeners remain offline after a crash",
+      "work": 3
+    },
+    {
+      "area": "test_2_linux_systemd_service_register_and_remove() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 180,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Isolate Windows Startup files when testing simulated platforms",
+      "work": 2
+    },
+    {
+      "area": "_wait_with_reconnect() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 619,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Wait retries indefinitely when configuration prevents restart",
+      "work": 3
+    },
+    {
+      "area": "_start_background_listener() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 277,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Report failed service registration and removal instead of claiming success",
+      "work": 3
+    },
+    {
+      "area": "test_5_upgrade_restart_restarts_running_listener_and_skips_manual_stop() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 347,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise upgrade, auto-start and reconnect through the Slack commands",
+      "work": 3
+    },
+    {
+      "area": "restart_after_install() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 701,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: Upgrade leaves fallback listeners offline when systemd is unavailable",
+      "work": 3
+    },
+    {
+      "area": "_service_cli_path() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 156,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 3,
+      "security": true,
+      "title": "Prevent Windows checkouts from supplying service and upgrade executables",
+      "work": 2
+    },
+    {
+      "area": "_remove_systemd() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 446,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Stop can leave an active systemd service repeatedly restarting",
+      "work": 2
+    },
+    {
+      "area": "test_11_windows_lookup_never_executes_checkout_binaries() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1385,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Gate: Windows executable lookup test cannot run its trusted schtasks stub",
+      "work": 2
+    },
+    {
+      "area": "test_11_windows_lookup_never_executes_checkout_binaries() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1446,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Gate: Windows upgrade lookup test never exercises a running listener",
+      "work": 2
+    },
+    {
+      "area": "_remove_launchd() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 494,
+      "outcome": "fixed in round 7",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Not done: Stop can leave the macOS LaunchAgent repeatedly restarting",
+      "work": 2
+    },
+    {
+      "area": "_remove_windows() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 645,
+      "outcome": "fixed in round 7",
+      "reason": "",
+      "round": 6,
+      "security": false,
+      "title": "Not done: Windows task query failures can still produce successful removal",
+      "work": 2
+    },
+    {
+      "area": "_is_windows_task_absent() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 281,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 7,
+      "security": false,
+      "title": "Follow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+      "work": 2
+    },
+    {
+      "area": "_remove_launchd() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 505,
+      "outcome": "fixed in round 9",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Disputed keep macOS LaunchAgent removal: legacy launchctl reports failed operations as successful",
+      "work": 2
+    },
+    {
+      "area": "_start_background_listener() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 331,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Windows startup timeout can leave a listener running without crash supervision",
+      "work": 2
+    },
+    {
+      "area": "_forge_slack_executable() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 246,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrade misses the installed forge-slack executable in symlinked virtual environments",
+      "work": 2
+    },
+    {
+      "area": "restart_after_install() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 891,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrade suppresses warnings when replacement service registration fails",
+      "work": 2
+    },
+    {
+      "area": "_connect() in src/forge/state/slack_inbox.py",
+      "file": "src/forge/state/slack_inbox.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1064,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Permanent inbox read errors bypass the reconnect error filter",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-22T09:17:26.887090+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/workflows/slack_service.py",
+      "reason": "One more round",
+      "wait_id": "8630a9c6-d089-4fc7-a1e4-cf689d85d942",
+      "worker_round": 7
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "39bedd750b14e94a0d9ca644cc089ad8be780c822e8c1f9ffdb3033ce1979c15",
+    "changed": "189c38ca000b1d38fee3d529c164fcec88e84d5ff174fbf40a9392a89a856678",
+    "commit": "9165a6f0b3ac43f4fe4763e2c9d8e2d156c8e6b3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "4e69f2da-693e-47d4-a848-56514cce2c02",
+    "last_finding_number": 19,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0551e8ac0623c104b89a33149a700d4e3d29a19d70cb50154d05ad6da8d253e1",
+      "proof": "c8880f96a91e8480a31fcf3d3f7dc13547a0802a0cc279dd153a726aa3299606",
+      "requirements": "3470aed500f7d768bd65643de2a545bfaf3e07e08b54ba43eb247d916c6ec496",
+      "review_level": "P1",
+      "tests_workflows": "577ce76c96646b090ec1414a626e8eba2cd616493d3315d3fd267a55f61c44a7"
+    },
+    "status": "clean"
+  },
+  "round": 10,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T07:11:10.497093+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T07:11:38.958581+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:16:15.541072+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:27:06.443121+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T07:27:37.619621+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:45:19.522050+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T07:45:19.538567+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T07:49:48.804870+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T07:50:27.966786+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T08:01:44.995860+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T08:01:45.017307+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T08:11:05.305155+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T08:11:19.855101+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T08:19:10.474972+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T08:19:10.502706+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T08:54:39.062638+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T08:54:53.461920+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T09:04:15.435131+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T09:04:15.466156+00:00",
+      "round": 6,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T09:12:06.928550+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 6,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T09:12:22.978071+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T09:17:26.852016+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T09:17:26.887090+00:00",
+      "round": 7,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T09:18:21.346033+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 7,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T09:18:37.118591+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T09:45:32.059696+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T10:06:02.317740+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T10:16:37.682940+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T10:16:37.724652+00:00",
+      "round": 9,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T11:18:58.427455+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 9,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T11:19:20.287359+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T11:26:25.009249+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-22T10:16:37.724652+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/slack_service.py",
+    "reason": "One more round",
+    "wait_id": "fb58cdd7-3735-4959-9474-ec0bf58815ea",
+    "worker_round": 9
+  },
+  "stuck": {
+    "close": "101b0d2e-7b31-4624-9f57-10e1034d4c7f",
+    "head": "f65be6632b8b52e41b2792eff6537536b78722a7",
+    "keys": {
+      "the open P0 disputed keep macos launchagent removal: legacy launchctl reports failed operations as successful in src/forge/workflows/slack_service.py": 1
+    },
+    "round": 9
+  },
+  "touch_ids": [
+    "32a2f7ece415b515ed0380cb",
+    "5858b0173c44653ef80bf9e7",
+    "826f9c1239148b475ca94e2a",
+    "8c3181d9269eaaa0cdd35fa9",
+    "8d3763882c7fdf006372da96",
+    "bd34fc658ac7b83369729620"
+  ],
+  "touch_tracking": true,
+  "touches": 6,
+  "why": "forge-slack listen stays off after a computer restart or crash and forge-slack wait exits silently when the listener restarts",
+  "worker": "antigravity"
+}

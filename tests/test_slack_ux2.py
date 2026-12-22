@@ -2860,10 +2860,20 @@ def test_5_enriched_item_cards_and_verified_unblocks():
         def section_text(post: dict) -> str:
             return post["blocks"][0]["text"]["text"]
 
-        # 1. Shipped item NOT yet merged on origin/main -> clickable PR link shown, Unblocks omitted.
+        def meta_text(post: dict) -> str:
+            # PR links and Unblocks now render in a separate context block above the signature footer.
+            blocks = post["blocks"]
+            if len(blocks) == 3 and blocks[1]["type"] == "context":
+                element = blocks[1]["elements"][0]
+                assert element["type"] == "mrkdwn"
+                return element["text"]
+            return ""
+
+        # 1. Shipped item NOT yet merged on origin/main -> clickable PR link shown in metadata context, Unblocks omitted.
         p1 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
-        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p1)
-        assert "Unblocks:" not in section_text(p1)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in meta_text(p1)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" not in section_text(p1)
+        assert "Unblocks:" not in meta_text(p1)
 
         # 2. Merge PART-A and EARLY (at T1), leaving PART-B unmerged.
         tasks_dir = repo / ".factory/stories/GC06/tasks"
@@ -2876,10 +2886,10 @@ def test_5_enriched_item_cards_and_verified_unblocks():
 
         # PART-A is merged, EARLY is already merged, PART-B is still unmerged -> Unblocks omitted.
         p2 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped PART-A.")
-        assert "<https://github.com/acme/shop/pull/628|PR #628>" in section_text(p2)
-        assert "Unblocks:" not in section_text(p2)
-        assert "GC06/EARLY" not in section_text(p2)
-        assert "GC06/RELEASE" not in section_text(p2)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in meta_text(p2)
+        assert "Unblocks:" not in meta_text(p2)
+        assert "GC06/EARLY" not in meta_text(p2)
+        assert "GC06/RELEASE" not in meta_text(p2)
 
         # 3. Merge PART-B (at T2 > T1). Now both prerequisites of RELEASE and FOLLOWUP are merged,
         # and PART-B is the last prerequisite to merge.
@@ -2889,45 +2899,46 @@ def test_5_enriched_item_cards_and_verified_unblocks():
         git(repo, "push", "-q", "origin", "main")
 
         p3 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PART-B.")
-        s3 = section_text(p3)
-        assert "<https://github.com/acme/shop/pull/629|PR #629> · Unblocks: GC06/RELEASE, GC07/FOLLOWUP" in s3
-        assert "GC06/EARLY" not in s3
-        assert "GC06/LATER" not in s3
+        m3 = meta_text(p3)
+        assert m3 == "<https://github.com/acme/shop/pull/629|PR #629> · Unblocks: GC06/RELEASE, GC07/FOLLOWUP"
+        assert "Unblocks:" not in section_text(p3)
+        assert "GC06/EARLY" not in m3
+        assert "GC06/LATER" not in m3
 
         # 4. Delayed shipped card for earlier prerequisite PART-A (T1 < T2) must NOT credit PART-A.
         p4 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-A", "Late shipped notice for PART-A.")
-        s4 = section_text(p4)
-        assert "<https://github.com/acme/shop/pull/628|PR #628>" in s4
-        assert "Unblocks:" not in s4
+        m4 = meta_text(p4)
+        assert "<https://github.com/acme/shop/pull/628|PR #628>" in m4
+        assert "Unblocks:" not in m4
 
         # 5. Non-shipped kind shows PR link without Unblocks.
         p5 = send_card(repo, "--kind", "fyi", "--item", "GC06/PART-B", "Heads up on PART-B.")
-        s5 = section_text(p5)
-        assert "<https://github.com/acme/shop/pull/629|PR #629>" in s5
-        assert "Unblocks:" not in s5
+        m5 = meta_text(p5)
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" in m5
+        assert "Unblocks:" not in m5
 
         # 6. Body deduplication: do not repeat PR #629 or GC06/RELEASE already in body.
         p6 = send_card(repo, "--kind", "shipped", "--item", "GC06/PART-B", "Merged PR #629 — GC06/RELEASE is ready.")
-        s6 = section_text(p6)
-        assert s6.endswith("\nUnblocks: GC07/FOLLOWUP")
-        assert "<https://github.com/acme/shop/pull/629|PR #629>" not in s6
+        m6 = meta_text(p6)
+        assert m6 == "Unblocks: GC07/FOLLOWUP"
+        assert "<https://github.com/acme/shop/pull/629|PR #629>" not in m6
 
         p7 = send_card(
             repo, "--kind", "shipped", "--item", "GC06/PART-B",
             "Merged https://github.com/acme/shop/pull/629; unblocks GC06/RELEASE and GC07/FOLLOWUP.",
         )
-        assert len(section_text(p7).splitlines()) == 2  # lead + body only; no duplicate metadata line
+        assert len(p7["blocks"]) == 2  # section + signature footer only; no duplicate metadata context block
 
         # 7. Missing default branch / missing plan omits Unblocks cleanly while still deriving PR URL
         # from events.jsonl + GitHub origin remote when prs-cache.json is absent.
         p8 = send_card(repo_unverified, "--kind", "shipped", "--item", "GC06/PART-A", "Shipped without main.")
-        s8 = section_text(p8)
-        assert "<https://github.com/acme/other/pull/701|PR #701>" in s8
-        assert "Unblocks:" not in s8
+        m8 = meta_text(p8)
+        assert "<https://github.com/acme/other/pull/701|PR #701>" in m8
+        assert "Unblocks:" not in m8
 
         # 8. Unknown item without local PR records omits metadata cleanly.
         p9 = send_card(repo, "--kind", "fyi", "--item", "GC06/LATER", "Queued for later.")
-        assert len(section_text(p9).splitlines()) == 2
+        assert len(p9["blocks"]) == 2
 
         # 9. Guides stay under 61,500 bytes and document enriched item cards.
         repo_root = SOURCE.parent

@@ -9,13 +9,22 @@ import sys
 import tempfile
 from collections.abc import Callable, Collection
 from datetime import datetime, timezone
-from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
-from forge import repo
-from forge.git.transport import landed_ref
+from forge.git.git_objects import commit_log
+from forge.git.item_records import roadmap
+from forge.git.transport import command_fact, default_branch, git, landed_ref, quote, read_blob, run
+from forge.state import Refused
+from forge.state.item_records import state_path
 from forge.state.item_records import rows as table_rows, sections as record_sections
+
+
+def _sections(body: str) -> dict[str, str]:
+    """A Markdown body's `## ` sections, by title."""
+    # ponytail: fenced code isn't skipped, so a `## ` line inside a code block starts a section.
+    parts = re.split(r"^## +(.+?)(?:[ \t]+#+)?[ \t]*$", body, flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
 
 KEY = re.compile(r"[A-Z][A-Z0-9-]*")
 COLUMNS = ("ID", "Name", "What it delivers", "Covers", "Scope", "Tests", "After", "User-facing")
@@ -197,15 +206,15 @@ def _store(top: Path, data: bytes, path: str = "") -> str:
 
 def show(top: Path, ref: str, path: str) -> str | None:
     """A file's text at a commit, or None when it isn't there."""
-    return repo.read_blob(top, f"{ref}:{path}")
+    return read_blob(top, f"{ref}:{path}")
 
 
 def state_of(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> dict[str, Any]:
     """The story's state record at a ref, from the snapshot when there is one."""
     if history is None:
-        return json_of(show(top, ref, repo.state_path(key)))
+        return json_of(show(top, ref, state_path(key)))
     full = f"refs/heads/{ref}" if ref.startswith("story/") else f"refs/remotes/{ref}" if ref.startswith("origin/story/") else ref
-    return history["ref_states"].get(full, {}).get(repo.state_path(key), {})
+    return history["ref_states"].get(full, {}).get(state_path(key), {})
 
 
 def plan_ref(top: Path, key: str, history: dict[str, Any] | None = None) -> str:
@@ -228,7 +237,7 @@ def _plan_ref(top: Path, key: str, history: dict[str, Any] | None = None) -> str
     if remote_doc is not None:
         tips = history["tips"] if history is not None else {}
         same = tips.get(f"refs/heads/{local}") is not None and tips.get(f"refs/heads/{local}") == tips.get(f"refs/remotes/{remote}")
-        if local_doc is None or (not same and repo.run("git", "merge-base", "--is-ancestor", remote, local, cwd=top).returncode):
+        if local_doc is None or (not same and run("git", "merge-base", "--is-ancestor", remote, local, cwd=top).returncode):
             source = remote
     state = state_of(top, key, source, history)
     # A failed approval push leaves the initial claim behind the first merged part.
@@ -239,10 +248,7 @@ def _plan_ref(top: Path, key: str, history: dict[str, Any] | None = None) -> str
 
 
 def worktree_entries(top: Path) -> list[dict[str, str]]:
-    from forge import codex
-
-    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
-    listing = repo.git("worktree", "list", "--porcelain", "-z", cwd=top)
+    listing = git("worktree", "list", "--porcelain", "-z", cwd=top)
     return [dict(field.partition(" ")[::2] for field in entry.split("\0"))
             for entry in listing.split("\0\0") if entry]
 
@@ -252,30 +258,41 @@ def live_worktree_entries(top: Path) -> list[dict[str, str]]:
             if "prunable" not in entry and Path(entry["worktree"]).is_dir()]
 
 
-def worktrees(top: Path) -> dict[str, Path]:
-    """Every available checked-out branch and its worktree folder."""
-    def read() -> dict[str, Path]:
-        return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
-                for entry in live_worktree_entries(top)
-                if entry.get("branch", "").startswith("refs/heads/")}
-    return dict(repo.command_fact("worktrees", top, read))
+def _read_worktrees(top: Path) -> dict[str, Path]:
+    return {entry["branch"].removeprefix("refs/heads/"): Path(entry["worktree"])
+            for entry in live_worktree_entries(top)
+            if entry.get("branch", "").startswith("refs/heads/")}
 
 
-def stories_here(top: Path) -> dict[str, Path]:
+def worktrees(top: Path, *, before_read: Callable[[], None] | None = None) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder.
+
+    Only callers that supply `before_read` (such as `story.worktrees` running
+    abandoned-chat cleanup) populate the shared `"worktrees"` command fact cache,
+    so uncleaned planning reads cannot bypass cleanup later in the same command.
+    """
+    if before_read is None:
+        return _read_worktrees(top)
+    before_read()
+    return dict(command_fact("worktrees", top, lambda: _read_worktrees(top)))
+
+
+def stories_here(top: Path, *, before_read: Callable[[], None] | None = None) -> dict[str, Path]:
     """Each story's own worktree, by key."""
-    return {branch[6:]: path for branch, path in worktrees(top).items()
+    return {branch[6:]: path for branch, path in worktrees(top, before_read=before_read).items()
             if branch.startswith("story/") and KEY.fullmatch(branch[6:])}
 
 
 def add_worktree(top: Path, branch: str, start: str) -> Path:
     """A branch in its own worktree; start at itself to check out an existing branch."""
-    main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+    main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
     path = main.parent / f"{main.name}-{branch.replace('/', '-')}"
-    repo.git("worktree", "add", "-q", *([] if start == branch else ["-b", branch]), str(path), start, cwd=top)
+    git("worktree", "add", "-q", *([] if start == branch else ["-b", branch]), str(path), start, cwd=top)
     return path
 
 
-def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
+def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None,
+          *, before_read: Callable[[], None] | None = None) -> str:
     """Read the published plan with local edits, without changing either checkout."""
     rel = f"plans/{key}.md"
 
@@ -287,13 +304,13 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
     if plan_ref(top, key, history) == landed_ref(top):
         return read(landed_ref(top)) or ""
     tree = ((history["worktrees"].get(f"story/{key}") if KEY.fullmatch(key) else None)
-            if history is not None else stories_here(top).get(key))
+            if history is not None else stories_here(top, before_read=before_read).get(key))
     local_ref, remote = f"story/{key}", f"origin/story/{key}"
     local = _text(tree / rel) if tree and (tree / rel).is_file() else read(local_ref)
     published = read(remote)
     if local is None or published is None or local == published:
         return local if local is not None else published or read(landed_ref(top)) or ""
-    base_ref = repo.git("merge-base", local_ref, remote, cwd=top)
+    base_ref = git("merge-base", local_ref, remote, cwd=top)
     base = show(top, base_ref, rel) or ""
 
     def merge():
@@ -308,13 +325,13 @@ def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] |
             for file, text in zip(files, (local, base, published)):
                 text = re.sub(r"(?m)^Owner:[^\n]*\n?", f"Owner: {merged_owner}\n" if merged_owner else "", text)
                 file.write_text(_with_developers(text, assignments, columns[1] if columns[1] != columns[0] else columns[2]), encoding="utf-8")
-            merged = repo.run("git", "merge-file", "-p", *(str(file) for file in files), cwd=top)
+            merged = run("git", "merge-file", "-p", *(str(file) for file in files), cwd=top)
         if merged.returncode:
-            raise repo.Refused(f"Local and published edits to plans/{key}.md conflict; reconcile them before continuing.",
+            raise Refused(f"Local and published edits to plans/{key}.md conflict; reconcile them before continuing.",
                                f"git diff story/{key} origin/story/{key} -- plans/{key}.md")
         return merged.stdout
 
-    return repo.command_fact(("merged plan", key, base, local, published), top, merge)
+    return command_fact(("merged plan", key, base, local, published), top, merge)
 
 
 def changed_since_read(read_hash: str | None, doc_hash: str, text: str | None = None,
@@ -323,7 +340,7 @@ def changed_since_read(read_hash: str | None, doc_hash: str, text: str | None = 
     else only one above `## For the builders`, which needs no new approval and so no new round."""
     if doc_hash == read_hash or text is None:
         return doc_hash != read_hash
-    old = repo.read_blob(top, read_hash or "-")
+    old = read_blob(top, read_hash or "-")
     return (old is None
             or _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(old)), {}, False)
             != _with_developers(re.sub(r"(?m)^Owner:[^\n]*\n", "", above_builders(text)), {}, False))
@@ -331,7 +348,7 @@ def changed_since_read(read_hash: str | None, doc_hash: str, text: str | None = 
 
 def merged_at(top: Path, ref: str, path: str) -> str:
     """When a file first reached the default branch (a task's merge date) in UTC, or ""."""
-    date = repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%cI", ref, "--", path,
+    date = git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%cI", ref, "--", path,
                     cwd=top)
     return datetime.fromisoformat(date).astimezone(timezone.utc).isoformat(timespec="seconds") if date else ""
 
@@ -363,7 +380,7 @@ def after_parts(top: Path, key: str, row: dict[str, str], local: Collection[str]
             continue
         try:
             names = story_parts(dep, _plan(top, dep, history=history))
-        except (ValueError, OSError, repo.Refused):
+        except (ValueError, OSError, Refused):
             names = []
         # Keep the unresolved dependency in the queue until the plan can be read.
         parts.extend([f"{dep}/{name}" for name in names] or [dep])
@@ -407,7 +424,7 @@ def validate_after(tasks: dict[str, dict[str, Any]], top: Path | None, key: str 
         state = state_of(top, other, source, history)
         if state.get("approval"):
             return False
-        if state.get("status") in ("planning", "read") or any(row["key"] == other for row in repo.roadmap(top)):
+        if state.get("status") in ("planning", "read") or any(row["key"] == other for row in roadmap(top)):
             return True
         items = json_of(show(top, landed, "plans/roadmap.json")).get("items")
         return isinstance(items, list) and any(isinstance(row, dict) and row.get("key") == other for row in items)
@@ -431,7 +448,7 @@ def validate_after(tasks: dict[str, dict[str, Any]], top: Path | None, key: str 
                 if other not in plans:
                     plans[other] = story_parts(other, _plan(top, other, ref, history))
                 names = plans[other]
-            except (ValueError, OSError, repo.Refused) as exc:
+            except (ValueError, OSError, Refused) as exc:
                 problem = f"Tasks row {part}: Forge could not read After dependency {dep} in plans/{other}.md ({exc})"
                 if warn is None:
                     raise ValueError(problem) from exc
@@ -505,7 +522,7 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
 def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read completion from the last task's squash message; older saved outcomes win."""
     state = (history["stories"].get(key, {}) if history is not None else
-             json_of(show(top, ref, repo.state_path(key))))
+             json_of(show(top, ref, state_path(key))))
     if state.get("status") == "done":
         return state
     text = (history["docs"].get(f"{ref}:plans/{key}.md", "") if history is not None else
@@ -514,17 +531,17 @@ def completed(top: Path, key: str, ref: str, history: dict[str, Any] | None = No
         tasks = parse(text)["tasks"]
     except ValueError:
         return state
-    dates = {row["id"]: (history["dates"].get(repo.state_path(f"{key}/{row['id']}"), "")
-                         if history is not None else merged_at(top, ref, repo.state_path(f"{key}/{row['id']}")))
+    dates = {row["id"]: (history["dates"].get(state_path(f"{key}/{row['id']}"), "")
+                         if history is not None else merged_at(top, ref, state_path(f"{key}/{row['id']}")))
              for row in tasks}
     if not dates or not all(dates.values()):
         return state
     # The file's first appearance identifies its merge, even after later edits to task state.
     fallback = state
     for tid in dates:
-        message = (history["messages"][repo.state_path(f"{key}/{tid}")] if history is not None else
-                   repo.git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
-                            ref, "--", repo.state_path(f"{key}/{tid}"), cwd=top))
+        message = (history["messages"][state_path(f"{key}/{tid}")] if history is not None else
+                   git("log", "--first-parent", "--diff-filter=A", "-1", "--format=%B",
+                            ref, "--", state_path(f"{key}/{tid}"), cwd=top))
         for line in reversed(message.splitlines()):
             if line.startswith("Forge-story-done: "):
                 record = json_of(line.removeprefix("Forge-story-done: "))
@@ -555,7 +572,7 @@ def agents_section(top: Path, heading: str) -> str:
 
 def add_to_roadmap(top: Path, entries: list[dict[str, str]]) -> list[str]:
     """Append roadmap items after the last one; the file's other top-level keys stay."""
-    items = repo.roadmap(top)  # refuses a roadmap it can't read
+    items = roadmap(top)  # refuses a roadmap it can't read
     data = json_of(_text(top / "plans" / "roadmap.json"))
     last = max((item["order"] for item in items if isinstance(item.get("order"), int)), default=0)
     data["items"] = items + [{**{key: value for key, value in entry.items() if key != "status"},
@@ -565,7 +582,8 @@ def add_to_roadmap(top: Path, entries: list[dict[str, str]]) -> list[str]:
     return ["plans/roadmap.json"]
 
 
-def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None,
+                *, before_read: Callable[[], None] | None = None) -> str:
     """One line with the command that merges ref into story/<KEY> when ref's plans/<KEY>.md differs
     from the story branch's content history, as when a fix edits the plan; else ""."""
     branch, doc = f"refs/heads/story/{key}", f"plans/{key}.md"
@@ -574,83 +592,69 @@ def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = 
     theirs = read(ref)
     if theirs is None or read(branch) in (None, theirs):
         return ""
-    blob = repo.git("rev-parse", f"{ref}:{doc}", cwd=top)
-    seen = repo.git("rev-list", "--objects", branch, "--", doc, cwd=top)
+    blob = git("rev-parse", f"{ref}:{doc}", cwd=top)
+    seen = git("rev-list", "--objects", branch, "--", doc, cwd=top)
     if blob in {line.split()[0] for line in seen.splitlines()}:
         return ""
-    folder = stories_here(top).get(key)
+    folder = stories_here(top, before_read=before_read).get(key)
     add = ""
     if not folder:
-        main = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
+        main = Path(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top)).parent
         folder = main.parent / f"{main.name}-story-{key}"
-        add = f"git worktree add {repo.quote(str(folder))} story/{key} && "
+        add = f"git worktree add {quote(str(folder))} story/{key} && "
     return (f"The default branch has changes to plans/{key}.md that story/{key} lacks; merge them in with "
-            f"{add}git -C {repo.quote(str(folder))} merge {ref}")
+            f"{add}git -C {quote(str(folder))} merge {ref}")
 
 
-def publish_start(top: Path, branch: str) -> None:
-    """Create the remote claim only if nobody else has made it."""
-    from forge import slack_post
-
-    # Keep the original commit reachable after squash merges and branch cleanup.
-    tag = f"refs/tags/forge-start/{branch}"
-    repo.git("update-ref", tag, "HEAD", "", cwd=top)
-    pushed = repo.run("git", "push", "--no-progress", "--porcelain", "--atomic", "--set-upstream",
-                      f"--force-with-lease=refs/heads/{branch}:", f"--force-with-lease={tag}:",
-                      "origin", branch, tag, cwd=top)
-    if pushed.returncode:
-        detail = "\n".join(part for part in (pushed.stdout.strip(), pushed.stderr.strip()) if part)
-        print(f"Could not push {branch} to GitHub; the work stays local.\n{detail}", file=sys.stderr)
-    else:
-        slack_post.announce_if_created(top, branch, pushed.stdout)
+OWNER_RECORD = r"(?:plans/ideas\.md|\.factory/stories/[A-Z][A-Z0-9-]*/story\.json)"
+QUESTION = "### Question for the owner"
+APPROVAL = "The plan is ready for your approval."
+DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
+OWNER_RECORD_MENTION = re.compile(rf"(?<![\w./-]){OWNER_RECORD}(?![\w/-]|\.\w)")
 
 
-def code_files(top: Path, files: list[str]) -> list[str]:
-    """Filter repo-relative paths to non-test, non-doc, non-generated code files."""
-    from forge.workflows import sync
-
-    if not files:
-        return []
-    unique = sorted({path.replace("\\", "/") for path in files})
-    patterns = [pattern.removeprefix(":(glob)") for pattern in repo.TEST_PATHS]
-    generated = repo.generated_files(top, unique) | set(sync.files(
-        top, repo.config(top), check_syntax=False, ui_paths=unique))
-    lockfiles = {"uv.lock", "pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lock", "bun.lockb",
-                 "poetry.lock", "Pipfile.lock", "Cargo.lock", "go.sum", "composer.lock", "Gemfile.lock"}
-    return sorted(path for path in unique if not (
-        path.lower().endswith(".md") or path.startswith((".factory/", "plans/")) or path in generated
-        or Path(path).name in lockfiles
-        or any(fnmatchcase(path, pattern) or fnmatchcase(path, pattern.removeprefix("**/"))
-               for pattern in patterns)))
+def owner_records(state: dict[str, Any]) -> set[str]:
+    """A fix names the exact owner record so older and current checkers hash the same file."""
+    if state.get("kind") != "fix":
+        return set()
+    return set(OWNER_RECORD_MENTION.findall(str(state.get("done_when", ""))))
 
 
 def unbuilt_fix(item: str, state: dict, top: Path) -> bool:
     """State updates are not work; a work commit can change other Forge records."""
     if state.get("kind") != "fix":
         return False
-    path = repo.state_path(item)
-    start = repo.git("log", "-1", "--diff-filter=A", "--format=%H", "--", path, cwd=top)
+    path = state_path(item)
+    start = git("log", "-1", "--diff-filter=A", "--format=%H", "--", path, cwd=top)
     if not start:
         return False
-    own = set(repo.git("rev-list", "--no-merges", "HEAD", "--not", start,
-                       f"origin/{repo.default_branch(top)}", cwd=top).splitlines())
-    from forge import review
-
-    ignored = {path, IDEAS} - review.owner_records(state)
+    own = set(git("rev-list", "--no-merges", "HEAD", "--not", start,
+                       f"origin/{default_branch(top)}", cwd=top).splitlines())
+    ignored = {path, IDEAS} - owner_records(state)
     return not any(sha in own and any(file not in ignored for file in files)
-                   for sha, _, files in repo.commit_log(top, start))
+                   for sha, _, files in commit_log(top, start))
 
 
 SIGNOFF_CHOICE = ('forge decision accept client-signoff --by "<name>" '
                   '--resolve <accept|more|split> --reason "<human\'s choice>"')
 
 
-def signoff_question(top: Path, result: dict, *, sample_data: bool) -> str:
-    from forge import review
+def github_login(top: Path, *, warn: bool = True) -> str | None:
+    import sys
 
-    acceptance = (("this accepts a P0 if one remains. A person declared only sample data and no back end, "
-                   "so owner acceptance is allowed here. " if sample_data else "")
-                  + "the findings stay in the item's Known issues with your reason, and sign-off continues.")
-    return review.stop_question(top, "client-signoff", {
-        "why": "Client sign-off", "done_when": "The prototype matches the client's answers", "review": result},
-        accept=acceptance)
+    def read() -> str | None:
+        result = run("gh", "api", "user", "--jq", ".login", cwd=top)
+        if not result.returncode and result.stdout.strip():
+            return result.stdout.strip()
+        if warn:
+            print("Could not read your GitHub login; assignment matching is unavailable.", file=sys.stderr)
+        return None
+    return command_fact("GitHub login", top, read)
+
+
+def _dropped(key: str, top: Path | None, history: dict[str, Any] | None) -> bool:
+    """A dropped story's unmerged parts hold no files."""
+    from forge.git.transport import root
+
+    top = top or root()
+    return state_of(top, key, plan_ref(top, key, history), history).get("status") == "dropped"

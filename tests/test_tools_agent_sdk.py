@@ -23,7 +23,7 @@ from test_worker import calls, install_claude
 
 STORY = "FORGE-TOOLS-1"
 ITEM = "keep-claude-worker-context"
-PIN = "0.2.187"
+PIN = "0.2.201"
 
 
 @pytest.mark.platform
@@ -48,6 +48,8 @@ def test_6_claude_workers_use_resumable_sdk_turns_and_stop_their_tree(
                          "Claude workers keep their conversation and stop with their children")
     assert started.returncode == 0, started.stdout + started.stderr
     folder = repo.path.parent / f"{repo.path.name}-fix-{ITEM}"
+    record = folder / f".factory/fixes/{ITEM}.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{ITEM}.txt"]}), "utf-8")
     moved = folder.with_name(folder.name + " worker's files")
     repo.git("worktree", "move", str(folder), str(moved))
     folder = moved

@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from test_close import GREEN, env, run  # noqa: F401  # pytest registers env here
@@ -27,6 +30,8 @@ def test_1_build_only_reports_the_question_or_stops_after_one_empty_round(env, t
     notices = _install_notifier(env)
     started = repo.forge("fix", "start", "Greet readers", "--slug", ITEM, "--done", "Add a greeting")
     assert started.returncode == 0, started.stderr
+    record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / f".factory/fixes/{ITEM}.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{ITEM}.txt"]}), "utf-8")
     _start_runner_fix(env, "ready-pr", "ready.md")
     closed = env.close("ready-pr")
     assert closed.returncode == 0 and "Ready: ready-pr " in closed.stdout, closed.stdout + closed.stderr

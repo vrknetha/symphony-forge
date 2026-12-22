@@ -354,7 +354,7 @@ def test_3_note_refuses_when_no_round_can_accept_it(land, case, reason, next_ste
     if case == "wait":
         boundary = ("checks", "_wait", "True", "land")
     elif case == "final":
-        boundary = ("repo", "record_timing", "a[2] == 'worker round'", "work")
+        boundary = ("workflows.repo_runtime", "record_timing", "a[2] == 'worker round'", "work")
     else:
         boundary = ("worker", "_session_round", "True", "work")
 
@@ -372,7 +372,7 @@ def test_3_note_refuses_when_no_round_can_accept_it(land, case, reason, next_ste
             # Both commands see the first owner's lock and pause before they can claim it.
             with ExitStack() as waiting:
                 notes = [waiting.enter_context(_pause_refusal(
-                    land, f"note-{cmd}", "codex", "_one_at_a_time",
+                    land, f"note-{cmd}", "workflows.round_notes", "_one_at_a_time",
                     f"a[0].name == {json.dumps(lock.name)}", cmd, ITEM, "--note", note))
                     for cmd in commands]
                 first = _finish_refusal_process(owner, finish)

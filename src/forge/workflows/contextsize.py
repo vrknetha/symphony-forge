@@ -9,14 +9,14 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from forge import repo
+from forge.workflows import repo_runtime as repo
 
 CLAUDE_USAGE = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens",
                 "output_tokens")
 CLAUDE_200K = re.compile(r"\bclaude-(?:haiku|opus|sonnet)-4-5\b")
 
 
-def _counts(path: str, window: object) -> tuple[object, object] | None:
+def _counts(path: str, window: object) -> tuple[object, object, bool] | None:
     # Walk backwards so each Bash call only reads the tail needed for the latest count.
     with open(path, "rb") as stream, mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as data:
         end = len(data)
@@ -34,7 +34,7 @@ def _counts(path: str, window: object) -> tuple[object, object] | None:
             if isinstance(event, dict) and event.get("type") == "token_count":
                 info = event.get("info") or {}
                 latest = info.get("last_token_usage") or {}
-                return latest.get("total_tokens"), info.get("model_context_window")
+                return latest.get("total_tokens"), info.get("model_context_window"), False
             if record.get("type") == "assistant":
                 message = record.get("message") or {}
                 usage = message.get("usage")
@@ -42,7 +42,7 @@ def _counts(path: str, window: object) -> tuple[object, object] | None:
                     values = [usage.get(key, 0) for key in CLAUDE_USAGE]
                     if all(type(value) is int and value >= 0 for value in values):
                         fallback = 200_000 if CLAUDE_200K.search(str(message.get("model", ""))) else 1_000_000
-                        return sum(values), window or fallback
+                        return sum(values), window or fallback, True
                 return None
     return None
 
@@ -56,8 +56,11 @@ def warning(payload: dict[str, Any]) -> str | None:
         counts = _counts(path, payload.get("context_window") or payload.get("model_context_window"))
         if counts is None:
             return None
-        used, window = counts
-        if type(used) is not int or type(window) is not int or window <= 0 or used * 2 <= window:
+        used, window, is_claude = counts
+        if type(used) is not int or type(window) is not int or window <= 0:
+            return None
+        over = used * 5 >= window * 2 if is_claude and window >= 1_000_000 else used * 2 > window
+        if not over:
             return None
     except (OSError, ValueError, AttributeError):
         return None

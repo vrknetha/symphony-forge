@@ -79,7 +79,7 @@ model = "gemini-4-argon"
 review_session = None
 prompt_counts = {}
 effort = "low"
-models = [model, "gemini-3.8-flash"]
+models = [model, "gemini-3.8-flash", "gemini-helium"]
 if os.environ.get("STUB_AGY_PLAN") != "plus":
     models.insert(0, "gemini-4-neon")
 
@@ -185,7 +185,8 @@ for line in sys.stdin:
                          json.loads(os.environ.get("STUB_AGY_COMMANDS", "[]"))]
         if names := os.environ.get("STUB_AGY_SNAPSHOT"):
             record(workspace_files={name: Path(name).read_text("utf-8") if Path(name).is_file() else None
-                                    for name in names.split(",")})
+                                    for name in names.split(",")},
+                   workspace_exists={name: Path(name).exists() for name in names.split(",")})
         if outside := os.environ.get("STUB_AGY_OUTSIDE_READ"):
             send(id="read-outside", method="session/request_permission", params={
                 "toolCall": {"kind": "read", "locations": [{"path": outside}]},

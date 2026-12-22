@@ -16,8 +16,13 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 import urllib.request
 import uuid
 
-from forge import slack_post
 from forge.state import slack_platform
+
+
+def _error_code(error: Any) -> str | None:
+    response = getattr(error, "response", None)
+    code = response.get("error") if hasattr(response, "get") else None
+    return code if isinstance(code, str) and code else None
 
 MISSING_SCOPE_TIP = (
     "Tip: Slack app is missing scope (files:read); add files:read in Slack app "
@@ -356,7 +361,7 @@ def _hydrate_file(entry: dict[str, Any], web_client: Any) -> tuple[dict[str, Any
     try:
         resp = files_info(file=file_id)
     except Exception as err:
-        code = slack_post._error_code(err)
+        code = _error_code(err)
         resp_obj = getattr(err, "response", None)
         status_code = getattr(resp_obj, "status_code", None)
         if code == "missing_scope" or status_code in (401, 403):

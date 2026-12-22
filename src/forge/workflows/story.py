@@ -28,10 +28,11 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
-from forge import agent_tools, claude_sdk, codex, machine, repo
+from forge import agent_tools, claude_sdk, codex
+from forge.workflows import repo_runtime as repo
 from forge.git.transport import landed_ref as landed_ref
 from forge.state import score
-from forge.workflows import design, plan_records, plan_scope, read_notes
+from forge.workflows import design, lane_state as machine, plan_records, plan_scope, read_notes
 from forge.workflows.plan_records import (
     APPROVED as APPROVED,
     BUILDERS as BUILDERS,
@@ -43,7 +44,6 @@ from forge.workflows.plan_records import (
     STORY_REFUSALS as REFUSALS,
     _cell_paths as _cell_paths,
     _numbered as _numbered,
-    _plan as _plan,
     _plan_ref as _plan_ref,
     _store as _store,
     _text as _text,
@@ -58,47 +58,67 @@ from forge.workflows.plan_records import (
     completed as completed,
     details as details,
     json_of as json_of,
-    live_worktree_entries as live_worktree_entries,
     merged_at as merged_at,
     missing_worktree as missing_worktree,
     parse as parse,
-    plan_behind as plan_behind,
     plan_ref as plan_ref,
     sections as sections,
     show as show,
     state_of as state_of,
-    stories_here as stories_here,
-    worktree_entries as worktree_entries,
-    worktrees as worktrees,
 )
 from forge.workflows.read_notes import (
     DISPOSITION as DISPOSITION, FINDING, FRONTMATTER as FRONTMATTER, _findings as _findings, _latest as _latest,
-    _notes, _record as _record, gate as gate, passed as passed, read_question as read_question,
-    rounds as rounds, stopped as stopped, undisposed as undisposed,
+    _notes, _record as _record, gate as gate, open_notes as open_notes, passed as passed,
+    read_loop as read_loop, read_question as read_question, rounds as rounds, stopped as stopped,
+    undisposed as undisposed,
 )
-
-TEMPLATES = Path(__file__).parents[1] / "templates"
-NAMES = {"claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity"}
+from forge.workflows.slack_post import publish_start as publish_start
 
 
-def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
-    from forge import sync
+def _clear_incomplete_chats(top: Path) -> None:
+    from forge import codex
 
-    return {
-        ".forge/design/support.js": (TEMPLATES / "design/support.js").read_text(encoding="utf-8"),
-        **{f"{host}/skills/forge/standards.md":
-           (TEMPLATES.parent / "standards.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")},
-        **{rel: "" for host in (".claude", ".codex")
-           if (path := top / (rel := f"{host}/skills/forge/migrate-skill.md")).is_file() or path.is_symlink()},
-        **{f"{host}/skills/forge/{name}-reference.md":
-           (TEMPLATES / f"{name}-reference.md").read_text(encoding="utf-8")
-           for host in (".claude", ".codex")
-           for name in ("run", "slow-ci", "prototype", "adopt", "settings", "close", "plan")},
-        **{f"{host}/skills/forge/fde.md":
-           sync._synced_text(".codex/skills/forge/fde.md", "fde.md")
-           for host in (".claude", ".codex")},
-    }
+    repo.command_fact("incomplete chat cleanup", top, lambda: codex.clear_incomplete_chat_checkouts(top))
+
+
+def worktree_entries(top: Path) -> list[dict[str, str]]:
+    _clear_incomplete_chats(top)
+    return plan_records.worktree_entries(top)
+
+
+def live_worktree_entries(top: Path) -> list[dict[str, str]]:
+    _clear_incomplete_chats(top)
+    return plan_records.live_worktree_entries(top)
+
+
+def worktrees(top: Path) -> dict[str, Path]:
+    """Every available checked-out branch and its worktree folder."""
+    return plan_records.worktrees(top, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def stories_here(top: Path) -> dict[str, Path]:
+    """Each story's own worktree, by key."""
+    return plan_records.stories_here(top, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def _plan(top: Path, key: str, ref: str | None = None, history: dict[str, Any] | None = None) -> str:
+    return plan_records._plan(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
+
+
+def plan_behind(top: Path, key: str, ref: str, history: dict[str, Any] | None = None) -> str:
+    return plan_records.plan_behind(top, key, ref, history, before_read=lambda: _clear_incomplete_chats(top))
+
+
+from forge.workflows import resources
+TEMPLATES = resources.TEMPLATES
+from forge.workflows import codex_records, sdk_read
+
+NAMES = codex_records.NAMES
+
+
+from forge.workflows import story_ships
+
+ships = story_ships.ships
 
 
 # --- commands ------------------------------------------------------------------------------
@@ -110,8 +130,8 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
         repo.refuse(REFUSALS["bad_key"], key=key)
     if (top / "forge.toml").is_file() and repo.is_prototype(top):
         repo.refuse(REFUSALS["prototype"])
-    from forge.workflows import records
-    if (top / "forge.toml").is_file() and repo.config(top)["repo"] == "client" and not records.constitution(top):
+    from forge.workflows import proof
+    if (top / "forge.toml").is_file() and repo.config(top)["repo"] == "client" and not proof.constitution(top):
         repo.refuse(REFUSALS["constitution"])
     why, row, fix_top, fix_state = "<Why this matters now, in plain English.>", "", None, None
     done = "Something anyone can observe once this is done."
@@ -150,7 +170,7 @@ def new(args: Any, render: Callable[[str], str] = str) -> int:
             repo.add_step({"title": title, "doc": doc, "status": "planning", "touches": 0}, "start"))
         changed.append(repo.write_state(key, state, path))
         repo.commit_state(f"Start the story: {title}", *changed, top=path)
-        plan_records.publish_start(path, f"story/{key}")
+        publish_start(path, f"story/{key}")
     print(f"Started the story {key} in {path}.")
     if fix_top:
         print(_promote(fix_top, fix, key, fix_state))
@@ -215,15 +235,16 @@ def _save_first_plan(top: Path, key: str, path: Path, text: str) -> None:
         finally:
             staged.unlink(missing_ok=True)
     except OSError as exc:
-        repo.refuse(("Could not write the first story plan in {path}: {exc}.",
-                     f"check disk space and permissions, then retry forge story new {key}"),
-                    path=doc, exc=exc)
+        repo.refuse((f"Forge could not save the plan for {key}. {{exc}}",
+                     "retry after you fix the write error"),
+                    exc=exc)
 
 
 def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: dict[str, Any],
           stack: ExitStack) -> int:
-    from forge import antigravity, box_rounds, review, review_process, roles, worker
-    from forge.workflows import ask_tool, records
+    from forge import antigravity, box_rounds, read_notes as review, roles
+    from forge.adapters import review_process
+    from forge.workflows import ask_tool, proof
     def protect_read() -> None:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())
         stack.enter_context(antigravity.clean_git(Path(tmp), checkout=top))
@@ -271,7 +292,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         repo.commit_state(f"Record the human's cold-read choice: {choice}", *changed, top=top)
         ask_tool.consume_resolve(top, resolve_token)
         if is_story:
-            from forge import stops
+            from forge.workflows import stop_records as stops
 
             stops.lift(top, target, keep_stop=True)
         print(f"Recorded the human's choice: {choice}. " + (
@@ -314,7 +335,8 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     paths = rel, _rel(top, notes)
     retry = f"Run forge read {target} again."
     conflict = is_story and here is not None and config.get("reviews") == here
-    reader, gone, remote = roles.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
+    from forge.workflows import review_retry
+    reader, gone, remote = review_retry.plan_reader(top, target, config, here or "", recorded, paths, retry, conflict)
     if reader == "antigravity" and not isolated:
         protect_read()
     source = repo.LOCAL if "reviews" in config.get("local", {}) else "forge.toml"
@@ -327,7 +349,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     left = (saved.get("conversation") if recorded == "codex" else (saved.get("claude") or {}).get("id")) if gone else None
     is_native = not remote and repo.route(config, reader, command="read", item=target) == "native"
     chosen = (repo.worker_models if reader == "antigravity" else repo.models)(config, "grill", reader)
-    models = None if remote else worker._ready(top, config, "Grill", reader, False, is_native)
+    models = None if remote else agent_tools._ready(top, config, "Grill", reader, False, is_native)
     if gone:
         codex._record(codex._item_file(top, target, ".json", "Grill"),
                       **{"conversation" if recorded == "codex" else "claude": None})
@@ -381,7 +403,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
     if gone and (session if reader == "claude" else saved.get("conversation")):
         prompt, why = fresh_prompt, ""
     context = ""
-    if constitution := records.constitution(top):
+    if constitution := proof.constitution(top):
         context = ("\n\nThis app's approved constitution, from the default branch, follows. In any round, "
                    "report a plan that goes against it as a note titled "
                    "`Constitution: <the line it breaks>` and apply this round's bar.\n\n" + constitution)
@@ -411,7 +433,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
                                                  read_inputs=(round_number, text, old))
                 activity["outcome"] = "completed"
             if (is_story and _find_spec(top, target) != spec
-                    or records.constitution(top) != (constitution or "")
+                    or proof.constitution(top) != (constitution or "")
                     or repo.git("rev-parse", landed_ref(top), cwd=top) != remote["base"]):
                 repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
             result["seconds"] = round(time.monotonic() - clock, 3)
@@ -489,7 +511,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     recorded = record.get("reader", "").split(" ")[0]
     ran = ran or {}
     said = _repo_root_paths(said, {str(top), str(top.resolve())})
-    from forge import review_process
+    from forge.adapters import review_process
     if review_process.snapshot(top, isolated=reader == "antigravity") != before:
         repo.refuse(REFUSALS["discarded"], doc=rel, target=target)
     access_failure = re.compile(
@@ -631,38 +653,7 @@ def check_read(target: str, top: Path | None = None) -> None:
     gate(target, rel, _text(notes), repo.git("hash-object", "--", str(doc), cwd=top), _text(doc), top)
 
 
-def check_pr_docs(top: Path, head: str, changed: list[str]) -> str | None:
-    """The story-doc part of forge-pr-check: the problem with the first bad story doc among the
-    pull request's changed paths, or None. Everything is read from head, as data."""
-    # A change to a story's notes alone checks its doc too.
-    docs = [re.sub(r"\.read\.md$", ".md", path) for path in changed]
-    for path in dict.fromkeys(docs):
-        match = re.fullmatch(r"plans/([A-Z][A-Z0-9-]*)\.md", path)
-        text = show(top, head, path) if match else None
-        if text is None:
-            continue
-        try:
-            parse(text, top, head, key=match[1])
-        except ValueError as exc:
-            return f"The story doc {path} is malformed: {exc}."
-        notes = show(top, head, f"plans/{match[1]}.read.md")
-        findings = _record(notes or "")[1]
-        if problem := read_notes.invalid(findings, text):
-            return REFUSALS["bad_must_prove"][0].format(number=problem[0],
-                notes=f"plans/{match[1]}.read.md", reason=problem[1])
-        number = undisposed(findings)
-        if number:
-            return f"Finding {number} in plans/{match[1]}.read.md has no disposition."
-        approval = json_of(show(top, head, repo.state_path(match[1]))).get("approval") or {}
-        if approval.get("hash") != approval_hash(text):
-            return f'The approval of {path} doesn\'t match its "What changes for you" and "Done when".'
-        if rounds(notes, show(top, head, repo.state_path(match[1]))):
-            try:
-                gate(match[1], path, notes or "", repo.git("rev-parse", f"{head}:{path}", cwd=top),
-                     text, top)
-            except repo.Refused as refusal:
-                return str(refusal).partition("\nNext: ")[0]
-    return None
+check_pr_docs = read_notes.check_pr_docs
 
 
 # --- worktrees and the default branch ------------------------------------------------------
@@ -677,24 +668,48 @@ def story_checkout(key: str, top: Path | None = None) -> Path:
     repo.refuse(REFUSALS["no_story"], key=key)
 
 
-def pick_up_plan(top: Path, key: str, source: Any = None) -> Path:
-    """Reuse a usable story checkout or create one from its verified source."""
-    from forge import recovery
-    return recovery.pick_up_plan(top, key, source)
-
-
 # --- helpers -------------------------------------------------------------------------------
+
+
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_AMBIGUOUS_DECISION = ("{name} matches more than one decision ({found}); name one as NNNN-slug.",
+                       "{next}")
+
+
+def _decision(top: Path, name: str, next_step: str, called: str = "") -> str:
+    """The one decision named NNNN-slug (that exact file) or slug, or "" when there is none."""
+    folder = top / "docs" / "decisions"
+    if not SLUG.fullmatch(name):
+        return ""
+    if re.match(r"\d{4}-", name) and (folder / f"{name}.md").is_file():
+        return f"docs/decisions/{name}.md"
+    found = sorted(f"docs/decisions/{path.name}"
+                   for path in folder.glob(f"[0-9][0-9][0-9][0-9]-{name}.md"))
+    if len(found) > 1:
+        repo.refuse(_AMBIGUOUS_DECISION, name=called or name, found=", ".join(found),
+                    next=next_step)
+    return found[0] if found else ""
+
+
+def read_path(top: Path, target: str) -> Path:
+    """Specs keep precedence; numbered decision names select a decision with the same slug."""
+    spec = top / "docs" / "specs" / f"{target}.md"
+    if SLUG.fullmatch(target):
+        if spec.is_file():
+            return spec
+        decision = _decision(top, target, "forge read <NNNN-slug>")
+        if decision:
+            return top / decision
+    repo.refuse(plan_records.STORY_REFUSALS["no_spec"], slug=target)
 
 
 def _paths(target: str, top: Path | None = None) -> tuple[Path, Path, Path, bool]:
     """The checkout, doc and notes of a story, spec or decision, and whether it's a story."""
-    from forge.workflows import records
-
     if KEY.fullmatch(target):
         top = story_checkout(target, top)
         return top, top / "plans" / f"{target}.md", top / "plans" / f"{target}.read.md", True
     top = top or repo.root()
-    doc = records.read_path(top, target)
+    doc = read_path(top, target)
     return top, doc, doc.with_suffix(".read.md"), False
 
 
@@ -721,72 +736,9 @@ def _find_spec(top: Path, key: str) -> tuple[str, str, str] | None:
     return None
 
 
-def _sdk_read(top: Path, target: str, models: list[str], prompt: str, fresh_prompt: str,
-              resume: str | None, why: str, round_number: int,
-              on_thread: Callable[[str], None], *,
-              read_result: dict[str, Any] | None = None,
-              on_answer: Callable[[str], None] | None = None, kind: str = "read") -> subprocess.CompletedProcess[str]:
-    """Continue session `resume`; else, or when Claude no longer has it, start one with a known id."""
-    command = [str(claude_sdk.python()), str(claude_sdk.TURN)]
-    log = codex._item_file(top, target, ".sdk.log", "Grill")
-
-    def run(text: str, **session: str) -> subprocess.CompletedProcess[str]:
-        selection = {"model": None, "effort": None} | {flag[2:]: value for flag, value in zip(models[::2], models[1::2])}
-        request = {"prompt": text, "cwd": str(top), **selection,
-                   "permission_mode": "plan", "add_dirs": [], "agents": {}, **session}
-        from forge import run_usage
-
-        with read_notes.record_run(top, target, kind, read_result, family="claude",
-                                   round=round_number, **selection) as ran, \
-                run_usage.track(top, target, "read" if kind == "read" else None,
-                                family="claude", ran=ran) as tracker:
-            with log.open("a", encoding="utf-8", buffering=1) as output, \
-                    tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errors, subprocess.Popen(
-                                  command,
-                                  cwd=top, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=errors, text=True, encoding="utf-8",
-                                  errors="replace",
-                                  env=machine.worker_env(), **codex.GROUP) as reader, \
-                    machine.agent_process(reader, log):
-                # communicate's writer handles a provider closing stdin, including Windows EINVAL.
-                reader._stdin_write(json.dumps(request))
-                lines, final = [], None
-                for line in reader.stdout:
-                    output.write(line)
-                    try:
-                        event = json.loads(line)
-                    except ValueError:
-                        event = None
-                    if isinstance(event, dict):
-                        line = repo.claude_output(top, target, ran, event, tracker=tracker)
-                        if event.get("type") == "result" and not event.get("parent_tool_use_id"):
-                            final = line + "\n".join(event.get("errors") or [])
-                    lines.append(line)
-                    if line and isinstance(event, dict) and event.get("type") == "assistant":
-                        print(line, end="", flush=True)
-                reader.wait()
-                errors.seek(0)
-                out, err = final if final is not None else "".join(lines), errors.read()
-            ran["outcome"] = "completed" if reader.returncode == 0 else "failed"
-        if reader.returncode == 0 and on_answer and ran.get("chat"):
-            on_answer(ran["chat"])
-        return subprocess.CompletedProcess(reader.args, reader.returncode, out, err)
-
-    if resume:
-        on_thread(resume)
-        done = run(prompt, resume=resume)
-        if not done.returncode or "No conversation found" not in done.stdout + done.stderr:
-            return done
-        why = f"Claude couldn't continue session {resume}"
-    if why:
-        print(f"Starting a new Claude session, because {why}.", flush=True)
-    session = str(uuid.uuid4())
-    codex._record(codex._item_file(top, target, ".json", "Grill"),  # pyright: ignore[reportPrivateUsage] -- shared codex record helper
-                  claude={"id": session, "checkout": str(top)})
-    codex._append(codex._item_file(top, target, ".log", "Grill"),
-                  {"claude": {"id": session}, "status": None})
-    on_thread(session)
-    return run(fresh_prompt, session_id=session)
+_sdk_read = sdk_read._sdk_read
+_parsed = sdk_read._parsed
+_repo_root_paths = sdk_read._repo_root_paths
 
 
 def _diff(old: str, new: str, path: str) -> str:
@@ -795,31 +747,7 @@ def _diff(old: str, new: str, path: str) -> str:
                                           lineterm=""))
 
 
-def _parsed(text: str, rel: str, *, warn: Callable[[str], None] | None = None) -> dict[str, Any]:
-    try:
-        return parse(text, repo.root(), key=Path(rel).stem, warn=warn)
-    except ValueError as exc:
-        repo.refuse(REFUSALS["bad_doc"], doc=rel, problem=exc)
-
-
-def keep_reader_chat(top: Path, target: str, reader: str, chat: str) -> bool:
-    """Commit a reader identity without accepting its read or changing its findings."""
-    top, _, notes, _ = _paths(target, top)
-    fields, body = _record(_text(notes))
-    identity = {"conversation": chat if reader == "codex" else "",
-                "session": chat if reader == "claude" else ""}
-    if all(fields.get(key, "") == value for key, value in identity.items()):
-        return False
-    _write(notes, _notes({**fields, **identity}, body))
-    return repo.commit_state("Keep the reader conversation", _rel(top, notes), top=top)
-
-
-def _repo_root_paths(said: str, roots: Any) -> str:
-    """Rewrite paths under a checkout, with either separator, to repo-root paths GitHub resolves."""
-    for root in roots:
-        head = r"[\\/]".join(map(re.escape, re.split(r"[\\/]", root)))
-        said = re.sub(head + r"[\\/]([^\s`'\")\]>]*)", lambda m: "/" + m[1].replace("\\", "/"), said)
-    return said
+keep_reader_chat = codex_records.keep_reader_chat
 
 
 def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> str:
@@ -832,7 +760,7 @@ def _promote(fix_top: Path, fix: str, key: str, fix_state: dict[str, Any]) -> st
     new = repo.write_state(item, {**state, "branch": branch, "from_fix": fix}, fix_top)
     repo.commit_state("Turn the fix into the first part of its story", *([old] if tracked else []), new,
                       top=fix_top)
-    plan_records.publish_start(fix_top, branch)
+    publish_start(fix_top, branch)
     return f"The fix {fix} is now the story's first task, {item}, in {fix_top}."
 
 

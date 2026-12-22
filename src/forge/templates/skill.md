@@ -115,7 +115,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 | "Close it" or "Land it" | See [Close and release checks](close-reference.md) |
 | "Set up or fix my setup" | [Setup and repair](settings-reference.md#set-up-or-repair-forge) |
 | "Change tests, tools or reviewers" | [Settings](settings-reference.md#change-tests-tools-or-reviewers) |
-| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`): tag `<@USER_ID>`/`--to <name>`, not plain names; `deliver = "all"` sends ordinary posts to `sessions[0]` (`via: "channel_all"`); `files:read` downloads attachments; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
+| "Connect on Slack" | `forge-slack` (`setup`, `listen --background`, `status`, `stop`, macOS/Linux/Windows) with `--for-restart`, OS keep-alive, upgrade restart, auto-start, `wait` reconnect: tag `<@USER_ID>`/`--to <name>`, not plain names; no manual coordinator headers (auto mrkdwn/footers); `deliver = "all"` to `sessions[0]`; `files:read` fetches files; unlisted bot mentions warn & count in `status` ([item cards & anti-noise](run-reference.md#slack-coordinator-setup)) |
 
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
@@ -364,10 +364,6 @@ Give each question one line of context and a header of 12 characters or less. Us
 that say what happens, with the recommended one first for decisions. Use no IDs, paths or slugs in
 questions; write for the human's choice.
 
-Write text that people read with the simplified-technical-english skill: a story's What changes
-for you, Why and Done when, a fix's why and Done when, pull request summaries, questions to the
-human, and board and `forge next` lines. Briefs, guides and code stay as they are.
-
 Give status updates in one shape: `Ready to merge (n): ... · Needs you (n): ...`.
 
 ## Tools
@@ -380,12 +376,11 @@ Claude work in a Claude Code chat runs as a background subagent. Codex does the 
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
 a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
 server when `codex_fast` is off or absent. Claude-only and Codex-only repos need a coordinating session.
-Antigravity work uses `agy acp`. With `tools = "antigravity"`, run `forge work` and `forge read` from a terminal.
+Antigravity work uses `agy acp` (build default `gemini-helium`). With `tools = "antigravity"`, run `forge work` and `forge read` from a terminal.
 With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
-Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
-Codex plan reads default to `gpt-6.3-astra` at high effort. New repos use the same model
-and effort for Codex reviews.
+Claude reviews and design default to `claude-sonnet-5-6` at high.
+Codex reads and new reviews default to `gpt-6.3-astra` at high.
 Pins stay. Codex reviews use Autoreview's default model and effort where unset.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat
@@ -404,9 +399,8 @@ Handback, exit or `forge stop` releases the lock and slot. After `forge stop`, s
 Stale rounds record nothing.
 
 **Native builds.** `forge work` and `forge land` print the role, model, checkout and brief.
-Pass the last message to `forge handback <item> --round <n> --subagent <id>` on stdin or with `--text`.
-Wait for the builder to finish. Its last message must start with `Report:` or the round stays open.
-Handback restores `forge.toml`. Follow the printed next step.
+Wait, then pass its `Report:` reply to `forge handback <item> --round <n> --subagent <id>` or `--text`. Handback restores `forge.toml`.
+When `forge.local.toml` changes a role's model or effort, Forge runs that round through the kit instead.
 In Claude Code, Codex and Antigravity, Forge records a worker's final `Question:` and pauses work and close until you answer.
 
 **Upgrade first.** Follow Upgrade Forge before adding `tools`.
@@ -782,10 +776,9 @@ and [tools, models and effort](settings-reference.md#worker-models-and-routing).
 ## Build simple
 
 Git merges the roadmap and spotted list with `forge hook merge-roadmap` from PATH.
-Edits to different fields of an item merge; competing edits to the same field need a manual resolution.
-The shared rule keeps working after a worktree is removed.
-Doctor repairs both paths in Git's shared local attributes, including when an older
-repo's tracked attributes only name the roadmap, without enabling excluded git hooks.
+Edits to different item fields merge; same-field edits need manual resolution.
+The rule still works after worktree removal. Doctor repairs both paths in shared
+local git attributes (including older roadmap-only repos) without enabling excluded hooks.
 
 Read [standards.md](standards.md) beside this skill for Forge's principles, the client's app
 rules and the build-simple ladder. Apply its rules in every phase.
@@ -807,7 +800,7 @@ on the changed code still blocks under its own Raise line.
 
 ## Dropping a fix
 
-With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit changes, wait for local runs, and finish or drop stacked fixes first; merged fixes cannot be dropped). Forge pushes, records the drop, closes its PR, removes it from board/next/queue, and removes the clean worktree unless non-rebuildable ignored files remain. Land saves local commits before replay. Restore with `forge fix drop <fix> --undo` (re-run `forge close` if ready; teammates fetch to see it).
+With owner agreement, run `forge fix drop <fix> --because "<reason>"` (commit first, wait for local runs, finish or drop stacked fixes; not for merged fixes). It pushes, closes the PR, hides it from board/next/queue, and removes clean worktrees without kept ignored files. Land saves local commits before replay. Undo with `forge fix drop <fix> --undo`.
 
 ## Closing
 
@@ -832,7 +825,7 @@ In Forge, fix guide conflicts in `src/forge/templates/skill.md`. For stale or co
 
 ### Run the coordinator on a VM
 
-On an authorized VM clone (Forge installed, Git/GitHub auth, approver or assignee identity), run `git fetch origin` (or `git pull --ff-only`) then plain `forge next`. Plain `forge next` wakes the detached runner as it returns so you can close the VM chat and laptop. A blocking `forge next --wait` alone cannot start the runner. From another clone, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Reconnect to the VM to answer (`forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`) under the repo's approval and merge rules; run `forge next --offline` on the VM for local notices and failures.
+On a VM clone with Forge, Git/GitHub auth, and approver or assignee identity, run `git fetch origin` then plain `forge next`. Plain `forge next` wakes the detached runner as it returns. A blocking `forge next --wait` alone cannot start the runner. Elsewhere, run `git fetch origin` and keep one outstanding `forge next --wait` until `No work is left.`. Answer with `forge work <item> --note "<answer>"` or `forge close <item> --resolve ...`; run `forge next --offline` on the VM for local notices.
 
 ### Keep CI fast
 
@@ -846,6 +839,7 @@ See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
 The approver's runner starts unassigned parts. `forge task start` refuses a part assigned to another GitHub login or when your login is unavailable; the first confirmed remote branch creation claims the part and announces it in Slack when configured.
+Overlapping work waits at approval, fix/task start, `forge next`, and dispatch (`forge work`/`land`, runner) with `waiting for <item> on <file>` (or `unknown files`), using actual paths when present; same-story `After` stacking stays.
 
 ## Hotspots
 

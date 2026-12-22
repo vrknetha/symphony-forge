@@ -115,3 +115,66 @@ Names below are relative to `forge`.
   `time_records`, `ui_checks`, `upgrade`, `worker`.
 - 2 modules — `feature_api`, `feature_tests`.
 - 3 modules — `feature_python`, `feature_python_contracts`, `feature_python_tests`.
+
+## Combined-tree check
+
+Run from the repository root:
+
+```sh
+python3 scripts/check_forge_imports.py --check
+```
+
+After the upward-import and cycle-clearing merges (`LAYER-UPWARD` through `CYCLE-ZERO`
+and `CYCLE-BOOTSTRAP`), the check scans all 350 runtime Python files (208 canonical
+nodes: 198 in the four layer packages `state`, `git`, `adapters`, and `workflows`, plus
+10 root, bootstrap, and mixed compatibility files; and 142 simple forwarding shims),
+excluding `src/forge/templates`. It checks cycles across the complete canonical runtime
+graph (collapsing simple forwards while preserving canonical ownership for layer checks)
+and exits 0:
+
+- **Canonical mutual import pairs:** 0
+- **Upward layer violations:** 0
+- **Cycle groups:** 0
+- **Unexpected root implementations:** 0
+- **Missing symbol references:** 0
+
+## Static symbol and attribute check
+
+`python3 scripts/check_forge_imports.py --check` also verifies static symbol and attribute
+references across all runtime Python files under `src/forge/` (excluding `templates/` and
+`__pycache__/`), using only the Python standard library (`ast`):
+
+- **Imports:** Every `import forge.<mod>` and `from forge.<mod> import <name>` (including relative
+  imports inside `src/forge/`) fails if `<mod>` does not exist, and must resolve `<name>` against
+  `<mod>`'s runtime definitions, value-bearing assignments/annotated assignments, re-exports, child
+  submodules, simple-forward targets (`sys.modules[__name__] = target`), or extracted dynamic
+  exports. Bare annotations (`NAME: Type`) and `if TYPE_CHECKING:` blocks are excluded from runtime
+  exports.
+- **Module attribute reads:** Every `<alias>.<attr>` load (including exception handler types,
+  function parameter/return annotations, lambda defaults, and qualified chains through re-exported
+  modules such as `reexports.resources.ATTR`) where the receiver resolves to a `forge.*` module
+  must resolve `<attr>` against that module's exports. Rebinding and shadowing are tracked in
+  evaluation order, so `resources = resources.load_missing()` still checks the right-hand side
+  before shadowing later reads.
+- **Dynamic attribute hooks:**
+  - A module-level `def __getattr__(name)` that branches only on literal string comparisons
+    (`name == "..."`, `name in (...)`, or a module-level literal string set/tuple/list/frozenset,
+    including `elif` chains) and raises `AttributeError` otherwise exports those literal names
+    explicitly while still checking all other attribute reads.
+  - A module that assigns a `ModuleType` subclass to `sys.modules[__name__].__class__` stays
+    fully checked when the subclass does not override `__getattr__` (for example,
+    `src/forge/workflows/machine.py` overrides only `__setattr__`). When its `__getattr__`
+    delegates to `getattr(_canonical, name)` (for example, `src/forge/github.py`), exports are
+    the union of the wrapper's own exports and `_canonical`'s exports.
+  - A module-level `def __getattr__(name)` that delegates to `getattr(_canonical, name)` (with
+    or without literal branches, as in `src/forge/runner_claim.py`, `src/forge/work_queue.py`,
+    `src/forge/runner_events.py`, and `src/forge/slack_platform.py`) resolves against the union
+    of its own exports, any literal branch names, and `_canonical`'s exports.
+  - Only a genuinely non-literal dynamic `__getattr__` fallback exempts unknown attribute reads
+    on that module. Currently zero runtime modules in `src/forge/` require an exemption.
+- **Reporting:** Each missing reference is printed with `rel.as_posix():line`, the source module,
+  and the missing symbol or attribute name. The summary prints `Missing symbol references: <N>`
+  and the checker exits non-zero when `N > 0`.
+
+`tests/test_forge_import_layers.py` runs the check against both fixture graphs and the real
+`src/forge` tree through `.forge/always-tests.txt`.

@@ -1,0 +1,243 @@
+{
+  "accounting_since": "2026-12-20T12:00:24.054703+00:00",
+  "branch": "task/FORGE-REALTEST-1-STATIC-CHECK",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 841,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: item 1 \u2014 imports from missing Forge modules escape the static check",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 872,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Check module attributes in exception handlers and function annotations",
+      "work": 2
+    },
+    {
+      "area": "_collect_scope_bindings.walk() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 739,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Preserve module identity through re-exports and qualified attribute chains",
+      "work": 2
+    },
+    {
+      "area": "_analyze_getattr() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 565,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep literal elif chains in __getattr__ statically checked",
+      "work": 2
+    },
+    {
+      "area": "_build_module_exports.walk_body() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 633,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Exclude type-only declarations from runtime module exports",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 833,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Do not let a later assignment suppress earlier module attribute checks",
+      "work": 2
+    },
+    {
+      "area": "_build_module_exports.resolve() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 698,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: respect Python's export filtering for wildcard re-exports",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 914,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Not done: item 1 \u2014 function bodies miss module aliases imported later",
+      "work": 2
+    },
+    {
+      "area": "_check_symbol_refs.check_stmts() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 980,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Not done: item 1 \u2014 module attributes in match patterns escape validation",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "834b72babe184fc2ceab90a404ffcc2b7fff75331c6aa96fbf204da76af7e3e8",
+    "changed": "ed5e359a0b15e4d1c20099b9ff3764a0bf0bd17ce55780e18b548983bb8eec79",
+    "commit": "29ac1a3ec1aa07a3f08539509cbdea30ea67e6f5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 3,
+      "2": 8,
+      "3": 2,
+      "4": 5,
+      "5": 9
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. An unaliased `import forge.workflows.reexports` stores only the full dotted name in `scope` at line 881. For `forge.workflows.reexports.resources.FULL_ACCESS`, the receiver lookup misses that exact key and restarts at `scope.get('forge')`, which is empty. The checker validates `resources` but never checks `FULL_ACCESS`. Resolve qualified receivers from their longest imported prefix and extend test_14 with this import spelling.\nCase: normal use - a workflow accesses a removed constant through a fully qualified compatibility module.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 832,
+        "priority": "P1",
+        "title": "Preserve module identity through re-exports and qualified attribute chains",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done. The new sequential traversal checks a function body immediately using the bindings available at its definition. A module containing `def run(): return resources.MISSING` followed by `from forge.workflows import resources` therefore passes. Python resolves that global when `run()` executes, and the previous scope collector could see the later import. Preserve evaluation order for function headers while resolving deferred function bodies against the enclosing runtime bindings.\nCase: normal use - a developer moves an import below function definitions to avoid an initialization cycle, leaving a broken module reference undetected.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
+        "harm": 3,
+        "line": 914,
+        "priority": "P1",
+        "title": "Not done: item 1 \u2014 function bodies miss module aliases imported later",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Handler types are now visited, but the checker uses the scope from before the `try` block. In test_14's own arrangement, replacing `except sync.MISSING_ERR` with `except autoreview.MISSING_ERR` escapes detection because `autoreview` was imported inside the `try`. The same missing binding affects handler bodies at line 969. Account for imports established before the failing operation when checking handlers.\nCase: normal use - a workflow imports a module locally, calls it, and catches a renamed exception from that module. The missing exception masks the original failure.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 968,
+        "priority": "P1",
+        "title": "Check module attributes in exception handlers and function annotations",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. The guard recognizes only positive `TYPE_CHECKING` tests. With `if not TYPE_CHECKING:` followed by an `else` containing a type-only import, `walk_body` still collects both branches and advertises the type-only name as a runtime export. The positive spelling also loses runtime aliases because line 939 discards the scope returned from the `else` block. Select the runtime branch consistently for both guard polarities and retain its resulting bindings.\nCase: normal use - a compatibility module supplies a runtime implementation and a separate type-checking import. A caller can import the unavailable type or access a missing attribute on the runtime implementation without a diagnostic.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 706,
+        "priority": "P1",
+        "title": "Exclude type-only declarations from runtime module exports",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done. The match traversal checks the subject, guards and bodies, but uses each pattern only to collect captured names. Consequently `case resources.FULL_ACCESS:` and `case repo.MissingConfig():` never have their module attribute reads checked. Visit the pattern's value and class expressions before applying its capture bindings and exercise both through the checker.\nCase: normal use - a workflow dispatches on a Forge constant or class that was renamed, leaving selective CI green until that match executes.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
+        "harm": 3,
+        "line": 980,
+        "priority": "P1",
+        "title": "Not done: item 1 \u2014 module attributes in match patterns escape validation",
+        "work": 2
+      }
+    ],
+    "id": "9cc6347a-4268-484a-88b6-e4117cc4835b",
+    "last_finding_number": 9,
+    "review_inputs": {
+      "cited": "c06d661113a4f8d0492a2cb5e3f5c0cbc8adbc1f91225ee3be5618d2f293eb57",
+      "product": "ee9e8cc2f3559101071ce302011a17f966b77e2721cb7306817c38139ea8cbeb",
+      "proof": "294e8bb4c99e242940fde7475599911e727ff47b462ab9bab6fcc982c52a2568",
+      "requirements": "50119ec27ceca49d49f27e5944522e569ce70f343ec536f2ad836229a2eeb676",
+      "review_level": "P1",
+      "tests_workflows": "abbe19df6d0513a0fdf2eedb9db76a45f03e30506eed4b218c4473a20ebebcbb"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T12:00:24.039908+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T12:01:20.399853+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T12:10:06.033775+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T12:10:16.623903+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T12:17:43.249219+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7d1fd5f0-4f5f-4309-9e0e-c35b3efe6ef8",
+    "head": "e6eed87184e5afde5ec63e44c9cf4f9efdaa2fad",
+    "keys": {
+      "the open P0 not done: item 1 \u2014 imports from missing forge modules escape the static check in scripts/check_forge_imports.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

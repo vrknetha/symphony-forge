@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\ttests/test_wait_with_read_only_git.py\tGate: proof list",
+      "kind": "edge",
+      "path": "tests/test_wait_with_read_only_git.py",
+      "line": 76,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-git-optional-locks",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

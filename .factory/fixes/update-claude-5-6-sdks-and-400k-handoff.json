@@ -1,0 +1,146 @@
+{
+  "accounting_since": "2026-12-22T03:09:21.519632+00:00",
+  "allow_large": "Owner approved all 7 small model/SDK/threshold files in one PR to avoid extra CI runs.",
+  "amendments": [
+    {
+      "at": "2026-12-22T03:10:13.760392+00:00",
+      "because": "Owner asked to default Antigravity building to gemini-helium too.",
+      "done_when": "1) Bump claude_sdk.SDK_PIN to 0.2.201 and codex.SDK_PIN to 0.179.0 (preserving both probes and existing upgrade/doctor behavior); 2) Switch Forge built-in and init Claude defaults from claude-sonnet-5-5 to claude-sonnet-5-6 (and review_retry Opus fallback from claude-opus-5-5 to claude-opus-5-6, plus forge.toml and synced coordinator/settings/run guides while keeping skill.md under 61,500 bytes, keeping claude-haiku-5-5 for explore/subagents, and keeping Antigravity on default); 3) In contextsize.py, nudge Claude 1M-window coordinator chats to hand off starting at 400K tokens (40% of 1M) instead of 500K while keeping 50% for 200K and non-Claude windows; 4) New and adopted repos get these defaults and SDK pins at setup, and existing repos get the updated SDK pins, 400K handoff cue, and 5-6 fallback for unconfigured Claude routes on forge upgrade while keeping explicit forge.toml entries untouched."
+    },
+    {
+      "at": "2026-12-22T03:10:34.923417+00:00",
+      "because": "Cleanly replace the old Antigravity default note with gemini-helium for Antigravity building.",
+      "done_when": "1) Bump claude_sdk.SDK_PIN to 0.2.201 and codex.SDK_PIN to 0.179.0 (preserving both probes and existing upgrade/doctor behavior); 2) Switch Forge built-in and init Claude defaults from claude-sonnet-5-5 to claude-sonnet-5-6 (and review_retry Opus fallback from claude-opus-5-5 to claude-opus-5-6, plus forge.toml and synced coordinator/settings/run guides while keeping skill.md under 61,500 bytes, keeping claude-haiku-5-5 for explore/subagents, and keeping Antigravity on default); 3) In contextsize.py, nudge Claude 1M-window coordinator chats to hand off starting at 400K tokens (40% of 1M) instead of 500K while keeping 50% for 200K and non-Claude windows; 4) New and adopted repos get these defaults and SDK pins at setup, and existing repos get the updated SDK pins, 400K handoff cue, and 5-6 fallback for unconfigured Claude routes on forge upgrade while keeping explicit forge.toml entries untouched. 5) Set Antigravity's built-in and init worker build/fix/lite default model to gemini-helium (update settings.py WORKER_DEFAULTS['antigravity'], init.py if it writes Antigravity build defaults, settings-reference.md, skill.md, and tests; new repos get gemini-helium at init, existing repos keep explicit forge.toml entries and fall back to gemini-helium when unconfigured)."
+    }
+  ],
+  "base": "36951ee221af01f43d8e9d3ebe102f546121971f",
+  "branch": "fix/update-claude-5-6-sdks-and-400k-handoff",
+  "done_when": "1) Bump claude_sdk.SDK_PIN to 0.2.201 and codex.SDK_PIN to 0.179.0 (preserving both probes and existing upgrade/doctor behavior); 2) Switch Forge built-in and init Claude defaults from claude-sonnet-5-5 to claude-sonnet-5-6 (and review_retry Opus fallback from claude-opus-5-5 to claude-opus-5-6, plus forge.toml and synced coordinator/settings/run guides while keeping skill.md under 61,500 bytes and keeping claude-haiku-5-5 for explore/subagents); 3) Set Antigravity's built-in and init worker build/fix/lite default model to gemini-helium (update settings.py WORKER_DEFAULTS['antigravity'], init.py if it writes Antigravity build defaults, settings-reference.md, skill.md, and tests); 4) In contextsize.py, nudge Claude 1M-window coordinator chats to hand off starting at 400K tokens (40% of 1M) instead of 500K while keeping 50% for 200K and non-Claude windows; 5) New and adopted repos get these defaults and SDK pins at setup, and existing repos get the updated SDK pins, 400K handoff cue, and 5-6 / gemini-helium fallbacks for unconfigured routes on forge upgrade while keeping explicit forge.toml entries untouched.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_2_upgrade_explains_the_new_codex_default_and_keeps_model_settings() in tests/test_codex_model_upgrade_notice.py",
+      "file": "tests/test_codex_model_upgrade_notice.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 97,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits the SDK upgrade and Claude doctor checks",
+      "work": 1
+    },
+    {
+      "area": "_model() in src/forge/workflows/review_retry.py",
+      "file": "src/forge/workflows/review_retry.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 239,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: verify the review_retry Opus 5.6 fallback",
+      "work": 2
+    },
+    {
+      "area": "test_1_new_repo_and_antigravity_defaults_and_skill_size() in tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 41,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise Antigravity defaults on initialized repositories and repair rounds",
+      "work": 2
+    },
+    {
+      "area": "test_2_claude_1m_handoff_nudges_at_400k_and_keeps_50_percent_elsewhere() in tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "file": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 85,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: verify the retained handoff threshold for smaller and non-Claude windows",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a45891534f303f44e6ff539536675b1ac78c6541bb13809c676d070935a402f0",
+    "changed": "ad3db1e79ab722ff80bde952588749f89038e38e906b068ded7c7136fadc2d1f",
+    "commit": "2029f8917fdf1f9c80d844cc0b84413a63a1077a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fab18ba3-3604-45d3-955e-e8646a2f0d20",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c0f8b4eee1d12aa5221734e70a15f7350def754dbc3b63452308ad8757762b30",
+      "proof": "44d8ae85e627b56886eb7cd423b2ee54eee2e91aec1b93e1aa116b57ced2923c",
+      "requirements": "cf6d453247f134cf1404af868ba24d65f59476aeae97d6f021aebac0f94fc5f5",
+      "review_level": "P1",
+      "tests_workflows": "e344b581b122bf2d6bf5b0a55ae0f2c208a5ca9a194627494ceff98128b714ef"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T03:09:21.503924+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T03:09:56.505691+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T03:14:19.217275+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T03:23:42.188966+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T03:23:50.466169+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T03:31:35.358610+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "0eb176df-0ea3-49eb-a118-00f6cd41e0f7",
+    "head": "65a7428471d8ca9321e45f7d53e448b2809d4d0f",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "85d870de779928295551b4e0"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Update Claude defaults to 5.6, bump Claude Agent SDK to 0.2.201 and Codex SDK to 0.179.0, and nudge Claude 1M chat handoff at 400K",
+  "worker": "antigravity"
+}

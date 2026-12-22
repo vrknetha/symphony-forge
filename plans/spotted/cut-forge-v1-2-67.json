@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.67.md\tDocument Slack reauthorization for attachment access on upgrade",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.67.md",
+      "line": 11,
+      "text": "Document Slack reauthorization for attachment access on upgrade",
+      "from": "review",
+      "item": "cut-forge-v1-2-67",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.67.md\tDocument the Slack app reinstall required for attachment access",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.67.md",
+      "line": 11,
+      "text": "Document the Slack app reinstall required for attachment access",
+      "from": "review",
+      "item": "cut-forge-v1-2-67",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
