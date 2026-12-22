@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-22T16:43:51.979892+00:00",
+  "base": "82a41e20f93aa0abc30870ae6e41d54840926f63",
+  "branch": "fix/fix-windows-slack-startup-error",
+  "done_when": "On Windows, forge-slack listen --background stops the supervisor and fails fast with 'Slack listener failed to start' when the listener exits non-zero on initial startup before connecting, and slack-windows.yml triggers on src/forge/workflows/slack*.py and src/forge/state/slack*.py so Windows Slack checks pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "19431cf516755e032756da377194fbb8d5fc89a1",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "19431cf51",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T16:43:51.965308+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: slack-windows test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop fails because Windows forge-slack listen --background spawns --supervise and times out after 15s instead of reporting failed to start when the listener fails on initial startup, and slack-windows.yml paths missed src/forge/workflows/slack*.py."
+}
