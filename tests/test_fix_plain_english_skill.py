@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import sys
 
+import pytest
+
 from conftest import ROOT
 from test_setup import _fresh_client
 
@@ -32,6 +34,7 @@ def _unlink_dir(link: Path) -> None:
         link.unlink()
 
 
+@pytest.mark.platform
 def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_path):
     client, made = _fresh_client(repo, gh, tmp_path)
     assert made.returncode == 0, made.stdout + made.stderr
