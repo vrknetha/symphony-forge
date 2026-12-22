@@ -191,6 +191,18 @@
       "work": 2
     }
   ],
+  "land": {
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-22T09:17:26.887090+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/workflows/slack_service.py",
+      "reason": "One more round",
+      "wait_id": "8630a9c6-d089-4fc7-a1e4-cf689d85d942",
+      "worker_round": 7
+    }
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "d18ef7a740fa5ea3ba4871e75049ef3b406e3ee1aff661dd439587465263692c",
@@ -226,8 +238,8 @@
     },
     "status": "clean"
   },
-  "round": 8,
-  "status": "waiting for checks",
+  "round": 9,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T07:11:10.497093+00:00",
@@ -360,6 +372,11 @@
     {
       "at": "2026-12-22T09:45:32.059696+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-22T10:06:02.317740+00:00",
+      "round": 9,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -372,10 +389,10 @@
     "worker_round": 7
   },
   "stuck": {
-    "close": "42627186-7b86-4637-815f-ba388b087679",
-    "head": "230c396620ae3f65e146a52f457f25f2e7e56039",
+    "close": "2b9f1eac-5309-44e1-8452-a843a4567858",
+    "head": "63f08d897cdf91c4b08e6380482bcdddc273d3d5",
     "keys": {},
-    "round": 7
+    "round": 8
   },
   "touch_ids": [
     "32a2f7ece415b515ed0380cb",
