@@ -16,7 +16,15 @@
     "start": "2fac2ae2fa6259ac0fa354a0602d0563d86b7bae"
   },
   "doc": "plans/FORGE-PROVIDER-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:17:00.005228+00:00",
+    "because": "Hold AWS provider work until FORGE-REBRAND-1 ships",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963420 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-12T15:50:13.481414+00:00",
