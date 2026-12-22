@@ -1589,7 +1589,7 @@ from forge.adapters import process_control
 
 _real_popen = subprocess.Popen
 def _redirecting_popen(cmd, *args, **kwargs):
-    if isinstance(cmd, list) and "forge.slack" in cmd and cmd[-1] == "listen":
+    if isinstance(cmd, list) and "forge.slack" in cmd and "listen" in cmd:
         wrapper = [
             sys.executable, "-c",
             "import subprocess, sys; p = subprocess.Popen(sys.argv[1:]); sys.exit(p.wait())",
