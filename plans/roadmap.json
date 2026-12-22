@@ -1233,6 +1233,11 @@
       "key": "FORGE-FILEQUEUE-1",
       "title": "Forge orders queued work that changes the same files",
       "order": 151
+    },
+    {
+      "key": "FORGE-REBRAND-1",
+      "title": "Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge",
+      "order": 152
     }
   ],
   "epics": [
