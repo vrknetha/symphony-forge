@@ -550,8 +550,8 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
     for source in (ROOT, ROOT / "companions/aws"):
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(wheels)], cwd=source,
                        check=True, capture_output=True, timeout=120)
-    [core] = wheels.glob("symphony_forge-[0-9]*.whl")
-    [aws_wheel] = wheels.glob("symphony_forge_aws-*.whl")
+    [core] = wheels.glob("symphonyforge-[0-9]*.whl")
+    [aws_wheel] = wheels.glob("symphonyforge_aws-*.whl")
     with zipfile.ZipFile(core) as archive:
         core_files = archive.namelist()
         assert "forge/box.py" in core_files
@@ -601,7 +601,7 @@ def _aws_installed_companion_runs_all_runner_commands(repo, gh, tmp_path, monkey
 
     missing = run("lanes", "--runners", "setup", *FIRST)
     assert missing.returncode != 0
-    assert "Forge could not load symphony-forge-aws==" in missing.stderr
+    assert "Forge could not load symphonyforge-aws==" in missing.stderr
     assert "Check that uv can reach a package index with this version" in missing.stderr
     assert aws_calls(repo.bin) == []
     assert not (client / ".git/forge/aws-stack.json").exists()

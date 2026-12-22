@@ -20,7 +20,7 @@ def installed_ui(tmp_path_factory):
     for source in (ROOT, ROOT / "companions/ui"):
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
                        check=True, capture_output=True, timeout=120)
-    [core] = dist.glob("symphony_forge-[0-9]*.whl")
+    [core] = dist.glob("symphonyforge-[0-9]*.whl")
     venv = top / "venv"
     subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True, timeout=120)
     scripts = venv / ("Scripts" if os.name == "nt" else "bin")
@@ -155,7 +155,7 @@ def test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor(
                stdout='{"message":"Branch not protected","status":"404"}')
 
     refused = run("init", "--actions", "no", cwd=client)
-    assert refused.returncode != 0 and "symphony-forge-ui==" in refused.stderr
+    assert refused.returncode != 0 and "symphonyforge-ui==" in refused.stderr
     assert "run the command again" in refused.stderr
     assert sorted(path.name for path in client.iterdir()) == [".git"]
 
@@ -190,5 +190,5 @@ def test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor(
     skill = client / ".codex/skills/animate/SKILL.md"
     skill.unlink()
     repair = run("doctor", "--fix", cwd=client)
-    assert repair.returncode != 0 and "symphony-forge-ui==" in repair.stderr
+    assert repair.returncode != 0 and "symphonyforge-ui==" in repair.stderr
     assert not skill.exists()

@@ -38,7 +38,7 @@ def test_1_installed_sync_ships_app_baseline_to_both_agents(repo, tmp_path):
     repo.git("checkout", "-q", "-b", "fix/app-baseline")
     version = repo.forge("--version").stdout.split()[-1]
     repo.write("forge.toml", f'version = "{version}"\ntest = "true"\n')
-    packages = (next(dist.glob("symphony_forge-*.whl")), next(dist.glob("*.tar.gz")), ROOT)
+    packages = (next(dist.glob("symphonyforge-*.whl")), next(dist.glob("*.tar.gz")), ROOT)
     for kind, package in zip(("wheel", "sdist", "editable"), packages):
         env = tmp_path / kind
         subprocess.run(["uv", "venv", "--python", f"{sys.version_info.major}.{sys.version_info.minor}",

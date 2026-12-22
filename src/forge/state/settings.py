@@ -6,6 +6,20 @@ from typing import Any
 
 from forge.state import Refused, refuse
 
+PACKAGE = "symphonyforge"
+LEGACY_PACKAGE = "symphony-forge"
+REPO = "knacklabs/symphonyforge"
+LEGACY_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+PACKAGE_RENAMED_AT = (1, 2, 68)
+
+
+def package_for_release(version_or_release: str) -> str:
+    """Return the distribution name published for a Forge release string."""
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:[.-].*)?", version_or_release.strip())
+    if not match:
+        return PACKAGE
+    return LEGACY_PACKAGE if tuple(map(int, match.groups())) < PACKAGE_RENAMED_AT else PACKAGE
+
 
 REFUSALS = {
     "land_fetch_failed": ("git fetch failed: {problem}", "{land_command}"),

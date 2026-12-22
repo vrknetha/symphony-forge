@@ -24,7 +24,7 @@ def installed(tmp_path_factory):
     dist = top / "wheels"
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=ROOT,
                    check=True, capture_output=True, timeout=120)
-    [core] = dist.glob("symphony_forge-[0-9]*.whl")
+    [core] = dist.glob("symphonyforge-[0-9]*.whl")
     with zipfile.ZipFile(core) as archive:
         assert "forge/feature_remove.py" in archive.namelist()
         assert "forge/workflows/feature_remove.py" in archive.namelist()
@@ -53,8 +53,8 @@ def companion_feed(installed):
     for source in (ROOT / "companions/starters", ROOT / "companions/ui"):
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
                        check=True, capture_output=True, timeout=120)
-    [starters] = dist.glob("symphony_forge_starters-*.whl")
-    [ui] = dist.glob("symphony_forge_ui-*.whl")
+    [starters] = dist.glob("symphonyforge_starters-*.whl")
+    [ui] = dist.glob("symphonyforge_ui-*.whl")
     with zipfile.ZipFile(starters) as archive:
         assert "symphony_forge_starters/templates/starter/package.json" in archive.namelist()
         assert "symphony_forge_starters/templates/feature/kinds.toml" in archive.namelist()
@@ -174,7 +174,7 @@ def test_2_starters_install_on_use_and_generate_features_offline(
 
     repo.git("remote", "set-url", "origin", str(remote), cwd=client)
     missing = run(*args, cwd=client)
-    assert missing.returncode != 0 and "symphony-forge-starters==" in missing.stderr
+    assert missing.returncode != 0 and "symphonyforge-starters==" in missing.stderr
     assert "run the command again" in missing.stderr
     assert sorted(path.name for path in client.iterdir()) == [".git"]
 

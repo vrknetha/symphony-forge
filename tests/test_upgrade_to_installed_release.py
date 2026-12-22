@@ -248,7 +248,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         '    sys.exit(0)'
     )
     assert old_install_branch in stub_source
-    [core_wheel] = installed_target_release["feed"].glob("symphony_forge-*.whl")
+    [core_wheel] = installed_target_release["feed"].glob("symphonyforge-*.whl")
     expected_req = f"symphony-forge=={installed_target_release['version'].removeprefix('v')}"
     real_install_branch = (
         'if args[:2] == ["tool", "install"]:\n'
@@ -325,7 +325,7 @@ def test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel(
         f'version = "{installed_target_release["version"]}"', 1).rstrip("\n")
     assert client_upgrade.show("forge.toml", f"fix/{name}") == expected_settings
 
-    requirement = f"symphony-forge-ui=={installed_target_release['version'].removeprefix('v')}"
+    requirement = f"symphonyforge-ui=={installed_target_release['version'].removeprefix('v')}"
     installs = [call for call in client_upgrade.uv()
                 if call["args"][-1:] == [requirement]]
     assert len(installs) == 1, installs

@@ -11,6 +11,7 @@ from forge import __version__
 from forge.adapters import sdk_env
 from forge.git import transport
 from forge.state import Refused
+from forge.state.settings import PACKAGE
 
 GROUP = "symphony_forge.companions"
 MODULES = {"starters": ("feature_build", "templates/starter/package.json"),
@@ -19,13 +20,13 @@ MODULES = {"starters": ("feature_build", "templates/starter/package.json"),
 
 
 def _load(target: Path, name: str, *, probe: bool = False) -> ModuleType:
-    distribution = f"symphony-forge-{name}"
+    distribution = f"{PACKAGE}-{name}"
     [installed] = [item for item in metadata.distributions(path=[str(target)])
                    if item.metadata["Name"] == distribution]
     if installed.version != __version__:
         raise ValueError(f"expected version {__version__}, found {installed.version}")
     [entry] = [entry for entry in installed.entry_points if entry.group == GROUP and entry.name == name]
-    package = distribution.replace("-", "_")
+    package = f"symphony_forge_{name}"
     if entry.value != f"{package}.{MODULES[name][0]}":
         raise ValueError("the companion entry point is invalid")
     added = str(target) not in sys.path
@@ -55,7 +56,7 @@ def load(name: str, *, install: bool = True) -> ModuleType | None:
     if (root / payload).exists() and root.joinpath(*owner.split(".")).with_suffix(".py").is_file():
         return importlib.import_module(f"forge.{owner}")
     target = sdk_env.data_root() / "companions" / name / __version__
-    requirement = f"symphony-forge-{name}=={__version__}"
+    requirement = f"{PACKAGE}-{name}=={__version__}"
     try:
         if not target.exists():
             if not install:

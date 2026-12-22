@@ -106,7 +106,7 @@ if args[:2] == ["pip", "install"]:
             info = site / (name.replace("-", "_") + f"-{{pin}}.dist-info")
             info.mkdir()
             (info / "METADATA").write_text(f"Name: {{name}}\\nVersion: {{pin}}\\n", "utf-8")
-    elif package.startswith("symphony-forge-"):
+    elif package.startswith(("symphonyforge-", "symphony-forge-")):
         real_uv = {real_uv!r}
         if not real_uv:
             sys.exit("stub uv: real uv is required for companion wheels")

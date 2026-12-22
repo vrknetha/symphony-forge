@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "symphony-forge"
+dynamic = ["version"]
+description = "Transition package for SymphonyForge; installs symphonyforge and exposes forge commands."
+requires-python = ">=3.11"
+dependencies = ["symphonyforge==1.2.67"]
+
+[project.scripts]
+forge = "forge.cli:main"
+forge-slack = "forge.slack:main"
+
+[project.urls]
+Repository = "https://github.com/knacklabs/symphonyforge"
+Documentation = "https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md"
+Issues = "https://github.com/knacklabs/symphonyforge/issues"
+
+[tool.hatch.version]
+path = "../../src/forge/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = []
+bypass-selection = true

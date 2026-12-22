@@ -61,7 +61,7 @@ def test_1_release_preparation_generates_matching_pins(repo):
     (repo.path / guide).write_bytes(before[guide])
 
     unrelated = packages()
-    unrelated.pop("symphony-forge")
+    unrelated.pop("symphonyforge")
     for args in commands:
         uv(*args)
 
@@ -79,8 +79,9 @@ def test_1_release_preparation_generates_matching_pins(repo):
     assert entry["source"]["ref"] == tag
     assert f"symphony-forge=={version}" in read(".forge/hooks.sh")
     assert f"Forge {tag}" in read(".github/workflows/forge.yml")
+    assert f'dependencies = ["symphonyforge=={version}"]' in read("companions/legacy-shim/pyproject.toml")
     lock = packages()
-    assert lock.pop("symphony-forge")["version"] == version
+    assert lock.pop("symphonyforge")["version"] == version
     assert lock == unrelated
     for name, content in before.items():
         if name.startswith(("src/forge/release-notes/", "tests/fixtures/adopted-")):
@@ -191,3 +192,32 @@ def test_3_the_release_ships_notes_an_agent_can_act_on(repo, tmp_path):
     skill = commit("Change the skill", {".codex/skills/x/SKILL.md": "t\n"})
     skilled = _check(work, "v9.9.9", skill)
     assert skilled.returncode == 1 and "changed after the notes" in skilled.stdout + skilled.stderr
+
+
+def test_4_package_for_release_selects_distribution_by_version():
+    # Run in a subprocess so test_rules.py's no-direct-forge-import rule stays intact.
+    code = (
+        "import json; from forge.state.settings import LEGACY_PACKAGE, PACKAGE, PACKAGE_RENAMED_AT, "
+        "package_for_release; "
+        "cases = ['1.2.67', 'v1.2.67', '1.2.67.post1', '1.2.68', 'v1.2.68', '1.2.69', 'v2.0.0', "
+        "'not-a-version', '']; "
+        "print(json.dumps({'package': PACKAGE, 'legacy': LEGACY_PACKAGE, "
+        "'renamed_at': list(PACKAGE_RENAMED_AT), "
+        "'results': {c: package_for_release(c) for c in cases}}))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True)
+    data = json.loads(out.stdout)
+    assert data["package"] == "symphonyforge"
+    assert data["legacy"] == "symphony-forge"
+    assert data["renamed_at"] == [1, 2, 68]
+    assert data["results"] == {
+        "1.2.67": "symphony-forge",
+        "v1.2.67": "symphony-forge",
+        "1.2.67.post1": "symphony-forge",
+        "1.2.68": "symphonyforge",
+        "v1.2.68": "symphonyforge",
+        "1.2.69": "symphonyforge",
+        "v2.0.0": "symphonyforge",
+        "not-a-version": "symphonyforge",
+        "": "symphonyforge",
+    }

@@ -1,4 +1,4 @@
-"""Prove the four release wheels work together from a core-only installation."""
+"""Prove the five release wheels work together from core-only and legacy-shim installs."""
 import json
 import os
 from pathlib import Path
@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from aws_fakes import aws_calls, install_fake_aws
+from installed_release import uv_no_index_config
 from test_companion_starters import install_core, installed_command
 from test_release_branch import _enable_release, _remote, _set_status
 
@@ -22,7 +23,8 @@ def _wheels(tmp_path: Path) -> Path:
         return Path(WHEEL_DIR)
     dist = tmp_path / "wheels"
     dist.mkdir()
-    for source in (ROOT, ROOT / "companions/starters", ROOT / "companions/ui", ROOT / "companions/aws"):
+    for source in (ROOT, ROOT / "companions/starters", ROOT / "companions/ui", ROOT / "companions/aws",
+                   ROOT / "companions/legacy-shim"):
         subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)], cwd=source,
                        check=True, capture_output=True, timeout=120)
     return dist
@@ -32,9 +34,41 @@ def _wheels(tmp_path: Path) -> Path:
 @pytest.mark.skipif(os.name == "nt", reason="the AWS command stub requires a POSIX executable")
 def test_4_built_wheels_support_core_and_all_companion_entry_points(repo, gh, tmp_path, monkeypatch):
     dist = _wheels(tmp_path)
-    [core] = dist.glob("symphony_forge-[0-9]*.whl")
+    [core] = dist.glob("symphonyforge-[0-9]*.whl")
+    [shim] = dist.glob("symphony_forge-[0-9]*.whl")
     version = core.name.split("-")[1]
-    assert len(list(dist.glob(f"*-{version}-*.whl"))) == len(list(dist.glob("*.whl"))) == 4
+    assert shim.name.split("-")[1] == version
+    assert len(list(dist.glob(f"*-{version}-*.whl"))) == len(list(dist.glob("*.whl"))) == 5
+
+    # The legacy symphony-forge shim exposes forge and forge-slack backed by symphonyforge.
+    shim_env = {
+        **os.environ,
+        "UV_CONFIG_FILE": uv_no_index_config(tmp_path / "shim-uv"),
+        "UV_TOOL_DIR": str(tmp_path / "shim-tools"),
+        "UV_TOOL_BIN_DIR": str(tmp_path / "shim-bin"),
+        "UV_NO_CACHE": "1",
+    }
+    shim_install = subprocess.run(
+        ["uv", "tool", "install", "--force", "--find-links", str(dist), f"symphony-forge=={version}"],
+        env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=120,
+    )
+    assert shim_install.returncode == 0, shim_install.stdout + shim_install.stderr
+    shim_forge = tmp_path / "shim-bin" / ("forge.exe" if os.name == "nt" else "forge")
+    shim_slack = tmp_path / "shim-bin" / ("forge-slack.exe" if os.name == "nt" else "forge-slack")
+    assert shim_forge.is_file() and shim_slack.is_file()
+    shim_version = subprocess.run(
+        [str(shim_forge), "--version"], env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    assert shim_version.returncode == 0 and shim_version.stdout.strip().endswith(f"v{version}"), (
+        shim_version.stdout + shim_version.stderr
+    )
+    uvx_version = subprocess.run(
+        ["uvx", "--find-links", str(dist), "--from", f"symphony-forge=={version}", "forge", "--version"],
+        env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=120,
+    )
+    assert uvx_version.returncode == 0 and uvx_version.stdout.strip().endswith(f"v{version}"), (
+        uvx_version.stdout + uvx_version.stderr
+    )
 
     data = tmp_path / "data"
     monkeypatch.setenv("HOME", str(tmp_path))

@@ -33,14 +33,14 @@ def installed_target_release(tmp_path_factory):
             capture_output=True, text=True, encoding="utf-8", timeout=180,
         )
         assert built.returncode == 0, built.stdout + built.stderr
-    [core_wheel] = feed.glob("symphony_forge-*.whl")
+    [core_wheel] = feed.glob("symphonyforge-*.whl")
     version = core_wheel.name.split("-", 2)[1]
-    ui_wheels = list(feed.glob(f"symphony_forge_ui-{version}-*.whl"))
+    ui_wheels = list(feed.glob(f"symphonyforge_ui-{version}-*.whl"))
     assert ui_wheels, f"the local feed has no UI companion for {version}"
     environment = {**os.environ, "UV_CONFIG_FILE": uv_no_index_config(root), "UV_FIND_LINKS": str(feed)}
     installed = subprocess.run(
         [REAL_UV, "pip", "install", "--python", sys.executable, "--target", str(site),
-         "--no-deps", "--only-binary", ":all:", f"symphony-forge=={version}"],
+         "--no-deps", "--only-binary", ":all:", f"symphonyforge=={version}"],
         env=environment, capture_output=True, text=True, encoding="utf-8", timeout=180,
     )
     assert installed.returncode == 0, installed.stdout + installed.stderr

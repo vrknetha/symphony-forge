@@ -859,7 +859,7 @@ def test_6_clean_uv_tool_install_exposes_forge_slack_help_and_manifest(tmp_path)
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=180,
     )
     assert built.returncode == 0, built.stdout + built.stderr
-    [wheel] = wheel_dir.glob("symphony_forge-*.whl")
+    [wheel] = wheel_dir.glob("symphonyforge-*.whl")
 
     uv_cache = subprocess.check_output([REAL_UV, "cache", "dir"], text=True, timeout=30).strip()
     tool_dir = tmp_path / "uv-tools"

@@ -28,6 +28,7 @@ def refresh():
         ],
         "src/forge/mod/.claude-plugin/plugin.json": [(r'^  "version": "({version})",', "")],
         "forge.toml": [(r'^version = "(v{version})"(?=\r?$)', "v")],
+        "companions/legacy-shim/pyproject.toml": [(r'^dependencies = \["symphonyforge==({version})"\]$', "")],
         "uv.lock": [(r'^version = "({version})"(?=\r?$)', "")],
         "README.md": [
             (r"^See the \[(v{version}) release notes\]", "v"),
@@ -37,7 +38,7 @@ def refresh():
     }
     sections = {
         ".claude-plugin/marketplace.json": r'^    \{\r?\n      "name": "symphony-forge",[\s\S]*?^    \}',
-        "uv.lock": r'^\[\[package\]\]\r?\nname = "symphony-forge"\r?\n[\s\S]*?(?=^\[\[package\]\]|\Z)',
+        "uv.lock": r'^\[\[package\]\]\r?\nname = "symphonyforge"\r?\n[\s\S]*?(?=^\[\[package\]\]|\Z)',
     }
     updates = {}
     for path, pins in fields.items():

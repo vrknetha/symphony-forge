@@ -113,11 +113,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Build and check the four release wheels
+      - name: Build and check the five release wheels
         env:
           FORGE_TEST_WHEEL_DIR: ${{ runner.temp }}/forge-wheels
         run: |
-          for project in . companions/starters companions/ui companions/aws; do
+          for project in . companions/starters companions/ui companions/aws companions/legacy-shim; do
             uv build --wheel --out-dir "$FORGE_TEST_WHEEL_DIR" "$project"
           done
           uv run --frozen --python 3.11 pytest tests/test_companion_release.py -m forge_wheels -q

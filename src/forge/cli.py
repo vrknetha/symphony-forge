@@ -171,7 +171,8 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         from importlib import metadata
         import urllib.request
 
-        url = json.loads(next((d.read_text("direct_url.json") or "{}" for d in metadata.distributions(name="symphony-forge")), "{}")).get("url") or ""
+        dists = list(metadata.distributions(name="symphonyforge")) or list(metadata.distributions(name="symphony-forge"))
+        url = json.loads(next((d.read_text("direct_url.json") or "{}" for d in dists), "{}")).get("url") or ""
         made = urllib.request.url2pathname(urllib.parse.urlparse(url).path) if url.startswith("file:") else ""
         src = str(Path(top, "src"))
         forwarding = (made and os.environ.get("FORGE_FROM_CHECKOUT") != src

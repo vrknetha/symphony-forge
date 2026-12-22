@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "symphony-forge-starters"
+name = "symphonyforge-starters"
 dynamic = ["version"]
-description = "App starters and feature generation for Symphony Forge."
+description = "App starters and feature generation for SymphonyForge."
 requires-python = ">=3.11"
 
 [project.entry-points."symphony_forge.companions"]

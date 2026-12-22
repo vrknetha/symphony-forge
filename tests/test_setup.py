@@ -127,7 +127,7 @@ def _stub_forge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing: str = 
 
 def _assert_vm_delivery_guides(root: Path) -> None:
     from importlib import metadata
-    assert any(req.startswith("watchdog") for req in (metadata.requires("symphony-forge") or ()))
+    assert any(req.startswith("watchdog") for req in (metadata.requires("symphonyforge") or ()))
     claude_guide = (root / ".claude/skills/forge/SKILL.md").read_text(encoding="utf-8")
     codex_guide = (root / ".codex/skills/forge/SKILL.md").read_text(encoding="utf-8")
     assert claude_guide == codex_guide

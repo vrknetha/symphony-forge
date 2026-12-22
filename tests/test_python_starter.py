@@ -232,8 +232,8 @@ def test_1_a_python_backend_app_starts_from_the_fastapi_starter(
         for companion in ("starters", "ui"):  # init also installs the UI skills
             subprocess.run(["uv", "build", "--wheel", "--out-dir", str(dist)],
                            cwd=ROOT / "companions" / companion, check=True, timeout=120)
-        [core] = dist.glob("symphony_forge-[0-9]*.whl")
-        [starters] = dist.glob("symphony_forge_starters-*.whl")
+        [core] = dist.glob("symphonyforge-[0-9]*.whl")
+        [starters] = dist.glob("symphonyforge_starters-*.whl")
         with zipfile.ZipFile(core) as wheel:
             assert not any(name.startswith(("forge/templates/starter/", "forge/templates/starter-python/",
                                             "forge/templates/feature/", "forge/feature_build.py"))
