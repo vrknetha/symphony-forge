@@ -113,7 +113,7 @@
       "gain": 4,
       "harm": 4,
       "line": 467,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -152,7 +152,7 @@
       "gain": 5,
       "harm": 4,
       "line": 660,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 3,
       "security": false,
@@ -165,7 +165,7 @@
       "gain": 5,
       "harm": 4,
       "line": 543,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 3,
       "security": false,
@@ -188,84 +188,51 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b66bfee542abd10db362f9731c9b4f6580b667525ba97304a59fd632e2675464",
-    "changed": "ed0a65b5d1b08dd658148f08b15c23de9d94761c2c0d2ed2bbb933283a605fbf",
-    "commit": "ccd60ffff9b520a46f01c2318603aafbe8ee6605",
+    "branch_diff": "b41bdd7dfbcefa5318ff2b736c92f36ada67e8684952a1a9ab80f25330e074ca",
+    "changed": "7aa81fba65d4e027188121e2fb7baf08b551e91682d72152757694448dc5094f",
+    "commit": "fc64025eb997229d73f816a40c42c8dea6492d72",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 12,
-      "2": 13,
-      "3": 7,
-      "4": 11,
-      "5": 9
+      "1": 7,
+      "2": 11
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - a Codex child resumes after one missing usage replay.\nLine 660 still returns before requesting a cumulative snapshot when the preceding baseline is missing. Handback can therefore never save a replacement baseline at line 844, leaving every subsequent round of that child unknown. Collect the snapshot even when the current delta is unknown and extend the gap test through the next successful round to prove recovery.",
-        "file": "src/forge/workflows/native_usage.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 660,
-        "priority": "P1",
-        "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - the coordinator hands back a round and resumes the same Claude child during the previous billing probe.\nThe lookup at line 543 discards the original eligible attempt IDs. `_find_claude_matches` prefers the new pending offer, so the previous transcript can be assigned to the new attempt and its baseline saved under the wrong ID. Both rounds can lose their counts. Preserve the original attempt identity through collection and reconcile against it under the item lock. The probe tests still release the hook before offering another round.",
-        "file": "src/forge/workflows/native_usage.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 543,
-        "priority": "P1",
-        "title": "Claude stops can lose their receipt while the billing probe runs",
-        "work": 3
-      },
-      {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs a native Forge subagent.\nThe setup test verifies the generated async setting, but tests/test_tools_native_work.py:854\u2013861 replaces Forge's hook for the live exit-2 exercise. Lines 871\u2013879 then call `claude_billing` directly. The test can pass even if real stops never reach Forge or produce a plan-billed receipt. Keep the exit-2 exercise and verify a native offer and handback through the installed hook with the signed-in host. The supplied proof records the live check as skipped.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs the opt-in hook check.\nThe setup test checks the generated launcher, but the live proof remains unverified. The new installed-hook exercise at tests/test_tools_native_work.py:992 passes `--no-session-persistence`, which [Claude Code documents](https://code.claude.com/docs/en/claude-directory) as disabling transcript writes. Forge depends on the child transcript to measure usage. The proof list also records that the live check could not run. Enable transcript persistence for the receipt exercise and demonstrate that both the exit-2 exercise and the installed-hook handback pass on a signed-in host.",
         "file": "tests/test_setup.py",
         "gain": 5,
         "harm": 4,
-        "line": 506,
+        "line": 483,
         "priority": "P1",
         "title": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - repeated native stops and handbacks update an attempt.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d The receipt and totals helpers still open the internal event store through Python subprocesses. The test also requires a specific private stash file count at line 483, and tests/test_setup.py:522 constructs a pending record by hand. A storage refactor preserving observable behavior would break these checks. Create pending attempts through Forge commands and verify usage through the owning public boundary.",
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - native work tests create offers and verify recorded usage.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d Removing the stash-file assertions and manually constructed pending offer addresses part of the finding. However, the new `_declare_scope` helper directly rewrites `.factory/fixes/<item>.json` at line 405, and the receipt and totals assertions still use Python subprocesses over `event_log.history_rows`, as the proof list confirms. A storage refactor preserving command behavior would still break these tests. Declare scope through Forge's supported workflow and verify usage through the owning public boundary.",
         "file": "tests/test_tools_native_work.py",
         "gain": 4,
         "harm": 4,
-        "line": 352,
+        "line": 405,
         "priority": "P1",
         "title": "Standard: Tests check behaviour at the boundary the user touches",
         "work": 3
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a native Claude run reports one-hour cache writes or omits the cache-write duration.\nThe transcript fixture still supplies only five-minute writes with zero one-hour writes, and line 498 checks only the five-minute bucket. Collapsing all writes into that bucket would pass. The unavailable-auth round also reuses a transcript with no new response, so dropping real counts on auth failure would pass. Exercise both cache-write cases and a fresh response during auth failure through the installed hook and handback. PUBLISH and BOARD can verify the resulting prices and display.",
-        "file": "tests/test_tools_native_work.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 498,
-        "priority": "P1",
-        "title": "Test: Forge uses dated model prices and shows plan billing without a dollar estimate",
-        "work": 2
       }
     ],
-    "id": "96696bdb-7967-4e28-8038-4f7b70395369",
+    "id": "8bf5ed80-58cb-4044-a997-05baf8ef1a13",
     "last_finding_number": 13,
     "review_inputs": {
-      "cited": "878089dc9a028d53772d43871d7e2e913b1b96734fa656d0558ee0caaea3207a",
-      "product": "3ae89ad360e4adcf851de4189e9510258699fe1d998540f330fabf35029782fe",
-      "proof": "35ef6993c7dc72c3f19d49e007305721a3f18f850f7d08b614bd6a4aef8d5f13",
+      "cited": "d3c45e7b0fabbe5cba0d058a0af98db4c63a422441af293bcdabd946da44e786",
+      "product": "04a7f080ccc97e03edb7570d6a4b5e02a34839948f8ccce50d8214a3743748a8",
+      "proof": "0326226d64e6e969473f169abb10b225ceb9cbef3e50ccd0e7c6d773056eeb4f",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
-      "tests_workflows": "e728926cf77ad7e6559b3d5604a14931e1b73fd88cb7f028d30b1c2c9c92c8c2"
+      "tests_workflows": "f8daa53ed1224bac1ff6f6aa8bd6e4c8da4a11ba7b1ab51d0a181192964cdb71"
     },
     "status": "blocked"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -387,16 +354,21 @@
       "at": "2026-12-22T15:53:59.730468+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:16:24.044523+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T16:16:24.045535+00:00",
+      "round": 5,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T15:46:30.427716+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/workflows/native_usage.py",
-    "reason": "One more round",
-    "wait_id": "b7fbc9dd-41ba-4109-9c09-607b96fff151",
-    "worker_round": 4
+    "at": "2026-12-22T16:16:24.045535+00:00",
+    "file": "tests/test_setup.py",
+    "wait_id": "b780df69-5236-4b28-bcc6-9590c249fde8"
   },
   "stuck": {
     "close": "39b9849f-d9c5-4792-aae4-d5f8ee5f7a7a",
