@@ -456,7 +456,7 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
             assert worked.returncode == 0 and "stub claude: built it" in worked.stdout
             # forge init's build entry is a gpt model, which is Codex's, so Claude takes Forge's
             # low default for this first round; the third-party payload contract stays the same.
-            assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "low")
+            assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-6", "low")
 
 
 # --- criterion 7: the same result on both hosts ------------------------------------------------

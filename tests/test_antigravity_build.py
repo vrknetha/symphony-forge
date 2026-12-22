@@ -148,18 +148,19 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     monkeypatch.setenv("STUB_AGY_PLAN", "plus")
     monkeypatch.setenv("STUB_AGY_ASK", "1")
     output = work(repo, "BOARD/API")
-    assert "Antigravity runs gemini-4-argon at low." in output
+    assert "Antigravity runs gemini-helium at low." in output
     assert "Next: forge work BOARD/API --note" in output
     last = calls(log)
     turn = last[max(i for i, request in enumerate(last) if "argv" in request):]
     saved_settings = Path(turn[0]["argv"][2]) / "antigravity-cli/settings.json"
     assert json.loads(saved_settings.read_text(encoding="utf-8")) == {"gcp": {"project": "test-project"}}
-    assert not any(request.get("params", {}).get("configId") == "model" for request in turn)
-    assert any(e["event"] == "run end" and e["model"] == "gemini-4-argon" for e in events("BOARD/API"))
+    assert any(request.get("params", {}).get("configId") == "model"
+               and request.get("params", {}).get("value") == "gemini-helium" for request in turn)
+    assert any(e["event"] == "run end" and e["model"] == "gemini-helium" for e in events("BOARD/API"))
     monkeypatch.delenv("STUB_AGY_ASK")
     repo.write("forge.local.toml", '[models.build.antigravity]\nmodel="gemini-9"\neffort="low"\n')
     refused = repo.forge("work", "BOARD/HELP")
-    assert "Antigravity offers no model gemini-9 on this account; it offers gemini-4-argon, gemini-3.8-flash." in refused.stderr
+    assert "Antigravity offers no model gemini-9 on this account; it offers gemini-4-argon, gemini-3.8-flash, gemini-helium." in refused.stderr
     assert [e for e in events("BOARD/HELP") if e["event"] == "run end"][-1]["outcome"] == "failed"
     failed_help = usage_attempts(repo, "BOARD/HELP")[-1]
     assert failed_help["status"] == "failed" and failed_help["model"] is None
