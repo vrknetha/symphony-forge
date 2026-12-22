@@ -142,6 +142,8 @@ def test_17_worker(repo, gh, monkeypatch):
     # A fix's brief holds its why and done-when lines.
     started = repo.forge("fix", "start", "Fix the login typo", "--done", "The login page says Log in")
     assert started.returncode == 0, started.stderr
+    fix_record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     assert repo.forge("work", "fix-the-login-typo").returncode == 0
     brief = calls(log)[-1]["brief"]
     assert "Why: Fix the login typo" in brief and "Done when: The login page says Log in" in brief

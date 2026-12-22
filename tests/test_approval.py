@@ -22,7 +22,7 @@ def test_14_approval_capture(repo, claude_payload, codex_payload, monkeypatch):
     path = new_story(repo, "SHOP", "Shoppers can save a basket → and find it later")
     (path / "plans" / "SHOP.md").write_text(shop, encoding="utf-8")
     assert repo.forge("read", "SHOP").returncode == 0
-    ready(repo, "WISH", DOC.replace("save a basket", "keep a wish list →"))
+    ready(repo, "WISH", DOC.replace("save a basket", "keep a wish list →").replace("src/basket.py", "src/wish.py"))
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
 
     # Claude Code: a successful ExitPlanMode showing the doc records the approval, and commits its
@@ -122,7 +122,7 @@ def test_32_client_signoff(repo, claude_payload):
 
     # Forge's own repo needs no sign-off.
     repo.git("commit", "-q", "-am", "This is Forge's own repo")
-    own = DOC.replace("save a basket", "own a basket")
+    own = DOC.replace("save a basket", "own a basket").replace("src/basket.py", "src/own.py")
     ready(repo, "OWN", own)
     assert hook(repo, claude_plan(claude_payload, own)).returncode == 0
 

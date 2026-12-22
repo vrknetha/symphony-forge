@@ -1,0 +1,58 @@
+{
+  "accounting_since": "2026-12-19T14:00:56.259272+00:00",
+  "base": "1ddde4c3f945c9b4e6921dbef4aa03951df34e34",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-33",
+  "done_when": "These tests pass on the default branch: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9ee704a9f3617a3ca07416e2e6e6bb72bd54a61d7835a69aa45443ca413dfd27",
+    "changed": "00a22b3ec3e334ff7e29081744b6cfe94f36ab2b0c732a05fbea61967475340e",
+    "commit": "7179c545fa049abca006bf3af993ee5ca2fec259",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b2ab9833-dcdb-43de-ade6-980cacb47a0f",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "cfdfe55436162ffe17cd8e4acd1008cc08e4dc12f87c6720584a74c169df1d6b",
+      "requirements": "ca302f401b57110be0ea4df86474e859c499e3348f09fc15ba29adaec729767e",
+      "review_level": "P1",
+      "tests_workflows": "5524a76ab80ca0151ad04ac540f921ab1f031be9a725e65ef80667df07ea4c53"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-19T14:00:56.243285+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T14:01:35.413124+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:05:06.502221+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "8ae94f849838f0e0e9d455deaae16a371a50bed5",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_split_commands_rest.py::test_2_remaining_commands_are_owned_and_keep_their_help",
+  "worker": "antigravity"
+}

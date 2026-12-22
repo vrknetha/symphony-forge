@@ -35,7 +35,7 @@ def test_3_user_facing_task_uses_design_claude_with_split_workers(repo, monkeypa
     result = repo.forge("work", "BOARD/PAGE")
     assert result.returncode == 0, result.stdout + result.stderr
     [call] = calls(claude_log)
-    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "high")
+    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-6", "high")
     assert call["cwd"] == str(folder)
     assert "| PAGE | The page |" in call["brief"]
     assert _sent(codex_log, "turn/start") == []
@@ -43,13 +43,14 @@ def test_3_user_facing_task_uses_design_claude_with_split_workers(repo, monkeypa
     # Fixes now name their kind; only UI fixes use design, regardless of their allowance.
     assert repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in",
                       "--kind", "ui").returncode == 0
+    fix = repo.path.parent / "repo-fix-fix-the-login-typo"
+    state_file = fix / ".factory" / "fixes" / "fix-the-login-typo.json"
+    state_file.write_text(json.dumps({**json.loads(state_file.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     prototype = repo.forge("work", "fix-the-login-typo")
     assert prototype.returncode == 0, prototype.stdout + prototype.stderr
     assert len(calls(claude_log)) == 2
     assert _sent(codex_log, "turn/start") == []
 
-    fix = repo.path.parent / "repo-fix-fix-the-login-typo"
-    state_file = fix / ".factory" / "fixes" / "fix-the-login-typo.json"
     state = json.loads(state_file.read_text("utf-8"))
     state["allow_large"] = "Other allowance"
     state_file.write_text(json.dumps(state), encoding="utf-8")

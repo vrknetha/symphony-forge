@@ -1,7 +1,6 @@
 """Close records an SSH story part review against the fetched default branch."""
 import json
 import os
-import shlex
 
 import pytest
 
@@ -30,8 +29,18 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     helper = skill / "scripts/autoreview"
     helper.parent.mkdir(parents=True, exist_ok=True)
     stub = (ROOT / "tests/stubs/autoreview").read_text("utf-8")
-    helper.write_text(stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"'),
-                      encoding="utf-8")
+    helper.write_text(
+        stub.replace('Path(os.environ["AUTOREVIEW_STUB"])', 'Path.home() / "reviews.json"').replace(
+            'print(answer.get',
+            'base = args[args.index("--base") + 1]\n'
+            'base_default = subprocess.run(["git", "show", f"{base}:default-only.txt"], capture_output=True, text=True).stdout.strip()\n'
+            'local_default_rc = subprocess.run(["git", "show-ref", "--verify", "--quiet", "refs/heads/main"]).returncode\n'
+            'Path.home().joinpath("snapshot-check.json").write_text(json.dumps('
+            '{"base_default": base_default, "local_default_rc": local_default_rc}), "utf-8")\n'
+            'print(answer.get',
+        ),
+        encoding="utf-8",
+    )
     (skill / ".upstream-sha").write_text(PIN, encoding="utf-8")
     (host.home / "reviews.json").write_text(json.dumps([CLEAN]), encoding="utf-8")
 
@@ -53,9 +62,10 @@ def test_1_close_records_a_codex_part_review_against_the_fetched_default(
     [call] = [json.loads(line) for line in (host.home / "reviews.calls.jsonl").read_text("utf-8").splitlines()]
     assert "+print('save basket')" in call["diff"]
     assert "default-only.txt" not in call["diff"]
-    [snapshot] = list(host.home.glob("forge-host/*/runs/*/worktree"))
-    base = call["args"][call["args"].index("--base") + 1]
-    assert host.git("-C", str(snapshot), "show", f"{base}:default-only.txt") == "Current default content"
-    local_default = host.run(f"git -C {shlex.quote(str(snapshot))} show-ref --verify --quiet refs/heads/main")
-    assert local_default.returncode == 1, local_default.stderr
+    # Completed reviews now remove their remote snapshot directory, so check the snapshot
+    # recorded inside the review stub and confirm cleanup afterward.
+    snapshot_check = json.loads((host.home / "snapshot-check.json").read_text("utf-8"))
+    assert snapshot_check["base_default"] == "Current default content"
+    assert snapshot_check["local_default_rc"] == 1
+    assert list(host.home.glob("forge-host/*/runs/*")) == []
     assert host.git("-C", str(clone), "rev-parse", "refs/heads/main") == stale

@@ -1,0 +1,129 @@
+{
+  "accounting_since": "2026-12-19T18:08:58.343126+00:00",
+  "branch": "task/FORGE-LAYERS-1-SLACK",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/slack.py",
+      "file": "src/forge/slack.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 4,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list omits the startup and client lifecycle checks for item 4",
+      "work": 1
+    },
+    {
+      "area": "_is_listener_cmdline() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 335,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: recognize listeners launched through the canonical workflow module",
+      "work": 1
+    }
+  ],
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ecfeb6275ef233599f3e7806543420dd4b615bc82efdb4306b053bf37782abb0",
+    "changed": "a0eb666fb205e2aa24e8131fd005bc7acc7302650e4cdaffdc80782d3e68554b",
+    "commit": "99b401f87ecf3c0b509ea5e598b8a6ac75b448fd",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8675109a-e93f-4fd7-b66e-8730fa7e32af",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "cd5bc51ae09dc8d1a6c67d13ad648c3b6fc440f1110931aa22f2927594c9d459",
+      "proof": "48490c752d067adaa2fc61b2a0ad5df66ba2b72e8bedf8b201dd4b9d73ab384b",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 4,
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUNNER-QUEUE",
+      "ended_at": "2026-12-19T18:04:51.057802+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d8f1f1b2-2688-4dd1-bfc4-bfc128d0c64d"
+    },
+    {
+      "at": "2026-12-19T01:50:54.430644+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/UNLISTED-MENTION-STATUS",
+      "ended_at": "2026-12-19T02:08:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6cdd843c-707b-42f5-aff0-be9d0e81e283"
+    },
+    {
+      "at": "2026-12-19T18:08:58.327090+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T18:09:21.350588+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:19:24.613988+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T18:19:32.115079+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:22:38.193945+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T18:27:11.310474+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:34:20.679939+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T18:41:38.754327+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-34",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-19T18:57:50.897642+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-34",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-19T18:58:03.537155+00:00",
+      "round": 4,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "a5f5eba8-277f-4622-9e59-ba5c0aac6ce2",
+    "head": "ff9672a271fa0658a7b2513c161f2f77bd6ddeb2",
+    "keys": {},
+    "round": 3
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

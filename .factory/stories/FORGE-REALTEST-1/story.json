@@ -1,0 +1,42 @@
+{
+  "accounting_since": "2026-12-20T11:25:43.899081+00:00",
+  "approval": {
+    "at": "2026-12-20T11:59:36.111792+00:00",
+    "by": "human-via-Antigravity",
+    "event": "3165",
+    "hash": "f4d3a3b10ad3f116da0762f01eafd26b8b0637033cfaf3861fa38944d574a83b",
+    "login": "vrknetha",
+    "plan_hash": "04ddaac4a13fc58a2d6c324f5064241d91308ce8",
+    "read_at": "2026-12-20T11:37:48.260338+00:00",
+    "round": 2,
+    "runtime": "antigravity",
+    "session": "d6c8e1ae-3d32-4c0b-8a8f-c071380feccd"
+  },
+  "doc": "plans/FORGE-REALTEST-1.md",
+  "human_touches": 1,
+  "status": "approved",
+  "steps": [
+    {
+      "at": "2026-12-20T11:25:43.883782+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T11:35:01.865265+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-20T11:37:48.277841+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-20T11:59:37.368425+00:00",
+      "step": "approved"
+    }
+  ],
+  "title": "Strengthen real-world testing from story planning to ship",
+  "touch_ids": [
+    "f58618c5c8f74807d9db1255"
+  ],
+  "touch_tracking": true,
+  "touches": 1
+}

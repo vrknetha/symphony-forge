@@ -1,0 +1,246 @@
+{
+  "items": [
+    {
+      "key": "bug\tdocs/slack-pilot.md\tFix the conflicting session registrations in the live host-wake check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 81,
+      "text": "Fix the conflicting session registrations in the live host-wake check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tdocs/slack-pilot.md\tGate: functional check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 74,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tdocs/slack-pilot.md\tNot done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected\tFORGE-SLACK-1/PROVE",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 62,
+      "text": "Not done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/PROVE",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack.py\tNot done: Wait retries indefinitely when configuration prevents restart\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack.py",
+      "line": 619,
+      "text": "Not done: Wait retries indefinitely when configuration prevents restart",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tDisputed keep macOS LaunchAgent removal: legacy launchctl reports failed operations as successful\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 505,
+      "text": "Disputed keep macOS LaunchAgent removal: legacy launchctl reports failed operations as successful",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Stop can leave an active systemd service repeatedly restarting\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 446,
+      "text": "Not done: Stop can leave an active systemd service repeatedly restarting",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Stop can leave the macOS LaunchAgent repeatedly restarting\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 494,
+      "text": "Not done: Stop can leave the macOS LaunchAgent repeatedly restarting",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade leaves fallback listeners offline when systemd is unavailable\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 701,
+      "text": "Not done: Upgrade leaves fallback listeners offline when systemd is unavailable",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade restarts terminate armed Slack waits\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 336,
+      "text": "Not done: Upgrade restarts terminate armed Slack waits",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Windows listeners remain offline after a crash\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 263,
+      "text": "Not done: Windows listeners remain offline after a crash",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Windows task query failures can still produce successful removal\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 645,
+      "text": "Not done: Windows task query failures can still produce successful removal",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tPrevent Windows checkouts from supplying service and upgrade executables\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 156,
+      "text": "Prevent Windows checkouts from supplying service and upgrade executables",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tWhen launchctl is present but both bootout and unload fail on an existing plist, _remove_launchd still deletes the plist and sets removed=True (left untouched here to stay inside Finding #12 scope and keep test_10's darwin expectation passing).",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 499,
+      "text": "When launchctl is present but both bootout and unload fail on an existing plist, _remove_launchd still deletes the plist and sets removed=True (left untouched here to stay inside Finding #12 scope and keep test_10's darwin expectation passing).",
+      "from": "worker",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_service_and_wait_reconnect.py\tIsolate Windows Startup files when testing simulated platforms\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 180,
+      "text": "Isolate Windows Startup files when testing simulated platforms",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/slack-pilot.md\tGate: functional check",
+      "kind": "edge",
+      "path": "docs/slack-pilot.md",
+      "line": 79,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tPermanent inbox read errors bypass the reconnect error filter",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 1064,
+      "text": "Permanent inbox read errors bypass the reconnect error filter",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack.py\tWindows startup timeout can leave a listener running without crash supervision",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack.py",
+      "line": 331,
+      "text": "Windows startup timeout can leave a listener running without crash supervision",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack_service.py\tFollow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 281,
+      "text": "Follow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack_service.py\tUpgrade misses the installed forge-slack executable in symlinked virtual environments",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 246,
+      "text": "Upgrade misses the installed forge-slack executable in symlinked virtual environments",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack_service.py\tUpgrade suppresses warnings when replacement service registration fails",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 891,
+      "text": "Upgrade suppresses warnings when replacement service registration fails",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tGate: Windows executable lookup test cannot run its trusted schtasks stub",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1385,
+      "text": "Gate: Windows executable lookup test cannot run its trusted schtasks stub",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tGate: Windows upgrade lookup test never exercises a running listener",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1446,
+      "text": "Gate: Windows upgrade lookup test never exercises a running listener",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

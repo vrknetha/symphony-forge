@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/status_facts.py\tIn human merge mode, person_waits checks local forge.toml instead of repo.merge_setting(top), so a second clone whose local checkout is behind origin/main treats a remote ready fix as agent merge in the queue until origin/main is merged locally.",
+      "kind": "bug",
+      "path": "src/forge/workflows/status_facts.py",
+      "line": 167,
+      "text": "In human merge mode, person_waits checks local forge.toml instead of repo.merge_setting(top), so a second clone whose local checkout is behind origin/main treats a remote ready fix as agent merge in the queue until origin/main is merged locally.",
+      "from": "worker",
+      "item": "workqueue-ready-remote-fix",
+      "status": "done",
+      "closed_by": "status-facts-merge-policy"
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/status_facts.py\tFollow-up: Break the new status_facts and item_time import cycle",
+      "kind": "edge",
+      "path": "src/forge/workflows/status_facts.py",
+      "line": 42,
+      "text": "Follow-up: Break the new status_facts and item_time import cycle",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATUS-FACTS",
+      "status": "done",
+      "closed_by": "status-facts-merge-policy"
+    },
+    {
+      "key": "edge\ttests/test_next_reports_ready_fix_without_worktree.py\tGate: Preserve human-merge coverage on a fetch-only second clone",
+      "kind": "edge",
+      "path": "tests/test_next_reports_ready_fix_without_worktree.py",
+      "line": 64,
+      "text": "Gate: Preserve human-merge coverage on a fetch-only second clone",
+      "from": "review",
+      "item": "workqueue-ready-remote-fix",
+      "status": "done",
+      "closed_by": "status-facts-merge-policy"
+    }
+  ]
+}

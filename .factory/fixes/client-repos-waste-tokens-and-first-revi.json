@@ -1,0 +1,128 @@
+{
+  "accounting_since": "2026-12-18T17:52:24.169591+00:00",
+  "base": "896dc49c7f4be04e8e23297f179e5bc629505545",
+  "branch": "fix/client-repos-waste-tokens-and-first-revi",
+  "done_when": "New and upgraded client repos receive the pre-commit negative-test check within the brief byte budget, repair-review prompts render each open finding body once while preserving reopen and settled identity evidence, and fresh and continued cold reads omit repeated plan notes and dispositions while keeping replacement and remote-reader prompts intact.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/brief.md",
+      "file": "src/forge/templates/brief.md",
+      "gain": 4,
+      "harm": 3,
+      "line": 226,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The negative-test instruction cannot be satisfied for coverage-only changes",
+      "work": 2
+    },
+    {
+      "area": "test_1_brief_includes_pre_commit_negative_test_check_within_byte_budget() in tests/test_prompt_deduplication_and_negative_checks.py",
+      "file": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 24,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Rendered briefs include the pre-commit negative-test check within the 48,000-byte budget",
+      "work": 2
+    },
+    {
+      "area": "test_3_cold_reads_omit_repeated_notes_and_dispositions_while_keeping_replacement_context() in tests/test_prompt_deduplication_and_negative_checks.py",
+      "file": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 75,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 2
+    },
+    {
+      "area": "test_3_cold_reads_omit_repeated_notes_and_dispositions_while_keeping_replacement_context() in tests/test_prompt_deduplication_and_negative_checks.py",
+      "file": "tests/test_prompt_deduplication_and_negative_checks.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 93,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Continued cold reads omit repeated plan notes",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46254b72862482050a9bdf3d17e6bcc5a8bef416f4ab4fa86354fd5bfc9b127e",
+    "changed": "1317da5c6ff65be50cc0bbe94bde19adf538220a06e63a6bd67b6cca725f115b",
+    "commit": "46e68b82db27db8e5f4590ef7c1197fba6a76038",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c4a51a21-07dc-4eaf-9707-70e9651f8811",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "49bc072d5898d21f172ca12e12b51eb4ea92032adff81f068070aa48a49d3f09",
+      "proof": "a1ee65577792871b913899ae7934c8033c967fc113a2bc7bdf89134d58faca83",
+      "requirements": "ce895fb86866a62eaec64c2692999e275cf99996dc31de0fad87e013e84560a5",
+      "review_level": "P1",
+      "tests_workflows": "b1f0d14cef6ce65df60c46b22fd913782852cd45b0cf8f42a3c65b127d925f1c"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "scope": [
+    "src/forge/review.py",
+    "src/forge/review_history.py",
+    "src/forge/story.py",
+    "tests/test_repair_review_focuses_on_open_blockers.py",
+    "tests/test_short_brief.py",
+    "tests/test_story.py"
+  ],
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T17:52:24.153795+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T17:53:23.454307+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:06:36.149946+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T18:06:41.257070+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T18:09:57.828833+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "57e61e52-5641-4f52-a757-90f51feb16cf",
+    "head": "4e40b6c74084027cd5a01e71737e529d35d44579",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Client repos waste tokens and first-review repair rounds because builder briefs lack a pre-commit negative-test check, repair-review prompts repeat open and settled finding bodies, and fresh and continued cold reads repeat plan notes and dispositions.",
+  "worker": "antigravity"
+}

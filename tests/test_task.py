@@ -139,14 +139,14 @@ def test_16_task_start(repo):
     refused("BOARD/PAGE", "BOARD/PAGE is already started on task/BOARD-PAGE by Forge Test.\n"
                           "Next: forge land BOARD/PAGE\n")
     refused("BOARD/WORDS", "BOARD/WORDS waits for BOARD/PAGE to merge first.\nNext: forge next\n")
-    refused("BOARD/STYLE", "BOARD/STYLE would change web/templates/board.html, which BOARD/PAGE is "
-                           "changing and hasn't merged yet.\nScope overlap: web/templates/board.html.\n"
+    refused("BOARD/STYLE", "BOARD/STYLE is waiting for BOARD/PAGE on web/templates/board.html.\n"
+                           "Scope overlap: web/templates/board.html.\n"
                            "Next: forge close BOARD/PAGE\n")
     # Globs overlap unless their literal prefixes (before the first wildcard) are disjoint:
     # src/ contains src/api/, so the routes may touch the data's files.
     assert repo.forge("task", "start", "BOARD/API").returncode == 0
-    refused("BOARD/ROUTES", "BOARD/ROUTES would change src/**/routes/*, which BOARD/API is "
-                            "changing and hasn't merged yet.\nScope overlap: src/api/.\n"
+    refused("BOARD/ROUTES", "BOARD/ROUTES is waiting for BOARD/API on src/api/.\n"
+                            "Scope overlap: src/api/.\n"
                             "Next: forge close BOARD/API\n")
 
     # PAGE merges, bringing the story doc to the default branch: tasks now start from there.
@@ -179,3 +179,51 @@ def test_16_task_start(repo):
     assert started.returncode == 0, started.stderr
     assert repo.git("rev-parse", "task/BOARD-HELP~2") == repo.git("rev-parse", "origin/main")
     assert "passed: yes" in repo.git("show", "task/BOARD-HELP:plans/BOARD.read.md")
+
+    import os
+    import subprocess
+    import sys
+    import time
+
+    check = subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "from forge.workflows import pins, read_notes, story, task, time_records, upgrade",
+            "assert task.publish_start is story.publish_start",
+            "assert pins.resume_pin is upgrade.resume_pin",
+            "assert callable(time_records.refresh_record)",
+            "assert callable(read_notes.read_question)",
+            "assert callable(read_notes.read_loop)",
+        ])],
+        cwd=repo.path,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+        capture_output=True,
+        text=True,
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+
+    # Reading planning worktrees first must not cache away abandoned-chat cleanup.
+    abandoned = repo.path.parent / "forge-chats-interrupted" / "item"
+    repo.git("worktree", "add", "--no-checkout", "--detach", abandoned.as_posix(), "HEAD")
+    admin = repo.path / ".git/worktrees/item"
+    (admin / "HEAD").unlink()
+    initializing = admin / "locked"
+    initializing.write_text("initializing", encoding="utf-8")
+    old = time.time() - 3600
+    os.utime(initializing, (old, old))
+
+    cleanup = subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "from pathlib import Path",
+            "from forge.workflows import plan_records, story",
+            f"top = Path({json.dumps(repo.path.as_posix())})",
+            "plan_records.worktrees(top)",
+            "story.worktrees(top)",
+        ])],
+        cwd=repo.path,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+        capture_output=True,
+        text=True,
+    )
+    assert cleanup.returncode == 0, cleanup.stdout + cleanup.stderr
+    assert not admin.exists()
+    assert not abandoned.exists()

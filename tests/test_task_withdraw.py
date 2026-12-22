@@ -223,7 +223,8 @@ def test_2_withdrawn_part_stops_blocking_other_parts(land, monkeypatch, claude_p
     assert first.returncode == 0, first.stdout + first.stderr
     blocked = land.repo.forge("task", "start", f"{second_key}/ONE")
     assert blocked.returncode == 1, blocked.stdout + blocked.stderr
-    blocker = f"which {first_key}/ONE is changing and hasn't merged yet."
+    # FORGE-FILEQUEUE-1/ORDER: overlap waits now use "waiting for <item> on <file>".
+    blocker = f"{second_key}/ONE is waiting for {first_key}/ONE on shared.txt."
     assert blocker in blocked.stderr
 
     withdrawn = land.repo.forge("task", "withdraw", f"{first_key}/ONE")

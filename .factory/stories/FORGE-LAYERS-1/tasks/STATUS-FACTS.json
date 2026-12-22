@@ -1,0 +1,112 @@
+{
+  "accounting_since": "2026-12-19T16:17:25.651889+00:00",
+  "branch": "task/FORGE-LAYERS-1-STATUS-FACTS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "item() in src/forge/workflows/time_records.py",
+      "file": "src/forge/workflows/time_records.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 504,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "work": 2
+    },
+    {
+      "area": "active_runs() in src/forge/workflows/status_facts.py",
+      "file": "src/forge/workflows/status_facts.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 42,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Break the new status_facts and item_time import cycle",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "46135f769390bbefe23664cf6623080f12d042f7cefc6e5f3d52b892d0990245",
+    "changed": "68cac979fc023a8c16b2ef5bf0b60ba8afd40abb60dbd24819a440a723caa817",
+    "commit": "d63a9c185e5103c4836385961ecb5fa17131f50f",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "433ec922-99f7-4e86-afe3-de2f04bb9fab",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "5df647448106ff8b7964fc67f936adcd95fe4ed63961ebef0db4821f4b116168",
+      "proof": "79ddfd7a72a7975271b60f59de43a144c0266fab81702ed41bfcca00feee1fd0",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RELEASE",
+      "ended_at": "2026-12-19T16:12:22.604783+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b7ab8b69-4399-4f23-9ef0-965825fb5471"
+    },
+    {
+      "at": "2026-12-19T14:18:21.210554+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:53:09Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "ac21327c-fdb7-4f4c-8390-9313cd06b998"
+    },
+    {
+      "at": "2026-12-19T15:42:10.451141+00:00",
+      "dependency": "FORGE-LAYERS-1/MERGE",
+      "ended_at": "2026-12-19T16:02:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "30a7e40c-b5d7-4c1b-a64a-75692f522c78"
+    },
+    {
+      "at": "2026-12-19T16:17:25.636538+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T16:18:07.841901+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T16:40:37.219308+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T16:40:47.534300+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T16:47:58.570760+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a9419388-d49a-4ffc-8144-cf8e386bf344",
+    "head": "34cb53d36fdcf9ff60357a3eeb5c8eba6bd89490",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

@@ -9,10 +9,13 @@ STORY = "workers-split"
 
 def test_1_user_facing_and_plain_source_tasks_use_codex_low(
         repo, monkeypatch, sdk_data):
-    folder, codex_log = _codex_repo(repo, monkeypatch, sdk_data)
+    _folder, codex_log = _codex_repo(repo, monkeypatch, sdk_data)
     text = (ROOT / "forge.toml").read_text("utf-8")
-    (folder / "forge.toml").write_text(text, encoding="utf-8")
-    repo.git("commit", "-qam", "Use this repo's settings", cwd=folder)
+    repo.write("forge.toml", text)
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Use this repo's settings")
+    repo.git("push", "-q", "origin", "main")
+    repo.git("merge", "-q", "--no-edit", "origin/main", cwd=_folder)
     claude_log = install_claude(repo)
 
     page = repo.forge("work", "BOARD/PAGE")
@@ -22,9 +25,6 @@ def test_1_user_facing_and_plain_source_tasks_use_codex_low(
 
     started = repo.forge("task", "start", "BOARD/HELP")
     assert started.returncode == 0, started.stdout + started.stderr
-    help_folder = repo.path.parent / f"{repo.path.name}-BOARD-HELP"
-    (help_folder / "forge.toml").write_text(text, encoding="utf-8")
-    repo.git("commit", "-qam", "Use this repo's settings", cwd=help_folder)
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
     assert "Building BOARD/HELP with Codex (gpt-6.2-sol, low) because workers = codex" in plain.stdout, plain.stdout

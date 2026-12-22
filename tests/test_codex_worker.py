@@ -24,7 +24,7 @@ from test_worker import calls as claude_calls, install_claude
 pytestmark = pytest.mark.platform
 
 STORY = "FORGE-WARM-1"
-PIN = "0.177.1"
+PIN = "0.179.0"
 ROOT = Path(__file__).resolve().parents[1]
 NOW = "2026-09-26T10:00:00+00:00"
 ACCEPT = {"decision": "accept"}
@@ -215,6 +215,8 @@ def test_1_codex_builds_on_a_named_conversation(repo, monkeypatch, sdk_data, tmp
     # A fix gets a Lite conversation named after the fix and its why.
     fixed = repo.forge("fix", "start", "Fix the login typo", "--done", "The login page says Log in")
     assert fixed.returncode == 0, fixed.stderr
+    fix_record = Path(fixed.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     built = repo.forge("work", "fix-the-login-typo")
     assert built.returncode == 0, built.stdout + built.stderr
     assert _sent(calls, "thread/name/set")[-1]["name"] == (
@@ -299,7 +301,10 @@ def test_3_models_per_kind(repo, monkeypatch, sdk_data, claude_session):
     assert "gpt-6-nova" not in (repo.path / "forge.toml").read_text(encoding="utf-8")
 
     # A fix uses the lite kind.
-    assert repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in").returncode == 0
+    started_fix = repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in")
+    assert started_fix.returncode == 0, started_fix.stderr
+    fix_record = Path(started_fix.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     assert repo.forge("work", "fix-the-login-typo").returncode == 0
     assert _sent(calls, "thread/start")[-1]["config"] == {**BUILDER_CONFIG, "features.multi_agent": True,
                                                           "model": "gpt-6-sol",
@@ -354,7 +359,10 @@ def test_4_turn_log(repo, monkeypatch, sdk_data, claude_session):
     assert not _left(work_log, calls)
 
     # A fix's turn log sits in its own folder.
-    assert repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in").returncode == 0
+    started_fix = repo.forge("fix", "start", "Fix the login typo", "--done", "It says Log in")
+    assert started_fix.returncode == 0, started_fix.stderr
+    fix_record = Path(started_fix.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/fix-the-login-typo.json"
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["login.txt"]}), "utf-8")
     assert repo.forge("work", "fix-the-login-typo").returncode == 0
     fix = repo.path / ".git" / "forge" / "threads" / "fix" / "fix-the-login-typo.log"
     assert [line["kind"] for line in _lines(fix)] == ["Lite", "Lite"]

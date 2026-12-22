@@ -141,9 +141,10 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     repo.git("worktree", "add", "-qb", "fix/old-fix", str(tmp_path / "old-fix-worktree"))
     repo.git("worktree", "add", "-qb", "task/LIVE-SAVE", str(tmp_path / "old-task-worktree"))
     # An ongoing item outside the default branch survives regardless of its age.
+    # Give it a disjoint scope so it does not hold LIVE/PENDING as an unknown-scope fix.
     repo.git("switch", "-qc", "fix/ongoing")
     repo.write(".factory/fixes/ongoing.json", json.dumps(
-        {**finished_fix("ongoing"), "status": "working"}))
+        {**finished_fix("ongoing"), "status": "working", "scope": ["src/ongoing.py"]}))
     repo.git("add", "-A")
     with monkeypatch.context() as dated:
         dated.setenv("GIT_COMMITTER_DATE", OLD)
@@ -200,8 +201,9 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     second, more_count = traced(repo, monkeypatch, "board", tmp_path / "trace.jsonl")
     # Active rows and advice still ignore archived inventory. Maps and counts now
     # retain that history; verify their additions separately from the live OS load.
-    changing = {"machine", "dependency_maps", "team"}
+    changing = {"machine", "dependency_maps", "team", "escapes"}
     assert second["queue"] == first["queue"]
+    assert second["escapes"] == {**first["escapes"], "merged_changes": first["escapes"]["merged_changes"] + 1}
     assert rows["LIVE"]["status"] == "In progress: 2 of 3 parts finished"
     # The progress and part position both count all parts in the current plan.
     expected = {**first, "items": [
@@ -262,7 +264,7 @@ def test_1_machine_views_omit_old_finished_items_without_more_git_calls(
     blocked_live = next(row for row in blocked["items"] if row["id"] == "LIVE")
     # The other story must merge, even after its task publishes a clean review.
     assert blocked_live["next"]["line"] == (
-        "LIVE/PENDING would change src/pending.py, which BUSY/HOLD is changing and hasn't merged yet.")
+        "LIVE/PENDING is waiting for BUSY/HOLD on src/pending.py.")
     assert blocked_live["next"]["command"] != "forge task start LIVE/PENDING"
     repo.git("worktree", "remove", "--force", str(busy))
     repo.git("branch", "-D", "task/BUSY-HOLD")

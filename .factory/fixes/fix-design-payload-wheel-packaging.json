@@ -1,0 +1,70 @@
+{
+  "accounting_since": "2026-12-19T05:12:51.288226+00:00",
+  "base": "5dfe28ef9896b2faedcba0e926fe2824d6495940",
+  "branch": "fix/fix-design-payload-wheel-packaging",
+  "done_when": "pyproject.toml excludes /src/forge/state/design_payload.py, companions/ui/pyproject.toml packages src/forge/state/design_payload.py as symphony_forge_ui/design_payload.py, state/design_payload.py resolves TEMPLATES in both editable source and installed companion wheel layouts, and test_companion_release.py::test_4_built_wheels_support_core_and_all_companion_entry_points plus test_design_skills.py::test_9_installed_ui_wheel_supports_setup_sync_and_offline_doctor pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "regression": {
+    "commit": "8501d40cfc916e46011fefae1cedeca32eef933f",
+    "item": "FORGE-LAYERS-1/STATE-EXTRA",
+    "kind": "fix-forward",
+    "origin": "FORGE-LAYERS-1/STATE-EXTRA",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4e5d934462310aced6b41820b50813f33168c83774d9ef79afacce1db4fbccb0",
+    "changed": "24a19a68763b7307bae7adb17675d2bec5efc7ac3bafc3ebf0860748699fc19a",
+    "commit": "5c12cb2c89455e4263ccf3ae95dcfe974579d9d6",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f5d4aae7-88c1-41f5-8209-789528695311",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "a45dd1105840ad9d4f75667863ba2485fdec8f01610c56ccbc81f177725a874c",
+      "proof": "777cf132316d6b73fa96aac45d5761363d9425ad9d5c613952d6ed3d2fdd6fc9",
+      "requirements": "6030a048477f1c7f82cc347d675c34520a8a92362e35fb202f425eaba3880d0a",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-12-19T05:12:51.272935+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T05:13:14.241263+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T05:18:56.674028+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T06:00:52.509470+00:00",
+      "round": 2,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "e78d59ae-dafc-4d87-9cbf-5f10982a8020",
+    "head": "0b636b4b5532611d71884ebc47740f71d01a9ed1",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Fix wheel packaging of state/design_payload.py broken by FORGE-LAYERS-1/STATE-EXTRA",
+  "worker": "antigravity"
+}

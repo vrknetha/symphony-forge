@@ -62,6 +62,8 @@ def test_3_signoff_split_fix_cannot_split_again(repo, gh, tmp_path, monkeypatch)
         assert stopped.returncode == 1, stopped.stdout + stopped.stderr
     assert "One more round, split or accept?" in stopped.stderr
     branches = local_branches(repo)
+    from test_close import answer_stop
+    answer_stop(repo, "client-signoff", "split", kind="signoff", cwd=signoff)
     split = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", "--resolve", "split",
                        "--reason", "Repair order submission separately", cwd=signoff)
     assert split.returncode == 0, split.stdout + split.stderr

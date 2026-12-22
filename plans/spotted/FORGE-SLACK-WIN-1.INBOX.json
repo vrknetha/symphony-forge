@@ -1,0 +1,180 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tAn unauthenticated TCP disconnect can terminate the Windows inbox\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 551,
+      "text": "An unauthenticated TCP disconnect can terminate the Windows inbox",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tInstalled Codex command shims can still execute checkout-local programs\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 141,
+      "text": "Installed Codex command shims can still execute checkout-local programs",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_inbox.py\tMalformed unauthenticated requests can repeatedly emit worker tracebacks\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_inbox.py",
+      "line": 754,
+      "text": "Malformed unauthenticated requests can repeatedly emit worker tracebacks",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tA stale loopback endpoint lets another local process impersonate the listener\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 920,
+      "text": "A stale loopback endpoint lets another local process impersonate the listener",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tDisputed keep Windows Codex discovery: another project's nested tools remain eligible\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 1003,
+      "text": "Disputed keep Windows Codex discovery: another project's nested tools remain eligible",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tWindows Codex discovery still permits executables inside the checkout\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 919,
+      "text": "Windows Codex discovery still permits executables inside the checkout",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/slack_platform.py\tWindows cleanup silently succeeds when the final unlink attempt fails\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "src/forge/slack_platform.py",
+      "line": 736,
+      "text": "Windows cleanup silently succeeds when the final unlink attempt fails",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tGate: test_6_authenticated_loopback_inbox_security_and_shutdown does not prove either resource limit\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 773,
+      "text": "Gate: test_6_authenticated_loopback_inbox_security_and_shutdown does not prove either resource limit",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tGate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 1031,
+      "text": "Gate: test_7_windows_codex_discovery_excludes_checkout fails on its second Windows run",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tGate: test_8 does not independently prove binding restoration across checkout spellings\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 1049,
+      "text": "Gate: test_8 does not independently prove binding restoration across checkout spellings",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tStandard: Tests check behaviour at the boundary the user touches\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 954,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_windows.py\tTest: Windows inbox waiting and persistent channel streaming\tFORGE-SLACK-WIN-1/INBOX",
+      "kind": "bug",
+      "path": "tests/test_slack_windows.py",
+      "line": 787,
+      "text": "Test: Windows inbox waiting and persistent channel streaming",
+      "from": "blocking",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_inbox.py\tWindows Codex batch shims misinterpret checkout paths containing shell metacharacters",
+      "kind": "edge",
+      "path": "src/forge/slack_inbox.py",
+      "line": 146,
+      "text": "Windows Codex batch shims misinterpret checkout paths containing shell metacharacters",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/slack_platform.py\tGate: persistent Windows cleanup failure has no regression test",
+      "kind": "edge",
+      "path": "src/forge/slack_platform.py",
+      "line": 758,
+      "text": "Gate: persistent Windows cleanup failure has no regression test",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_windows.py\tFollow-up: independently exercise equivalent checkout spellings during live binding reload",
+      "kind": "edge",
+      "path": "tests/test_slack_windows.py",
+      "line": 1121,
+      "text": "Follow-up: independently exercise equivalent checkout spellings during live binding reload",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_windows.py\tStandard: Tests check behaviour at the boundary the user touches",
+      "kind": "edge",
+      "path": "tests/test_slack_windows.py",
+      "line": 1122,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "review",
+      "item": "FORGE-SLACK-WIN-1/INBOX",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

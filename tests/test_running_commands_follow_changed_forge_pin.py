@@ -36,7 +36,7 @@ def _earlier_release(env, *, real_uv=False):
     config = source / "forge" / "state" / "settings.py"
     config.write_text(config.read_text("utf-8").replace(', "fast_test": str', ''), "utf-8")
     # The earlier release also ran its full test command locally during close.
-    review = source / "forge" / "review.py"
+    review = source / "forge" / "workflows" / "review.py"
     review.write_text(review.read_text("utf-8").replace(
         "closing: bool = True", "closing: bool = False"), "utf-8")
     _install(env.repo.bin, "forge", FORGE_SHIM.format(python=sys.executable,
@@ -262,6 +262,8 @@ def test_3_close_resumes_the_saved_human_accept_choice_under_changed_pin(
     reason = "The human accepts the remaining greeting defect for this version"
     env.gh.respond("pr", "list", "--head", stdout='[{"number":7,"state":"OPEN",'
                    '"body":"","isDraft":true,"mergeStateStatus":"BEHIND"}]')
+    from test_close import answer_stop
+    answer_stop(env.repo, item, "accept", cwd=where)
     args = ["close", item, "--resolve", "accept", "--reason", reason]
     saved = env.repo.forge(*args, cwd=where)
     assert saved.returncode == 0, saved.stdout + saved.stderr

@@ -1,0 +1,147 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_approval.py\tThe Codex contract case cannot find the approval question in Forge's output on both the default branch and this branch.",
+      "kind": "bug",
+      "path": "tests/test_approval.py",
+      "line": 13,
+      "text": "The Codex contract case cannot find the approval question in Forge's output on both the default branch and this branch.",
+      "from": "worker",
+      "item": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_brief_names_reference_files.py\tTest: screen work keeps its design rules inline\tFORGE-TOKENS-1/BRIEF",
+      "kind": "bug",
+      "path": "tests/test_brief_names_reference_files.py",
+      "line": 31,
+      "text": "Test: screen work keeps its design rules inline",
+      "from": "blocking",
+      "item": "FORGE-TOKENS-1/BRIEF",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_land_main_red.py\tThe two-branch repair test timed out at 60 seconds in the pull request suite and passed in a focused run.",
+      "kind": "bug",
+      "path": "tests/test_land_main_red.py",
+      "line": 66,
+      "text": "The two-branch repair test timed out at 60 seconds in the pull request suite and passed in a focused run.",
+      "from": "worker",
+      "item": "forge-treats-a-bare-story-key-in-after-a",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_next_skips_removed_dropped_fixes.py\tGate: clean-review worker round after a checkout is removed\tdropped-fix-next-crash",
+      "kind": "bug",
+      "path": "tests/test_next_skips_removed_dropped_fixes.py",
+      "line": 40,
+      "text": "Gate: clean-review worker round after a checkout is removed",
+      "from": "blocking",
+      "item": "dropped-fix-next-crash",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_readloop_gates.py\tNot done: Those tests pass on any date: each one finds the lines it checks by their text, or runs with a fixed clock\ttests-pass-after-the-check-date",
+      "kind": "bug",
+      "path": "tests/test_readloop_gates.py",
+      "line": 155,
+      "text": "Not done: Those tests pass on any date: each one finds the lines it checks by their text, or runs with a fixed clock",
+      "from": "blocking",
+      "item": "tests-pass-after-the-check-date",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_runner_restart_repeats_nothing.py\tTest: A restart repeats no finished build and undoes no stop that the owner set, and the runner comes back the first time Forge is used.\tFORGE-RUNNER-1/STOPS",
+      "kind": "bug",
+      "path": "tests/test_runner_restart_repeats_nothing.py",
+      "line": 28,
+      "text": "Test: A restart repeats no finished build and undoes no stop that the owner set, and the runner comes back the first time Forge is used.",
+      "from": "blocking",
+      "item": "FORGE-RUNNER-1/STOPS",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "bug\ttests/test_worker_approval_requests.py\tNot done: A Codex builder runs forge test in its round without a permission refusal.\tcodex-builders-must-write-a-failing-test",
+      "kind": "bug",
+      "path": "tests/test_worker_approval_requests.py",
+      "line": 19,
+      "text": "Not done: A Codex builder runs forge test in its round without a permission refusal.",
+      "from": "blocking",
+      "item": "codex-builders-must-write-a-failing-test",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tFollow-up: Restore committed-path detection when Git cannot find a merge base",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 139,
+      "text": "Follow-up: Restore committed-path detection when Git cannot find a merge base",
+      "from": "review",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tPreserve task edits made in the commit that creates the state record",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 178,
+      "text": "Preserve task edits made in the commit that creates the state record",
+      "from": "review",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/nextstep.py\tIf nextstep._overlaps populates the shared overlap-files cache before file_queue runs in a shallow checkout with no merge-base, it stores empty stdout without trying a two-tree diff fallback.",
+      "kind": "edge",
+      "path": "src/forge/workflows/nextstep.py",
+      "line": 408,
+      "text": "If nextstep._overlaps populates the shared overlap-files cache before file_queue runs in a shallow checkout with no merge-base, it stores empty stdout without trying a two-tree diff fallback.",
+      "from": "worker",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/spotted.py\tFollow-up: Bound the shared tree listing to the directories Forge reads",
+      "kind": "edge",
+      "path": "src/forge/workflows/spotted.py",
+      "line": 91,
+      "text": "Follow-up: Bound the shared tree listing to the directories Forge reads",
+      "from": "review",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_file_queue_order.py\tGate: Prove that both queue deadlock fixes allow worker dispatch",
+      "kind": "edge",
+      "path": "tests/test_file_queue_order.py",
+      "line": 548,
+      "text": "Gate: Prove that both queue deadlock fixes allow worker dispatch",
+      "from": "review",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_runner_restart_repeats_nothing.py\tFollow-up: Exercise stopping an item during its check wait",
+      "kind": "edge",
+      "path": "tests/test_runner_restart_repeats_nothing.py",
+      "line": 91,
+      "text": "Follow-up: Exercise stopping an item during its check wait",
+      "from": "review",
+      "item": "FORGE-RUNNER-1/STOPS",
+      "status": "done",
+      "closed_by": "fix-main-red-filequeue-nightly"
+    }
+  ]
+}

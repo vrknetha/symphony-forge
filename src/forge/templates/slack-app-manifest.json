@@ -16,7 +16,10 @@
       "bot": [
         "chat:write",
         "channels:history",
-        "reactions:write"
+        "channels:read",
+        "users:read",
+        "reactions:write",
+        "files:read"
       ]
     }
   },

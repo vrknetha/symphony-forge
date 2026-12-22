@@ -530,3 +530,122 @@ def test_29_board_item_time_counts_overlaps_once_and_keeps_finished_totals_stabl
 
     monkeypatch.setenv("FORGE_NOW", (finished + timedelta(minutes=5)).isoformat())
     assert row(env.repo, fix)["item_time"] == {"total_seconds": 30, "seconds": expected}
+
+
+def test_30_event_cleanup_and_live_lanes_ignore_import_order(tmp_path):
+    """Fresh-process event API works without prior machine/doctor imports and cleans lowercase fixes."""
+    import os
+    from pathlib import Path
+
+    top = tmp_path / "repo"
+    top.mkdir()
+    remote = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(remote)], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(top)], check=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=top, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=top, check=True)
+    (top / ".factory/fixes").mkdir(parents=True)
+    (top / ".factory/fixes/fix-login.json").write_text(json.dumps({"status": "merged"}), "utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=top, check=True)
+    subprocess.run(["git", "commit", "-qm", "Land lowercase fix"], cwd=top, check=True)
+    subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=top, check=True)
+    subprocess.run(["git", "push", "-q", "origin", "main"], cwd=top, check=True)
+
+    config_home = tmp_path / "config"
+    forge_cfg = config_home / "forge"
+    forge_cfg.mkdir(parents=True)
+    data_home = tmp_path / "data"
+    data_home.mkdir()
+    forge_dir = top / ".git/forge"
+    forge_dir.mkdir(parents=True)
+    (forge_dir / "work-fix-login.log").write_text("old log\n", "utf-8")
+    (forge_dir / "review-fix-login.json").write_text("{}\n", "utf-8")
+    (forge_dir / "test-results-fix-work.txt").write_text("ok\n", "utf-8")
+
+    # Run a fresh Python process that never imports machine or doctor.
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    script = f"""
+import json, os, sys
+from pathlib import Path
+from forge import repo
+from forge.workflows import event_log, item_time
+
+assert "forge.workflows.machine" not in sys.modules
+assert "forge.workflows.doctor" not in sys.modules
+
+top = Path({json.dumps(top.as_posix())})
+root = event_log.main_checkout(top).as_posix()
+runs_path = Path({json.dumps((forge_cfg / "agent-runs.json").as_posix())})
+runs_path.write_text(json.dumps([
+    {{
+        "id": "lane-test-1",
+        "run_id": "run-test-1",
+        "kind": "test",
+        "item": "fix-live",
+        "repo_root": root,
+        "checkout_root": top.as_posix(),
+        "process": {{"pid": os.getpid()}},
+        "forge": {{"pid": os.getpid()}},
+        "started_at": "2026-12-01T00:00:00+00:00",
+    }},
+    {{
+        "id": "lane-work-1",
+        "kind": "work",
+        "native": True,
+        "round": 1,
+        "item": "fix-work",
+        "repo_root": root,
+        "checkout_root": top.as_posix(),
+        "process": {{"pid": os.getpid()}},
+        "forge": {{"pid": os.getpid()}},
+        "started_at": "2026-12-01T00:00:00+00:00",
+    }},
+]), "utf-8")
+
+event_log.append(top, {{
+    "id": "run-test-1",
+    "item": "fix-live",
+    "event": "run start",
+    "kind": "test",
+    "at": "2026-12-01T00:00:01+00:00",
+    "process": {{"pid": 99999999}},
+}})
+assert "lane-test-1" in item_time.live_lanes(top)
+rows = event_log.read(top)
+assert not any(r.get("event") == "run end" and r.get("run_id") == "run-test-1" and r.get("end_known") is False for r in rows)
+
+repo.record_event(top, "fix-work", "item finished")
+remaining = json.loads(runs_path.read_text("utf-8"))
+assert [entry["id"] for entry in remaining] == ["lane-test-1"]
+assert not (top / ".git/forge/test-results-fix-work.txt").exists()
+events = [json.loads(line) for line in (top / ".git/forge/events.jsonl").read_text("utf-8").splitlines()]
+assert any(e.get("event") == "lane left" and e.get("lane_id") == "lane-work-1" for e in events)
+"""
+    env = {
+        **os.environ,
+        "PYTHONPATH": src,
+        "HOME": str(tmp_path),
+        "XDG_CONFIG_HOME": str(config_home),
+        "XDG_DATA_HOME": str(data_home),
+        "APPDATA": str(config_home),
+    }
+    done = subprocess.run([sys.executable, "-c", script], cwd=top, env=env, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+    # Lowercase fix records on the landed branch trigger fallback cleanup even with no finish event.
+    cleanup = subprocess.run(
+        [sys.executable, "-c", "\n".join([
+            "from pathlib import Path",
+            "from forge.workflows import doctor, event_log",
+            f"top = Path({json.dumps(top.as_posix())})",
+            'assert event_log.STATE.fullmatch(".factory/fixes/fix-login.json")',
+            "doctor.retain_local(top)",
+            'assert not (top / ".git/forge/work-fix-login.log").exists()',
+            'assert not (top / ".git/forge/review-fix-login.json").exists()',
+        ])],
+        cwd=top,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert cleanup.returncode == 0, cleanup.stdout + cleanup.stderr

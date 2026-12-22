@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/approval.py\tPreserve ordinary answers in mixed question-tool calls\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "src/forge/approval.py",
+      "line": 385,
+      "text": "Preserve ordinary answers in mixed question-tool calls",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/approval.py\tValidate complete resolve option sets before recording or suppressing ordinary touches\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "src/forge/approval.py",
+      "line": 208,
+      "text": "Validate complete resolve option sets before recording or suppressing ordinary touches",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tReject answers explicitly keyed to a different host question\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 324,
+      "text": "Reject answers explicitly keyed to a different host question",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tReject unrelated owner Slack messages before storing resolve receipts\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 477,
+      "text": "Reject unrelated owner Slack messages before storing resolve receipts",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/ask_tool.py\tUse the Slack answer timestamp for freshness verification\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "src/forge/ask_tool.py",
+      "line": 484,
+      "text": "Use the Slack answer timestamp for freshness verification",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ask_tool.py\tGate: Make the new platform test use an available temporary directory\tFORGE-ASKTOOL-1/CAPTURE",
+      "kind": "bug",
+      "path": "tests/test_ask_tool.py",
+      "line": 562,
+      "text": "Gate: Make the new platform test use an available temporary directory",
+      "from": "blocking",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ask_tool.py\tFollow-up: Prove age-based pruning independently of the entry cap",
+      "kind": "edge",
+      "path": "tests/test_ask_tool.py",
+      "line": 558,
+      "text": "Follow-up: Prove age-based pruning independently of the entry cap",
+      "from": "review",
+      "item": "FORGE-ASKTOOL-1/CAPTURE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
