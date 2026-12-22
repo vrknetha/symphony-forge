@@ -130,13 +130,17 @@ def _ref_diff_paths(
     """Collect committed changed paths on one ref, sharing the main...oid diff fact."""
     target = oid or ref
     # Share the exact command_fact key used by nextstep._overlaps for the same main...oid diff.
-    raw = repo.command_fact(
-        ("commits", "overlap files", target),
-        top,
-        lambda: repo.run(
+    def _diff_stdout() -> str:
+        diff = repo.run(
             "git", "diff", "--name-only", "--no-renames", "-z", f"{main}...{target}", cwd=top
-        ).stdout,
-    )
+        )
+        if diff.returncode != 0:
+            diff = repo.run(
+                "git", "diff", "--name-only", "--no-renames", "-z", main, target, cwd=top
+            )
+        return diff.stdout if diff.returncode == 0 else ""
+
+    raw = repo.command_fact(("commits", "overlap files", target), top, _diff_stdout)
     ref_paths = {p for p in _split_z(raw) if not _excluded(p)}
     if not ref_paths:
         return ()
@@ -173,22 +177,34 @@ def _extra_diff_bases(
         return list(dict.fromkeys(bases))
     # When a task branch has a separate Start commit adding only the item's state record,
     # intersecting against that commit excludes carried story docs and design files.
+    state_rel = repo.state_path(item)
     start_log = repo.run(
-        "git", "log", "--diff-filter=A", "--format=%x00%H%x00", "--name-only", "-z",
-        ref, "--", repo.state_path(item), cwd=top,
+        "git", "log", "--full-diff", "--no-renames", "--format=%x00%H%x00", "--name-status", "-z",
+        ref, "--", state_rel, cwd=top,
     )
     if start_log.returncode == 0 and start_log.stdout:
         tokens = [tok.lstrip("\r\n") for tok in start_log.stdout.split("\0")]
         tokens = [tok for tok in tokens if tok]
-        # git log outputs newest-first; find the oldest commit hash token.
-        last_idx = max(
-            (i for i, tok in enumerate(tokens) if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", tok)),
-            default=-1,
-        )
-        if last_idx >= 0:
-            start_commit = tokens[last_idx]
-            added_paths = tokens[last_idx + 1:]
-            if added_paths and all(_excluded(p) for p in added_paths):
+        # git log outputs newest-first; find the oldest commit that added state_rel
+        # and inspect all paths changed in that commit, not just state_rel.
+        added_commit: tuple[str, list[str]] | None = None
+        i = 0
+        while i < len(tokens):
+            tok = tokens[i]
+            if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", tok):
+                i += 1
+                continue
+            commit_hash = tok
+            i += 1
+            pairs: list[tuple[str, str]] = []
+            while i + 1 < len(tokens) and not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", tokens[i]):
+                pairs.append((tokens[i], tokens[i + 1]))
+                i += 2
+            if any(status == "A" and _norm(path) == state_rel for status, path in pairs):
+                added_commit = (commit_hash, [path for _, path in pairs])
+        if added_commit is not None:
+            start_commit, changed_paths = added_commit
+            if changed_paths and all(_excluded(p) for p in changed_paths):
                 bases.append(start_commit)
     return list(dict.fromkeys(bases))
 
