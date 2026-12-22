@@ -264,7 +264,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -382,6 +382,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T15:53:59.730468+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -394,15 +399,15 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "26989fe0-4835-4140-8745-aaa25387d6e4",
-    "head": "49e2b5476297e0d66bf734c85f526efd41d4f4ca",
+    "close": "39b9849f-d9c5-4792-aae4-d5f8ee5f7a7a",
+    "head": "eac62d857bb97bbf1473a06d896e7b0dfb6f7dc7",
     "keys": {
-      "the open P0 claude stops can lose their receipt while the billing probe runs in src/forge/native_usage.py": 2,
-      "the open P0 not done: agents working inside a claude code or codex session report their own usage. in src/forge/native_usage.py": 2,
-      "the open P0 not done: plan check 1: a failed background usage hook lets the subagent finish in tests/test_setup.py": 2,
-      "the open P0 standard: tests check behaviour at the boundary the user touches in tests/test_tools_native_work.py": 2
+      "the open P0 claude stops can lose their receipt while the billing probe runs in src/forge/workflows/native_usage.py": 1,
+      "the open P0 not done: agents working inside a claude code or codex session report their own usage. in src/forge/workflows/native_usage.py": 1,
+      "the open P0 not done: plan check 1: a failed background usage hook lets the subagent finish in tests/test_setup.py": 3,
+      "the open P0 standard: tests check behaviour at the boundary the user touches in tests/test_tools_native_work.py": 3
     },
-    "round": 2
+    "round": 4
   },
   "touch_ids": [
     "59d41a95a081d6ccf109bbb0",
