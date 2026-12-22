@@ -16,7 +16,15 @@
     "start": "d6022ae0af9f4301d351ac2bd931aae0927b41c5"
   },
   "doc": "plans/FORGE-UPGRESUME-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:18:51.579517+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963531 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-07T08:10:21.946594+00:00",
