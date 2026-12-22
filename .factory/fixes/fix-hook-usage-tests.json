@@ -1,0 +1,83 @@
+{
+  "accounting_since": "2026-12-22T19:37:29.890768+00:00",
+  "base": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
+  "branch": "fix/fix-hook-usage-tests",
+  "done_when": "Update HELP_GOLDEN['hook'] and hook-path test expectations so test_commands_load_only_their_owner, test_split_commands_rest, and test_fix_hooks_find_forge_in_uv_tool_folder pass on main.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "regression": {
+    "commit": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "8a92ace68",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9326081d6b25f49059cf09b2729f042caaded4a515aadade60a01d323b67af43",
+    "changed": "68fdc4721c8be97dc08424b1c56aa0dfd14f4d1c181ac42c93b86f2aac191184",
+    "commit": "7e6d9eada536d884fb98059af540e4c1a8168584",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2601fe18-be9a-4190-b0a2-02f7c3b030d6",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "75006a78f226b3551bac700b8ed26454234e5073904d50a75cfa896b78ff1a74",
+      "requirements": "f36726a66cab016e006bf603fd5655c037b6cb6976a7c676b0e7df5cf079486c",
+      "review_level": "P1",
+      "tests_workflows": "0af408aaed8db7a2eac848f7622fde84569590603960f98e31751ba67ccb8d12"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T19:37:29.877520+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T19:38:10.963511+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T19:39:48.896284+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T19:45:07.622884+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T19:51:32.848097+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T19:53:42.087384+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "b8c68df8-85ec-44ac-bac1-117d22e04095",
+    "head": "e4e5ae7560bae3ec099f6968dd16edc2f85ea2c7",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails hook help and hook count tests after FORGE-COST-1/NATIVE added forge hook usage and the SubagentStop hook",
+  "worker": "antigravity"
+}
