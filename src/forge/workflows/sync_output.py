@@ -326,9 +326,11 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs.update({resources.ANTIGRAVITY_SKILLS, resources.ANTIGRAVITY_HOOKS}.intersection(paths))
     inputs.update({resources.CI_SETUP_PATH, resources.FALLBACK_PATH,
                    ".claude/skills/forge/migrate-skill.md",
-                   ".codex/skills/forge/migrate-skill.md",
-                   *(f"{host}/{plain_english.RETIRED_SKILL}/{name}"
-                     for host in (".claude", ".codex") for name in plain_english.RETIRED_FILES)}.intersection(paths))
+                   ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
+    retired = {f"{host}/{plain_english.RETIRED_SKILL}/{name}"
+               for host in (".claude", ".codex") for name in plain_english.RETIRED_FILES}
+    if retired.intersection(paths):
+        inputs.update(retired)
     hooks = resources.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()

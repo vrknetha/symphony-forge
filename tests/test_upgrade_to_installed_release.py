@@ -590,7 +590,17 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                        "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")),
     )
     for path in retired_guides:
-        upgrade.on_main(path, "# Retired guide\n")
+        if path.endswith("/skills/simplified-technical-english/SKILL.md"):
+            content = "<!-- Forge bundles this skill from github.com/0xpili/simplified-technical-english -->\n"
+        elif path.endswith(("/skills/simplified-technical-english/LICENSE",
+                            "/skills/simplified-technical-english/NOTICE.md")):
+            content = (
+                "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
+                "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org.\n"
+            )
+        else:
+            content = "# Retired guide\n"
+        upgrade.on_main(path, content)
     preserved_old_files = {
         "factory/forge.sh": "#!/bin/sh\necho old forge\n",
         ".gstack/config.json": '{"mode": "legacy"}\n',

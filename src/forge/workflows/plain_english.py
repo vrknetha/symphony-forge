@@ -10,6 +10,11 @@ RETIRED_SKILL = "skills/simplified-technical-english"
 # Retired MIT parts of the previously bundled skill; removed on sync and upgrade.
 RETIRED_FILES = ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.md",
                  "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")
+_SKILL_MARKER = "Forge bundles this skill from github.com/0xpili/simplified-technical-english"
+_NOTICE_MARKER = (
+    "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
+    "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org."
+)
 
 
 def _is_junction(path: Path) -> bool:
@@ -43,6 +48,25 @@ def has_symlink_ancestor(top: Path, target: Path) -> bool:
     )
 
 
+def _has_marker(top: Path, path: Path, marker: str) -> bool:
+    if has_symlink_ancestor(top, path) or not path.is_file() or path.is_symlink():
+        return False
+    try:
+        return marker in path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return False
+
+
+def _is_forge_bundled(top: Path, host: str) -> bool:
+    base = top / host / RETIRED_SKILL
+    if not base.exists() or has_symlink_ancestor(top, base / "SKILL.md"):
+        return False
+    skill = base / "SKILL.md"
+    if skill.exists() or skill.is_symlink():
+        return _has_marker(top, skill, _SKILL_MARKER)
+    return any(_has_marker(top, base / name, _NOTICE_MARKER) for name in ("LICENSE", "NOTICE.md"))
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     from forge.workflows import resources
 
@@ -51,7 +75,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                path.read_bytes().decode("utf-8")
                for host in (".claude", ".codex") for path in paths if path.is_file()}
     for host in (".claude", ".codex"):
-        if not (top / host / RETIRED_SKILL).exists():
+        if not _is_forge_bundled(top, host):
             continue
         for name in RETIRED_FILES:
             rel = f"{host}/{RETIRED_SKILL}/{name}"

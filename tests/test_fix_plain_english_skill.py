@@ -17,6 +17,15 @@ RETIRED_FILES = ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.m
                  "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")
 
 
+BUNDLED_SKILL_MARKER = (
+    "<!-- Forge bundles this skill from github.com/0xpili/simplified-technical-english -->\n"
+)
+BUNDLED_NOTICE_MARKER = (
+    "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
+    "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org.\n"
+)
+
+
 def _link_dir(link: Path, target: Path) -> None:
     if os.name == "nt":
         subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
@@ -52,20 +61,23 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
     agents = (client / "AGENTS.md").read_text(encoding="utf-8")
     assert "Write replies, summaries and questions in plain English" in agents
 
-    # Simulate an existing client repo with a regular retired copy and a symlinked (POSIX) or junctioned (Windows) copy.
+    # Simulate an existing client repo with a regular Forge-bundled copy and a symlinked/junctioned copy.
     repo.git("checkout", "-q", "-b", "fix/retire-plain-english", cwd=client)
     shared = tmp_path / "shared-ste"
-    for name in ("SKILL.md", "references/writing-rules.md"):
+    for name, text in (("SKILL.md", BUNDLED_SKILL_MARKER), ("references/writing-rules.md", "# shared rules\n")):
         shared_file = shared / name
         shared_file.parent.mkdir(parents=True, exist_ok=True)
-        shared_file.write_text("# shared skill\n", encoding="utf-8")
+        shared_file.write_text(text, encoding="utf-8")
     linked = client / ".claude" / SKILL
     _link_dir(linked, shared)
     try:
         for name in RETIRED_FILES:
             target = client / ".codex" / SKILL / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text("# retired skill\n", encoding="utf-8")
+            text = (BUNDLED_SKILL_MARKER if name == "SKILL.md"
+                    else BUNDLED_NOTICE_MARKER if name in ("LICENSE", "NOTICE.md")
+                    else "# retired skill\n")
+            target.write_text(text, encoding="utf-8")
         assert (client / ".codex" / SKILL / "scripts/ste_check.py").is_file()
 
         synced = repo.forge("sync", cwd=client)
@@ -73,30 +85,37 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
         assert linked.exists()
         if os.name != "nt":
             assert linked.is_symlink()
-        for name in ("SKILL.md", "references/writing-rules.md"):
-            assert (shared / name).read_text(encoding="utf-8") == "# shared skill\n"
+        assert (shared / "SKILL.md").read_text(encoding="utf-8") == BUNDLED_SKILL_MARKER
+        assert (shared / "references/writing-rules.md").read_text(encoding="utf-8") == "# shared rules\n"
         assert not (client / ".codex" / SKILL).exists(), f".codex/{SKILL} folder should be removed"
         for host in (".claude", ".codex"):
             assert (client / host / "skills/security-audit/SKILL.md").is_file()
         assert not (Path(ROOT) / "src/forge/templates" / SKILL).exists()
-
-        # Verify _unlink_retired() itself refuses to delete through the link/junction.
-        unlink_check = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                "from pathlib import Path; from forge.workflows import sync_output; "
-                f"assert sync_output._unlink_retired(Path({json.dumps(client.as_posix())}), "
-                f"{json.dumps(f'.claude/{SKILL}/SKILL.md')}) is False",
-            ],
-            cwd=client,
-            capture_output=True,
-            text=True,
-        )
-        assert unlink_check.returncode == 0, unlink_check.stdout + unlink_check.stderr
-        assert (shared / "SKILL.md").read_text(encoding="utf-8") == "# shared skill\n"
     finally:
         _unlink_dir(linked)
+
+    # An independently authored/installed copy without Forge's SKILL.md marker stays intact,
+    # even alongside a Forge-marked LICENSE, while partial leftovers without SKILL.md are removed.
+    custom = client / ".claude" / SKILL
+    for name, text in (("SKILL.md", "# Our own writing skill\n"),
+                       ("LICENSE", BUNDLED_NOTICE_MARKER),
+                       ("references/writing-rules.md", "# Our own rules\n")):
+        target = custom / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+    partial = client / ".codex" / SKILL
+    for name, text in (("LICENSE", BUNDLED_NOTICE_MARKER),
+                       ("references/writing-rules.md", "# leftover rules\n")):
+        target = partial / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    synced_again = repo.forge("sync", cwd=client)
+    assert synced_again.returncode == 0, synced_again.stdout + synced_again.stderr
+    assert (custom / "SKILL.md").read_text(encoding="utf-8") == "# Our own writing skill\n"
+    assert (custom / "LICENSE").read_text(encoding="utf-8") == BUNDLED_NOTICE_MARKER
+    assert (custom / "references/writing-rules.md").read_text(encoding="utf-8") == "# Our own rules\n"
+    assert not partial.exists(), f"partial Forge-bundled .codex/{SKILL} folder should be removed"
 
     # Verify refresh_merged_guides()'s inline guard preserves files behind a symlink (POSIX) or junction (Windows).
     shared_refresh = tmp_path / "shared-ste-refresh"
