@@ -188,6 +188,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tNot done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 192,
+      "text": "Not done: Forge compares declared scopes and uses actual changed paths before dispatch in single-branch clones",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/file_queue.py\tPaused unstarted parts can stall the entire queue behind an unknown-scope fix",
       "kind": "edge",
       "path": "src/forge/workflows/file_queue.py",
