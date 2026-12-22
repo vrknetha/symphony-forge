@@ -213,6 +213,57 @@ def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int =
     return script
 
 
+def _make_launchctl_stub(
+    bin_dir: Path,
+    log_file: Path,
+    *,
+    bootstrap_rc: int = 1,
+    bootout_rc: int = 1,
+    load_rc: int = 0,
+    unload_rc: int = 0,
+    print_rc: int = 0,
+    print_stderr: str = "",
+) -> Path:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    py_code = f"""import sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path({json.dumps(str(log_file))}).open("a", encoding="utf-8") as log:
+    log.write("launchctl " + " ".join(args) + "\\n")
+sub = args[0] if args else ""
+if sub == "bootstrap":
+    sys.exit({bootstrap_rc})
+if sub == "bootout":
+    sys.exit({bootout_rc})
+if sub == "load":
+    sys.exit({load_rc})
+if sub == "unload":
+    sys.exit({unload_rc})
+if sub == "print":
+    if {print_stderr!r}:
+        sys.stderr.write({print_stderr!r} + "\\n")
+    sys.exit({print_rc})
+sys.exit(0)
+"""
+    helper = bin_dir / "_launchctl_stub.py"
+    helper.write_text(py_code, encoding="utf-8")
+    if os.name == "nt":
+        script = bin_dir / "launchctl.cmd"
+        script.write_text(
+            f'@echo off\r\n"{sys.executable}" "{helper}" %*\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+        return script
+    script = bin_dir / "launchctl"
+    script.write_text(
+        f'#!/bin/sh\nexec "{sys.executable}" "{helper}" "$@"\n',
+        encoding="utf-8",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    return script
+
+
 def _make_schtasks_stub(
     bin_dir: Path,
     log_file: Path,
@@ -331,10 +382,25 @@ def test_1_macos_launchd_service_register_and_remove(tmp_path: Path):
     fail_bin = tmp_path / "fail_bin"
     empty_bin = tmp_path / "empty_bin"
     empty_bin.mkdir()
+    legacy_loaded_bin = tmp_path / "legacy_loaded_bin"
+    legacy_absent_bin = tmp_path / "legacy_absent_bin"
+    legacy_unknown_bin = tmp_path / "legacy_unknown_bin"
     calls_log = tmp_path / "launchctl.log"
     fail_log = tmp_path / "launchctl_fail.log"
+    legacy_loaded_log = tmp_path / "launchctl_legacy_loaded.log"
+    legacy_absent_log = tmp_path / "launchctl_legacy_absent.log"
+    legacy_unknown_log = tmp_path / "launchctl_legacy_unknown.log"
     _make_stub_exe(bin_dir, "launchctl", calls_log, exit_code=0)
     _make_stub_exe(fail_bin, "launchctl", fail_log, exit_code=1)
+    # Modern bootstrap/bootout fail; legacy load/unload exit 0 while print reports job loaded/absent/unknown.
+    _make_launchctl_stub(legacy_loaded_bin, legacy_loaded_log, print_rc=0)
+    _make_launchctl_stub(
+        legacy_absent_bin, legacy_absent_log, print_rc=113,
+        print_stderr="Could not find service in domain for user gui: 501",
+    )
+    _make_launchctl_stub(
+        legacy_unknown_bin, legacy_unknown_log, print_rc=1, print_stderr="Domain error",
+    )
     env = _isolated_env(tmp_path, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "FORGE_SLACK_APP_TOKEN": "xapp-secret-env",
@@ -369,6 +435,29 @@ slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
 plist_after_fail_rem = slack_service.launchd_plist_path().exists()
 
+# Legacy load/unload exit 0 even on failure; launchctl print must verify actual job state.
+os.environ["PATH"] = {json.dumps(str(legacy_loaded_bin))}
+legacy_load_ok = slack_service.register_service(log_path)
+slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
+legacy_unload_still_loaded = slack_service.remove_service_result()
+plist_after_legacy_unload_still_loaded = slack_service.launchd_plist_path().exists()
+slack_service.launchd_plist_path().unlink(missing_ok=True)
+
+os.environ["PATH"] = {json.dumps(str(legacy_absent_bin))}
+legacy_load_absent = slack_service.register_service(log_path)
+plist_after_legacy_load_absent = slack_service.launchd_plist_path().exists()
+slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
+legacy_unload_absent = slack_service.remove_service_result()
+plist_after_legacy_unload_absent = slack_service.launchd_plist_path().exists()
+
+os.environ["PATH"] = {json.dumps(str(legacy_unknown_bin))}
+legacy_load_unknown = slack_service.register_service(log_path)
+plist_after_legacy_load_unknown = slack_service.launchd_plist_path().exists()
+slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
+legacy_unload_unknown = slack_service.remove_service_result()
+plist_after_legacy_unload_unknown = slack_service.launchd_plist_path().exists()
+slack_service.launchd_plist_path().unlink(missing_ok=True)
+
 # Unavailable launchctl reports backend="none" and no error.
 # Removing without a plist succeeds cleanly, while removing an existing plist preserves it and reports an error.
 os.environ["PATH"] = {json.dumps(str(empty_bin))}
@@ -396,6 +485,25 @@ print(json.dumps({{
     "fail_rem_removed": fail_rem.removed,
     "fail_rem_error": fail_rem.error,
     "plist_after_fail_rem": plist_after_fail_rem,
+    "legacy_load_ok_registered": legacy_load_ok.registered,
+    "legacy_load_ok_error": legacy_load_ok.error,
+    "legacy_unload_still_loaded_removed": legacy_unload_still_loaded.removed,
+    "legacy_unload_still_loaded_error": legacy_unload_still_loaded.error,
+    "plist_after_legacy_unload_still_loaded": plist_after_legacy_unload_still_loaded,
+    "legacy_load_absent_registered": legacy_load_absent.registered,
+    "legacy_load_absent_path": str(legacy_load_absent.path) if legacy_load_absent.path else None,
+    "legacy_load_absent_error": legacy_load_absent.error,
+    "plist_after_legacy_load_absent": plist_after_legacy_load_absent,
+    "legacy_unload_absent_removed": legacy_unload_absent.removed,
+    "legacy_unload_absent_error": legacy_unload_absent.error,
+    "plist_after_legacy_unload_absent": plist_after_legacy_unload_absent,
+    "legacy_load_unknown_registered": legacy_load_unknown.registered,
+    "legacy_load_unknown_path": str(legacy_load_unknown.path) if legacy_load_unknown.path else None,
+    "legacy_load_unknown_error": legacy_load_unknown.error,
+    "plist_after_legacy_load_unknown": plist_after_legacy_load_unknown,
+    "legacy_unload_unknown_removed": legacy_unload_unknown.removed,
+    "legacy_unload_unknown_error": legacy_unload_unknown.error,
+    "plist_after_legacy_unload_unknown": plist_after_legacy_unload_unknown,
     "unavail_backend": unavail_reg.backend,
     "unavail_error": unavail_reg.error,
     "unavail_no_plist_removed": unavail_no_plist_rem.removed,
@@ -423,6 +531,27 @@ print(json.dumps({{
     assert data["fail_rem_removed"] is False
     assert data["fail_rem_error"]
     assert data["plist_after_fail_rem"] is True
+    assert data["legacy_load_ok_registered"] is True
+    assert data["legacy_load_ok_error"] is None
+    assert data["legacy_unload_still_loaded_removed"] is False
+    assert "service still loaded after launchctl unload" in (data["legacy_unload_still_loaded_error"] or "")
+    assert data["plist_after_legacy_unload_still_loaded"] is True
+    assert data["legacy_load_absent_registered"] is False
+    assert data["legacy_load_absent_path"] is None
+    assert "service not loaded after launchctl load" in (data["legacy_load_absent_error"] or "")
+    assert data["plist_after_legacy_load_absent"] is False
+    assert data["legacy_unload_absent_removed"] is True
+    assert data["legacy_unload_absent_error"] is None
+    assert data["plist_after_legacy_unload_absent"] is False
+    assert data["legacy_load_unknown_registered"] is False
+    assert data["legacy_load_unknown_path"] is None
+    assert "could not verify loaded state" in (data["legacy_load_unknown_error"] or "")
+    assert "Domain error" in (data["legacy_load_unknown_error"] or "")
+    assert data["plist_after_legacy_load_unknown"] is False
+    assert data["legacy_unload_unknown_removed"] is False
+    assert "could not verify unloaded state" in (data["legacy_unload_unknown_error"] or "")
+    assert "Domain error" in (data["legacy_unload_unknown_error"] or "")
+    assert data["plist_after_legacy_unload_unknown"] is True
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
     assert data["unavail_no_plist_removed"] is True
@@ -448,6 +577,9 @@ print(json.dumps({{
     logged = calls_log.read_text(encoding="utf-8")
     assert "bootstrap" in logged
     assert "bootout" in logged
+    for legacy_log in (legacy_loaded_log, legacy_absent_log, legacy_unknown_log):
+        legacy_text = legacy_log.read_text(encoding="utf-8")
+        assert "launchctl print gui/" in legacy_text
 
 
 def test_2_linux_systemd_service_register_and_remove(tmp_path: Path):

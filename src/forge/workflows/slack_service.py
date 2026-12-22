@@ -35,6 +35,10 @@ _WINDOWS_TASK_ABSENT_MARKERS = (
     "cannot find the path specified",
     "does not exist",
 )
+_LAUNCHD_ABSENT_MARKERS = (
+    "could not find service",
+    "no such process",
+)
 _SKIP_RESTART_ENV = ("FORGE_NO_RUNNER", "FORGE_BOX_GUEST", "CI")
 
 
@@ -452,6 +456,18 @@ def _launchd_domain() -> str:
     return f"gui/{os.getuid()}" if hasattr(os, "getuid") else "gui/0"
 
 
+def _launchd_job_state(domain: str) -> tuple[str, subprocess.CompletedProcess[str] | None]:
+    res = _run_service_cmd(["launchctl", "print", f"{domain}/{LAUNCHD_LABEL}"])
+    if res is None:
+        return "unknown", None
+    if res.returncode == 0:
+        return "loaded", res
+    text = f"{res.stderr or ''}\n{res.stdout or ''}".lower()
+    if res.returncode == 113 or any(marker in text for marker in _LAUNCHD_ABSENT_MARKERS):
+        return "absent", res
+    return "unknown", res
+
+
 def _register_launchd(log_path: Path) -> ServiceResult:
     if _service_cli_path("launchctl") is None:
         return ServiceResult(registered=False, started=False, backend="none", path=None)
@@ -473,9 +489,19 @@ def _register_launchd(log_path: Path) -> ServiceResult:
         return ServiceResult(registered=True, started=True, backend="launchd", path=plist_path)
     fallback = _run_service_cmd(["launchctl", "load", "-w", str(plist_path)])
     if fallback is not None and fallback.returncode == 0:
-        return ServiceResult(registered=True, started=True, backend="launchd", path=plist_path)
+        # Legacy launchctl load exits 0 on operational failures; verify actual job state.
+        state, print_res = _launchd_job_state(domain)
+        if state == "loaded":
+            return ServiceResult(registered=True, started=True, backend="launchd", path=plist_path)
+        fallback_text = (fallback.stderr or fallback.stdout or "").strip()
+        detail = fallback_text or (
+            "service not loaded after launchctl load"
+            if state == "absent"
+            else f"could not verify loaded state ({_cmd_detail(print_res, 'launchctl print failed to run')})"
+        )
+    else:
+        detail = _cmd_detail(fallback if fallback is not None else res, "launchctl failed to run")
     remaining_path = _unlink_if_created(plist_path, existed)
-    detail = _cmd_detail(fallback if fallback is not None else res, "launchctl failed to run")
     return ServiceResult(
         registered=False, started=False, backend="launchd", path=remaining_path,
         error=f"launchctl could not load {plist_path.name} ({detail})",
@@ -503,7 +529,19 @@ def _remove_launchd() -> ServiceRemoval:
     elif existed:
         unload = _run_service_cmd(["launchctl", "unload", "-w", str(plist_path)])
         if unload is not None and unload.returncode == 0:
-            removed = True
+            # Legacy launchctl unload exits 0 on operational failures; verify actual job state.
+            state, print_res = _launchd_job_state(domain)
+            if state == "absent":
+                removed = True
+            else:
+                unload_failed = True
+                unload_text = (unload.stderr or unload.stdout or "").strip()
+                detail = unload_text or (
+                    "service still loaded after launchctl unload"
+                    if state == "loaded"
+                    else f"could not verify unloaded state ({_cmd_detail(print_res, 'launchctl print failed to run')})"
+                )
+                errors.append(f"launchctl failed to unload {LAUNCHD_LABEL} ({detail})")
         else:
             unload_failed = True
             detail = _cmd_detail(unload if unload is not None else bootout, "launchctl failed to run")
