@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade leaves fallback listeners offline when systemd is unavailable\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 701,
+      "text": "Not done: Upgrade leaves fallback listeners offline when systemd is unavailable",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade restarts terminate armed Slack waits\tslack-listener-restart-and-wait-reconnect",
       "kind": "bug",
       "path": "src/forge/workflows/slack_service.py",
