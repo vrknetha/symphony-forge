@@ -89,6 +89,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\ttests/test_antigravity_build.py\tfails on SSH hosts because task.py:225 runs antigravity.signed_in() in a temp dir during task start before BOARD/HELP work.",
+      "kind": "bug",
+      "path": "tests/test_antigravity_build.py",
+      "line": 90,
+      "text": "fails on SSH hosts because task.py:225 runs antigravity.signed_in() in a temp dir during task start before BOARD/HELP work.",
+      "from": "worker",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_file_queue_order.py\tTest: Forge compares declared scopes and actual changed paths at fix start\tFORGE-FILEQUEUE-1/ORDER",
       "kind": "bug",
       "path": "tests/test_file_queue_order.py",
@@ -127,6 +138,17 @@
       "path": "tests/test_sync_not_blocked_by_other_runs.py",
       "line": 71,
       "text": "times out on SIGINT identically on origin/main in new-client-work.",
+      "from": "worker",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_sync_not_blocked_by_other_runs.py\ttimes out on SIGINT wait on this VM (all 4 cases pass their thr-stub-1 reuse check when held is killed after a short timeout).",
+      "kind": "bug",
+      "path": "tests/test_sync_not_blocked_by_other_runs.py",
+      "line": 77,
+      "text": "times out on SIGINT wait on this VM (all 4 cases pass their thr-stub-1 reuse check when held is killed after a short timeout).",
       "from": "worker",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
@@ -210,11 +232,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tRemoved story parts can continue blocking overlapping work indefinitely",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 267,
+      "text": "Removed story parts can continue blocking overlapping work indefinitely",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/file_queue.py\tThe queue repeats Git history and diff scans for identical local and published heads",
       "kind": "edge",
       "path": "src/forge/workflows/file_queue.py",
       "line": 446,
       "text": "The queue repeats Git history and diff scans for identical local and published heads",
+      "from": "review",
+      "item": "FORGE-FILEQUEUE-1/ORDER",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/file_queue.py\tThe start-commit intersection can discard a real change against the updated default branch",
+      "kind": "edge",
+      "path": "src/forge/workflows/file_queue.py",
+      "line": 132,
+      "text": "The start-commit intersection can discard a real change against the updated default branch",
       "from": "review",
       "item": "FORGE-FILEQUEUE-1/ORDER",
       "status": "open",
