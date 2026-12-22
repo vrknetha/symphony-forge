@@ -1,0 +1,208 @@
+{
+  "accounting_since": "2026-12-19T22:38:39.828827+00:00",
+  "branch": "task/FORGE-LAYERS-1-CYCLE-BOARD-RUNNER",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "machine_board() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 499,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Keep existing import paths working through thin re-exports.",
+      "work": 3
+    },
+    {
+      "area": "report() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 33,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve existing behavior when callers omit the new workflow callbacks",
+      "work": 2
+    },
+    {
+      "area": "machine_board() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 499,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Restore the snapshot cache decorator to machine_board",
+      "work": 1
+    },
+    {
+      "area": "src/forge/cli.py",
+      "file": "src/forge/cli.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 30,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_reads.py",
+      "file": "src/forge/workflows/board_reads.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 31,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Must: Break the remaining import cycle between board_reads and task",
+      "work": 1
+    },
+    {
+      "area": "test_26_board() in tests/test_board.py",
+      "file": "tests/test_board.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 218,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_26_board does not verify snapshot caching",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fca4614350abfdc6d128a95163f5ae0016eb99d48e47dcb1644e6ab2c50b3523",
+    "changed": "c109bcfa6c1d53b342b88d60943657dcae4abcf3b2ea45684f0727745cb83779",
+    "commit": "65b426370f0a9069e85053153b3be5e9c13cf7e8",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 5,
+      "2": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - running the required import check after extracting the shared board reads.\nThe new board_reads module imports task at line 31, while task.py imports board_reads inside start at line 400 and allow_large at line 798. This leaves a direct mutual import pair under the required check, which includes function-local imports. The reported empty intra-scope result excludes both files from the original scope list. Remove the unused task import from board_reads.py to break this cycle.",
+        "file": "src/forge/workflows/board_reads.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 4,
+        "harm": 2,
+        "line": 31,
+        "priority": "P1",
+        "title": "Must: Break the remaining import cycle between board_reads and task",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - exporting the board or refreshing the live board without snapshot caching.\nThe new assertions at lines 218\u2013219 check only whether the functions expose __wrapped__. An ordinary cache decorator or another wrapping decorator can satisfy that assertion while machine_board loses snapshot semantics. Conversely, an equivalent explicit snapshot context would fail the assertion. Replace these implementation checks with a regression assertion that exercises the board's Git snapshot behavior through an export or refresh.",
+        "file": "tests/test_board.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 218,
+        "priority": "P1",
+        "title": "Gate: test_26_board does not verify snapshot caching",
+        "work": 2
+      }
+    ],
+    "id": "0d5990b8-318f-49bb-beee-e006bc83efcd",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "e0835928bc2a15d329234e1cac872d0902b566d0f6cb5c1aed186905cb5d5abd",
+      "product": "9b1a3c36dfa79801deadb5849c4997dfd1ecbee9ea3884ab08be11ffad4294c6",
+      "proof": "1be301e416e4d1b132e3eb7658d59f1f8e34d4ee121a9f43cebf924112c529cf",
+      "requirements": "8fef27d278d9db3f0cdd647e8f06caa6201ddc6de9958d9a2c0ce1793d6a3fbf",
+      "review_level": "P1",
+      "tests_workflows": "8e575c154bd466e512e4c4347c8b7ad48a5bd603c022df15899630b04674e5ed"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-CLOSE-MERGE",
+      "ended_at": "2026-12-19T22:29:54.106102+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d6cc2dbd-832b-4c65-90c5-ff317c1d4ca0"
+    },
+    {
+      "at": "2026-12-19T19:01:55.092296+00:00",
+      "dependency": "FORGE-LAYERS-1/SLACK",
+      "ended_at": "2026-12-19T19:08:22Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "be09824a-f8b1-43ef-8f18-397a78822d1d"
+    },
+    {
+      "at": "2026-12-19T19:09:31.111562+00:00",
+      "dependency": "FORGE-LAYERS-1/LAYER-UPWARD",
+      "ended_at": "2026-12-19T19:42:12Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "930da47c-f5ec-480d-8765-9ce0add24c62"
+    },
+    {
+      "at": "2026-12-19T19:40:22.451284+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-FOUNDATION",
+      "ended_at": "2026-12-19T20:23:25Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d7638e44-9cce-4a07-bde7-94c736d8d6c1"
+    },
+    {
+      "at": "2026-12-19T20:24:46.686453+00:00",
+      "dependency": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "ended_at": "2026-12-19T21:05:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c580dcfb-34f5-4a31-9b30-63b4c1006fa4"
+    },
+    {
+      "at": "2026-12-19T22:38:39.815606+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T22:39:01.746679+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T23:06:18.559906+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T23:06:24.981544+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T23:29:42.380460+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "e76d6186-dd7d-45a3-9c29-f64148f16a0c",
+    "head": "c7fbb2d13d9881268b8af62bd4686a83106366bb",
+    "keys": {
+      "the open P0 not done: keep existing import paths working through thin re-exports. in src/forge/workflows/board_server.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

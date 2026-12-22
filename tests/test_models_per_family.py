@@ -45,6 +45,12 @@ def _plain_part(repo):
     return repo.path.parent / f"{repo.path.name}-BOARD-HELP"
 
 
+def _merge_page(repo) -> None:
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
+
+
 def test_1_a_per_family_table_gives_each_family_its_own_entry(repo, monkeypatch, sdk_data, claude_session):
     folder, calls = _codex_repo(repo, monkeypatch, sdk_data)
     claude = install_claude(repo)
@@ -54,6 +60,7 @@ def test_1_a_per_family_table_gives_each_family_its_own_entry(repo, monkeypatch,
     assert _sent(calls, "thread/start")[-1]["config"] == {**BUILDER_CONFIG, "features.multi_agent": True,
                                                           "model": "gpt-6-nova",
                                                           "model_reasoning_effort": "high"}
+    _merge_page(repo)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     monkeypatch.delenv("CLAUDECODE")
     _work(repo, _plain_part(repo), "claude", build, "BOARD/HELP")
@@ -68,6 +75,7 @@ def test_2_a_single_entry_is_used_by_its_own_family(repo, monkeypatch, sdk_data,
     assert _sent(calls, "thread/start")[-1]["config"] == {**BUILDER_CONFIG, "features.multi_agent": True,
                                                           "model": "gpt-6-nova",
                                                           "model_reasoning_effort": "high"}
+    _merge_page(repo)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     monkeypatch.delenv("CLAUDECODE")
     _work(repo, _plain_part(repo), "claude", f"[models.build]\n{OPUS}", "BOARD/HELP")
@@ -87,12 +95,13 @@ def test_3_a_single_entry_asked_for_by_the_other_family_gives_the_default_model(
                                             / "BOARD" / "PAGE.log")] == ["Build", "Build"]
     assert _sent(calls, "thread/start")[-1]["config"] == {
         **BUILDER_CONFIG, "features.multi_agent": True, "model": "gpt-6.3-astra", "model_reasoning_effort": "medium"}
+    _merge_page(repo)
     monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
     monkeypatch.delenv("CLAUDECODE")
     _work(repo, _plain_part(repo), "claude", f"[models.build]\n{NOVA}", "BOARD/HELP")
     options = claude_calls(claude)[-1]["options"]
     # Omitted Claude entries now default to Sonnet at low effort.
-    assert (options["model"], options["effort"]) == ("claude-sonnet-5-5", "low")
+    assert (options["model"], options["effort"]) == ("claude-sonnet-5-6", "low")
     assert "gpt-6-nova" not in options.values()
 
 

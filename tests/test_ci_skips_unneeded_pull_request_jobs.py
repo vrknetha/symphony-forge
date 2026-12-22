@@ -76,3 +76,54 @@ def test_1_pull_requests_filter_plugin_changes():
     assert "  schedule:\n    - cron: '17 3 * * *'" in workflow
     assert "  workflow_dispatch:\n" in workflow
     assert "  push:\n    tags: ['v*']" in workflow
+
+
+@pytest.mark.platform
+def test_2_pull_requests_isolate_slack_windows_workflow():
+    slack_workflow = (ROOT / ".github/workflows/slack-windows.yml").read_text(encoding="utf-8")
+    next_workflow = (ROOT / ".github/workflows/forge-next.yml").read_text(encoding="utf-8")
+
+    slack_trigger = slack_workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
+    slack_paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", slack_trigger, re.M)]
+    assert sorted(slack_paths) == [
+        ".github/workflows/slack-windows.yml",
+        "src/forge/slack*.py",
+        "tests/test_slack_windows.py",
+        "tests/test_upgrade_to_installed_release.py",
+    ]
+
+    next_trigger = next_workflow.split("\n  pull_request:\n", 1)[1].split("\n  push:\n", 1)[0]
+    next_paths = [shlex.split(value)[0] for value in re.findall(r"^      - (.+)$", next_trigger, re.M)]
+
+    for path, expect_slack, expect_next in [
+        ("src/forge/slack.py", True, False),
+        ("src/forge/slack_inbox.py", True, False),
+        ("src/forge/slack_platform.py", True, False),
+        ("tests/test_slack_windows.py", True, False),
+        ("tests/test_upgrade_to_installed_release.py", True, False),
+        (".github/workflows/slack-windows.yml", True, False),
+        ("src/forge/mod/index.ts", False, True),
+        (".claude-plugin/marketplace.json", False, True),
+        (".github/workflows/forge-next.yml", False, True),
+        ("tests/test_dispatch.py", False, True),
+        ("src/forge/runner.py", False, False),
+        ("docs/README.md", False, False),
+        (".github/workflows/forge.yml", False, False),
+    ]:
+        assert any(fnmatchcase(path, pattern) for pattern in slack_paths) == expect_slack, path
+        assert any(fnmatchcase(path, pattern) for pattern in next_paths) == expect_next, path
+
+    assert "runs-on: windows-latest" in slack_workflow
+    assert "timeout-minutes: 10" in slack_workflow
+    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in slack_workflow
+    assert "  push:\n    tags: ['v*']" in slack_workflow
+    assert "  schedule:\n    - cron: '17 3 * * *'" in slack_workflow
+    assert "  workflow_dispatch:\n" in slack_workflow
+    assert "-o faulthandler_timeout=120 --timeout=150 --timeout-method=thread" in slack_workflow
+    assert "--junitxml=slack-windows.xml" in slack_workflow
+    assert "tests/test_slack_windows.py" in slack_workflow
+    assert (
+        "tests/test_upgrade_to_installed_release.py::"
+        "test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel"
+    ) in slack_workflow
+    assert "'skipped'" in slack_workflow

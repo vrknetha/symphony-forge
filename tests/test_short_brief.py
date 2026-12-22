@@ -1,4 +1,5 @@
 """Word budgets and topic routing at the worker's delivered brief."""
+import json
 import re
 from pathlib import Path
 
@@ -42,6 +43,10 @@ def rendered_brief(repo, gh, tmp_path):
         assert started.returncode == 0, started.stdout + started.stderr
         folder = (client.parent / f"client-{item.replace('/', '-')}" if task_part else
                   Path(re.search(r" in (.+)\n", started.stdout)[1]))
+        if not task_part:
+            # Declare a unique scope so file-queue ordering lets unrelated brief checks run in sequence.
+            record = folder / f".factory/fixes/{item}.json"
+            record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
         before = len(calls(log))
         worked = repo.forge("work", item, cwd=folder)
         assert worked.returncode == 0, worked.stdout + worked.stderr
@@ -102,6 +107,7 @@ def test_4_worker_gets_guidance_for_relevant_topics(repo, rendered_brief):
         assert {name for name, rule in TOPICS.items() if rule in brief} == {topic}
 
     doc = (DOC.replace("The board's routes | 1", "Run forge task feature | 1")
+           .replace("`src/**/routes/*`", "`routes.py`")
            .replace("`web/help.py`", "`apps/persistence/models.py`"))
     story(repo, doc=doc, approved=doc)
     brief = render("BOARD/ROUTES", "task", "start", "BOARD/ROUTES", task_part=True)

@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/review_retry.py\tNot done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and sender\tFORGE-COST-1/REVIEW",
+      "kind": "bug",
+      "path": "src/forge/review_retry.py",
+      "line": 236,
+      "text": "Not done: Each build, review and plan-read attempt has one record with its own token counts, model, activity, billing basis, item and sender",
+      "from": "blocking",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_reviews_and_reads_record_their_cost.py\tTest: Each review attempt counts once, without counting the outer review again\tFORGE-COST-1/REVIEW",
+      "kind": "bug",
+      "path": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "line": 535,
+      "text": "Test: Each review attempt counts once, without counting the outer review again",
+      "from": "blocking",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_fix_reviews_and_reads_record_their_cost.py\tTest: Failed engine starts retain their own review receipt\tFORGE-COST-1/REVIEW",
+      "kind": "bug",
+      "path": "tests/test_fix_reviews_and_reads_record_their_cost.py",
+      "line": 578,
+      "text": "Test: Failed engine starts retain their own review receipt",
+      "from": "blocking",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/autoreview.py\tNot done: Each build, review and plan-read attempt has one record with its own token counts",
+      "kind": "edge",
+      "path": "src/forge/autoreview.py",
+      "line": 212,
+      "text": "Not done: Each build, review and plan-read attempt has one record with its own token counts",
+      "from": "review",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_antigravity_review.py\tTest: Each review attempt counts once, without counting the outer review again",
+      "kind": "edge",
+      "path": "tests/test_antigravity_review.py",
+      "line": 316,
+      "text": "Test: Each review attempt counts once, without counting the outer review again",
+      "from": "review",
+      "item": "FORGE-COST-1/REVIEW",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

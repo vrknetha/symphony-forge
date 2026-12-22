@@ -256,11 +256,14 @@ def run(*args: str, cwd: str | os.PathLike[str] | None = None,
         if reading and snapshots is not None and key in snapshots:
             return snapshots[key]
         try:
+            # Read-only Git inspection (status/diff) must not take optional index locks
+            # while concurrent workers run git add, commit, or merge in the same worktree.
+            # Git hooks still keep the caller's worker identity.
+            base_env = os.environ if env is None else env
+            call_env = ({**base_env, "GIT_OPTIONAL_LOCKS": "0"} if args[0] == "git"
+                        else {**base_env, "FORGE_WORKER": "1"})
             done = subprocess.run([exe, *args[1:]], cwd=cwd, input=(input or "").encode("utf-8"),
-                                  capture_output=True, timeout=timeout,
-                                  # Git hooks need the caller's worker identity.
-                                  env=(os.environ if env is None else env) if args[0] == "git"
-                                  else {**(os.environ if env is None else env), "FORGE_WORKER": "1"})
+                                  capture_output=True, timeout=timeout, env=call_env)
         except subprocess.TimeoutExpired:
             return subprocess.CompletedProcess([exe, *args[1:]], 1, "",
                                                f"{args[0]} did not answer within {timeout:g} seconds.\n")

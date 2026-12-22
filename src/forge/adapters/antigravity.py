@@ -72,7 +72,8 @@ def turn(item: str, prompt: str, *, cwd: Path, mode: str, model: str, effort: st
          extract_json: Callable[[str], dict] | None, exact_effort: bool,
          log: Path, kind: str, profile: Callable[[], Path], worker_env: Callable[[], dict[str, str]],
          agent_process: Callable[[subprocess.Popen[str], Path], AbstractContextManager],
-         worker_step: Callable[[str, dict[str, Any]], str]) -> dict:
+         worker_step: Callable[[str, dict[str, Any]], str],
+         on_usage: Callable[[dict[str, int | None]], None] | None = None) -> dict:
     questions, chunks = [], []
     refused_tools: list[str] = []
     message_id = None
@@ -248,7 +249,7 @@ def turn(item: str, prompt: str, *, cwd: Path, mode: str, model: str, effort: st
             print(f"Antigravity runs {current} at {level or 'its own level'}.", flush=True)
             ran.update(model=current, effort=level)
             usage: dict[str, int | None] = {
-                "inputTokens": None, "cachedReadTokens": None,
+                "inputTokens": None, "cachedReadTokens": None, "cachedWriteTokens": None,
                 "outputTokens": None, "thoughtTokens": None,
             }
             tokens: dict[str, int | None] = {}
@@ -263,6 +264,8 @@ def turn(item: str, prompt: str, *, cwd: Path, mode: str, model: str, effort: st
                     previous = usage[key]
                     if type(value) is int:
                         usage[key] = (previous if previous is not None else 0) + value
+                if on_usage is not None:
+                    on_usage(dict(usage))
                 cached = usage["cachedReadTokens"]
                 input_tokens = usage["inputTokens"]
                 total_input = (input_tokens + cached

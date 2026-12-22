@@ -287,11 +287,27 @@ def _merge_switch_refused(env):
     assert not env.gh.calls()
 
 
+def _binary_fixture_stops_land(env):
+    where = _fix(env, "working", worked=True)
+    # Generate invalid input from plain source; no binary fixture is stored here.
+    binary = where / "tests" / "invalid.dat"
+    binary.parent.mkdir(exist_ok=True)
+    binary.write_bytes(bytes([0]))
+    env.repo.git("add", "tests/invalid.dat", cwd=where)
+    env.repo.git("commit", "-q", "-m", "Add an invalid test input", cwd=where)
+    done = _land(env)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert _steps(done) == [f"Closing {ITEM}."]
+    assert "is binary; replace it with plain text files" in done.stderr
+    assert "is ready;" not in done.stdout
+    assert not env.gh_calls("pr", "merge")
+
+
 ONE = [_unbuilt_fix_built_once_then_merged, _working_fix_closes_without_a_worker,
        _failed_worker_stops_then_builds_again, _merged_while_close_looks,
        _merged_after_close_returned, _no_checks_named,
-       _unsynced_upgrade, _already_merged, _story_key_and_malformed_item_refused,
-       _merge_switch_refused, "story-done", "adopt"]
+       _unsynced_upgrade, _binary_fixture_stops_land, _already_merged,
+       _story_key_and_malformed_item_refused, _merge_switch_refused, "story-done", "adopt"]
 
 
 @pytest.mark.parametrize("case", ONE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))

@@ -114,7 +114,12 @@ def test_3_free_machine_starts_and_queue_names_wait(repo, gh, monkeypatch, sdk_d
     run = _Runner(repo, gh, pressure)
     host.forge(cores=2)
     for slug in ("local-hold", "local-blocked", "ssh-hold"):
-        assert repo.forge("fix", "start", slug.replace("-", " ").title(), "--done", f"Finish {slug}").returncode == 0
+        started = repo.forge("fix", "start", slug.replace("-", " ").title(), "--done", f"Finish {slug}")
+        assert started.returncode == 0, started.stdout + started.stderr
+        tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        record = tree / f".factory/fixes/{slug}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
+        repo.git("commit", "-qam", f"Record {slug} scope", cwd=tree)
     (repo.path.parent / f"{repo.path.name}-fix-local-blocked" / "local.tmp").write_text("dirty\n", encoding="utf-8")
 
     try:
@@ -225,8 +230,19 @@ def test_4_box_clones_apply_per_host_capacity_limits(repo, gh, monkeypatch, sdk_
     )
     (target_host.home / ".codex/config.toml").write_text(trust_entries, encoding="utf-8")
     assert repo.forge("lanes", "--box", "setup", "--host", target_name, cwd=clone_b).returncode == 0
-    assert repo.forge("fix", "start", "Repo A second", "--done", "Finish A2").returncode == 0
-    assert repo.forge("fix", "start", "Clone B first", "--done", "Finish B1", cwd=clone_b).returncode == 0
+    started_a2 = repo.forge("fix", "start", "Repo A second", "--done", "Finish A2")
+    assert started_a2.returncode == 0, started_a2.stdout + started_a2.stderr
+    tree_a2 = Path(started_a2.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    record_a2 = tree_a2 / ".factory/fixes/repo-a-second.json"
+    record_a2.write_text(json.dumps({**json.loads(record_a2.read_text("utf-8")), "scope": ["repo-a-second.txt"]}), "utf-8")
+    repo.git("commit", "-qam", "Record repo-a-second scope", cwd=tree_a2)
+    started_b1 = repo.forge("fix", "start", "Clone B first", "--done", "Finish B1", cwd=clone_b)
+    assert started_b1.returncode == 0, started_b1.stdout + started_b1.stderr
+    tree_b1 = Path(started_b1.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    record_b1 = tree_b1 / ".factory/fixes/clone-b-first.json"
+    record_b1.write_text(json.dumps({**json.loads(record_b1.read_text("utf-8")), "scope": ["clone-b-first.txt"]}), "utf-8")
+    repo.git("commit", "-qam", "Record clone-b-first scope", cwd=tree_b1)
+    repo.git("push", "-q", "-u", "origin", "fix/clone-b-first", cwd=tree_b1)
 
     try:
         gate_a1 = host_a.home / "gate-a1"
@@ -359,6 +375,10 @@ def test_5_runner_dispatches_and_retries_when_capacity_returns(repo, gh, monkeyp
     for item in queued:
         started = repo.forge("fix", "start", item.replace("-", " "), "--done", f"Finish {item}", "--slug", item)
         assert started.returncode == 0, started.stdout + started.stderr
+        tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        record = tree / f".factory/fixes/{item}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+        repo.git("commit", "-qam", f"Record {item} scope", cwd=tree)
     for _ in range(20):
         gh.respond("pr", "list", stdout="[]")
 

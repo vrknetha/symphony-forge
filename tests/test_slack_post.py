@@ -541,8 +541,8 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     posts = _read_posts(posts_log)
     assert len(posts) == 1
     assert posts[0]["channel"] == "C1"
-    # FORGE-SLACK-UX-1 emits compact [claimed] notices with one dry-wit line.
-    assert posts[0]["text"] == "[claimed] Claimed SHOP/SAVE on task/SHOP-SAVE by First Starter — dibs locked in Git."
+    # Concise plain-English claim notices omit raw branch jargon and "dibs locked in Git".
+    assert posts[0]["text"] == "[claimed] First Starter claimed SHOP/SAVE."
     assert not posts[0]["text"].startswith(("<@", "forge-all"))
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg2))
@@ -590,7 +590,7 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     posts = _read_posts(posts_log)
     assert len(posts) == 2
     assert posts[1]["channel"] == "C1"
-    assert posts[1]["text"] == "[claimed] Claimed SHOP/SHOW on task/SHOP-SHOW by Original Starter — dibs locked in Git."
+    assert posts[1]["text"] == "[claimed] Original Starter claimed SHOP/SHOW."
 
     # Losing local-only checkout hits the diverged remote claim, keeps the winner's head, and stays silent.
     teammate_show = worktree(teammate, "task/SHOP-SHOW")
@@ -671,5 +671,5 @@ def test_5_assignment_refusal_and_confirmed_remote_claim_notices(env, claude_pay
     assert "invite your Slack app" in claimed.stderr
     assert (
         "forge-slack send --kind claimed --item CART/CLEAR "
-        "'Claimed CART/CLEAR on task/CART-CLEAR by Slack Outage Starter — dibs locked in Git.'"
+        "'Slack Outage Starter claimed CART/CLEAR.'"
     ) in claimed.stderr

@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/time_records.py\tNot done: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.\tFORGE-LAYERS-1/STATUS-FACTS",
+      "kind": "bug",
+      "path": "src/forge/workflows/time_records.py",
+      "line": 504,
+      "text": "Not done: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/STATUS-FACTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_item_time_history.py\ttest_9_closes_without_another_worker_turn_keep_separate_review_rounds fails with [1, 2, None] == [1, 2] on main 04b02c7bb before this change.",
+      "kind": "bug",
+      "path": "tests/test_item_time_history.py",
+      "line": 411,
+      "text": "test_9_closes_without_another_worker_turn_keep_separate_review_rounds fails with [1, 2, None] == [1, 2] on main 04b02c7bb before this change.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/STATUS-FACTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/status_facts.py\tFollow-up: Break the new status_facts and item_time import cycle",
+      "kind": "edge",
+      "path": "src/forge/workflows/status_facts.py",
+      "line": 42,
+      "text": "Follow-up: Break the new status_facts and item_time import cycle",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/STATUS-FACTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

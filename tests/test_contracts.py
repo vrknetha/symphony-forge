@@ -456,7 +456,7 @@ def test_6_third_party_contracts(env, claude_payload, codex_payload, tool, monke
             assert worked.returncode == 0 and "stub claude: built it" in worked.stdout
             # forge init's build entry is a gpt model, which is Codex's, so Claude takes Forge's
             # low default for this first round; the third-party payload contract stays the same.
-            assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "low")
+            assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-6", "low")
 
 
 # --- criterion 7: the same result on both hosts ------------------------------------------------
@@ -498,7 +498,10 @@ def test_7_same_result_on_both_hosts(repo, claude_payload, codex_payload, monkey
     by_question = through(".codex", "PostToolUse",
                           codex_question(codex_payload, _digest(repo), cwd=wish))
     assert by_plan == (0, "Recorded the approval of Shoppers can save a basket.\n", "")
-    assert by_question == (0, "Recorded the approval of Shoppers can keep a wish list.\n", "")
+    # WISH declares the same paths as SHOP, so approval records WISH and reports its queue waits.
+    assert by_question == (0, "Recorded the approval of Shoppers can keep a wish list.\n"
+                              "WISH/SAVE is waiting for SHOP/SAVE on src/basket.py.\n"
+                              "WISH/SHOW is waiting for SHOP/SHOW on src/page.py.\n", "")
 
     def recorded(key):
         return repo.git("show", "--name-only", "--format=%s", f"story/{key}").replace(
@@ -506,7 +509,8 @@ def test_7_same_result_on_both_hosts(repo, claude_payload, codex_payload, monkey
 
     assert recorded("SHOP") == recorded("WISH")
     shown = repo.forge("next").stdout
-    assert all(f"Next: forge task start {key}/SAVE" in shown for key in ("SHOP", "WISH"))
+    assert "Next: forge task start SHOP/SAVE" in shown
+    assert "WISH/SAVE is waiting for SHOP/SAVE on src/basket.py." in shown
 
 
 # --- criterion 8: plain English ----------------------------------------------------------------
@@ -627,13 +631,16 @@ signal.pause()
 def _commands() -> dict[str, bool]:
     """Each declared command and whether it changes state."""
     commands = {}
-    for path in SOURCE.glob("*.py"):
-        for node in ast.parse(path.read_text(encoding="utf-8")).body:
-            if not isinstance(node, ast.Assign) or [getattr(t, "id", "") for t in node.targets] != ["COMMANDS"]:
-                continue
-            for row in node.value.elts:
-                fields = {key.value: value for key, value in zip(row.keys, row.values)}
-                commands[fields["words"].value] = fields["changes_state"].value
+    for folder in (SOURCE / "workflows", SOURCE):
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("*.py")):
+            for node in ast.parse(path.read_text(encoding="utf-8")).body:
+                if not isinstance(node, ast.Assign) or [getattr(t, "id", "") for t in node.targets] != ["COMMANDS"]:
+                    continue
+                for row in node.value.elts:
+                    fields = {key.value: value for key, value in zip(row.keys, row.values)}
+                    commands.setdefault(fields["words"].value, fields["changes_state"].value)
     return commands
 
 
@@ -732,6 +739,7 @@ def test_9_nothing_changes_outside_a_pull_request(env, claude_payload, monkeypat
     released = repo.forge("release", "v1.4.0")
     assert released.returncode == 0, released.stdout + released.stderr
     changing = {words for words, changes in commands.items() if changes}
+    assert changing, "expected at least one state-changing command"
     assert not changing - ran, f"state-changing commands not run: {sorted(changing - ran)}"
 
 

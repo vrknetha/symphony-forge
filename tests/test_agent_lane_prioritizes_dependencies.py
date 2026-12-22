@@ -75,8 +75,13 @@ def test_1_waiting_prerequisites_start_first_and_explain_their_place(
     if dependency == "scope-only-draft":
         # Unapproved work has no After entries; its scopes alone wait on SHOP's started parts.
         ready(repo, "WISH", doc)
+    # Declare disjoint scopes so file-queue ordering lets unrelated lane-priority fixes run together.
     occupied = make_work(repo, "Already running")
     ordinary = [make_work(repo, title) for title in ("Earlier typo", "Later typo")]
+    for fix_item, _ in (occupied, *ordinary):
+        tree = worktree(repo, f"fix/{fix_item}")
+        record = tree / f".factory/fixes/{fix_item}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{fix_item}.txt"]}), "utf-8")
     hold_agents(env)
     seen = lambda name: (repo.bin / f"started-{name}").exists()
     processes, outputs = {}, {}
@@ -139,6 +144,10 @@ def test_2_finished_story_history_does_not_add_git_processes_to_agent_admission(
         assert made.returncode == 0, made.stderr
     machine_cores(repo, 2)
     occupied = make_work(repo, "Already running")
+    # Declare a unique scope so file-queue ordering lets occupied run beside started task parts.
+    occ_tree = worktree(repo, f"fix/{occupied[0]}")
+    occ_record = occ_tree / f".factory/fixes/{occupied[0]}.json"
+    occ_record.write_text(json.dumps({**json.loads(occ_record.read_text("utf-8")), "scope": [f"{occupied[0]}.txt"]}), "utf-8")
     hold_agents(env)
     processes = []
     try:

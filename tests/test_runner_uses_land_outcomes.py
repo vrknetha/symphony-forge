@@ -39,6 +39,11 @@ def test_1_runner_uses_land_outcomes_with_different_command_output(case, land, t
         started = land.repo.forge("fix", "start", "Base result", "--done", "The base is ready",
                                   "--slug", BASE)
         assert started.returncode == 0, started.stdout + started.stderr
+        base_tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        base_record = base_tree / f".factory/fixes/{BASE}.json"
+        base_record.write_text(json.dumps({**json.loads(base_record.read_text("utf-8")), "scope": [f"{BASE}.txt"]}), "utf-8")
+        if case == "dropped_dependency":
+            land.repo.git("commit", "-qam", "Record base-result scope", cwd=base_tree)
         parent = ["--parent", f"fix/{BASE}"]
         start_at = tmp_path / f"repo-fix-{BASE}"
         if case == "dropped_dependency":
@@ -52,6 +57,8 @@ def test_1_runner_uses_land_outcomes_with_different_command_output(case, land, t
                              "--slug", ITEM, *parent, cwd=start_at)
     assert started.returncode == 0, started.stderr
     tree = tmp_path / f"repo-fix-{ITEM}"
+    item_record = tree / f".factory/fixes/{ITEM}.json"
+    item_record.write_text(json.dumps({**json.loads(item_record.read_text("utf-8")), "scope": [f"{ITEM}.txt"]}), "utf-8")
     merged_marker = land.repo.bin / f"merged-fix-{ITEM}"
     if case in {"open_merge", "stopped_dependency"}:
         land.commit(land.repo.path, "default.txt", "New work on main")
@@ -176,6 +183,8 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
             probe = land.repo.forge("fix", "start", "Other work", "--done", "Other work merges",
                                     "--slug", probe_item)
             assert probe.returncode == 0, probe.stdout + probe.stderr
+            probe_record = probe_tree / f".factory/fixes/{probe_item}.json"
+            probe_record.write_text(json.dumps({**json.loads(probe_record.read_text("utf-8")), "scope": [f"{probe_item}.txt"]}), "utf-8")
             _wait_for(lambda: probe_merged.exists() and not probe_tree.exists(),
                       timeout=90, detail=lambda: _runner_log(land))
             assert holder is not None and holder.poll() is None
@@ -188,6 +197,9 @@ if sys.argv[1:] == ['land', {ITEM!r}] and os.environ.get('FORGE_RUNNER'):
             pr = land.repo.bin / f"pr-fix-{ITEM}.json"
             _wait_for(pr.is_file, timeout=90, detail=lambda: _runner_log(land))
         if case == "dropped_dependency":
+            # Wait for the runner's turn on BASE to stop so it does not push mid-drop.
+            _wait_for(lambda: f"[stop {BASE} " in _runner_log(land),
+                      timeout=90, detail=lambda: _runner_log(land))
             with monkeypatch.context() as without_runner:
                 without_runner.setenv("FORGE_NO_RUNNER", "1")
                 dropped = land.repo.forge("fix", "drop", BASE, "--because", "The base is no longer needed",

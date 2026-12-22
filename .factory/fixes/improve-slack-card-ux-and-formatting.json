@@ -1,0 +1,324 @@
+{
+  "accounting_since": "2026-12-20T18:48:13.856524+00:00",
+  "base": "f0a99eda7491dc4d6585d4a69600efcb46b4f7fc",
+  "branch": "fix/improve-slack-card-ux-and-formatting",
+  "done_when": "forge-slack send converts standard Markdown (**bold**, headings, [label](url) links, and - / * bullet lists) to valid Slack mrkdwn while preserving code spans, fenced blocks, and Slack <@U...>/<!...>/<url|label> tokens; format_blocks renders clear visual hierarchy with header, body (split cleanly within Slack's 3000-char section limit), separate metadata context for PR links and Unblocks, and preserved forge:<user>:<session> block_id; format_signature deduplicates overlapping app/coordinator/person/session names, omits auto-detected noisy hostnames unless machine is configured in slack.toml, and omits item when already present in the card; automatic task claim notices are concise plain English without raw branch jargon or 'dibs locked in Git'; and skill.md + run-reference.md guide coordinators to write clean scannable cards without manual coordinator headers for new and upgraded repos.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 4,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_split_section_text() in src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 472,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: body split cleanly within Slack's 3000-char section limit while preserving code and Slack tokens",
+      "work": 3
+    },
+    {
+      "area": "src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 430,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: [label](url) links with parentheses lose part of their destination",
+      "work": 2
+    },
+    {
+      "area": "markdown_to_mrkdwn.heading_to_bold() in src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 452,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: headings containing bold phrases produce malformed Slack mrkdwn",
+      "work": 2
+    },
+    {
+      "area": "src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 428,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: preserve standard Markdown fenced blocks and code spans",
+      "work": 2
+    },
+    {
+      "area": "test_1_slack_cards_convert_markdown_dedup_footer_and_split_sections() in tests/test_slack_card_markdown_and_ux.py",
+      "file": "tests/test_slack_card_markdown_and_ux.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 169,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: body split cleanly within Slack's 3000-char section limit",
+      "work": 2
+    },
+    {
+      "area": "src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 427,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Not done: fenced code blocks starting a bullet item lose their protection",
+      "work": 2
+    },
+    {
+      "area": "_convert_md_links() in src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 550,
+      "outcome": "fixed in round 7",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Not done: Markdown link labels can produce malformed Slack links",
+      "work": 2
+    },
+    {
+      "area": "_split_section_text() in src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 802,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Not done: section splitting breaks bold phrases across Slack blocks",
+      "work": 2
+    },
+    {
+      "area": "format_signature() in src/forge/state/slack_format.py",
+      "file": "src/forge/state/slack_format.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 359,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Not done: footer deduplication hides item keys found only in link destinations",
+      "work": 2
+    },
+    {
+      "area": "test_5_enriched_item_cards_and_verified_unblocks.meta_text() in tests/test_slack_ux2.py",
+      "file": "tests/test_slack_ux2.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 2867,
+      "outcome": "fixed in round 6",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Test: separate metadata context must render clickable PR links",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-21T03:21:29.263470+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/state/slack_format.py",
+      "reason": "One more round: keep Slack mentions and angle-bracket tokens outside generated <url|label> link delimiters and update test assertion.",
+      "wait_id": "1d3ac5d1-dcb8-48d6-91a4-82c166055c9f",
+      "worker_round": 7
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cb1980bc9495b1674c785edec64865b91fc2455480133926b19228c1e0a307ff",
+    "changed": "4bd4f3d8a9f8492d23a7e39bfa4383eacbe677c293bd241c86ea167f85b66411",
+    "commit": "31f3c77b8ad86fc2b06ccfe7fed2a855181b545b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2e246cd1-2ce3-4999-a041-1364c1a4479d",
+    "last_finding_number": 10,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "38a002bd64896ec7de830366487071d6da7b667c86351702cb84fcc67d6a6fb1",
+      "proof": "6aaf5f10c12fa17fc2f98bc54fdb3a1351a14eac2762833a8ddac159aee5d57d",
+      "requirements": "95fdd1c1e2282e016debde932fb477ba9962d5370382adf38ceaeca81397a73b",
+      "review_level": "P1",
+      "tests_workflows": "3c4e4b6878249e6ab2564cfc6f07d641dea2da58b7eb0fb0be65c0cea2930c11"
+    },
+    "status": "clean"
+  },
+  "round": 8,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T18:48:13.842101+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T18:49:45.505290+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:51:23.300161+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:01:02.970526+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:01:10.202529+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:09:27.794578+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:09:27.810738+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T02:23:11.719745+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T02:23:33.352677+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T02:35:56.428941+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T02:35:56.444620+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T02:41:33.485780+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T02:41:54.590555+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T02:45:10.347305+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T03:03:15.894096+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T03:12:50.850945+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T03:12:50.873442+00:00",
+      "round": 6,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T03:13:54.775596+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 6,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T03:14:21.330002+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T03:21:29.235448+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T03:21:29.263470+00:00",
+      "round": 7,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T03:29:32.248075+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 7,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T03:29:58.967455+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T03:35:31.659031+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-21T03:21:29.263470+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/state/slack_format.py",
+    "reason": "One more round: keep Slack mentions and angle-bracket tokens outside generated <url|label> link delimiters and update test assertion.",
+    "wait_id": "1d3ac5d1-dcb8-48d6-91a4-82c166055c9f",
+    "worker_round": 7
+  },
+  "stuck": {
+    "close": "a3f088e2-00fc-422d-a674-d82adc045777",
+    "head": "a5c682e784fdfeb6ae5f5a9d0416cc4d7f20d1f5",
+    "keys": {},
+    "round": 7
+  },
+  "touch_ids": [
+    "04941cbff3f988671a128863",
+    "98f7b96b5ca8ffa035f69979",
+    "c8357272a1e6f388de78eab8",
+    "d7fbc36c9f3a1608adddc888"
+  ],
+  "touch_tracking": true,
+  "touches": 4,
+  "why": "Improve forge-slack card UX and formatting: convert Markdown to Slack mrkdwn, clean up claim notices and deduplicated footers, separate metadata cleanly, and update Slack coordinator guides",
+  "worker": "antigravity"
+}

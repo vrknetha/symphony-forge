@@ -1,0 +1,248 @@
+{
+  "accounting_since": "2026-12-20T03:57:19.204152+00:00",
+  "allow_large": "Owner approved editing all needed code files for the main full-suite regressions left after layer cycle refactors",
+  "base": "4529ec6630d92150889969f3dc23e528213235e6",
+  "branch": "fix/fix-full-suite-regressions-left-on-main",
+  "done_when": "All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions, while preserving zero full-graph import cycles, zero upward layer violations, and the 4/9 startup module ceilings.",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": ".factory/fixes/fix-full-suite-regressions-left-on-main.json",
+      "file": ".factory/fixes/fix-full-suite-regressions-left-on-main.json",
+      "gain": 5,
+      "harm": 3,
+      "line": 6,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: All 98 test cases that failed in the full 6-shard CI run on main pass with zero regressions",
+      "work": 3
+    },
+    {
+      "area": "_has_candidates() in src/forge/workflows/runner_recovery.py",
+      "file": "src/forge/workflows/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 63,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 2
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Fast test selection skips indirect consumers of changed input files",
+      "work": 3
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Preserve transitive test selection for changed non-Python inputs",
+      "work": null
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 408,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Fast test selection misses direct imports of package-level input readers",
+      "work": 2
+    },
+    {
+      "area": "rebuild() in src/forge/workflows/backfill.py",
+      "file": "src/forge/workflows/backfill.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 114,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: Disable signature output when batching commit metadata",
+      "work": 1
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Fast test selection drops indirect consumers of changed input files",
+      "work": null
+    },
+    {
+      "area": "related() in src/forge/workflows/selection.py",
+      "file": "src/forge/workflows/selection.py",
+      "gain": null,
+      "harm": null,
+      "line": 408,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Package initializer readers leave directly dependent tests unselected",
+      "work": null
+    },
+    {
+      "area": "rebuild() in src/forge/workflows/backfill.py",
+      "file": "src/forge/workflows/backfill.py",
+      "gain": null,
+      "harm": null,
+      "line": 114,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 5,
+      "security": false,
+      "title": "Suppress Git signature output when batching commit metadata",
+      "work": null
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2cdddf95cdc00a808d14d170c8cb13f371be7c98dc4f586ef0f66ed5342f09ac",
+    "changed": "dae0139d65ded6614d358c8c52183e0a2198c18de7f6731ac202ac6f0df355f8",
+    "commit": "df28c607c411c1dd07c06fd2ca31bf8df9a7d8f5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 7,
+      "2": 8,
+      "3": 9
+    },
+    "findings": [
+      {
+        "body": "The new expansion follows only one dependency hop. If a fixture loader reads a changed JSON file, a shared helper imports that loader, and tests import the helper, the helper is selected but its tests are omitted. The previous transitive expansion covered this chain. Follow genuine import dependencies transitively while retaining the narrower handling of unrelated textual matches.",
+        "file": "src/forge/workflows/selection.py",
+        "line": 408,
+        "priority": "P2",
+        "title": "Fast test selection drops indirect consumers of changed input files"
+      },
+      {
+        "body": "Using `path.stem` produces `__init__` for a package initializer. When `fixtures/payloads/__init__.py` reads a changed input, a test using `from fixtures.payloads import DATA` contains no `__init__` reference and can be skipped. Resolve initializer readers using their package name, as the module-reference logic in merge.py already does.",
+        "file": "src/forge/workflows/selection.py",
+        "line": 408,
+        "priority": "P2",
+        "title": "Package initializer readers leave directly dependent tests unselected"
+      },
+      {
+        "body": "With `log.showSignature=true`, signed commits produce verification text before the formatted hash. The parser incorporates that text into the dictionary key, causing `fields_by_commit[commit]` to raise KeyError during history reconstruction. Pass `--no-show-signature` to the batched command. This follows from [Git's configuration contract](https://git-scm.com/docs/git-config#Documentation/git-config.txt-logshowSignature) and [its output implementation](https://github.com/git/git/blob/master/log-tree.c#L794-L830).",
+        "file": "src/forge/workflows/backfill.py",
+        "line": 114,
+        "priority": "P3",
+        "title": "Suppress Git signature output when batching commit metadata"
+      }
+    ],
+    "id": "92e52542-ec0c-4b46-a25b-62a938936f39",
+    "last_finding_number": 9,
+    "review_inputs": {
+      "cited": "d4b5895510b6909b27fee29378e5e0d4990817504ac0d6fa08492d5b5348223f",
+      "product": "465f424a3d37303ae290bed744f2de80ffd5ed1ddfd956b318e90c452b06768c",
+      "proof": "c7325bec3cb1f906a8698477b6ec55610d322b156b4c2d5cc2b9f4b45c7fa626",
+      "requirements": "d5b595f0b08ddcaebb3b7ac954c6195ac870d59a5479e73a81a7b9b32ee7b431",
+      "review_level": "P1",
+      "tests_workflows": "60b5ba3c9d647bd0edcb72ca994849ef666ea30ae2484c0f8c0d5deb20e67537"
+    },
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T03:57:19.190685+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T03:58:01.463680+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T04:12:53.397442+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T04:42:52.129782+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T04:42:58.637092+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:06:48.624968+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T05:18:09.755286+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:26:26.343010+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T05:42:17.072595+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T05:51:35.783333+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T05:58:28.776567+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "75d61aad-34c1-426c-a52c-c1d3841d31c2",
+    "head": "1c62202c762587e7af6ae44d5274709bc2afd6cb",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "bbf111d7f32310435f783569"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Fix full-suite regressions left on main after layer cycle refactors",
+  "worker": "antigravity",
+  "worker_question": {
+    "at": "2026-12-20T04:01:15.499022+00:00",
+    "question": "Question: Allow this fix to change these code files: src/forge/workflows/host_access.py, src/forge/workflows/box_rounds.py, src/forge/workflows/merge.py, src/forge/workflows/escapes.py, src/forge/workflows/resources.py, src/forge/workflows/review_skip.py, src/forge/workflows/runner_recovery.py, src/forge/workflows/commands.py, src/forge/workflows/runner_env.py (and any additional code files required by the remaining failing tests)?\nThe coordinator can record the choice with forge fix allow-large \"Fix full-suite regressions left on main after layer cycle refactors\".\n- Allow editing all needed code files for these regressions (recommended)\n- Convert this fix into a story instead",
+    "wait_id": "75ca9f6d-6bb4-4a33-b82d-795675409af3"
+  }
+}

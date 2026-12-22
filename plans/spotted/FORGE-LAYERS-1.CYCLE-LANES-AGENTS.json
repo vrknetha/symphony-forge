@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/github.py\tcheck_forge_imports.py reports pre-existing Unexpected root implementation on src/forge/github.py outside CYCLE-LANES-AGENTS scope.",
+      "kind": "bug",
+      "path": "src/forge/github.py",
+      "line": 1,
+      "text": "check_forge_imports.py reports pre-existing Unexpected root implementation on src/forge/github.py outside CYCLE-LANES-AGENTS scope.",
+      "from": "worker",
+      "item": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/machine.py\tTest: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.\tFORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "kind": "bug",
+      "path": "src/forge/workflows/machine.py",
+      "line": 18,
+      "text": "Test: Existing checks pass for command behavior, help and hook startup, and client init, adoption, and upgrade.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/machine.py\tTest: Keep existing import paths working through thin re-exports.\tFORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "kind": "bug",
+      "path": "src/forge/workflows/machine.py",
+      "line": 141,
+      "text": "Test: Keep existing import paths working through thin re-exports.",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/machine.py\tNot done: Keep existing import paths working through thin re-exports.",
+      "kind": "edge",
+      "path": "src/forge/workflows/machine.py",
+      "line": 141,
+      "text": "Not done: Keep existing import paths working through thin re-exports.",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/stop_records.py\tSimpler: Reuse the canonical branch and remote admission helpers",
+      "kind": "simplify",
+      "path": "src/forge/workflows/stop_records.py",
+      "line": 49,
+      "text": "Simpler: Reuse the canonical branch and remote admission helpers",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-LANES-AGENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

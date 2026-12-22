@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/codex.py\tFollow-up: Finish redirecting workflow helper calls to their leaf owners",
+      "kind": "edge",
+      "path": "src/forge/workflows/codex.py",
+      "line": 86,
+      "text": "Follow-up: Finish redirecting workflow helper calls to their leaf owners",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-REPOINT-LEAVES",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/work_queue.py\tSimpler: Move the removed-part check to plan_records and reuse it",
+      "kind": "simplify",
+      "path": "src/forge/workflows/work_queue.py",
+      "line": 401,
+      "text": "Simpler: Move the removed-part check to plan_records and reuse it",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-REPOINT-LEAVES",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/slack.py\tGate: proof list omits the startup and client lifecycle checks for item 4\tFORGE-LAYERS-1/SLACK",
+      "kind": "bug",
+      "path": "src/forge/slack.py",
+      "line": 4,
+      "text": "Gate: proof list omits the startup and client lifecycle checks for item 4",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/SLACK",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack.py\tFollow-up: recognize listeners launched through the canonical workflow module",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack.py",
+      "line": 335,
+      "text": "Follow-up: recognize listeners launched through the canonical workflow module",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/SLACK",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

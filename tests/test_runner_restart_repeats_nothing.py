@@ -281,9 +281,25 @@ def test_5_runner_restart_repeats_nothing(case, land, tmp_path, monkeypatch, req
 
     # Start keeper-fix after slow-fix is already building so slow-fix holds the slot even on 2-core CI,
     # and wait until this runner has spawned keeper-fix's land run before stopping slow-fix.
+    slow_tree = land.repo.path.parent / f"{land.repo.path.name}-fix-slow-fix"
+    slow_state_file = slow_tree / ".factory" / "fixes" / "slow-fix.json"
+    slow_state = json.loads(slow_state_file.read_text(encoding="utf-8"))
+    slow_state["scope"] = ["slow.txt"]
+    slow_state_file.write_text(json.dumps(slow_state), encoding="utf-8")
+    land.repo.git("add", ".factory/fixes/slow-fix.json", cwd=slow_tree)
+    land.repo.git("commit", "-qm", "Declare scope for slow-fix", cwd=slow_tree)
+    land.repo.git("push", "-q", "origin", "fix/slow-fix", cwd=slow_tree)
     keeper_lock = land.repo.path / ".git" / "forge" / "land-keeper-fix.lock"
     started_keeper = land.repo.forge("fix", "start", "Keeper fix", "--done", "Keeper fix done", "--slug", "keeper-fix")
     assert started_keeper.returncode == 0, started_keeper.stderr
+    keeper_tree = land.repo.path.parent / f"{land.repo.path.name}-fix-keeper-fix"
+    keeper_state_file = keeper_tree / ".factory" / "fixes" / "keeper-fix.json"
+    keeper_state = json.loads(keeper_state_file.read_text(encoding="utf-8"))
+    keeper_state["scope"] = ["keeper.txt"]
+    keeper_state_file.write_text(json.dumps(keeper_state), encoding="utf-8")
+    land.repo.git("add", ".factory/fixes/keeper-fix.json", cwd=keeper_tree)
+    land.repo.git("commit", "-qm", "Declare scope for keeper-fix", cwd=keeper_tree)
+    land.repo.git("push", "-q", "origin", "fix/keeper-fix", cwd=keeper_tree)
     _wait_for(lambda: not _lock_is_free(keeper_lock), timeout=30.0)
 
     # 1. Set the owner's stop on slow-fix while the live runner is running.
@@ -328,6 +344,13 @@ def test_5_runner_restart_repeats_nothing(case, land, tmp_path, monkeypatch, req
     # With slow-fix stopped and another fix ready, forge land --all merges the other and leaves slow-fix stopped.
     other = land.repo.forge("fix", "start", "Other fix", "--done", "Other fix done", "--slug", "other-fix")
     assert other.returncode == 0, other.stderr
+    other_tree = land.repo.path.parent / f"{land.repo.path.name}-fix-other-fix"
+    other_state_file = other_tree / ".factory" / "fixes" / "other-fix.json"
+    other_state = json.loads(other_state_file.read_text(encoding="utf-8"))
+    other_state["scope"] = ["other.txt"]
+    other_state_file.write_text(json.dumps(other_state), encoding="utf-8")
+    land.repo.git("add", ".factory/fixes/other-fix.json", cwd=other_tree)
+    land.repo.git("commit", "-qm", "Declare scope for other-fix", cwd=other_tree)
     built_other = land.repo.forge("work", "other-fix")
     assert built_other.returncode == 0, built_other.stderr
     closed_other = land.repo.forge("close", "other-fix")

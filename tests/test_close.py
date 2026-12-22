@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -21,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def review_pin(source: Path) -> str:
-    review = (source / "forge" / "review.py").read_text("utf-8")
-    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', review)[1]
+    root = source / "forge" / "review.py"
+    canonical = source / "forge" / "workflows" / "review.py"
+    text = root.read_text("utf-8") if root.is_file() else ""
+    if "AUTOREVIEW_PIN =" not in text and canonical.is_file():
+        text = canonical.read_text("utf-8")
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', text)[1]
 
 
 PIN = review_pin(ROOT / "src")
@@ -303,8 +308,144 @@ class Forge:
             self.commit(where, path, text, f"Work\n\nProof list:\n{proof}")
         return f"SHOP/{task}", where
 
-    def close(self, item: str, *extra: str):
+    def close(self, item: str, *extra: str, verify: bool = True):
+        claude_session = _answer_close_resolve(self.repo, item, extra) if verify else None
+        if claude_session and not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+            old = os.environ.get("CLAUDE_CODE_SESSION_ID")
+            os.environ["CLAUDE_CODE_SESSION_ID"] = claude_session
+            try:
+                return self.repo.forge("close", item, *extra)
+            finally:
+                if old is None:
+                    os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+                else:
+                    os.environ["CLAUDE_CODE_SESSION_ID"] = old
         return self.repo.forge("close", item, *extra)
+
+
+_ANSWER_COUNTER = 0
+_SWITCH_DEFAULT = {"claude": "codex", "codex": "claude", "antigravity": "claude"}
+
+
+def _item_state(repo, item: str) -> tuple[dict, Path]:
+    if "/" in item:
+        story_key, task_id = item.split("/", 1)
+        rel = Path(".factory/stories") / story_key / "tasks" / f"{task_id}.json"
+    else:
+        rel = Path(".factory/fixes") / f"{item}.json"
+    roots = [repo.path]
+    listed = repo.git("worktree", "list", "--porcelain")
+    for line in listed.splitlines():
+        if line.startswith("worktree "):
+            roots.append(Path(line[9:].strip()))
+    for root in roots:
+        path = root / rel
+        if path.is_file():
+            try:
+                return json.loads(path.read_text(encoding="utf-8")), root
+            except (OSError, ValueError):
+                continue
+    return {}, repo.path
+
+
+def answer_stop(
+    repo,
+    target: str,
+    choice: str,
+    *,
+    kind: str = "review",
+    can_split: bool = True,
+    stop_tool: str = "claude",
+    tool: str = "",
+    cwd: Path | None = None,
+    event_id: str | None = None,
+    session_id: str | None = None,
+    question: str = "",
+    qid: str = "",
+) -> str | None:
+    """Record a host question-tool exchange through the real forge hook approval CLI."""
+    global _ANSWER_COUNTER
+    _ANSWER_COUNTER += 1
+    ev = event_id or f"test-resolve-{_ANSWER_COUNTER}"
+    slug = re.sub(r"[^a-z0-9]+", "_", target.lower()).strip("_") or "stop"
+    q_id = qid or f"resolve_{slug}"
+    q_text = question or f"How should Forge handle {target}?"
+    if kind == "stuck":
+        current = (stop_tool or "claude").lower()
+        other = (tool or _SWITCH_DEFAULT.get(current, "claude")).lower()
+        if other == current:
+            other = _SWITCH_DEFAULT.get(current, "claude")
+        options = [f"Switch to {other.title()}", f"Keep {current.title()} for one more round", "Narrow",
+                   *(["Split"] if can_split else [])]
+        answer = {"switch": f"Switch to {other.title()}",
+                  "same": f"Keep {current.title()} for one more round",
+                  "narrow": "Narrow", "split": "Split"}.get(choice, "")
+    else:
+        options = ["One more round", "Split", "Accept"] if can_split else ["One more round", "Accept"]
+        answer = {"more": "One more round", "split": "Split", "accept": "Accept"}.get(choice, "")
+    if not answer:
+        return None
+    work_dir = cwd or repo.path
+    recorded_claude_session: str | None = None
+    if os.environ.get("CODEX_THREAD_ID"):
+        sess = session_id or os.environ["CODEX_THREAD_ID"]
+        payload = {
+            "hook_event_name": "PostToolUse",
+            "cwd": work_dir.as_posix(),
+            "session_id": sess,
+            "turn_id": f"turn-{ev}",
+            "tool_use_id": ev,
+            "tool_name": "request_user_input",
+            "tool_input": {"questions": [{"id": q_id, "question": q_text,
+                                          "options": [{"label": opt} for opt in options]}]},
+            "tool_response": {"status": "completed", "answers": {q_id: {"answers": [answer]}}},
+        }
+    elif os.environ.get("CLAUDECODE"):
+        sess = session_id or os.environ.get("CLAUDE_CODE_SESSION_ID") or "claude-test-session"
+        recorded_claude_session = sess
+        payload = {
+            "hook_event_name": "PostToolUse",
+            "cwd": work_dir.as_posix(),
+            "session_id": sess,
+            "tool_use_id": ev,
+            "tool_name": "AskUserQuestion",
+            "tool_input": {"questions": [{"question": q_text,
+                                          "options": [{"label": opt} for opt in options],
+                                          "multiSelect": False}]},
+            "tool_response": {"status": "success", "answers": {q_text: answer}},
+        }
+    else:
+        return None
+    old_agy = os.environ.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+    try:
+        res = repo.forge("hook", "approval", input=json.dumps(payload), cwd=work_dir)
+    finally:
+        if old_agy is not None:
+            os.environ["ANTIGRAVITY_CONVERSATION_ID"] = old_agy
+    assert res.returncode == 0, res.stdout + res.stderr
+    return recorded_claude_session
+
+
+def _answer_close_resolve(repo, item: str, extra: tuple[str, ...]) -> str | None:
+    if "--resolve" not in extra or "--reason" not in extra:
+        return None
+    idx = extra.index("--resolve")
+    ridx = extra.index("--reason")
+    if idx + 1 >= len(extra) or ridx + 1 >= len(extra) or not extra[ridx + 1].strip():
+        return None
+    choice = extra[idx + 1]
+    tool = extra[extra.index("--tool") + 1] if "--tool" in extra and extra.index("--tool") + 1 < len(extra) else ""
+    state, tree = _item_state(repo, item)
+    stop = state.get("stop")
+    if not isinstance(stop, dict) or (stop.get("choice") and stop.get("by") != "default"):
+        return None
+    stuck = "question" in stop and not stop.get("predicted_files")
+    can_split = not (state.get("split_fix") or state.get("kind") == "fix" and state.get("from_split"))
+    if state.get("split_fix"):
+        can_split = False
+    return answer_stop(repo, item, choice, kind="stuck" if stuck else "review",
+                       can_split=can_split, stop_tool=stop.get("tool", "claude"),
+                       tool=tool, cwd=tree)
 
 
 def body(call: list[str]) -> str:
@@ -826,7 +967,116 @@ def test_18_close(env, kind):
         assert done.returncode == 1 and (
             "This repo doesn't allow draft pull requests, so the pull request is ready for review; "
             "forge-pr-check still blocks its merge.") in done.stdout.splitlines()
+    if kind == "fix":
+        _check_compatibility_entry_points()
     # Once the story's last part merges, close names `forge story done`: criterion 42's test.
+
+
+def _check_compatibility_entry_points():
+    """Verify compatibility imports keep their original behavior without optional callbacks."""
+    script = f"""
+import inspect, subprocess, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, {json.dumps(str(ROOT / 'src'))})
+from forge import backfill, checks, close_remote, merge_review, review, review_screens
+from forge.workflows import merge_checks, owner_choices
+
+assert list(inspect.signature(backfill.run).parameters) == ["top"]
+assert list(inspect.signature(merge_review.base).parameters) == ["top", "item", "state", "target", "previous"]
+assert list(inspect.signature(merge_review.covers).parameters) == ["top", "item", "state", "target", "previous"]
+assert list(inspect.signature(review_screens.enabled).parameters) == ["top", "cfg", "head", "files"]
+assert list(inspect.signature(close_remote.reconcile).parameters) == ["top", "branch"]
+assert list(inspect.signature(close_remote.push_ready).parameters) == ["top", "branch", "reviewed", "wait", "for_screens"]
+assert review.blocking_level is merge_review.blocking_level
+assert review.before_coding is merge_review.before_coding
+assert checks.required is merge_checks.required
+
+with tempfile.TemporaryDirectory() as d:
+    top = Path(d)
+    fdir = top / ".git" / "forge"
+    fdir.mkdir(parents=True)
+    (fdir / "backfill-pending").write_text("1", "utf-8")
+    (fdir / "start-repair-done").write_text("[1]", "utf-8")
+    pr = {{"number": 1, "headRefName": "fix/demo", "body": "", "mergedAt": "2026-12-19T00:00:00Z"}}
+    called = []
+    with patch.object(backfill.shutil, "which", return_value="/usr/bin/gh"), \\
+         patch.object(backfill.repo, "forge_dir", return_value=fdir), \\
+         patch.object(backfill.repo, "now", return_value="2026-12-20T00:00:00Z"), \\
+         patch.object(backfill.board_facts, "prs", return_value={{"open": [pr], "open_complete": True, "weeks": []}}), \\
+         patch.object(backfill.board_facts, "merged_prs", return_value=[]), \\
+         patch.object(backfill, "rebuild", return_value=("demo", {{"kind": "fix"}}, {{"steps": []}})), \\
+         patch.object(backfill, "seed", return_value="seeded"), \\
+         patch.object(backfill, "_past"), \\
+         patch.object(backfill.repo, "fetch_tags", return_value=subprocess.CompletedProcess([], 0)), \\
+         patch.object(owner_choices, "_refresh_record", side_effect=lambda *a: called.append(a)):
+        backfill.run(top)
+    assert len(called) == 1 and called[0][1] == "demo" and called[0][3]["body"] == "seeded", called
+
+with patch.object(merge_review, "blocking_level", return_value="P1") as bl:
+    assert merge_review.base(Path("."), "demo", {{}}, "origin/main", {{"commit": "a" * 40, "blocking_level": "P0"}}) == ""
+    assert bl.called
+
+def fake_mr_run(*args, **kw):
+    if args[:3] == ("git", "merge-base", "--is-ancestor"):
+        return subprocess.CompletedProcess(args, 0 if args[3] == "a" * 40 else 1, "", "")
+    if args[:2] == ("git", "show"):
+        return subprocess.CompletedProcess(args, 0, '{{"why":"","done_when":""}}', "")
+    raise AssertionError(args)
+
+with patch.object(merge_review.repo, "run", side_effect=fake_mr_run), \\
+     patch.object(merge_review.repo, "git", return_value="b" * 40), \\
+     patch.object(merge_review.repo, "state_path", return_value=".factory/demo.json"), \\
+     patch.object(merge_review, "before_coding", side_effect=["old approach", "new approach"]) as bc:
+    assert merge_review.base(Path("."), "demo", {{"why": "", "done_when": ""}}, "origin/main", {{"commit": "a" * 40}}) == ""
+    assert bc.call_count == 2
+
+cfg = {{"repo": "client", "test_place": "ci", "checks": ["tests"]}}
+with patch.object(review_screens.ui_checks, "screen_change", return_value=True), \\
+     patch.object(review_screens.repo, "default_branch", return_value="main"), \\
+     patch.object(merge_checks, "required", return_value=[]) as req:
+    assert review_screens.enabled(Path("."), cfg, "HEAD", ["src/App.tsx"]) is False
+    assert req.called
+
+def fake_git(*args, **kw):
+    if args[0] == "for-each-ref":
+        return ""
+    if args[0] == "push":
+        raise subprocess.CalledProcessError(1, args, "", "[rejected] main -> main (non-fast-forward)")
+    raise AssertionError(args)
+
+with patch("forge.git.item_records.branch_item", return_value=("demo", {{}})), \\
+     patch("forge.runner_claim.active_for", return_value=None), \\
+     patch.object(merge_checks, "blocked_in_ci", return_value=False), \\
+     patch.object(merge_checks, "push_replay", return_value=False), \\
+     patch.object(merge_checks, "reconcile") as rec, \\
+     patch.object(checks, "push_after_checks", return_value=True) as pac, \\
+     patch.object(checks.repo, "git", side_effect=fake_git):
+    assert close_remote.push_ready(Path("."), "fix/demo", wait=False) is True
+    assert rec.called and pac.call_args.kwargs == {{"wait": False}}
+
+def fake_conflict_run(*args, **kw):
+    if args[:3] == ("git", "ls-remote", "--exit-code"):
+        return subprocess.CompletedProcess(args, 0, "abc\\trefs/heads/fix/demo\\n", "")
+    if args[:3] == ("git", "merge-base", "--is-ancestor"):
+        return subprocess.CompletedProcess(args, 1, "", "")
+    if args[:2] == ("git", "merge"):
+        return subprocess.CompletedProcess(args, 1, "", "CONFLICT")
+    raise AssertionError(args)
+
+with patch("forge.runner_claim.active_for", return_value=None), \\
+     patch.object(merge_checks, "replay_file", return_value=Path("/nonexistent-forge-replay")), \\
+     patch.object(merge_checks.repo, "run", side_effect=fake_conflict_run), \\
+     patch.object(merge_checks.repo, "git", side_effect=lambda *a, **kw: "a.py\\n" if a[0] == "diff" else "tree1"), \\
+     patch.object(merge_checks, "branch_item", return_value=("demo", {{}})):
+    try:
+        close_remote.reconcile(Path("."), "fix/demo")
+        raise AssertionError("expected Refused")
+    except merge_checks.repo.Refused as exc:
+        assert "a.py" in str(exc) and "demo" in str(exc)
+"""
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 # --- criterion 19: the functional check -----------------------------------------------------

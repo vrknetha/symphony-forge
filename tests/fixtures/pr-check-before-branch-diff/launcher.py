@@ -34,24 +34,28 @@ def _parser() -> _Parser:
     groups: dict[str, Any] = {}
     declarations = []
     group_help = {}
-    for info in pkgutil.iter_modules(forge.__path__):
-        if info.ispkg:
-            continue
-        source = Path(info.module_finder.path) / f"{info.name}.py"
-        names = {target.id for node in ast.parse(source.read_text(encoding="utf-8")).body
-                 if isinstance(node, ast.Assign) for target in node.targets
-                 if isinstance(target, ast.Name)}
-        if not names.intersection({"COMMANDS", "GROUP_HELP"}):
-            continue
-        module = importlib.import_module(f"forge.{info.name}")
-        for group, help_text in getattr(module, "GROUP_HELP", {}).items():
-            if group in group_help:
-                raise ValueError(f"group help declared twice: {group}")
-            group_help[group] = help_text
-        for command in getattr(module, "COMMANDS", []):
-            declarations.append((command["position"], command["words"],
-                                 f"{info.name}:{command['run']}", command["changes_state"],
-                                 command["help"], command["args"]))
+    seen_owners: set[str] = set()
+    for pkg_name, pkg_path in (("forge", forge.__path__),
+                               ("forge.workflows", [str(Path(forge.__file__).resolve().parent / "workflows")])):
+        for info in pkgutil.iter_modules(pkg_path):
+            if info.ispkg or info.name in seen_owners:
+                continue
+            source = Path(info.module_finder.path) / f"{info.name}.py"
+            names = {target.id for node in ast.parse(source.read_text(encoding="utf-8")).body
+                     if isinstance(node, ast.Assign) for target in node.targets
+                     if isinstance(target, ast.Name)}
+            if not names.intersection({"COMMANDS", "GROUP_HELP"}):
+                continue
+            seen_owners.add(info.name)
+            module = importlib.import_module(f"{pkg_name}.{info.name}")
+            for group, help_text in getattr(module, "GROUP_HELP", {}).items():
+                if group in group_help:
+                    raise ValueError(f"group help declared twice: {group}")
+                group_help[group] = help_text
+            for command in getattr(module, "COMMANDS", []):
+                declarations.append((command["position"], command["words"],
+                                     f"{info.name}:{command['run']}", command["changes_state"],
+                                     command["help"], command["args"]))
     for _, words, target, changes, text, arguments in sorted(declarations):
         name, _, sub = words.partition(" ")
         if sub and name not in groups:

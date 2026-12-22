@@ -38,11 +38,13 @@ Ravi and Kirti each use their own laptop, Slack app, and Claude account. Use the
    sessions = ["pilot"]
    ```
 
-8. Open a terminal in the pilot checkout. Start one listener and leave it open.
+8. Open a terminal in the pilot checkout. Start one listener in the background (this also registers an OS login/keep-alive service; stop it later with `.venv/bin/forge-slack stop`, which removes the service and records a manual stop).
 
    ```sh
-   .venv/bin/forge-slack listen
+   .venv/bin/forge-slack listen --background
    ```
+
+   If the listener restarts while `forge-slack wait` or `forge-slack channel` is armed, both reconnect automatically (warning on stderr if any messages were dropped).
 
 9. Open a second terminal in the same checkout. Register the local channel and start Claude Code with your own account.
 

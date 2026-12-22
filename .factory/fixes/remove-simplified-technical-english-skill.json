@@ -1,0 +1,236 @@
+{
+  "accounting_since": "2026-12-22T03:18:20.651024+00:00",
+  "allow_large": "Removing the retired 7-file simplified-technical-english skill template and its sync cleanup exceeds the 5-file fix limit",
+  "base": "36951ee221af01f43d8e9d3ebe102f546121971f",
+  "branch": "fix/remove-simplified-technical-english-skill",
+  "done_when": "1) Delete src/forge/templates/skills/simplified-technical-english/ and stop shipping it in src/forge/workflows/plain_english.py (keep shipping skills/security-audit); 2) Remove the simplified-technical-english skill instruction from src/forge/templates/skill.md and src/forge/templates/brief.md while keeping the plain-English rule in AGENTS.md; 3) Have forge sync and forge upgrade cleanly remove retired .claude/skills/simplified-technical-english and .codex/skills/simplified-technical-english files/folders on existing client repos (and remove them in this repo via forge sync); 4) Update tests (test_setup.py, test_split_ships.py, test_fix_plain_english_skill.py, and upgrade test coverage) so new repos never receive the skill and existing repos have it removed cleanly on upgrade/sync.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 4,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "ships() in src/forge/workflows/plain_english.py",
+      "file": "src/forge/workflows/plain_english.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 24,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Retiring a symlinked skill can delete files outside the client repository",
+      "work": 2
+    },
+    {
+      "area": "test_1_clients_do_not_get_retired_skill_and_sync_removes_it() in tests/test_fix_plain_english_skill.py",
+      "file": "tests/test_fix_plain_english_skill.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 89,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Gate: test_1_clients_do_not_get_retired_skill_and_sync_removes_it calls a private helper",
+      "work": 1
+    },
+    {
+      "area": "ships() in src/forge/workflows/plain_english.py",
+      "file": "src/forge/workflows/plain_english.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 59,
+      "outcome": "fixed in round 7",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Sync deletes independently installed copies of the retired skill",
+      "work": 2
+    },
+    {
+      "area": "test_1_clients_do_not_get_retired_skill_and_sync_removes_it() in tests/test_fix_plain_english_skill.py",
+      "file": "tests/test_fix_plain_english_skill.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 82,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 6,
+      "security": false,
+      "title": "Follow-up: CRLF fixture conversion can break the sync test on Windows",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "ac7cc40653c3d5c33f66d417a126c87142271219cb97c1ed8ae2ba7fd2cb6f26",
+    "changed": "822478a3415c43a7f5e4311a81c8a51243aa1053b29fb497c5016dd8139a0579",
+    "commit": "0a8af215c1a827fde346cb4271a2e82ebe8ccf23",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "18b57754-80e6-46e7-b892-e5201b3ac1a8",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "29ac0a698bc8a42b3d6076d15787623ae6a033f1cbd0cfc51a5629025418f9e6",
+      "proof": "a6209c9755339c1aa43c3fe1bb5868ffca83fa92f1188ea6efc2cf2b16104046",
+      "requirements": "1a3b1eb9750b69cbc586a47f1a454003811a4c756809c9c97125c359e67c88ec",
+      "review_level": "P1",
+      "tests_workflows": "a625e6485309630f325d31a464795748c38d6e0e2cf3505ba613be3e08cadd7e"
+    },
+    "status": "clean"
+  },
+  "round": 7,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T03:18:20.637806+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T03:19:06.113165+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:19:26.640273+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:25:53.110684+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T04:26:00.925797+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:38:33.691054+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T04:38:33.705861+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T04:42:33.548317+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T04:42:48.398481+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:54:32.760354+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T05:33:56.372108+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T05:33:56.393648+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T06:21:54.114347+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T06:22:47.184430+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T06:31:14.369513+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T06:31:14.394365+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T06:35:52.328712+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T06:36:31.423721+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T06:48:55.530901+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T06:48:55.562301+00:00",
+      "round": 6,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T07:09:18.632198+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 6,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T07:10:48.695572+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:16:40.140855+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-22T06:48:55.562301+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/plain_english.py",
+    "reason": "One more round",
+    "wait_id": "6cd278de-2bef-434a-a5b9-da3809a6235b",
+    "worker_round": 6
+  },
+  "stuck": {
+    "close": "6f44d7c9-a2dd-4300-b37d-957a69daede0",
+    "head": "3ec4c5d14f79f7672a2745bec8a13d868dcd1e64",
+    "keys": {
+      "the open P0 sync deletes independently installed copies of the retired skill in src/forge/workflows/plain_english.py": 3
+    },
+    "round": 6
+  },
+  "touch_ids": [
+    "5845a2fb8830694de68272a0",
+    "8f997a565e7a3f29ca6d88d8",
+    "96eea500c7e49d878310ce95",
+    "becd61528add7d5ee928877c"
+  ],
+  "touch_tracking": true,
+  "touches": 4,
+  "why": "Remove the bundled simplified-technical-english skill and its prompt instructions because it adds bloat and confuses Opus 5.6",
+  "worker": "antigravity"
+}

@@ -1,0 +1,202 @@
+{
+  "accounting_since": "2026-12-18T22:34:52.321743+00:00",
+  "branch": "task/FORGE-SLACK-DELIVERY-1-DELIVER-ALL",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed() in tests/test_slack_delivery_modes.py",
+      "file": "tests/test_slack_delivery_modes.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 488,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. Listed people reach deliver-all projects and default projects keep broadcasts",
+      "work": 2
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 101,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Plain-notice guidance incorrectly promises silence within the sending project",
+      "work": 1
+    },
+    {
+      "area": "_slack_problem() in src/forge/state/settings.py",
+      "file": "src/forge/state/settings.py",
+      "gain": 4,
+      "harm": 2,
+      "line": 360,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Document the new coordinator delivery setting in the shipped skill or brief",
+      "work": 1
+    },
+    {
+      "area": "test_3_deliver_all_receives_ordinary_traffic_and_default_keeps_addressed() in tests/test_slack_delivery_modes.py",
+      "file": "tests/test_slack_delivery_modes.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 561,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Exercise unarmed buffering separately for shared-channel recipients",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0e022431d040a35138dfbf86f0570701f08895630aecbeb50c8485839e092248",
+    "changed": "47bceccca017dedc45ab482b778cf685ca770127da885d63018d20e3fa46b13f",
+    "commit": "476609e276c48bc1d71112223f7fa81faa8930b4",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "39f0ebae-0b53-464a-876a-670ca02ceb4b",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "5c0828e03b187ed237dfc7d6fab73ba57bbbb815b315a258d89ac48396fabbaf",
+      "proof": "9393a77b74bcb6ebbf92140a797d76eb30f90dcc81a7e2c13cb1f1bc9a8f99e3",
+      "requirements": "139ecd7171e363e9102f50a3b3dcc22ae2146917ee23231a3dd6cbc92cfea314",
+      "review_level": "P1",
+      "tests_workflows": "edd24df51b1106a3943e629aa76cd586bf7917690f4ba5424a2904137c3f5c0a"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f823c2a4-1bd4-4dc5-8427-05c6c2304fe7"
+    },
+    {
+      "at": "2026-12-17T16:07:26.160276+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8ed3684e-f94a-4384-98e2-77c55c16224d"
+    },
+    {
+      "at": "2026-12-17T16:08:50.048359+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BUILTIN-BROADCASTS",
+      "ended_at": "2026-12-17T17:12:15Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "8c27c5cd-d73c-42b9-8338-c48dc994d635"
+    },
+    {
+      "at": "2026-12-17T16:06:21.166298+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/BOT-THREAD-FOLLOW",
+      "ended_at": "2026-12-17T18:34:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "996b6673-9327-4913-aced-3517d8cf4f43"
+    },
+    {
+      "at": "2026-12-17T16:09:36.917506+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/STORAGE",
+      "ended_at": "2026-12-17T17:19:59Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9a794fd0-edd9-406d-abb0-3b465dd83b6c"
+    },
+    {
+      "at": "2026-12-17T17:48:24.644326+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX",
+      "ended_at": "2026-12-18T12:50:58+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "db6dcc54-87b1-4df3-9d68-da74fb72449e"
+    },
+    {
+      "at": "2026-12-18T12:51:37.750396+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/ATTACHMENTS",
+      "ended_at": "2026-12-18T13:19:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "55c12995-9a23-4f79-bddb-ecd525212ad1"
+    },
+    {
+      "at": "2026-12-18T13:14:43.387524+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "19fc94f5-f202-4c75-8050-5d55161bfcd0"
+    },
+    {
+      "at": "2026-12-18T13:20:26.098918+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/THREAD-SHARE",
+      "ended_at": "2026-12-18T13:30:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d4f944f9-7f28-4902-8b33-3ef016c69746"
+    },
+    {
+      "at": "2026-12-18T13:21:54.464546+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/INBOX-FOLLOWUP",
+      "ended_at": "2026-12-18T13:37:35Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d38f51b8-b81d-4352-b8f0-e22eb7a18ede"
+    },
+    {
+      "at": "2026-12-18T13:39:52.900575+00:00",
+      "dependency": "FORGE-SLACK-WIN-1/LIFECYCLE",
+      "ended_at": "2026-12-18T14:05:17Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a23e1e5d-ce65-45b1-b479-a11261851e0a"
+    },
+    {
+      "at": "2026-12-18T22:34:52.307257+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T22:35:18.279609+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T22:44:11.414993+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T22:44:18.622902+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T22:49:13.790853+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7d99d813-00cb-4267-a5e8-7fdda383321d",
+    "head": "2ccd59491b4f76a5fb7d152ff42b04a99cc7d711",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

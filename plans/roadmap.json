@@ -1208,6 +1208,36 @@
       "key": "FORGE-SLACK-DELIVERY-1",
       "title": "Deliver Slack broadcasts and tracked replies",
       "order": 147
+    },
+    {
+      "key": "FORGE-SLACK-FILES-1",
+      "title": "Read Slack text and Markdown file attachments in forge-slack",
+      "order": 148
+    },
+    {
+      "key": "FORGE-THROUGHPUT-1",
+      "title": "Faster client repo merges, CI runs, and build boxes",
+      "order": 149
+    },
+    {
+      "key": "FORGE-ASKTOOL-1",
+      "title": "Ask owner decisions with the host question tool",
+      "order": 148
+    },
+    {
+      "key": "FORGE-REALTEST-1",
+      "title": "Strengthen real-world testing from story planning to ship",
+      "order": 150
+    },
+    {
+      "key": "FORGE-FILEQUEUE-1",
+      "title": "Forge orders queued work that changes the same files",
+      "order": 151
+    },
+    {
+      "key": "FORGE-REBRAND-1",
+      "title": "Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge",
+      "order": 152
     }
   ],
   "epics": [
