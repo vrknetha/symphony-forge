@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-22T03:18:20.651024+00:00",
+  "base": "36951ee221af01f43d8e9d3ebe102f546121971f",
+  "branch": "fix/remove-simplified-technical-english-skill",
+  "done_when": "1) Delete src/forge/templates/skills/simplified-technical-english/ and stop shipping it in src/forge/workflows/plain_english.py (keep shipping skills/security-audit); 2) Remove the simplified-technical-english skill instruction from src/forge/templates/skill.md and src/forge/templates/brief.md while keeping the plain-English rule in AGENTS.md; 3) Have forge sync and forge upgrade cleanly remove retired .claude/skills/simplified-technical-english and .codex/skills/simplified-technical-english files/folders on existing client repos (and remove them in this repo via forge sync); 4) Update tests (test_setup.py, test_split_ships.py, test_fix_plain_english_skill.py, and upgrade test coverage) so new repos never receive the skill and existing repos have it removed cleanly on upgrade/sync.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T03:18:20.637806+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Remove the bundled simplified-technical-english skill and its prompt instructions because it adds bloat and confuses Opus 5.6"
+}
