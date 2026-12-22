@@ -1,0 +1,608 @@
+{
+  "accounting_since": "2026-12-19T14:19:02.411273+00:00",
+  "branch": "task/FORGE-COST-1-NATIVE",
+  "human_touches": 7,
+  "known": [
+    {
+      "area": "_record_claude_stop_on_item() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 334,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
+      "work": 2
+    },
+    {
+      "area": "codex_child_usage() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 575,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Codex handback terminates the server before waiting for replayed usage",
+      "work": 3
+    },
+    {
+      "area": "record_claude_stop() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 413,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Claude stops can lose their receipt while the billing probe runs",
+      "work": 3
+    },
+    {
+      "area": "record_handback_usage() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 662,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A missing intermediate count is charged to the next resumed attempt",
+      "work": 3
+    },
+    {
+      "area": "codex_child_usage() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 603,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Unconfirmed billing stays unknown.",
+      "work": 2
+    },
+    {
+      "area": "record_claude_stop() in src/forge/native_usage.py",
+      "file": "src/forge/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 430,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Unrelated Claude stops accumulate indefinitely in the repository's local state",
+      "work": 2
+    },
+    {
+      "area": "test_38_host_hooks_fail_closed() in tests/test_setup.py",
+      "file": "tests/test_setup.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 511,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Production code is clean; live Claude check runs on a signed-in host and user-facing usage readers ship in downstream PUBLISH and BOARD tasks",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
+      "work": 3
+    },
+    {
+      "area": "test_12_native_usage_records_claude_and_codex_builds() in tests/test_tools_native_work.py",
+      "file": "tests/test_tools_native_work.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 515,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Agents report their own usage, missing counts stay unknown and the coordinator is excluded",
+      "work": 3
+    },
+    {
+      "area": "test_12_native_usage_records_claude_and_codex_builds() in tests/test_tools_native_work.py",
+      "file": "tests/test_tools_native_work.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 467,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Forge uses dated model prices and shows plan billing without a dollar estimate",
+      "work": 3
+    },
+    {
+      "area": "test_29_doctor() in tests/test_setup.py",
+      "file": "tests/test_setup.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 452,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: The same facts are available from the first run and after upgrade and sync",
+      "work": 3
+    },
+    {
+      "area": "_usage_receipts() in tests/test_tools_native_work.py",
+      "file": "tests/test_tools_native_work.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 346,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Production code is clean; live Claude check runs on a signed-in host and user-facing usage readers ship in downstream PUBLISH and BOARD tasks",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Tests check behaviour at the boundary the user touches",
+      "work": 3
+    },
+    {
+      "area": "codex_child_usage() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 660,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
+      "work": 2
+    },
+    {
+      "area": "record_claude_stop() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 543,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Claude stops can lose their receipt while the billing probe runs",
+      "work": 3
+    },
+    {
+      "area": "_reconcile_claude_stop_locked() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 473,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track resumed Claude commit-nudge baseline edge case as a Known-issue follow-up to unblock FORGE-REBRAND-1",
+      "round": 6,
+      "security": false,
+      "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
+      "work": 3
+    },
+    {
+      "area": "read_claude_transcript() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 174,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+      "round": 8,
+      "security": false,
+      "title": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+      "work": 3
+    },
+    {
+      "area": "codex_child_usage._read_stdout() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 743,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+      "round": 8,
+      "security": false,
+      "title": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+      "work": 3
+    },
+    {
+      "area": "read_claude_transcript() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 195,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+      "round": 8,
+      "security": false,
+      "title": "Claude streaming placeholders are recorded as final output counts",
+      "work": 3
+    },
+    {
+      "area": "_find_claude_matches() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 311,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+      "work": 2
+    },
+    {
+      "area": "record_handback_usage() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 840,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrading during a resumed native run can charge its entire history to one attempt",
+      "work": 2
+    }
+  ],
+  "land": {
+    "conflict": "82a41e20f93aa0abc30870ae6e41d54840926f63",
+    "rounds": 1,
+    "stop": {
+      "at": "2026-12-22T17:13:21.377831+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "file": "src/forge/workflows/native_usage.py",
+      "reason": "Track resumed Claude commit-nudge baseline edge case as a Known-issue follow-up to unblock FORGE-REBRAND-1",
+      "wait_id": "fadf794a-8f56-4a89-9bce-d8da4057a58b",
+      "worker_round": 8
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "1b6641fdc0de44f1d1e5f5bd93176ae08db147ac3a2bf97cf45330dbcc75d05e",
+    "changed": "f24d320905a4e06f54de0a6d1f5014bf217806f87cd568abddceed5ddc968da7",
+    "commit": "f6f54a8fadfb501fa00f1eafe75d60a8799f284d",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 1
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 2
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 3
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 15,
+      "2": 16,
+      "3": 17,
+      "4": 18,
+      "5": 19
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the coordinator delegates work to a child that inherits its conversation.\nThe Claude parser accepts every assistant response in the child file. [Claude Code\u2019s fork transcript example](https://github.com/anthropics/claude-code/issues/97978) shows that the file can begin with the coordinator\u2019s launching response, including its usage. The separate-path check cannot exclude that copy. Codex has the same accounting problem at line 808 because a fresh offer counts the entire cumulative snapshot, while [Codex initializes fork usage from inherited history](https://github.com/openai/codex/blob/main/codex-rs/core/src/session/mod.rs#L2052-L2066). Exclude inherited Claude responses and require a trustworthy child-only baseline for Codex forks. Keep usage unknown when the inherited portion cannot be separated. The existing parent-exclusion tests supply unrelated files or thread IDs and miss both cases.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 174,
+        "priority": "P1",
+        "title": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a resumed child finishes a turn without publishing a new token count.\nThe notification handler checks only threadId and discards turnId. [Codex\u2019s replay implementation](https://github.com/openai/codex/blob/main/codex-rs/app-server/src/request_processors/token_usage_replay.rs#L56-L108) restores the latest persisted count and identifies the turn that produced it, which can precede the last turn. Replaying the previous baseline therefore produces a zero delta that Forge records as measured usage. Validate the replay against the offered attempt\u2019s turn and leave stale counts unknown. Extend the stub to replay an earlier turn\u2019s count when a newer turn has no usage.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 743,
+        "priority": "P1",
+        "title": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a supported Claude Code installation records streamed subagent responses without final usage.\nThe parser selects the largest output_tokens value for each response even when every record has a null stop_reason. Claude Code [fixed placeholder usage in version 2.1.307](https://code.claude.com/docs/en/changelog#2-1-307), while the doctor test in this change identifies 2.1.287 as the minimum. [The provider\u2019s issue](https://github.com/anthropics/claude-code/issues/93620) demonstrates responses for which every block contains only a partial count. Forge consequently understates output and reports misleading coverage. Preserve confirmed counts while treating provisional output as unknown when no final record exists, and exercise that transcript through the hook.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 195,
+        "priority": "P1",
+        "title": "Claude streaming placeholders are recorded as final output counts",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator hands back an agent ID belonging to another session and the background stop arrives afterward.\nThe fresh-offer path checks host_session_id at line 269, but the direct matches at lines 307 and 311 accept the agent ID alone. Handback also drops the host session ID from the completed metadata. Reversing the stop and handback order in the new foreign-session test therefore attaches the foreign transcript and billing to the Forge attempt. Retain the host session identity and apply the same session check to pending and completed matches.",
+        "file": "src/forge/workflows/native_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 311,
+        "priority": "P1",
+        "title": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an existing repository upgrades between offering a resumed child and handing it back.\nThe previous offer calls in native_offer.py did not save is_resumed, previous_attempt_id or an attempt ID. Line 840 treats the absent resume marker as false, so a legacy pending Codex handback counts the whole cumulative snapshot without a baseline. A subsequent Claude stop can likewise count the entire transcript through the completed-attempt path. Treat offers lacking the new attribution metadata as having an uncertain baseline, retaining a snapshot for the next attempt where possible. The upgrade test verifies historical event reading and hook installation but does not exercise this transition.",
+        "file": "src/forge/workflows/native_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 840,
+        "priority": "P1",
+        "title": "Upgrading during a resumed native run can charge its entire history to one attempt",
+        "work": 2
+      }
+    ],
+    "id": "1d207529-a9de-4534-994a-a3c49b58beec",
+    "last_finding_number": 19,
+    "review_inputs": {
+      "cited": "28179ebd0379ab572dca2adf98cc518c69258d1713924bed825439b59e0f18ce",
+      "product": "a34a375bf545201cec6b9915a765f05e01c2bb1b252d22eb528063c1b20f34a7",
+      "proof": "4382fa7a1ad8dbaeed78993ca2193c2f5d5dd75c6ba22699453116e4d80a3f56",
+      "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
+      "review_level": "P1",
+      "tests_workflows": "94f9a334d0eeb2b58702beaeeb06ab4bc9e6bed458f878bad1a0a6d7bd224bdc"
+    },
+    "status": "clean"
+  },
+  "round": 10,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:41:06.816622+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "69c5d35c-ecd9-4923-baf8-3ecd889d7815"
+    },
+    {
+      "at": "2026-12-17T16:07:25.056228+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "b45bf98f-2a12-4bb4-92e4-93d1f87abefd"
+    },
+    {
+      "at": "2026-12-17T16:09:36.590041+00:00",
+      "dependency": "FORGE-COST-1/CODEX",
+      "ended_at": "2026-12-19T12:03:32Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "035fbc28-1c7d-45c4-adda-6da22bb3f9e2"
+    },
+    {
+      "at": "2026-12-18T13:14:43.478505+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "cacaa5fa-69ac-42d3-824a-721d577e3417"
+    },
+    {
+      "at": "2026-12-19T01:49:35.940848+00:00",
+      "dependency": "FORGE-LAYERS-1/COMMANDS",
+      "ended_at": "2026-12-19T04:11:26Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "991d5f97-cead-4e67-a2aa-f951325efef8"
+    },
+    {
+      "at": "2026-12-19T04:59:43.116508+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f6348d9b-46f9-47ff-b734-498c7a5afb47"
+    },
+    {
+      "at": "2026-12-19T13:45:58.178717+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-AGENTS",
+      "ended_at": "2026-12-19T14:17:18Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "00bdeabe-3284-4938-9d72-09e70c8c5c90"
+    },
+    {
+      "at": "2026-12-19T14:19:02.395980+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T14:19:31.279620+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:41:16.033246+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:41:24.860097+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T14:54:48.475248+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T14:54:48.476549+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T15:40:23.182511+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T15:41:15.510331+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T15:44:07.015407+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T15:46:30.426748+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T15:46:30.427716+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T15:53:39.308700+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T15:53:59.730468+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:16:24.044523+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T16:16:24.045535+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T16:17:52.461862+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T16:18:12.460405+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:29:40.228868+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T16:29:40.229964+00:00",
+      "round": 6,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T16:30:32.575024+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 6,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T16:39:56.918895+00:00",
+      "round": 7,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:10:18.900581+00:00",
+      "round": 8,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:13:21.376752+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T17:13:21.377831+00:00",
+      "round": 8,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T17:15:45.836615+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 8,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T17:17:46.848681+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T17:32:50.107940+00:00",
+      "round": 9,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:45:00.580246+00:00",
+      "round": 10,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:54:24.680615+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T17:54:24.681766+00:00",
+      "round": 10,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-22T17:56:36.970116+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 10,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-22T17:54:24.681766+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "src/forge/workflows/native_usage.py",
+    "reason": "Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+    "wait_id": "b74c4145-a67e-469e-bfb1-185f92514922",
+    "worker_round": 10
+  },
+  "stuck": {
+    "close": "059c77bf-bf04-47e2-a303-7186895247b3",
+    "head": "652569fcb9052f07e377052b56408e7caeb338f7",
+    "keys": {},
+    "round": 9
+  },
+  "touch_ids": [
+    "361caf8117f1d8e1ff20feb2",
+    "42175e3ed61a0587be515d39",
+    "59d41a95a081d6ccf109bbb0",
+    "71a0c518da77786e42fe63b6",
+    "846bc8cb063857e05474e352",
+    "ba7f344ecb2e5b72c5b07e93",
+    "e692f64df5e216ad664c1865"
+  ],
+  "touch_tracking": true,
+  "touches": 7,
+  "worker": "antigravity"
+}

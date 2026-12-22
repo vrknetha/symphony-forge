@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/templates/skill.md\tNot done: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role\treview-finding-left-open-by-forge-tools",
+      "kind": "bug",
+      "path": "src/forge/templates/skill.md",
+      "line": 406,
+      "text": "Not done: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
+      "from": "blocking",
+      "item": "review-finding-left-open-by-forge-tools",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

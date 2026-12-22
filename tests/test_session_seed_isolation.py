@@ -58,8 +58,8 @@ def test_private_copy(repo, copy, builds):
     assert "private" not in repo.git("ls-remote", "--heads", "origin")
     assert repo.git("show", "HEAD:README.md") == "# A test repo"
     assert repo.git("--git-dir", str(remote), "show", "HEAD:README.md") == "# A test repo"
-    for relative in ("forge/claude-sdk/claude-agent-sdk-0.2.187",
-                     "forge/codex-sdk/openai-codex-0.177.1"):
+    for relative in ("forge/claude-sdk/claude-agent-sdk-0.2.201",
+                     "forge/codex-sdk/openai-codex-0.179.0"):
         sdk = Path(os.environ["XDG_DATA_HOME"]) / relative
         python = sdk / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
         checked = subprocess.run([python, "-I", "-c", "import json, sys; print(json.dumps(sys.prefix))"],

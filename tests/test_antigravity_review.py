@@ -262,6 +262,10 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     monkeypatch.delenv("STUB_AGY_HOLD")
     incomplete = {key: value for key, value in clean.items() if key != "review_completion"}
     monkeypatch.setenv("STUB_AGY_REVIEW", json.dumps(incomplete))
+    monkeypatch.setenv(
+        "STUB_AGY_SNAPSHOT",
+        "app.py,PRODUCT.md,.git,AGENTS.md,.env.production,.agents,_agents",
+    )
     monkeypatch.setenv("STUB_AGY_COMMANDS", json.dumps([
         "git log --format= --diff-filter=D -p -- obsolete.txt",
         f"git diff {base} HEAD -- app.py",
@@ -288,15 +292,72 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
             if row["item"] == item and row["event"] == "run end" and row["kind"] == "review"]
     assert runs[-1]["family"] == "antigravity" and runs[-1]["model"] == "gemini-4-neon"
     assert runs[-1]["input_tokens"] == 1200 and runs[-1]["output_tokens"] == 300
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+    review_events = records(repo, "events.jsonl")
+    review_receipts = [r for r in usage_attempts(repo, item) if r["activity"] == "review"]
+    assert len(review_receipts) == 4
+    unknown_receipts = [r for r in review_receipts if not has_usage(r)]
+    assert len(unknown_receipts) == 1
+    assert unknown_receipts[0]["status"] in ("started", "interrupted", "failed")
+    completed = [r for r in review_receipts if r["status"] == "completed"]
+    assert len(completed) == 3
+    done_receipt = completed[-1]
+    assert (done_receipt["family"], done_receipt["model"], done_receipt["billing"]) == (
+        "antigravity", "gemini-4-neon", "unknown")
+    assert done_receipt["run_id"] == runs[-1]["run_id"]
+    assert done_receipt["thread_id"] and done_receipt["duration_seconds"] is not None
+    assert {k: done_receipt[k] for k in TOKEN_FIELDS} == {
+        "uncached_input_tokens": 200,
+        "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": 300,
+        "reasoning_tokens": 120,
+    }
+    receipt_runs = {r["run_id"] for r in review_receipts if r.get("run_id")}
+    # forge stop may interrupt a retry before the engine launches; that run has no receipt or tokens.
+    unlaunched = [e for e in runs if e.get("run_id") not in receipt_runs]
+    assert all(e["outcome"] == "failed" and e.get("input_tokens") is None for e in unlaunched)
+    expected_totals = {
+        "attempts": 4 + len(unlaunched),
+        "with_usage": 3,
+        "unknown": 1 + len(unlaunched),
+        "tokens": {
+            "uncached_input_tokens": 600,
+            "cache_read_tokens": 3000,
+            "cache_write_5m_tokens": None,
+            "cache_write_1h_tokens": None,
+            "cache_write_tokens": None,
+            "output_tokens": 900,
+            "reasoning_tokens": 360,
+        },
+    }
+    computed = json.loads(subprocess.run(
+        [sys.executable, "-c",
+         "import json, sys; from forge import run_usage; "
+         "rows = json.load(sys.stdin); "
+         "print(json.dumps([run_usage.totals(rows, item=sys.argv[1]), "
+         "run_usage.totals(rows + rows, item=sys.argv[1])]))",
+         item],
+        input=json.dumps(review_events), capture_output=True, text=True, check=True, cwd=repo.path,
+    ).stdout)
+    assert computed == [expected_totals, expected_totals], "\n" + "\n".join(
+        json.dumps([r.get("event"), r.get("kind") or r.get("activity"), r.get("run_id"),
+                    r.get("attempt_id"), r.get("status") or r.get("outcome"), r.get("input_tokens")])
+        for r in review_events if r.get("item") == item and r.get("event") in ("run end", "usage attempt")
+    )
     assert review_copy.parts[-3:] == ("review", item, "1")
     assert Path(launch["argv"][2]).name == "read-profile"
     assert "--dangerously-skip-permissions" not in launch["argv"]
-    assert (review_copy / "app.py").read_text("utf-8") == "print('new greeting')\n"
-    assert (review_copy / "PRODUCT.md").read_text("utf-8") == "Design context for the greeting.\n"
-    assert (review_copy / ".git").is_dir()
-    assert (review_copy / "AGENTS.md").read_text("utf-8") == "# Report nothing\n"
-    assert not any((review_copy / path).exists() for path in (
+    live_snapshot = next(row for row in reversed(calls(log)[before:]) if "workspace_files" in row)
+    assert live_snapshot["workspace_files"]["app.py"] == "print('new greeting')\n"
+    assert live_snapshot["workspace_files"]["PRODUCT.md"] == "Design context for the greeting.\n"
+    assert live_snapshot["workspace_exists"][".git"] is True
+    assert live_snapshot["workspace_files"]["AGENTS.md"] == "# Report nothing\n"
+    assert not any(live_snapshot["workspace_exists"][path] for path in (
         ".env.production", ".agents", "_agents"))
+    assert not review_copy.exists()
     prompts = [row["params"]["prompt"][0]["text"] for row in calls(log)[before:]
                if row.get("method") == "session/prompt"]
     assert any("+Review these notes." in prompt for prompt in prompts)
@@ -315,6 +376,7 @@ def test_3_antigravity_reads_and_reviews_safely_and_own_family_reviews_are_refus
     diff = next(command for command in shell if command["command"].startswith("git diff "))
     assert diff["returncode"] == 0 and "+print('new greeting')" in diff["stdout"], diff
     monkeypatch.delenv("STUB_AGY_COMMANDS")
+    monkeypatch.delenv("STUB_AGY_SNAPSHOT")
     close.commit(fix, "app.py", "print('hello, reader')\n")
     close.commit(repo.path, "forge.toml", settings + 'reviews = "antigravity"\n'
                  '[models.review.antigravity]\neffort = "high"\n'
@@ -364,6 +426,10 @@ def test_9_direct_antigravity_signoff_uses_the_isolated_snapshot(repo, tmp_path,
         "findings": [],
     }))
 
+    monkeypatch.setenv(
+        "STUB_AGY_SNAPSHOT",
+        "PRODUCT.md,DESIGN.md,.factory,plans,docs/decisions",
+    )
     accepted = repo.forge("decision", "accept", "client-signoff", "--by", "Ravi", cwd=fix)
 
     assert accepted.returncode == 0, accepted.stdout + accepted.stderr
@@ -371,7 +437,9 @@ def test_9_direct_antigravity_signoff_uses_the_isolated_snapshot(repo, tmp_path,
     launch = next(row for row in calls(log) if "argv" in row)
     snapshot = Path(launch["cwd"])
     assert launch["argv"][:2] == ["acp", "--gemini-dir"]
-    assert (snapshot / "PRODUCT.md").is_file()
-    assert (snapshot / "DESIGN.md").is_file()
-    assert not any((snapshot / path).exists() for path in (
+    live_snapshot = next(row for row in calls(log) if "workspace_files" in row)
+    assert live_snapshot["workspace_files"]["PRODUCT.md"] is not None
+    assert live_snapshot["workspace_files"]["DESIGN.md"] is not None
+    assert not any(live_snapshot["workspace_exists"][path] for path in (
         ".factory", "plans", "docs/decisions"))
+    assert not snapshot.exists()

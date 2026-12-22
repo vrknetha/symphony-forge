@@ -5,6 +5,7 @@ continued worker round, and unrelated branch names. The earlier test covered
 only a local drop and a first worker turn. No production seam is needed;
 GitHub, the review service and worker SDK are faked at their external edges.
 """
+import json
 import shutil
 
 import pytest
@@ -21,14 +22,22 @@ STORY = "dropped-fix-next-crash"
 def test_1_next_skips_a_dropped_fix_whose_checkout_is_gone(env, dropper):
     client = env.repo
     where = _start(client)
+    unwanted_state = where / ".factory/fixes/unwanted.json"
+    data = json.loads(unwanted_state.read_text("utf-8"))
+    data["scope"] = ["unwanted.txt"]
+    unwanted_state.write_text(json.dumps(data), "utf-8")
     _github(client)
     (where / ".gitignore").write_text("local-data/\n", "utf-8")
-    client.git("add", ".gitignore", cwd=where)
+    client.git("add", ".gitignore", ".factory/fixes/unwanted.json", cwd=where)
     client.git("commit", "-qm", "Keep local data", cwd=where)
     client.git("push", "-q", "origin", "fix/unwanted", cwd=where)
     (where / "local-data").mkdir()
     (where / "local-data" / "notes.txt").write_text("Owner data\n", "utf-8")
     active = _start(client, "active-greeting")
+    active_state = active / ".factory/fixes/active-greeting.json"
+    data = json.loads(active_state.read_text("utf-8"))
+    data["scope"] = ["greeting.txt"]
+    active_state.write_text(json.dumps(data), "utf-8")
     log = install_claude(client)
     worked = client.forge("work", "active-greeting")
     assert worked.returncode == 0, worked.stdout + worked.stderr

@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/review_retry.py\tTest: verify the review_retry Opus 5.6 fallback\tupdate-claude-5-6-sdks-and-400k-handoff",
+      "kind": "bug",
+      "path": "src/forge/workflows/review_retry.py",
+      "line": 239,
+      "text": "Test: verify the review_retry Opus 5.6 fallback",
+      "from": "blocking",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_claude_5_6_sdk_and_handoff_defaults.py\tTest: exercise Antigravity defaults on initialized repositories and repair rounds\tupdate-claude-5-6-sdks-and-400k-handoff",
+      "kind": "bug",
+      "path": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "line": 41,
+      "text": "Test: exercise Antigravity defaults on initialized repositories and repair rounds",
+      "from": "blocking",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_claude_5_6_sdk_and_handoff_defaults.py\tTest: verify the retained handoff threshold for smaller and non-Claude windows\tupdate-claude-5-6-sdks-and-400k-handoff",
+      "kind": "bug",
+      "path": "tests/test_claude_5_6_sdk_and_handoff_defaults.py",
+      "line": 85,
+      "text": "Test: verify the retained handoff threshold for smaller and non-Claude windows",
+      "from": "blocking",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_codex_model_upgrade_notice.py\tGate: proof list omits the SDK upgrade and Claude doctor checks",
+      "kind": "edge",
+      "path": "tests/test_codex_model_upgrade_notice.py",
+      "line": 97,
+      "text": "Gate: proof list omits the SDK upgrade and Claude doctor checks",
+      "from": "review",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/review_retry.py\tRemove dead Opus 5.6 fallback shadowed by settings.CLAUDE_REVIEW_DEFAULT.",
+      "kind": "simplify",
+      "path": "src/forge/workflows/review_retry.py",
+      "line": 238,
+      "text": "Remove dead Opus 5.6 fallback shadowed by settings.CLAUDE_REVIEW_DEFAULT.",
+      "from": "worker",
+      "item": "update-claude-5-6-sdks-and-400k-handoff",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

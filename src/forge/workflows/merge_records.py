@@ -5,7 +5,8 @@ from datetime import datetime
 from pathlib import Path
 from subprocess import CompletedProcess
 
-from forge import repo, time_records
+from forge import time_records
+from forge.workflows import repo_runtime as repo
 from forge.workflows import plan_records
 
 

@@ -155,6 +155,15 @@ def test_2_canvases_check_before_publishing(repo, tmp_path, claude_payload, env)
     for name in ("story.py", "approval.py"):
         shutil.copyfile(ROOT / "tests/fixtures/forge-v1.2.2/src/forge" / name,
                         earlier / "forge" / name)
+        stem = name[:-3]
+        (earlier / "forge/workflows" / name).write_text(
+            f"import sys\nfrom forge import {stem}\nsys.modules[__name__] = {stem}\n",
+            encoding="utf-8",
+        )
+    (earlier / "forge/runner.py").write_text("def wake(top): pass\n", encoding="utf-8")
+    planrun = earlier / "forge/workflows/planrun.py"
+    planrun.write_text(planrun.read_text("utf-8").replace(
+        "return story._read(args, top, doc, notes, is_story, config, stack)", "return story.read(args)"), "utf-8")
     _install(repo.bin, "forge", FORGE_SHIM.format(python=sys.executable, src=str(earlier)))
     old_read = repo.forge("read", "SHOP")
     assert old_read.returncode == 0, old_read.stdout + old_read.stderr

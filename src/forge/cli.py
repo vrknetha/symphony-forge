@@ -36,7 +36,7 @@ ROUTES = {
     "decision open": "open_decisions", "decision answer": "open_decisions",
     "roadmap add": "records", "roadmap retire": "records",
     "hook context": "nextstep", "hook handoff": "nextstep", "hook approval": "approval",
-    "hook deny": "deny", "hook pre-commit": "githooks", "hook pre-push": "githooks",
+    "hook deny": "deny", "hook usage": "native_usage", "hook pre-commit": "githooks", "hook pre-push": "githooks",
     "hook merge-roadmap": "sync", "hook pr-check": "prcheck",
 }
 GROUP_OWNERS = {"story": "story", "task": "task", "fix": "task", "spec": "records",
@@ -199,9 +199,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
             and not getattr(args, "dry_run", False)
             and not (args.words == "next" and args.move)
             and Path(top, "forge.toml").is_file()):
-        from forge import event_log
+        from forge.workflows import doctor
 
-        event_log.retain_local(Path(top), share_history=args.words in ("board", "next"))
+        doctor.retain_local(Path(top), share_history=args.words in ("board", "next"))
     if args.words == "next" and args.watch:
         from forge import runner_view
 
@@ -259,6 +259,10 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
         refuse(REFUSALS["not_built"], command=args.words)
     wake_runner = not waiting and args.words not in ("test", "release", "task withdraw", "note") and (
         not args.words.startswith("hook ") or args.words in ("hook approval", "hook context"))
+    runner_mod = None
+    if wake_runner and args.words in ("land", "merge"):
+        # Preload before merge removes the item checkout this process may be running from.
+        from forge import runner as runner_mod
     try:
         with contextlib.ExitStack() as command:
             if args.words == "work" and not os.environ.get("FORGE_RUNNER"):
@@ -284,8 +288,9 @@ def _run(argv: list[str] | None, holding: contextlib.ExitStack) -> int:
 
             machine.remember(Path.cwd())
         if result == 0 and wake_runner:
-            from forge import runner
-            runner.wake(Path.cwd())
+            if runner_mod is None:
+                from forge import runner as runner_mod
+            runner_mod.wake(Path.cwd())
         return result
     except Refused as refusal:
         # A held part: start the runner, which waits for a passing full run and carries the part on.

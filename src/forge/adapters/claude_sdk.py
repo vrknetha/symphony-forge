@@ -6,7 +6,7 @@ from pathlib import Path
 from forge.adapters import sdk_env as sdk
 from forge.git.transport import run
 
-SDK_PIN = "0.2.187"
+SDK_PIN = "0.2.201"
 TURN = Path(__file__).with_name("claude_turn.py")
 PROBE = ("import importlib.metadata as m; from claude_agent_sdk import ClaudeAgentOptions, query; "
          "ClaudeAgentOptions(model='sonnet', effort='medium', session_id=None, resume=None); "

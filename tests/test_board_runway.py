@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +47,8 @@ def test_8_every_item_and_older_finished_work(repo, gh, tmp_path, claude_payload
     monkeypatch.setenv("GIT_COMMITTER_DATE", earlier)
     stale = repo.forge("fix", "start", "Tidy the help page", "--done", "The help page is tidy", "--slug", "tidy-help")
     assert stale.returncode == 0, stale.stderr
+    stale_record = Path(stale.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/tidy-help.json"
+    stale_record.write_text(json.dumps({**json.loads(stale_record.read_text("utf-8")), "scope": ["tidy-help.txt"]}), "utf-8")
     monkeypatch.delenv("GIT_COMMITTER_DATE")
     monkeypatch.setenv("FORGE_NOW", now.isoformat())
 
@@ -65,9 +68,13 @@ def test_8_every_item_and_older_finished_work(repo, gh, tmp_path, claude_payload
     fixed = repo.forge("fix", "start", "Readme greets new readers", "--done", "Readers see a greeting",
                        "--slug", "readme-greets")
     assert fixed.returncode == 0, fixed.stderr
+    fixed_record = Path(fixed.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/readme-greets.json"
+    fixed_record.write_text(json.dumps({**json.loads(fixed_record.read_text("utf-8")), "scope": ["readme-greets.txt"]}), "utf-8")
     # A fix whose review came back clean: ready to merge.
     ready_fix = repo.forge("fix", "start", "Shelf shows prices", "--done", "Prices show", "--slug", "shelf-prices")
     assert ready_fix.returncode == 0, ready_fix.stderr
+    ready_record = Path(ready_fix.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/shelf-prices.json"
+    ready_record.write_text(json.dumps({**json.loads(ready_record.read_text("utf-8")), "scope": ["shelf-prices.txt"]}), "utf-8")
     receipts = repo.path / ".git/forge/ready"
     receipts.mkdir(parents=True, exist_ok=True)
     (receipts / "shelf-prices.json").write_text(json.dumps({

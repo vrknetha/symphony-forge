@@ -1,0 +1,130 @@
+{
+  "accounting_since": "2026-12-19T14:53:50.555741+00:00",
+  "branch": "task/FORGE-LAYERS-1-TEST",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "src/forge/pr_database.py",
+      "file": "src/forge/pr_database.py",
+      "gain": null,
+      "harm": null,
+      "line": 6,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the executable entry point for forge.pr_database",
+      "work": null
+    },
+    {
+      "area": "run() in src/forge/workflows/roundtest.py",
+      "file": "src/forge/workflows/roundtest.py",
+      "gain": null,
+      "harm": null,
+      "line": 171,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Keep the legacy roundtest.run(base) calling convention",
+      "work": null
+    },
+    {
+      "area": "related() in src/forge/workflows/test_selection.py",
+      "file": "src/forge/workflows/test_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 232,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Production test_selection.py is classified as a test and excluded from source selection",
+      "work": 2
+    },
+    {
+      "area": "related() in src/forge/workflows/test_selection.py",
+      "file": "src/forge/workflows/test_selection.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 284,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Changes to moved implementations miss tests importing their compatibility paths",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f6a7a7347cd669b72c7f5049c5f508b560c367457ed735656003c395d736739e",
+    "changed": "a971814d88c08eeb4b85ab230695c13bd0a5e83662db7a415caab6b17583162b",
+    "commit": "95637a9084ee106f11f7586d56c7a235fe108319",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e3e31558-db55-435e-ae71-59df24cd5844",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "32c6bed239de11b39684668c98dc5a1f25292cea106adde4cac76acc8f0bbc64",
+      "proof": "b8fbd39af86cb7c94951028da5d7268abbfebcfcdc6c7e55e3f5e4fc2c5322b2",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "3f44cb46a9d96e815573a6d3650741ba8fa6c71684d9b40d2ddad98f901d12b2"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:36:48.975456+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "e18a2875-369f-42fd-a5a4-83a6dd2e6211"
+    },
+    {
+      "at": "2026-12-19T02:03:35.630151+00:00",
+      "dependency": "FORGE-THROUGHPUT-1/CI-REUSE",
+      "ended_at": "2026-12-19T11:07:18Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "faf041d6-7013-4818-9a7f-c52fd5eab6d7"
+    },
+    {
+      "at": "2026-12-19T14:53:50.540437+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T14:54:14.827161+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:05:46.654459+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T15:05:54.435681+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:13:40.436054+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "4754ef16-ea19-4f58-ad42-2362c262b9f3",
+    "head": "20b6ea4f7aab348678a8b08f2c7f489d3117079c",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

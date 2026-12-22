@@ -475,7 +475,7 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
             code += f"""
 if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
     import errno as _errno
-    from forge import repo as _repo
+    from forge.workflows import repo_runtime as _repo
     p = _p.Path({attempts_path.as_posix()!r})
     seen = p.read_text('utf-8').splitlines() if p.exists() else []
     with p.open('a', encoding='utf-8') as out:
@@ -491,7 +491,13 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
     _runner(land, tmp_path, monkeypatch, code, clock=True)
 
     _wait_for(
-        lambda: attempts_path.exists() and sibling_merged.exists() and other_merged.exists(),
+        lambda: (
+            attempts_path.exists()
+            and sibling_merged.exists()
+            and other_merged.exists()
+            and f"[{affected}] · Waiting · Wait for this laptop (local disk is full)."
+            in land.repo.forge("next", "--queue").stdout
+        ),
         timeout=90,
         detail=lambda: f"attempts={attempts_path.exists()} sibling={sibling_merged.exists()} other={other_merged.exists()}\n{_runner_log(land)}",
     )
@@ -557,7 +563,7 @@ def test_18_partial_checkout_recovery_never_discards_existing_work(land, tmp_pat
         "| ONE | First part | First change | 1 | `one.txt` | none | KEEP-1/ONE | no | |",
     ).replace(
         "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |",
-        "| TWO | Second part | Second change | 2 | `two.txt` | none | KEEP-1/ONE | no | |",
+        "| TWO | Second part | Second change | 2 | `keep2-two.txt` | none | KEEP-1/ONE | no | |",
     )
     folder2 = _setup_two_part_story(land, key="KEEP-2", plan=plan2)
     _approve(land, folder2, plan2, claude_payload, monkeypatch)
@@ -680,7 +686,7 @@ if any('forge.runner' in arg for arg in _s.orig_argv):
         code = gate_sleep + f"""
 if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNNER'):
     import errno as _errno
-    from forge import repo as _repo
+    from forge.workflows import repo_runtime as _repo
     marker = _p.Path({failed.as_posix()!r})
     if not marker.exists():
         marker.write_text('1', 'utf-8')

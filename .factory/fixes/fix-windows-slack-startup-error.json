@@ -1,0 +1,136 @@
+{
+  "accounting_since": "2026-12-22T16:43:51.979892+00:00",
+  "base": "82a41e20f93aa0abc30870ae6e41d54840926f63",
+  "branch": "fix/fix-windows-slack-startup-error",
+  "done_when": "On Windows, forge-slack listen --background stops the supervisor and fails fast with 'Slack listener failed to start' when the listener exits non-zero on initial startup before connecting, and slack-windows.yml triggers on src/forge/workflows/slack*.py and src/forge/state/slack*.py so Windows Slack checks pass.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1860,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Windows background startup bypasses the actual CLI and supervisor launcher",
+      "work": 2
+    },
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1870,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Clean up the supervisor when the regression test fails",
+      "work": 2
+    },
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1813,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify that both Slack module patterns are active pull-request path filters",
+      "work": 2
+    },
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1854,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    }
+  ],
+  "regression": {
+    "commit": "19431cf516755e032756da377194fbb8d5fc89a1",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "19431cf51",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "18e95fc4b5171ed9e81c15671375d5e449ca0b9c53c61ca118a7f1feee3116d2",
+    "changed": "3d7ee6642d7284b27792fc857de216093d8dfe8d5560e2f9621f63a2f54246fe",
+    "commit": "f290aabefd86ae3f31754e3839f296c1499f12ed",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A Windows user starts the background listener with invalid Slack credentials.\nThe repair calls the real CLI and spawn helper, but line 1854 replaces Forge's supervisor_command with a Python snippet and line 1861 replaces spawn_supervised_listener to capture its process. This violates the mandatory rule \u201cFake only third-party services at their edge.\u201d The named regression test can still pass with a broken production supervisor command. Keep the YAML assertions in test_12 and move its remaining startup assertions to the extended command-level test_9, which already checks prompt failure and supervisor shutdown.",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 3,
+        "harm": 3,
+        "line": 1854,
+        "priority": "P1",
+        "title": "Standard: Fake only third-party services at their edge",
+        "work": 2
+      }
+    ],
+    "id": "af5834a6-9ed9-4807-8efd-5bcb4da58c0a",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "8adbe39f51fc40c275a3a6eadb8a27820ef06a7bb010df496da3231800a3eff2",
+      "product": "1806d520805a6cbe65b9aaef8c7fd9e50e60a19827be3013db8b8278b111e869",
+      "proof": "7de2e2a0c77f7d0f45aa811e7da6739fedf5456e6bf5578f56dcabcb252aa44c",
+      "requirements": "e660f8796b157cc2c84d88bfdf271f278411eb3a4fa4b30611bed7e3243df4da",
+      "review_level": "P1",
+      "tests_workflows": "6c33acfd88a6ebd9a25416e49e5d280c1656c73c3bf99fc422e7471d53af9e88"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T16:43:51.965308+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T16:44:58.280030+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:48:14.878861+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T16:50:53.002486+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a7720dc30bdcfe1b454bf1743f4ef27206c4eb35",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: slack-windows test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop fails because Windows forge-slack listen --background spawns --supervise and times out after 15s instead of reporting failed to start when the listener fails on initial startup, and slack-windows.yml paths missed src/forge/workflows/slack*.py.",
+  "worker": "antigravity"
+}

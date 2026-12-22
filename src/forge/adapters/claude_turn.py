@@ -26,7 +26,16 @@ def event(message):
     if isinstance(message, AssistantMessage):
         content = [{"type": "text" if isinstance(block, TextBlock) else "tool_use", **asdict(block)}
                    for block in message.content if isinstance(block, (TextBlock, ToolUseBlock))]
-        return {"type": "assistant", "message": {"model": message.model, "content": content}}
+        payload = {"type": "assistant", "message": {"model": message.model, "content": content}}
+        if parent_id := getattr(message, "parent_tool_use_id", None):
+            payload["parent_tool_use_id"] = parent_id
+        if (usage := getattr(message, "usage", None)) is not None:
+            payload["message"]["usage"] = usage
+        if msg_id := getattr(message, "message_id", None):
+            payload["message"]["id"] = msg_id
+        if sid := getattr(message, "session_id", None):
+            payload["session_id"] = sid
+        return payload
     if isinstance(message, ResultMessage):
         return {"type": "result", **asdict(message)}
     return {"type": type(message).__name__, **asdict(message)}

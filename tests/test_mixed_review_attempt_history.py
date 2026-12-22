@@ -96,9 +96,19 @@ def test_24_resumed_earlier_worker_attaches_real_admission_wait_to_its_new_turn(
     env.repo.git("add", "-A", cwd=where)
     env.repo.git("commit", "--allow-empty", "-qm", "Sync the upgraded client", cwd=where)
     machine_cores(env.repo, 2)
+    # Keep held-worker from colliding with resume-observed-work on forge.toml by merging modern onto main.
+    upgraded_main = env.repo.forge("fix", "start", "Upgrade main", "--done", "Main uses current Forge", "--slug", "upgrade-main")
+    assert upgraded_main.returncode == 0, upgraded_main.stdout + upgraded_main.stderr
+    upgrade_tree = worktree(env.repo, "fix/upgrade-main")
+    env.commit(upgrade_tree, "forge.toml", modern, "Use current worker")
+    env.repo.git("merge", "-q", "--ff-only", "fix/upgrade-main")
+    env.repo.git("worktree", "remove", str(upgrade_tree))
+    env.repo.git("branch", "-q", "-D", "fix/upgrade-main")
+    remote = env.repo.git("remote", "get-url", "origin")
+    env.repo.git("--git-dir", remote, "fetch", "-q", "--no-tags", env.repo.path.as_posix(), "main:main")
+    env.repo.git("fetch", "-q", "origin")
     held, held_where = env.start("held-worker", "fix/held-worker", ".factory/fixes/held-worker.json",
-        {"kind": "fix", "why": "Hold the agent", "done_when": "The agent finishes"}, {})
-    env.commit(held_where, "forge.toml", modern, "Use current worker")
+        {"kind": "fix", "why": "Hold the agent", "done_when": "The agent finishes", "scope": ["held-worker.txt"]}, {})
     hold_agents(env)
     processes = []
     try:

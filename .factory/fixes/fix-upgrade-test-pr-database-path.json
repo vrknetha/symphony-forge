@@ -1,0 +1,65 @@
+{
+  "accounting_since": "2026-12-19T18:26:53.875320+00:00",
+  "base": "492a2d1b48c61db3d18d832462afe82e51fafa2f",
+  "branch": "fix/fix-upgrade-test-pr-database-path",
+  "done_when": "tests/test_upgrade_to_installed_release.py compares shipped .forge/pr-database.py against src/forge/workflows/pr_database.py and test_1_upgrade_to_installed_release_continues_during_runs[new] passes",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "regression": {
+    "commit": "d3c2908eee47129127c95d20b53953d5a0b0fa4e",
+    "item": "FORGE-LAYERS-1/TEST",
+    "kind": "fix-forward",
+    "origin": "FORGE-LAYERS-1/TEST",
+    "pr": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "66ad26543222304e5395e7299e469d6eec6184a9fbaea64b3beff20852e75f51",
+    "changed": "8bda0de20bc220ba8247925ad744daef6ad5394bded00025f6e170fe387a37dd",
+    "commit": "77ec2cac2f015cb4c06d0d65a01931eeaceba888",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "61b1c822-3573-4f8f-b6d7-dd69ae60b034",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "757d0ad02af591d9803740469f61ac733bba4ec06330a94d6af79ec2ec98d18d",
+      "requirements": "2ee697276423feefde1c89f0f5488858df33f92382880312519af5e0e467d3f6",
+      "review_level": "P1",
+      "tests_workflows": "41793b689850b1e2a589da8e45d62e12c3635b4434d97963f5a457ca980ebbab"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-19T18:26:53.858178+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T18:27:15.943038+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T18:38:53.690852+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "199e15794e7dcc29ba3486a2c27c4ed5be272e26",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Point test_upgrade_to_installed_release.py:749 to src/forge/workflows/pr_database.py after FORGE-LAYERS-1/TEST moved it",
+  "worker": "antigravity"
+}

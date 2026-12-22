@@ -8,7 +8,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from forge import records, repo, score
+from forge import records, score
+from forge.workflows import repo_runtime as repo
 
 FIELDS = ("Touches", "Why we ask", "Default", "Why this default", "If the default stands", "Due")
 MARKER = re.compile(r"^([ \t]*)- Open question:[ \t]*(\S.*?)[ \t]*$")

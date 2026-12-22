@@ -151,9 +151,9 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
         )
 
     # 1. Unnamed coordinator, no git user.name (plain non-notifying user_id fallback),
-    #    hostname fallback, plain terminal (host omitted), default kinds.
+    #    no auto-detected hostname (omitted unless machine is set in slack.toml),
+    #    plain terminal (host omitted), default kinds.
     _write_ux_config(cfg, checkout=checkout)
-    short_host = socket.gethostname().split(".", 1)[0].strip()
 
     res_addr = run_send("--to", "<@U2> ui:", "--session", "main", "Can you review the button spacing?")
     assert res_addr.returncode == 0, res_addr.stderr
@@ -169,14 +169,14 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         posts[0],
         "<@U2> (ui) · *💬 Heads up*\nCan you review the button spacing?",
-        f"⚒️ Symphony Forge · U1 (main) · {short_host}",
+        "⚒️ Symphony Forge · U1 (main)",
     )
 
     assert posts[1]["text"] == "[fyi] Release notes are staged."
     _assert_compact_blocks(
         posts[1],
         "*💬 Heads up*\nRelease notes are staged.",
-        f"⚒️ Symphony Forge · U1 (main) · {short_host}",
+        "⚒️ Symphony Forge · U1 (main)",
     )
 
     # Configure git user.name so the signature uses the person's plain human name without pinging them.
@@ -206,7 +206,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
             assert post["text"] == f"{target}\nFrom U1 main\n[{kind}] Body for {kind}."
         else:
             assert post["text"] == f"[{kind}] Body for {kind}."
-        expected_sig = f"⚒️ Symphony Forge · Ravi (main) · {short_host}"
+        expected_sig = "⚒️ Symphony Forge · Ravi (main)"
         if kind == "shipped":
             expected_sig = f"{expected_sig} · FORGE-SLACK-UX-1"
         _assert_compact_blocks(post, f"{expected_lead}\nBody for {kind}.", expected_sig)
@@ -229,7 +229,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         nested_post,
         "<@U2> (ui) · *🤝 Handoff*\nPassing the build back to you.",
-        f"⚒️ Symphony Forge · Ravi (main) · {short_host}",
+        "⚒️ Symphony Forge · Ravi (main)",
     )
 
     # 4. Custom coordinator names (default, per-session override, --name override) + configured machine.
@@ -365,11 +365,13 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
 
     claimed = _read_posts(claim_posts)
     assert len(claimed) == 1
-    assert claimed[0]["text"] == "[claimed] Claimed UXCL/SAVE on task/UXCL-SAVE by Ravi — dibs locked in Git."
+    # Concise plain-English claim notice omits raw branch jargon and "dibs locked in Git",
+    # and the footer omits the item key when already present in the card body.
+    assert claimed[0]["text"] == "[claimed] Ravi claimed UXCL/SAVE."
     _assert_compact_blocks(
         claimed[0],
-        "*🔨 Claimed*\nClaimed UXCL/SAVE on task/UXCL-SAVE by Ravi — dibs locked in Git.",
-        "⚒️ Symphony Forge · ForgeBot (Ravi · main) · Antigravity · claim-box · UXCL/SAVE",
+        "*🔨 Claimed*\nRavi claimed UXCL/SAVE.",
+        "⚒️ Symphony Forge · ForgeBot (Ravi · main) · Antigravity · claim-box",
     )
 
 

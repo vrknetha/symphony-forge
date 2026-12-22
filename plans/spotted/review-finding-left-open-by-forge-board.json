@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/board_facts.py\tFollow-up: Reuse a complete leaving-week PR without requiring a prior branch lookup",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_facts.py",
+      "line": 487,
+      "text": "Follow-up: Reuse a complete leaving-week PR without requiring a prior branch lookup",
+      "from": "review",
+      "item": "review-finding-left-open-by-forge-board",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_facts.py\tFollow-up: Stop refreshing unused bulk older-PR listings on existing machines",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_facts.py",
+      "line": 433,
+      "text": "Follow-up: Stop refreshing unused bulk older-PR listings on existing machines",
+      "from": "review",
+      "item": "review-finding-left-open-by-forge-board",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

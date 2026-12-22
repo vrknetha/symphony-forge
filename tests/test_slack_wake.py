@@ -713,12 +713,21 @@ raise SystemExit(1)
                 message="main wait did not arm before listener stop",
             )
 
+            # Contract changed from exiting immediately on listener stop: a wait client now stays
+            # alive waiting to reconnect after an unexpected stop or upgrade restart, and exits
+            # loudly only when a manual stop (listener.stopped) is recorded.
             _stop_listener(listener, threads)
             listener = None
             threads = []
+            assert _read_line(blocked_wait.stderr) == (
+                "Slack listener disconnected; waiting to reconnect session main."
+            )
+            assert blocked_wait.poll() is None
+            stop_marker = config_root / "forge" / "slack" / "listener.stopped"
+            stop_marker.write_text("stopped\n", encoding="utf-8")
             _, stop_err = blocked_wait.communicate(timeout=5)
             assert blocked_wait.returncode == 1
-            assert "Restart forge-slack listen and re-arm forge-slack wait main." in stop_err
+            assert "manually stopped" in stop_err
         finally:
             for sock in raw_sockets:
                 try:

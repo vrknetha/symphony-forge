@@ -1,0 +1,125 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/box_rounds.py\tNot done: Remove remote plan and review artifacts only after verified collection or discard\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "src/forge/workflows/box_rounds.py",
+      "line": 448,
+      "text": "Not done: Remove remote plan and review artifacts only after verified collection or discard",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/box_ssh_rounds.py\tNot done: SSH readiness can delete a review still awaiting verified collection or discard\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "src/forge/workflows/box_ssh_rounds.py",
+      "line": 267,
+      "text": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Clean build cleanup assertions can pass after local fallback\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 78,
+      "text": "Test: Clean build cleanup assertions can pass after local fallback",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Preserving builds that left uncommitted changes and cleaning failed preparation\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 118,
+      "text": "Test: Preserving builds that left uncommitted changes and cleaning failed preparation",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 375,
+      "text": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_ssh_box_cleanup_and_disk_guard.py\tTest: Verify the 5 GiB threshold on the filesystem hosting the SSH clone\tclean-up-ssh-box-rounds-and-disk-guard",
+      "kind": "bug",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 374,
+      "text": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
+      "from": "blocking",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/box_ssh_rounds.py\tThe disk guard silently permits remote dispatch when the sweep or disk check fails",
+      "kind": "edge",
+      "path": "src/forge/workflows/box_ssh_rounds.py",
+      "line": 374,
+      "text": "The disk guard silently permits remote dispatch when the sweep or disk check fails",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Retain the dirty build's committed-change recovery assertion",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 86,
+      "text": "Gate: Retain the dirty build's committed-change recovery assertion",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_box_cleanup_and_disk_guard.py\tGate: Verify failed plan collection preserves a recoverable remote result",
+      "kind": "edge",
+      "path": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "line": 510,
+      "text": "Gate: Verify failed plan collection preserves a recoverable remote result",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_build_round.py\tGate: Preserve SSH build commit and usage provenance assertions during cleanup",
+      "kind": "edge",
+      "path": "tests/test_ssh_build_round.py",
+      "line": 286,
+      "text": "Gate: Preserve SSH build commit and usage provenance assertions during cleanup",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_ssh_review_round.py\tGate: Check that close removes the entire remote review run",
+      "kind": "edge",
+      "path": "tests/test_ssh_review_round.py",
+      "line": 69,
+      "text": "Gate: Check that close removes the entire remote review run",
+      "from": "review",
+      "item": "clean-up-ssh-box-rounds-and-disk-guard",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

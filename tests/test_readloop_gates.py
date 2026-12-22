@@ -323,6 +323,7 @@ def promoted(repo):
     (fix / "basket.py").write_text("SAVED = True\n", encoding="utf-8")
     repo.git("add", "-A", cwd=fix)
     repo.git("commit", "-q", "-m", "Keep baskets", cwd=fix)
+    repo.git("push", "-q", "origin", "fix/keep-baskets", cwd=fix)
     assert repo.forge("story", "new", "BASKET", "Keep baskets", "--from-fix",
                       "keep-baskets").returncode == 0
     story = worktree(repo, "story/BASKET")

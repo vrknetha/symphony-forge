@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 from test_story import DESIGN_TREE, claude_plan, hook, ready, setup, worktree
 
@@ -200,3 +204,27 @@ def test_26_board(repo, gh, claude_payload, monkeypatch):
             "(target: under 2 hours); a story usually needs a person 3 times (target: 3 times or fewer); "
             "the share of finished changes that fixed Forge itself isn't measured yet "
             "(target: under 10%).") in expired.stdout.splitlines()
+
+    # Thin re-exports keep original import paths, snapshot caching, and default callback behavior intact.
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    script = "\n".join([
+        "from pathlib import Path",
+        "from forge.workflows import board_item_time, board_reads, board_server, recovery",
+        "from forge.workflows.board import COMMANDS, board, machine_board",
+        f"top = Path({json.dumps(repo.path.as_posix())})",
+        'assert COMMANDS[0]["words"] == "board" and COMMANDS[0]["run"] == "board"',
+        "assert board is board_server.board",
+        "assert machine_board is board_item_time.machine_board",
+        'assert hasattr(machine_board, "__wrapped__")',
+        'assert not hasattr(board_reads.numbers_line, "__wrapped__")',
+        'report = board_item_time.report(top, {"preset": ["last-7-days"]})',
+        'assert "items" in report and "error" not in report, report',
+        'entry = recovery.Entry(item="fix-check", branch="fix/fix-check", head="0" * 40, '
+        'state={"status": "started", "branch": "fix/fix-check", "kind": "fix"}, path=top, action="local")',
+        "lines = recovery.lines(top, entry, {}, {})",
+        'assert any(line.startswith("Next: ") for line in lines), lines',
+    ])
+    env = {**os.environ, "PYTHONPATH": src}
+    checked = subprocess.run([sys.executable, "-c", script], cwd=repo.path, env=env, capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+

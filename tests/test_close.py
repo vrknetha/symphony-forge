@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -21,8 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def review_pin(source: Path) -> str:
-    review = (source / "forge" / "review.py").read_text("utf-8")
-    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', review)[1]
+    root = source / "forge" / "review.py"
+    canonical = source / "forge" / "workflows" / "review.py"
+    text = root.read_text("utf-8") if root.is_file() else ""
+    if "AUTOREVIEW_PIN =" not in text and canonical.is_file():
+        text = canonical.read_text("utf-8")
+    return re.search(r'AUTOREVIEW_PIN = "(\w+)"', text)[1]
 
 
 PIN = review_pin(ROOT / "src")
@@ -962,7 +967,116 @@ def test_18_close(env, kind):
         assert done.returncode == 1 and (
             "This repo doesn't allow draft pull requests, so the pull request is ready for review; "
             "forge-pr-check still blocks its merge.") in done.stdout.splitlines()
+    if kind == "fix":
+        _check_compatibility_entry_points()
     # Once the story's last part merges, close names `forge story done`: criterion 42's test.
+
+
+def _check_compatibility_entry_points():
+    """Verify compatibility imports keep their original behavior without optional callbacks."""
+    script = f"""
+import inspect, subprocess, sys, tempfile
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, {json.dumps(str(ROOT / 'src'))})
+from forge import backfill, checks, close_remote, merge_review, review, review_screens
+from forge.workflows import merge_checks, owner_choices
+
+assert list(inspect.signature(backfill.run).parameters) == ["top"]
+assert list(inspect.signature(merge_review.base).parameters) == ["top", "item", "state", "target", "previous"]
+assert list(inspect.signature(merge_review.covers).parameters) == ["top", "item", "state", "target", "previous"]
+assert list(inspect.signature(review_screens.enabled).parameters) == ["top", "cfg", "head", "files"]
+assert list(inspect.signature(close_remote.reconcile).parameters) == ["top", "branch"]
+assert list(inspect.signature(close_remote.push_ready).parameters) == ["top", "branch", "reviewed", "wait", "for_screens"]
+assert review.blocking_level is merge_review.blocking_level
+assert review.before_coding is merge_review.before_coding
+assert checks.required is merge_checks.required
+
+with tempfile.TemporaryDirectory() as d:
+    top = Path(d)
+    fdir = top / ".git" / "forge"
+    fdir.mkdir(parents=True)
+    (fdir / "backfill-pending").write_text("1", "utf-8")
+    (fdir / "start-repair-done").write_text("[1]", "utf-8")
+    pr = {{"number": 1, "headRefName": "fix/demo", "body": "", "mergedAt": "2026-12-19T00:00:00Z"}}
+    called = []
+    with patch.object(backfill.shutil, "which", return_value="/usr/bin/gh"), \\
+         patch.object(backfill.repo, "forge_dir", return_value=fdir), \\
+         patch.object(backfill.repo, "now", return_value="2026-12-20T00:00:00Z"), \\
+         patch.object(backfill.board_facts, "prs", return_value={{"open": [pr], "open_complete": True, "weeks": []}}), \\
+         patch.object(backfill.board_facts, "merged_prs", return_value=[]), \\
+         patch.object(backfill, "rebuild", return_value=("demo", {{"kind": "fix"}}, {{"steps": []}})), \\
+         patch.object(backfill, "seed", return_value="seeded"), \\
+         patch.object(backfill, "_past"), \\
+         patch.object(backfill.repo, "fetch_tags", return_value=subprocess.CompletedProcess([], 0)), \\
+         patch.object(owner_choices, "_refresh_record", side_effect=lambda *a: called.append(a)):
+        backfill.run(top)
+    assert len(called) == 1 and called[0][1] == "demo" and called[0][3]["body"] == "seeded", called
+
+with patch.object(merge_review, "blocking_level", return_value="P1") as bl:
+    assert merge_review.base(Path("."), "demo", {{}}, "origin/main", {{"commit": "a" * 40, "blocking_level": "P0"}}) == ""
+    assert bl.called
+
+def fake_mr_run(*args, **kw):
+    if args[:3] == ("git", "merge-base", "--is-ancestor"):
+        return subprocess.CompletedProcess(args, 0 if args[3] == "a" * 40 else 1, "", "")
+    if args[:2] == ("git", "show"):
+        return subprocess.CompletedProcess(args, 0, '{{"why":"","done_when":""}}', "")
+    raise AssertionError(args)
+
+with patch.object(merge_review.repo, "run", side_effect=fake_mr_run), \\
+     patch.object(merge_review.repo, "git", return_value="b" * 40), \\
+     patch.object(merge_review.repo, "state_path", return_value=".factory/demo.json"), \\
+     patch.object(merge_review, "before_coding", side_effect=["old approach", "new approach"]) as bc:
+    assert merge_review.base(Path("."), "demo", {{"why": "", "done_when": ""}}, "origin/main", {{"commit": "a" * 40}}) == ""
+    assert bc.call_count == 2
+
+cfg = {{"repo": "client", "test_place": "ci", "checks": ["tests"]}}
+with patch.object(review_screens.ui_checks, "screen_change", return_value=True), \\
+     patch.object(review_screens.repo, "default_branch", return_value="main"), \\
+     patch.object(merge_checks, "required", return_value=[]) as req:
+    assert review_screens.enabled(Path("."), cfg, "HEAD", ["src/App.tsx"]) is False
+    assert req.called
+
+def fake_git(*args, **kw):
+    if args[0] == "for-each-ref":
+        return ""
+    if args[0] == "push":
+        raise subprocess.CalledProcessError(1, args, "", "[rejected] main -> main (non-fast-forward)")
+    raise AssertionError(args)
+
+with patch("forge.git.item_records.branch_item", return_value=("demo", {{}})), \\
+     patch("forge.runner_claim.active_for", return_value=None), \\
+     patch.object(merge_checks, "blocked_in_ci", return_value=False), \\
+     patch.object(merge_checks, "push_replay", return_value=False), \\
+     patch.object(merge_checks, "reconcile") as rec, \\
+     patch.object(checks, "push_after_checks", return_value=True) as pac, \\
+     patch.object(checks.repo, "git", side_effect=fake_git):
+    assert close_remote.push_ready(Path("."), "fix/demo", wait=False) is True
+    assert rec.called and pac.call_args.kwargs == {{"wait": False}}
+
+def fake_conflict_run(*args, **kw):
+    if args[:3] == ("git", "ls-remote", "--exit-code"):
+        return subprocess.CompletedProcess(args, 0, "abc\\trefs/heads/fix/demo\\n", "")
+    if args[:3] == ("git", "merge-base", "--is-ancestor"):
+        return subprocess.CompletedProcess(args, 1, "", "")
+    if args[:2] == ("git", "merge"):
+        return subprocess.CompletedProcess(args, 1, "", "CONFLICT")
+    raise AssertionError(args)
+
+with patch("forge.runner_claim.active_for", return_value=None), \\
+     patch.object(merge_checks, "replay_file", return_value=Path("/nonexistent-forge-replay")), \\
+     patch.object(merge_checks.repo, "run", side_effect=fake_conflict_run), \\
+     patch.object(merge_checks.repo, "git", side_effect=lambda *a, **kw: "a.py\\n" if a[0] == "diff" else "tree1"), \\
+     patch.object(merge_checks, "branch_item", return_value=("demo", {{}})):
+    try:
+        close_remote.reconcile(Path("."), "fix/demo")
+        raise AssertionError("expected Refused")
+    except merge_checks.repo.Refused as exc:
+        assert "a.py" in str(exc) and "demo" in str(exc)
+"""
+    done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout + done.stderr
 
 
 # --- criterion 19: the functional check -----------------------------------------------------

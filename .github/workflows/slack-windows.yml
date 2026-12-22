@@ -7,7 +7,10 @@ on:
   pull_request:
     paths:
       - 'src/forge/slack*.py'
+      - 'src/forge/workflows/slack*.py'
+      - 'src/forge/state/slack*.py'
       - 'tests/test_slack_windows.py'
+      - 'tests/test_upgrade_to_installed_release.py'
       - '.github/workflows/slack-windows.yml'
   push:
     tags: ['v*']
@@ -26,16 +29,17 @@ permissions:
 jobs:
   slack-windows:
     runs-on: windows-latest
-    timeout-minutes: 7
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
-      - name: Check native Windows forge-slack behavior
+      - name: Check native Windows forge-slack behavior and installed upgrade
         run: >-
           uv run --frozen --python 3.11 pytest -v
           -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
           --junitxml=slack-windows.xml
           tests/test_slack_windows.py
+          tests/test_upgrade_to_installed_release.py::test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel
       - name: Require all Slack Windows tests to pass with zero skips
         run: >-
           uv run --frozen --python 3.11 python -c

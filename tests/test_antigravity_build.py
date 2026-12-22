@@ -99,6 +99,8 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     assert "# Worker brief" in next(r["params"]["prompt"][0]["text"] for r in requests
                                     if r.get("method") == "session/prompt")
     assert repo.git("log", "-1", "--format=%s", cwd=folder) == "Build with Antigravity"
+    repo.git("mv", "antigravity.txt", "help.txt", cwd=folder)
+    repo.git("commit", "-qm", "Keep HELP output distinct", cwd=folder)
     def events(item):
         return [event for path in (repo.path / ".git/forge").rglob("*.jsonl")
                 for event in calls(path) if event.get("item") == item
@@ -107,9 +109,27 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     assert any(e["event"] == "run start" and e["family"] == "antigravity" for e in events("BOARD/HELP"))
     assert any(e["event"] == "run end" and (e["family"], e["model"], e["effort"], e["input_tokens"])
                == ("antigravity", "gemini-4-neon", "low", 1200) for e in events("BOARD/HELP"))
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    help_receipts = usage_attempts(repo, "BOARD/HELP")
+    assert len(help_receipts) == 1
+    hr = help_receipts[0]
+    assert (hr["activity"], hr["family"], hr["model"], hr["role"], hr["billing"], hr["status"]) == (
+        "build", "antigravity", "gemini-4-neon", "primary", "unknown", "completed")
+    assert hr["starter"] and hr["duration_seconds"] is not None and hr["thread_id"]
+    assert {k: hr[k] for k in TOKEN_FIELDS} == {
+        "uncached_input_tokens": 200, "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None, "cache_write_1h_tokens": None, "cache_write_tokens": None,
+        "output_tokens": 300, "reasoning_tokens": 120,
+    }
     monkeypatch.setenv("STUB_AGY_NO_CACHE", "1")
     work(repo, "BOARD/API")
+    repo.git("mv", "antigravity.txt", "api.txt", cwd=second_folder)
+    repo.git("commit", "-qm", "Keep API output distinct", cwd=second_folder)
     assert any(e["event"] == "run end" and e["input_tokens"] == 200 for e in events("BOARD/API"))
+    api_receipts = usage_attempts(repo, "BOARD/API")
+    assert len(api_receipts) == 1 and api_receipts[0]["cache_read_tokens"] is None
+    assert api_receipts[0]["uncached_input_tokens"] == 200
     second = [r for r in calls(log) if "argv" in r][-1]
     assert Path(second["cwd"]).resolve() == second_folder.resolve()
     other_profile = Path(second["argv"][2])
@@ -119,6 +139,13 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     started = repo.forge("fix", "start", "Build a spare part", "--done", "The spare part is ready")
     assert started.returncode == 0, started.stdout + started.stderr
     fix_folder = worktree(repo, "fix/build-a-spare-part")
+    # Declare a disjoint scope so file-queue ordering lets this fix run alongside BOARD/HELP and BOARD/API.
+    fix_rel = ".factory/fixes/build-a-spare-part.json"
+    fix_record = fix_folder / fix_rel
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["spare-part.txt"]}),
+                          encoding="utf-8")
+    repo.git("add", fix_rel, cwd=fix_folder)
+    repo.git("commit", "-qm", "Declare scope for build-a-spare-part", cwd=fix_folder)
     assert "Antigravity runs gemini-3.8-flash at medium." in work(repo, "build-a-spare-part")
     fix_launch = [r for r in calls(log) if "argv" in r][-1]
     assert Path(fix_launch["cwd"]).resolve() == fix_folder.resolve()
@@ -132,19 +159,24 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     monkeypatch.setenv("STUB_AGY_PLAN", "plus")
     monkeypatch.setenv("STUB_AGY_ASK", "1")
     output = work(repo, "BOARD/API")
-    assert "Antigravity runs gemini-4-argon at low." in output
+    assert "Antigravity runs gemini-helium at low." in output
     assert "Next: forge work BOARD/API --note" in output
     last = calls(log)
     turn = last[max(i for i, request in enumerate(last) if "argv" in request):]
     saved_settings = Path(turn[0]["argv"][2]) / "antigravity-cli/settings.json"
     assert json.loads(saved_settings.read_text(encoding="utf-8")) == {"gcp": {"project": "test-project"}}
-    assert not any(request.get("params", {}).get("configId") == "model" for request in turn)
-    assert any(e["event"] == "run end" and e["model"] == "gemini-4-argon" for e in events("BOARD/API"))
+    assert any(request.get("params", {}).get("configId") == "model"
+               and request.get("params", {}).get("value") == "gemini-helium" for request in turn)
+    assert any(e["event"] == "run end" and e["model"] == "gemini-helium" for e in events("BOARD/API"))
     monkeypatch.delenv("STUB_AGY_ASK")
     repo.write("forge.local.toml", '[models.build.antigravity]\nmodel="gemini-9"\neffort="low"\n')
     refused = repo.forge("work", "BOARD/HELP")
-    assert "Antigravity offers no model gemini-9 on this account; it offers gemini-4-argon, gemini-3.8-flash." in refused.stderr
+    assert "Antigravity offers no model gemini-9 on this account; it offers gemini-4-argon, gemini-3.8-flash, gemini-helium." in refused.stderr
     assert [e for e in events("BOARD/HELP") if e["event"] == "run end"][-1]["outcome"] == "failed"
+    failed_help = usage_attempts(repo, "BOARD/HELP")[-1]
+    assert failed_help["status"] == "failed" and failed_help["model"] is None
+    assert not has_usage(failed_help)
+    assert sum(1 for r in usage_attempts(repo, "BOARD/HELP") if not has_usage(r)) == 1
     head = repo.git("rev-parse", "HEAD", cwd=folder)
     monkeypatch.setenv("STUB_AGY_VERSION", "1.5.11")
     refused = repo.forge("work", "BOARD/HELP")
@@ -161,7 +193,7 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     work(repo, "BOARD/HELP")
     initial = calls(log)
-    folder = Path(initial[0]["cwd"])
+    folder = worktree(repo, "task/BOARD-HELP")
     original = next(r["params"]["sessionId"] for r in initial if r.get("method") == "session/prompt")
     review.reviews(blocked(finding("P1", "Missing help", "antigravity.txt")))
     repo.git("commit", "--allow-empty", "-qm", "Record worker proof", "-m",
@@ -191,9 +223,56 @@ def test_2_a_repair_round_continues_the_session_with_a_higher_effort(repo, gh, t
     assert [r["params"]["sessionId"] for r in nudge if r.get("method") == "session/resume"] == [original, original]
     assert "commit" in [r["params"]["prompt"][0]["text"] for r in nudge
                         if r.get("method") == "session/prompt"][-1].lower()
+    from test_round_usage_totals import TOKEN_FIELDS, has_usage, usage_attempts
+
+    expected_tokens = {
+        "uncached_input_tokens": 200, "cache_read_tokens": 1000,
+        "cache_write_5m_tokens": None, "cache_write_1h_tokens": None, "cache_write_tokens": None,
+        "output_tokens": 300, "reasoning_tokens": 120,
+    }
+    empty_tokens = dict.fromkeys(TOKEN_FIELDS)
+    help_receipts = [r for r in usage_attempts(repo, "BOARD/HELP") if r["activity"] == "build"]
+    assert [r["role"] for r in help_receipts] == ["primary", "primary", "primary", "primary", "nudge"]
     monkeypatch.delenv("STUB_AGY_DIRTY")
     monkeypatch.setenv("STUB_AGY_COMMIT", "1")
     monkeypatch.setenv("STUB_AGY_FORGET", "1")
     assert f"Antigravity no longer has session {original}." in work(repo, "BOARD/HELP")
-    assert "# Worker brief" in [r["params"]["prompt"][0]["text"] for r in calls(log)
-                                if r.get("method") == "session/prompt"][-1]
+    all_calls = calls(log)
+    launches = [r for r in all_calls if "argv" in r and Path(r["cwd"]).resolve() == folder.resolve()]
+    prompts = [r["params"]["prompt"][0]["text"] for r in all_calls if r.get("method") == "session/prompt"]
+    assert "# Worker brief" in prompts[-1]
+    replacement = [r["params"]["sessionId"] for r in all_calls if r.get("method") == "session/prompt"][-1]
+    assert replacement != original
+    help_receipts = [r for r in usage_attempts(repo, "BOARD/HELP") if r["activity"] == "build"]
+    assert len(help_receipts) == len(launches) == 7
+    assert len({r["attempt_id"] for r in help_receipts}) == 7
+    assert all(r["item"] == "BOARD/HELP" and r["activity"] == "build"
+               and r["family"] == "antigravity" and r["billing"] == "unknown"
+               and r["starter"] for r in help_receipts)
+    assert [
+        (r["role"], r["status"], r["model"], r["thread_id"], {k: r[k] for k in TOKEN_FIELDS})
+        for r in help_receipts
+    ] == [
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "failed", None, None, empty_tokens),
+        ("primary", "completed", "gemini-4-neon", original, expected_tokens),
+        ("nudge", "completed", "gemini-4-neon", original, expected_tokens),
+        ("primary", "failed", None, None, empty_tokens),
+        ("primary", "completed", "gemini-4-neon", replacement, expected_tokens),
+    ]
+    assert sum(1 for r in help_receipts if has_usage(r)) == 5
+    assert sum(1 for r in help_receipts if not has_usage(r)) == 2
+    assert {
+        field: (sum(r[field] for r in help_receipts if type(r[field]) is int)
+                if any(type(r[field]) is int for r in help_receipts) else None)
+        for field in TOKEN_FIELDS
+    } == {
+        "uncached_input_tokens": 1000,
+        "cache_read_tokens": 5000,
+        "cache_write_5m_tokens": None,
+        "cache_write_1h_tokens": None,
+        "cache_write_tokens": None,
+        "output_tokens": 1500,
+        "reasoning_tokens": 600,
+    }

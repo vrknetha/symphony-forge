@@ -1,0 +1,133 @@
+{
+  "accounting_since": "2026-12-19T15:41:00.321020+00:00",
+  "branch": "task/FORGE-LAYERS-1-MERGE",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "push_after_checks() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 142,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Move push and retry decisions out of check polling",
+      "work": 3
+    },
+    {
+      "area": "_land_one() in src/forge/workflows/land.py",
+      "file": "src/forge/workflows/land.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 381,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Stop land when close returns a failure status",
+      "work": 2
+    },
+    {
+      "area": "_close() in src/forge/workflows/close.py",
+      "file": "src/forge/workflows/close.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 91,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Break the remaining circular dependencies between close, land and merge",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "cede928fc29c7b35bf8196a51a360526cc772fb5e2edd3e97eabb87052602e93",
+    "changed": "f80f966690ea6d7226e059a6efb2cbe85d9b4496c34158616b14a38184dc6d04",
+    "commit": "e1d5ede3847f6d68dc5415228ab4a9cbdd580115",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "01a67ee9-f37f-4d3e-a5aa-5ebd7c1902b5",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "ea4d2e8f20050483551582693336ed3157cccbfe74ed8b4f53fd9da5f1e8ee82",
+      "proof": "4f6c909834413da1ecaebf54fe6c256eab823d0c5cc49488f15cfa9a026ece73",
+      "requirements": "f0cf8b94c5ec2a96aed3fd87f6c9983620d90ce1e69700c3f17f205a321a4b6d",
+      "review_level": "P1",
+      "tests_workflows": "c2d0fcb76cd05d18a5928c22172e03ef61b2e90efab255cab406a1dbc69bd801"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/REVIEW",
+      "ended_at": "2026-12-19T15:36:51.021144+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "997bd828-05e9-43b3-8fb8-6d9fb88f0bc3"
+    },
+    {
+      "at": "2026-12-19T01:49:35.601389+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "92e4962a-88f7-4574-b31c-9f4ab44b987e"
+    },
+    {
+      "at": "2026-12-19T04:59:42.825225+00:00",
+      "dependency": "FORGE-LAYERS-1/SETUP",
+      "ended_at": "2026-12-19T07:26:53Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "591170b8-32c9-4aed-9047-2502346349d1"
+    },
+    {
+      "at": "2026-12-19T14:18:21.185760+00:00",
+      "dependency": "FORGE-LAYERS-1/RUN-ORCHESTRATION",
+      "ended_at": "2026-12-19T14:53:09Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "3d6da211-f27a-44dd-9008-19dfc91969cb"
+    },
+    {
+      "at": "2026-12-19T15:41:00.307504+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T15:41:23.673048+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:52:10.646768+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T15:52:17.612880+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T15:58:38.854316+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "585aa96a-1949-440e-beda-77ebf9faf4ee",
+    "head": "2c0a3cfc212cfd5d0c66147701ad3de0147b4758",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

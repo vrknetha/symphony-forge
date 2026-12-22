@@ -64,9 +64,7 @@ def test_3_next_names_the_unmerged_glob_overlap_instead_of_offering_start(repo, 
     repo.git("worktree", "add", "-q", str(repo.path.parent / f"story-{key}"), f"story/{key}")
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stderr
-    expected = (f"{key}/ROUTES would change src/**/routes/*, which BOARD/API is changing and hasn't merged yet."
-                if other_story else
-                f"{key}/ROUTES builds on BOARD/API, whose latest changes haven't passed review.")
+    expected = f"{key}/ROUTES is waiting for BOARD/API on src/api/."
     assert expected in shown.stdout
     assert f"Next: forge task start {key}/ROUTES" not in shown.stdout
     refused = repo.forge("task", "start", f"{key}/ROUTES")

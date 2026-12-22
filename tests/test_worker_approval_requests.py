@@ -24,6 +24,10 @@ def test_1_worker_requests_use_forges_accepting_reviewer(repo, monkeypatch, sdk_
         assert built.returncode == 0, built.stdout + built.stderr
     fixed = repo.forge("fix", "start", "Allow the test command", "--done", "Tests can run")
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
+    state_file = repo.path.parent / f"{repo.path.name}-fix-allow-the-test-command/.factory/fixes/allow-the-test-command.json"
+    state = json.loads(state_file.read_text("utf-8"))
+    state["scope"] = ["tests.txt"]
+    state_file.write_text(json.dumps(state), encoding="utf-8")
     built = repo.forge("work", "allow-the-test-command")
     assert built.returncode == 0, built.stdout + built.stderr
     for method in ("thread/start", "thread/resume", "turn/start"):

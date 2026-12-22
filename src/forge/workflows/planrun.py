@@ -9,11 +9,19 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from forge import agent_tools, antigravity, approval, box_rounds, codex, design, machine, nextstep, repo, roles, routing, runner, story, task, worker
+from forge import agent_tools, antigravity, approval, box_rounds, codex, design, nextstep, roles, routing, story, worker
+from forge.workflows import repo_runtime as repo
+from forge.workflows import runner_env as runner
 
-QUESTION = "### Question for the owner"
-APPROVAL = "The plan is ready for your approval."
-DESIGN_QUESTION = "Can you add the screen design and link it in the plan?"
+from forge.workflows import task_records as task
+
+from forge.workflows import lane_state as machine
+
+from forge.workflows import plan_records as _plan_records
+
+QUESTION = _plan_records.QUESTION
+APPROVAL = _plan_records.APPROVAL
+DESIGN_QUESTION = _plan_records.DESIGN_QUESTION
 EVIDENCE = "<Evidence, edge cases and the tests that prove item 1.>"
 
 
@@ -67,19 +75,7 @@ def _turn(key: str, folder: Path, step: str, family: str, cfg: dict, resumed: bo
         return planner(key, folder, family, cfg, chosen, prompt)
 
 
-def planner(key: str, folder: Path, family: str, cfg: dict, chosen: dict, prompt: str) -> str:
-    kind = roles.ROLES["planner"][0]
-    driver = agent_tools.tool(family)
-    if family == "claude":
-        models = ["--model", chosen["model"], "--effort", chosen["effort"]]
-        return driver.start(folder, key, prompt, models=models, budget=repo.subagent_budget(cfg, kind))
-    if family == "antigravity":
-        return driver.start(folder, key, prompt, chosen=chosen, kind=kind)
-    result = driver.start(folder, key, prompt, kind="Build", name=f"Plan · {key}",
-                          usage_activity=None, **chosen)
-    if result["status"] != "completed":
-        raise ValueError(f"The planner's turn ended with status {result['status']}.")
-    return result["text"] or ""
+planner = box_rounds._planner
 
 
 def _mark(lock: BinaryIO, value: str) -> None:
@@ -216,7 +212,8 @@ def pick_up(top: Path, key: str, source: Any = None) -> Path:
         if not codex._try_lock(lock):
             raise repo.Refused("Forge is still checking the plan turn.", f"forge read {key}")
         try:
-            return story.pick_up_plan(top, key, source)
+            from forge.workflows import recovery
+            return recovery.pick_up_plan(top, key, source)
         finally:
             codex._unlock(lock)
 
@@ -284,7 +281,8 @@ def _locked_step(top: Path, key: str, folder: Path | None, *,
         try:
             if folder is None:
                 try:
-                    folder = story.pick_up_plan(top, key, source)
+                    from forge.workflows import recovery
+                    folder = recovery.pick_up_plan(top, key, source)
                 except repo.Refused as exc:
                     if exc.entry is story.REFUSALS["no_story"]:
                         return 3

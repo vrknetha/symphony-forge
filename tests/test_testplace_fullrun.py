@@ -166,6 +166,15 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
     assert f"target_url=https://github.example/owner/project/actions/runs/12345" in " ".join(
         _status_posts(gh)[-1])
 
+    direct = subprocess.run(
+        [sys.executable, "-c",
+         "from pathlib import Path; import sys; sys.path.insert(0, sys.argv[1]); "
+         "from forge.workflows import fullrun; raise SystemExit(fullrun.run(Path(sys.argv[2])))",
+         str(Path(__file__).resolve().parents[1] / "src"), str(repo.path)],
+        cwd=repo.path, capture_output=True, text=True, encoding="utf-8")
+    assert direct.returncode == 0, direct.stdout + direct.stderr
+    assert len(receipt.read_text(encoding="utf-8").splitlines()) == 6
+
     for age, due_line in ((timedelta(hours=2), False), (timedelta(hours=25), True)):
         gh.respond("api", "graphql", stdout=_history([age]))
         next_output = repo.forge("next").stdout
@@ -195,7 +204,7 @@ def test_3_full_run_is_nightly_and_daily(repo, gh, tmp_path, monkeypatch):
         "The full run must use only committed files. Next: commit or set aside the changes, "
         "then forge test --full.\n")
     dirty.unlink()
-    assert len(_status_posts(gh)) == 2
+    assert len(_status_posts(gh)) == 3
 
     old_config = (repo.path / "forge.toml").read_text("utf-8")
     repo.write("forge.toml", old_config.replace('test_place = "local"', 'test_place = "ci"')

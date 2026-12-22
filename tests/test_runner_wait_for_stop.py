@@ -97,6 +97,10 @@ def test_5_wait_returns_on_first_new_stop(land, tmp_path, monkeypatch, finish):
     _start_fix(repo, "first-fix")
     if not finish:
         _start_fix(repo, "second-fix")
+        # Declare disjoint scopes so file-queue ordering lets second-fix run while first-fix is stopped.
+        for slug in ("first-fix", "second-fix"):
+            record = repo.path.parent / f"{repo.path.name}-fix-{slug}" / f".factory/fixes/{slug}.json"
+            record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
     _owner_stop(repo, "first-fix")
     registry = tmp_path / "config" / "forge" / "repos"
     spawns = tmp_path / "runner-spawns.jsonl"
