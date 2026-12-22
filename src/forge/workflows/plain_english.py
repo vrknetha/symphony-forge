@@ -18,9 +18,13 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                path.read_bytes().decode("utf-8")
                for host in (".claude", ".codex") for path in paths if path.is_file()}
     for host in (".claude", ".codex"):
+        if not (top / host / RETIRED_SKILL).exists():
+            continue
+        from forge.workflows.worktree_recovery import _has_symlink_ancestor
+
         for name in RETIRED_FILES:
             rel = f"{host}/{RETIRED_SKILL}/{name}"
             path = top / rel
-            if path.is_file() or path.is_symlink():
+            if not _has_symlink_ancestor(top, path) and (path.is_file() or path.is_symlink()):
                 shipped[rel] = ""
     return shipped

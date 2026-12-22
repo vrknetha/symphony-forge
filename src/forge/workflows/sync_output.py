@@ -522,13 +522,18 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
     return content
 
 
-def _unlink_retired(top: Path, rel: str) -> None:
+def _unlink_retired(top: Path, rel: str) -> bool:
+    from forge.workflows.worktree_recovery import _has_symlink_ancestor
+
     target = top / rel
+    if not target.parent.is_relative_to(top) or _has_symlink_ancestor(top, target):
+        return False
     target.unlink()
     parent = target.parent
     while parent != top and parent.name != "skills" and parent.is_dir() and not any(parent.iterdir()):
         parent.rmdir()
         parent = parent.parent
+    return True
 
 
 def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
@@ -561,20 +566,22 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
     if changed:
         repo._work_branch(top)  # the shared rule: a born default branch or a detached HEAD refuses
         roles.refuse_foreign(top, changed)
+    applied = []
     for rel in changed:
         if wanted[rel]:
             write_file(top, rel, wanted[rel])
+            applied.append(rel)
             if rel == resources.CI_SETUP_PATH and repo.run(
                 "git", "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=top
             ).returncode == 0:
                 # Commit the new client action with the workflow that calls it.
                 repo.git("add", "--", rel, cwd=top)
-        else:
-            _unlink_retired(top, rel)
+        elif _unlink_retired(top, rel):
+            applied.append(rel)
     shared = cfg.get("shared", cfg)
     if _client_tests_in_ci(top, shared):
         _warn_local_tests(top, shared)
-    return changed + [rel for rel in links if rel not in changed]
+    return applied + [rel for rel in links if rel not in applied]
 
 
 def check_guides(top: Path, changed_files: list[str]) -> None:
@@ -625,18 +632,24 @@ top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}
 changed = sync.differing(top, wanted)
+applied = []
 for rel in changed:
     if wanted[rel]:
         sync.write_file(top, rel, wanted[rel])
+        applied.append(rel)
     else:
         target = top / rel
+        if (not target.parent.is_relative_to(top)
+                or any(p.is_symlink() for p in target.parents if p != top and p.is_relative_to(top))):
+            continue
         target.unlink()
         parent = target.parent
         while parent != top and parent.name != 'skills' and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
             parent = parent.parent
-if changed:
-    repo.git('add', '--', *changed, cwd=top)
+        applied.append(rel)
+if applied:
+    repo.git('add', '--', *applied, cwd=top)
     repo.git('commit', '-q', '--amend', '--no-edit', cwd=top)
 """
     repo.run(sys.executable, "-B", "-c", script, cwd=top).check_returncode()
