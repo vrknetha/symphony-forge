@@ -201,41 +201,22 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "99ccf317c37cc357225790064c66195ca60aa76328a33372d3014d8f8c215f76",
-    "changed": "64ce3898e26b7f8e0c90d0d3e8d09229fbc103d00a086d0c3bc7178f9d1c9b48",
-    "commit": "e462cd390a04bb43f530597f0fad5f1c2ab9d096",
-    "dismissals": [
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Track resumed Claude commit-nudge baseline edge case as a Known-issue follow-up to unblock FORGE-REBRAND-1",
-        "finding": 1
-      }
-    ],
+    "branch_diff": "8f6062780276b775dddafc558677537202a5e22f69cb6d1b5b048add06913791",
+    "changed": "f24d320905a4e06f54de0a6d1f5014bf217806f87cd568abddceed5ddc968da7",
+    "commit": "1796ed1033425b53bf41f5381e1eb51d0e285698",
+    "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 14
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a resumed Claude worker leaves uncommitted changes and Forge asks the same worker to commit them.\nThe first stop replaces the previous attempt's baseline with the current attempt ID at line 473. The commit nudge in native.py:234 keeps that attempt open. When the worker finishes again, lines 445\u2013450 still request the previous attempt's baseline, which no longer exists. The resumed calculation therefore returns unknown and drops the additional reported tokens. The same problem occurs if the second stop arrives after handback, at lines 486\u2013492. Preserve the original baseline throughout the attempt so its final receipt includes all of the child's reported usage.",
-        "file": "src/forge/workflows/native_usage.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 473,
-        "priority": "P1",
-        "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
-        "work": 3
-      }
-    ],
-    "id": "6e8d6850-34a7-48cc-9c6d-e4ef1c33a7a5",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8f50b290-153e-4009-9e1c-5f08c747fb85",
     "last_finding_number": 14,
     "review_inputs": {
-      "cited": "28179ebd0379ab572dca2adf98cc518c69258d1713924bed825439b59e0f18ce",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "a34a375bf545201cec6b9915a765f05e01c2bb1b252d22eb528063c1b20f34a7",
-      "proof": "473a0f875c168419d6ffc97a4eefd9600e774edec25710fd6eb45bb939b7064a",
+      "proof": "fe9ea366967abd91ee909a825467b694692c022645f2d777fc07611c2a0da23d",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
-      "tests_workflows": "34593123aed8d42f092d470c30044b6defdb8a9f3e014f7e7d65fe76f167cee2"
+      "tests_workflows": "94f9a334d0eeb2b58702beaeeb06ab4bc9e6bed458f878bad1a0a6d7bd224bdc"
     },
     "status": "clean"
   },
@@ -425,6 +406,10 @@
       "choice": "accept",
       "round": 8,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T17:17:46.848681+00:00",
+      "step": "review"
     }
   ],
   "stop": {
