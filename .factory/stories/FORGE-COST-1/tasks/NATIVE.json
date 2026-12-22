@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-19T14:19:02.411273+00:00",
   "branch": "task/FORGE-COST-1-NATIVE",
-  "human_touches": 6,
+  "human_touches": 7,
   "known": [
     {
       "area": "_record_claude_stop_on_item() in src/forge/native_usage.py",
@@ -191,8 +191,8 @@
       "gain": 5,
       "harm": 4,
       "line": 174,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
       "round": 8,
       "security": false,
       "title": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
@@ -204,8 +204,8 @@
       "gain": 5,
       "harm": 4,
       "line": 743,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
       "round": 8,
       "security": false,
       "title": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
@@ -217,8 +217,8 @@
       "gain": 4,
       "harm": 4,
       "line": 195,
-      "outcome": "open",
-      "reason": "",
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
       "round": 8,
       "security": false,
       "title": "Claude streaming placeholders are recorded as final output counts",
@@ -269,7 +269,23 @@
     "branch_diff": "1b6641fdc0de44f1d1e5f5bd93176ae08db147ac3a2bf97cf45330dbcc75d05e",
     "changed": "f24d320905a4e06f54de0a6d1f5014bf217806f87cd568abddceed5ddc968da7",
     "commit": "f6f54a8fadfb501fa00f1eafe75d60a8799f284d",
-    "dismissals": [],
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 1
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 2
+      },
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+        "finding": 3
+      }
+    ],
     "family": "codex",
     "finding_numbers": {
       "1": 15,
@@ -342,10 +358,10 @@
       "review_level": "P1",
       "tests_workflows": "94f9a334d0eeb2b58702beaeeb06ab4bc9e6bed458f878bad1a0a6d7bd224bdc"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 10,
-  "status": "hotspot",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -553,12 +569,23 @@
       "at": "2026-12-22T17:54:24.681766+00:00",
       "round": 10,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T17:56:36.970116+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 10,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-22T17:54:24.681766+00:00",
+    "by": "owner",
+    "choice": "accept",
     "file": "src/forge/workflows/native_usage.py",
-    "wait_id": "b74c4145-a67e-469e-bfb1-185f92514922"
+    "reason": "Track streaming/turnId/inherited-transcript edge cases as Known-issue follow-ups so FORGE-COST-1/NATIVE can merge and unblock FORGE-REBRAND-1",
+    "wait_id": "b74c4145-a67e-469e-bfb1-185f92514922",
+    "worker_round": 10
   },
   "stuck": {
     "close": "059c77bf-bf04-47e2-a303-7186895247b3",
@@ -570,11 +597,12 @@
     "361caf8117f1d8e1ff20feb2",
     "42175e3ed61a0587be515d39",
     "59d41a95a081d6ccf109bbb0",
+    "71a0c518da77786e42fe63b6",
     "846bc8cb063857e05474e352",
     "ba7f344ecb2e5b72c5b07e93",
     "e692f64df5e216ad664c1865"
   ],
   "touch_tracking": true,
-  "touches": 6,
+  "touches": 7,
   "worker": "antigravity"
 }
