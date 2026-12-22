@@ -46,11 +46,36 @@ def test_4_built_wheels_support_core_and_all_companion_entry_points(repo, gh, tm
         "UV_TOOL_BIN_DIR": str(tmp_path / "shim-bin"),
         "UV_NO_CONFIG": "1",
     }
+    override = tmp_path / "core-override.txt"
+    override.write_text(f"symphonyforge @ {core.resolve().as_uri()}\n", encoding="utf-8")
     shim_install = subprocess.run(
-        ["uv", "tool", "install", "--force", "--find-links", str(dist), f"symphony-forge=={version}"],
+        ["uv", "tool", "install", "--force", "--overrides", str(override), str(shim)],
         env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=120,
     )
     assert shim_install.returncode == 0, shim_install.stdout + shim_install.stderr
+    shim_python = (
+        tmp_path / "shim-tools" / "symphony-forge"
+        / ("Scripts" if os.name == "nt" else "bin")
+        / ("python.exe" if os.name == "nt" else "python")
+    )
+    meta = subprocess.run(
+        [
+            str(shim_python), "-c",
+            "import importlib.metadata as m, json; "
+            "print(json.dumps({n: {'version': m.distribution(n).version, "
+            "'requires': m.distribution(n).requires or [], "
+            "'direct_url': json.loads(m.distribution(n).read_text('direct_url.json') or '{}')} "
+            "for n in ('symphony-forge', 'symphonyforge')}))",
+        ],
+        env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    assert meta.returncode == 0, meta.stdout + meta.stderr
+    installed = json.loads(meta.stdout)
+    assert installed["symphony-forge"]["version"] == version
+    assert installed["symphony-forge"]["direct_url"].get("url") == shim.resolve().as_uri()
+    assert f"symphonyforge=={version}" in installed["symphony-forge"]["requires"]
+    assert installed["symphonyforge"]["version"] == version
+    assert installed["symphonyforge"]["direct_url"].get("url") == core.resolve().as_uri()
     shim_forge = tmp_path / "shim-bin" / ("forge.exe" if os.name == "nt" else "forge")
     shim_slack = tmp_path / "shim-bin" / ("forge-slack.exe" if os.name == "nt" else "forge-slack")
     assert shim_forge.is_file() and shim_slack.is_file()
@@ -60,8 +85,14 @@ def test_4_built_wheels_support_core_and_all_companion_entry_points(repo, gh, tm
     assert shim_version.returncode == 0 and shim_version.stdout.strip().endswith(f"v{version}"), (
         shim_version.stdout + shim_version.stderr
     )
+    shim_slack_help = subprocess.run(
+        [str(shim_slack), "--help"], env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=60,
+    )
+    assert shim_slack_help.returncode == 0, shim_slack_help.stdout + shim_slack_help.stderr
+    assert "usage: forge-slack" in shim_slack_help.stdout
+    assert "slack.toml" in shim_slack_help.stdout
     uvx_version = subprocess.run(
-        ["uvx", "--find-links", str(dist), "--from", f"symphony-forge=={version}", "forge", "--version"],
+        ["uvx", "--isolated", "--no-config", "--overrides", str(override), "--from", str(shim), "forge", "--version"],
         env=shim_env, capture_output=True, text=True, encoding="utf-8", timeout=120,
     )
     assert uvx_version.returncode == 0 and uvx_version.stdout.strip().endswith(f"v{version}"), (
