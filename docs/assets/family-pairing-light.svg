@@ -1,9 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="336" viewBox="0 0 960 336" role="img" aria-labelledby="pair-title pair-desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="376" viewBox="0 0 960 376" role="img" aria-labelledby="pair-title pair-desc">
   <title id="pair-title">Builder and reviewer family pairing in SymphonyForge</title>
   <desc id="pair-desc">A 3 by 3 grid with builders Codex, Claude, and Antigravity as rows and reviewers Codex, Claude, and Antigravity as columns. The three same-family cells are crossed out and the six cross-family cells are checked. Caption: You choose the reviewer. It is always a different family than the builder.</desc>
 
-  <rect x="0.5" y="0.5" width="959" height="335" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1"/>
+  <rect x="0.5" y="0.5" width="959" height="375" rx="12" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="1"/>
 
+  <!-- Header: Forge Monolith mark (24x24) + brand eyebrow -->
+  <g transform="translate(24, 16)">
+    <g transform="scale(0.4444)"><path d="M12 0 L46 0 L54 8 L54 42 L42 54 L8 54 L0 46 L0 12 Z" fill="#0F172A"/><rect x="9.5" y="29" width="5" height="13" rx="1.2" fill="#FF5A14"/><rect x="17" y="21" width="5" height="21" rx="1.2" fill="#FF9A24"/><rect x="24.5" y="12" width="5" height="30" rx="1.2" fill="#FFFFFF"/><rect x="32" y="19" width="5" height="23" rx="1.2" fill="#60A5FA"/><rect x="39.5" y="25" width="5" height="17" rx="1.2" fill="#3B82F6"/></g>
+    <text x="34" y="17" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#B45309">SYMPHONYFORGE · FAMILY PAIRING</text>
+  </g>
+
+  <g transform="translate(0, 40)">
   <!-- Axis headers -->
   <text x="226" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.06em" fill="#1D4ED8">BUILDER</text>
   <text x="568" y="34" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.06em" fill="#0F766E">REVIEWER</text>
@@ -68,4 +75,5 @@
 
   <!-- Footer caption -->
   <text x="480" y="314" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#59636E">You choose the reviewer. It is always a different family than the builder.</text>
+  </g>
 </svg>
