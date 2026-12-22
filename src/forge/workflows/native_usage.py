@@ -427,11 +427,17 @@ def _reconcile_claude_stop_locked(
     agent_id: str,
     parsed: dict[str, Any],
     billing: str,
+    target_attempt_id: str | None = None,
 ) -> bool:
-    """Apply a collected Claude SubagentStop to a pending or completed record under its item lock."""
+    """Apply a collected Claude SubagentStop to a specific pending or completed attempt under its item lock."""
     baselines = dict(data.get("native_seen_ids") or {})
     pending = data.get("pending")
-    if isinstance(pending, dict) and agent_id in (pending.get("subagent"), pending.get("expected_subagent")):
+    pending_attempt_id = _clean_text(pending.get("attempt_id")) if isinstance(pending, dict) else None
+    if (
+        isinstance(pending, dict)
+        and agent_id in (pending.get("subagent"), pending.get("expected_subagent"))
+        and (target_attempt_id is None or pending_attempt_id == target_attempt_id)
+    ):
         expected_subagent = pending.get("expected_subagent")
         is_resumed = bool(pending.get("is_resumed")) and (
             not expected_subagent or expected_subagent == agent_id
@@ -443,7 +449,7 @@ def _reconcile_claude_stop_locked(
         tokens, new_baseline = _delta_from_responses(
             parsed["responses"], is_resumed=is_resumed, baseline_ids=baseline_ids,
         )
-        attempt_id = _clean_text(pending.get("attempt_id")) or run_usage.new_attempt_id()
+        attempt_id = pending_attempt_id or run_usage.new_attempt_id()
         result = pending.get("result") or {}
         round_number = result.get("round") if type(result.get("round")) is int else None
         _emit_receipt(
@@ -474,7 +480,7 @@ def _reconcile_claude_stop_locked(
     if not isinstance(native, dict) or native.get("subagent") != agent_id:
         return False
     attempt_id = _clean_text(native.get("last_attempt_id"))
-    if not attempt_id:
+    if not attempt_id or (target_attempt_id is not None and attempt_id != target_attempt_id):
         return False
     is_resumed = bool(native.get("last_is_resumed"))
     baseline_ids = _baseline_for(
@@ -503,10 +509,25 @@ def _reconcile_claude_stop_locked(
         thread_id=agent_id,
         tokens=tokens,
     )
-    if new_baseline is not None:
+    existing = baselines.get(agent_id)
+    owned_by_newer_pending = (
+        pending_attempt_id is not None
+        and pending_attempt_id != attempt_id
+        and isinstance(existing, dict)
+        and existing.get("attempt_id") == pending_attempt_id
+    )
+    if new_baseline is not None and not owned_by_newer_pending:
         baselines[agent_id] = {"attempt_id": attempt_id, "ids": new_baseline}
     codex._record(path, native_seen_ids=baselines)
     return True
+
+
+def _match_target_attempt_id(kind: str, data: dict[str, Any]) -> str | None:
+    if kind == "pending":
+        pending = data.get("pending")
+        return _clean_text(pending.get("attempt_id")) if isinstance(pending, dict) else None
+    native = data.get("native")
+    return _clean_text(native.get("last_attempt_id")) if isinstance(native, dict) else None
 
 
 def record_claude_stop(payload: dict[str, Any]) -> None:
@@ -523,9 +544,12 @@ def record_claude_stop(payload: dict[str, Any]) -> None:
         return
 
     records = _item_records(top)
-    matches = _find_claude_matches(top, agent_id, records)
-    eligible = _eligible_fresh_offers(top, session_id, records) if not matches else []
-    if not matches and not eligible:
+    original_matches = [
+        (path, item, activity, _match_target_attempt_id(kind, data))
+        for kind, path, item, activity, data in _find_claude_matches(top, agent_id, records)
+    ]
+    original_eligible = _eligible_fresh_offers(top, session_id, records) if not original_matches else []
+    if not original_matches and not original_eligible:
         if _stops_dir(top).is_dir():
             with codex._one_at_a_time(_stops_lock(top)):
                 _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
@@ -537,32 +561,30 @@ def record_claude_stop(payload: dict[str, Any]) -> None:
     )
     billing = claude_billing(cwd if cwd and cwd.is_dir() else top)
 
-    # Re-resolve after the potentially slow transcript read and billing probe so a handback
-    # that finished during collection still receives this stop's receipt.
-    records = _item_records(top)
-    for _kind, path, item, activity, _data in _find_claude_matches(top, agent_id, records):
-        with codex._one_at_a_time(path.with_suffix(".lock")):
-            data = codex._json(path)
-            if _reconcile_claude_stop_locked(
-                top, path, item, activity, data,
-                agent_id=agent_id, parsed=parsed, billing=billing,
-            ):
-                _unlink_stop_file(top, agent_id)
-                return
-
-    eligible = _eligible_fresh_offers(top, session_id, records)
-    if not eligible:
+    # Reconcile only against the attempt identities captured before collection so a round
+    # handed back and resumed while the billing probe ran cannot steal this stop's receipt.
+    if original_matches:
+        for cand_path, cand_item, cand_activity, cand_attempt_id in original_matches:
+            with codex._one_at_a_time(cand_path.with_suffix(".lock")):
+                data = codex._json(cand_path)
+                if _reconcile_claude_stop_locked(
+                    top, cand_path, cand_item, cand_activity, data,
+                    agent_id=agent_id, parsed=parsed, billing=billing,
+                    target_attempt_id=cand_attempt_id,
+                ):
+                    _unlink_stop_file(top, agent_id)
+                    return
         if _stops_dir(top).is_dir():
             with codex._one_at_a_time(_stops_lock(top)):
-                _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
+                _prune_claude_stops_locked(top, _active_pending_attempt_ids(top))
         return
 
-    # Fresh pending subagent: stash compact parsed summary scoped to eligible offers.
-    offer_attempt_ids = sorted({attempt_id for _p, _i, _a, attempt_id in eligible})
+    # Fresh pending subagent: stash compact parsed summary scoped to original eligible offers.
+    offer_attempt_ids = sorted({attempt_id for _p, _i, _a, attempt_id in original_eligible})
     stops_dir = _stops_dir(top)
     stops_dir.mkdir(parents=True, exist_ok=True)
     with codex._one_at_a_time(_stops_lock(top)):
-        _prune_claude_stops_locked(top, _active_pending_attempt_ids(top, records))
+        _prune_claude_stops_locked(top, _active_pending_attempt_ids(top))
         _write_json_atomic(_stop_file(top, agent_id), {
             "agent_id": agent_id,
             "session_id": session_id,
@@ -574,23 +596,27 @@ def record_claude_stop(payload: dict[str, Any]) -> None:
             "billing": billing,
         })
 
-    # Re-check eligible items under their own locks (preserving item -> stops lock order) in case
-    # handback consumed an absent snapshot right before we wrote the stash.
-    for cand_path, cand_item, cand_activity, _aid in eligible:
+    # Re-check only the original eligible items under their own locks (preserving item -> stops
+    # lock order) in case handback finished during collection or right before writing the stash.
+    for cand_path, cand_item, cand_activity, cand_attempt_id in original_eligible:
         with codex._one_at_a_time(cand_path.with_suffix(".lock")):
             data = codex._json(cand_path)
             if _reconcile_claude_stop_locked(
                 top, cand_path, cand_item, cand_activity, data,
                 agent_id=agent_id, parsed=parsed, billing=billing,
+                target_attempt_id=cand_attempt_id,
             ):
                 _unlink_stop_file(top, agent_id)
                 return
+    with codex._one_at_a_time(_stops_lock(top)):
+        _prune_claude_stops_locked(top, _active_pending_attempt_ids(top))
 
 
 def consume_claude_stop(
     top: Path,
     agent_id: str,
     *,
+    attempt_id: str | None = None,
     exclude_attempt_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Read and remove a stashed Claude Code SubagentStop snapshot for agent_id."""
@@ -600,6 +626,17 @@ def consume_claude_stop(
     with codex._one_at_a_time(_stops_lock(top)):
         path = _stop_file(top, agent_id)
         data = _read_json(path)
+        offer_ids = data.get("offer_attempt_ids") if isinstance(data, dict) else None
+        if (
+            data is not None
+            and attempt_id
+            and isinstance(offer_ids, list)
+            and attempt_id not in offer_ids
+        ):
+            _prune_claude_stops_locked(
+                top, _active_pending_attempt_ids(top, exclude_attempt_id=exclude_attempt_id),
+            )
+            return None
         if data is not None:
             path.unlink(missing_ok=True)
         _prune_claude_stops_locked(
@@ -655,8 +692,6 @@ def codex_child_usage(
     }
     parent_thread = _clean_text(os.environ.get("CODEX_THREAD_ID"))
     if not child_id or (parent_thread and child_id == parent_thread):
-        return empty
-    if is_resumed and baseline is None:
         return empty
     cmd = _codex_app_server_cmd()
     if not cmd:
@@ -814,7 +849,9 @@ def record_handback_usage(
     family = "codex" if _is_codex_session(session) else "claude" if _is_claude_session(session) else None
 
     if _is_claude_session(session):
-        stashed = consume_claude_stop(top, subagent, exclude_attempt_id=attempt_id)
+        stashed = consume_claude_stop(
+            top, subagent, attempt_id=attempt_id, exclude_attempt_id=attempt_id,
+        )
         if stashed is not None:
             baselines = dict(data.get("native_seen_ids") or {})
             baseline_ids = _baseline_for(

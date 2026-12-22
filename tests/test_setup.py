@@ -480,7 +480,9 @@ def test_29_doctor(repo, gh, tmp_path, monkeypatch, case, rows, doctor_sdks):
 
 
 @pytest.mark.platform
-def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path):
+def test_38_host_hooks_fail_closed(repo, gh, claude_payload, codex_payload, tmp_path, monkeypatch):
+    from test_tools_session_hold import Session
+
     _on_a_branch_with_forge_toml(repo)
     assert repo.forge("sync").returncode == 0
     # Fail inside an executable wrapper: dash must not skip a broken shebang and find a real
@@ -514,34 +516,45 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
         ok = subprocess.run(["sh", "-c", stop_command], input=sample,
                             cwd=repo.path, capture_output=True, text=True)
         assert ok.returncode == 0 and ok.stdout == "", (sample, ok.returncode, ok.stdout, ok.stderr)
-    # Matched pending offer with an unreadable child transcript exits 0, prints nothing,
-    # and leaves the receipt's token counts unknown.
-    common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
-    pending_file = common / "forge" / "threads" / "fix" / "unreadable-check.json"
-    pending_file.parent.mkdir(parents=True, exist_ok=True)
-    pending_file.write_text(json.dumps({
-        "pending": {
-            "session": "claude:1:1",
-            "host_session_id": "parent",
-            "subagent": "child-unreadable",
-            "attempt_id": "attempt-unreadable-1",
-            "result": {"round": 1},
-            "entry": {"item": "unreadable-check"},
-        },
-    }), encoding="utf-8")
-    missing_transcript = tmp_path / "does-not-exist.jsonl"
-    unreadable = subprocess.run(
-        ["sh", "-c", stop_command],
-        input=json.dumps({
-            "hook_event_name": "SubagentStop",
-            "session_id": "parent",
-            "agent_id": "child-unreadable",
-            "cwd": str(repo.path),
-            "agent_transcript_path": str(missing_transcript),
-        }),
-        cwd=repo.path, capture_output=True, text=True,
-    )
-    assert unreadable.returncode == 0 and unreadable.stdout == "", (unreadable.stdout, unreadable.stderr)
+    # Matched pending offer created through Forge commands with an unreadable child transcript
+    # exits 0, prints nothing, and leaves the receipt's token counts unknown.
+    client, initialized = _fresh_client(repo, gh, tmp_path / "unreadable")
+    assert initialized.returncode == 0, initialized.stdout + initialized.stderr
+    client_repo = repo.at(client)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "parent")
+    client_repo.write("forge.local.toml", 'workers = "claude"\n')
+    started = client_repo.forge("fix", "start", "Unreadable check", "--done", "Usage stays unknown",
+                                "--kind", "mechanical")
+    assert started.returncode == 0, started.stdout + started.stderr
+    client_stop_command = json.loads(
+        (client / ".claude/settings.json").read_text(encoding="utf-8")
+    )["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
+    host = Session(client_repo, tmp_path / "unreadable-host", "claude-session")
+    try:
+        offered = host.forge("work", "unreadable-check")
+        assert offered.returncode == 0, offered.stdout + offered.stderr
+        round_num = re.search(r"--round (\d+)", offered.stdout)[1]
+        missing_transcript = tmp_path / "does-not-exist.jsonl"
+        unreadable = subprocess.run(
+            ["sh", "-c", client_stop_command],
+            input=json.dumps({
+                "hook_event_name": "SubagentStop",
+                "session_id": "parent",
+                "agent_id": "child-unreadable",
+                "cwd": str(client),
+                "agent_transcript_path": str(missing_transcript),
+            }),
+            cwd=client, capture_output=True, text=True,
+        )
+        assert unreadable.returncode == 0 and unreadable.stdout == "", (unreadable.stdout, unreadable.stderr)
+        handed = host.forge("handback", "unreadable-check", "--round", round_num,
+                            "--subagent", "child-unreadable", "--text", "Report: Done.")
+        assert handed.returncode == 0, handed.stdout + handed.stderr
+    finally:
+        host.close()
+    common = Path(client_repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     receipt_check = subprocess.run(
         [sys.executable, "-c",
          "import json, sys; from pathlib import Path; "
@@ -552,7 +565,6 @@ def test_38_host_hooks_fail_closed(repo, claude_payload, codex_payload, tmp_path
         capture_output=True, text=True,
     )
     assert receipt_check.returncode == 0, receipt_check.stdout + receipt_check.stderr
-    pending_file.unlink(missing_ok=True)
     for lifecycle in ("PreCompact", "SessionEnd"):
         assert sum(event == lifecycle for _, event, _ in commands) == 2
     for rel, event, command in commands:
