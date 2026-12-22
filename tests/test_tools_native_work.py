@@ -870,7 +870,7 @@ def test_14_live_claude_subagent_stop_and_plan_billing(repo, gh, tmp_path):
     # Confirm signed-in first-party status reports plan billing through Forge's helper.
     status_check = subprocess.run(
         [sys.executable, "-c",
-         "from pathlib import Path; from forge import native_usage; "
+         "from pathlib import Path; from forge.workflows import native_usage; "
          "print(native_usage.claude_billing(Path.cwd()))"],
         cwd=client, capture_output=True, text=True, timeout=15,
     )
