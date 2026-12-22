@@ -156,10 +156,6 @@ _clk_t.time = _clk_time
     monkeypatch.setenv("FORGE_NOW", "2026-11-01T00:00:00+00:00")
     old_item, old_name = make_work(land.repo, "Old work fix")
     old_tree = tmp_path / old_name
-    # Declare disjoint scopes so file-queue ordering lets seeded unrelated fixes run independently.
-    old_record = old_tree / f".factory/fixes/{old_item}.json"
-    old_record.write_text(json.dumps({**json.loads(old_record.read_text("utf-8")), "scope": [f"{old_item}.txt"]}), "utf-8")
-    land.repo.git("commit", "-qam", "Record old-work-fix scope", cwd=old_tree)
     land.repo.git("push", "-q", "-u", "origin", f"fix/{old_item}", cwd=old_tree)
     _legacy_park(land, old_item, old_tree, "The default branch moved and checks need a new run after merging.")
 
