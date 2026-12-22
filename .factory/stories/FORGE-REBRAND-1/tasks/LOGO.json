@@ -9,50 +9,64 @@
       "gain": 3,
       "harm": 3,
       "line": 75,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Test: 4. The branding test accepts diagrams without the emblem and badges without the approved bars",
       "work": 2
+    },
+    {
+      "area": "test_4_branding_assets() in tests/test_branding_assets.py",
+      "file": "tests/test_branding_assets.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 141,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Restore the single-word SymphonyForge wordmark check",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7be93bf84939e19c7251212bfdb50d2a0de7c6828b72eae394eda200afd0a8b2",
-    "changed": "843c9caeba17480d7a67230377e5f691f181fe6aa042a6940b1aeac8b875f145",
-    "commit": "25a838b002037c5e6d4ffe97213c53511327e742",
+    "branch_diff": "f8df725ecb8191db4d6bfaec5730d385cde1b03eb7ad0d1981f935110e5d851f",
+    "changed": "38d12e19845c6df2739a6ea79b79aaea6971cdbcce1a485f9624bf56e8d8cd6c",
+    "commit": "dab64dcb929b4a5837289f9d4d948fae5c1c7719",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - The branding check passes the current title-only overview diagram changes.\nLines 72\u201376 check only the overview titles and stale spaced name, so all four diagrams can lack visible branding and still pass. The badge check at line 39 also accepts an empty chamfered badge without any stepped amber, white or blue bars. Neither check distinguishes the light and dark palettes. Extend the existing test to verify the emblem and visible brand text in the overview diagrams and the approved bars and theme-specific colours across the applicable assets. Include the missing stale `Ember to Steel` check for the overview diagrams promised by the proof list.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Formatting either wordmark SVG with whitespace between the two coloured tspans renders the old two-word brand.\nThe repair removes the assertion that the complete wordmark text equals `SymphonyForge`. Lines 140\u2013147 inspect each tspan separately, ignoring whitespace between them. The stale-brand check also misses that space because the SVG tags interrupt the raw string. Both checks therefore pass for a visibly spaced wordmark that the previous assertion rejected. Retain the complete text assertion alongside the new colour checks.",
         "file": "tests/test_branding_assets.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 75,
+        "line": 141,
         "priority": "P1",
-        "title": "Test: 4. The branding test accepts diagrams without the emblem and badges without the approved bars",
+        "title": "Gate: Restore the single-word SymphonyForge wordmark check",
         "work": 2
       }
     ],
-    "id": "5601f4a8-cbd9-4074-a121-ad595e79f1bb",
-    "last_finding_number": 1,
+    "id": "c0e818d5-dc5e-4184-bdee-34056b991af0",
+    "last_finding_number": 2,
     "review_inputs": {
-      "cited": "1a52552811d1a7b97c06a99261f45673620204242520f26148f6fe95aa8af7ff",
-      "product": "4ad974e60def1be5d0d3d102d3151375a4e35f8620546c775bd62a9ce22cecfb",
-      "proof": "16f0fa0b217bc1c9fe7ca3f283633714a5be70840efbaa36be72f4e77f0c6104",
+      "cited": "c853d538013fe51bccf5f5a659d84cb1223778c29e6cd051f0b82e7ad4afb5ea",
+      "product": "baa2085496ea233d39f6aa92b22bfb42c5ae1ab045a325819cd95b11c55187e0",
+      "proof": "d82e6d9730d4b5a48d32092c0988a774f65a477654f1a236df5887b535719255",
       "requirements": "043883f950347885cb17e9c5e7f6d869b591f614e4dbfee6a4f50ca1ba43a4d9",
       "review_level": "P1",
-      "tests_workflows": "6c84e56d19bf61765af4e9d0a701d5411299dc318e3cc7b80f461cc628e2342e"
+      "tests_workflows": "9ceac7f8c3610f38062d9c16e881ef8ddaafb7f41c36005166c9669fb7b7dd67"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T11:19:26.959300+00:00",
@@ -76,6 +90,10 @@
       "at": "2026-12-22T11:30:27.479168+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T11:35:00.187125+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

@@ -10,6 +10,17 @@
       "item": "FORGE-REBRAND-1/LOGO",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_branding_assets.py\tGate: Restore the single-word SymphonyForge wordmark check",
+      "kind": "edge",
+      "path": "tests/test_branding_assets.py",
+      "line": 141,
+      "text": "Gate: Restore the single-word SymphonyForge wordmark check",
+      "from": "review",
+      "item": "FORGE-REBRAND-1/LOGO",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
