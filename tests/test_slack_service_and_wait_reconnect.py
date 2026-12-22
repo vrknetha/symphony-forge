@@ -1808,10 +1808,16 @@ print(json.dumps({{"dot_found": dot_found, "empty_found": empty_found, "ok_found
 
 
 def test_12_windows_supervised_background_start_fails_fast_on_initial_error(tmp_path: Path):
-    """Windows supervised background startup fails fast on initial listener failure and workflow covers layered Slack files."""
-    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "slack-windows.yml").read_text(encoding="utf-8")
-    assert "'src/forge/workflows/slack*.py'" in workflow
-    assert "'src/forge/state/slack*.py'" in workflow
+    """Windows supervised background startup fails fast through the CLI and workflow covers layered Slack files."""
+    import yaml
+
+    workflow = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "slack-windows.yml").read_text(encoding="utf-8")
+    )
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    pr_paths = (triggers.get("pull_request") or {}).get("paths") or []
+    assert "src/forge/workflows/slack*.py" in pr_paths, pr_paths
+    assert "src/forge/state/slack*.py" in pr_paths, pr_paths
 
     env = _isolated_env(tmp_path)
     cfg_dir = _config_dir(env)
@@ -1834,49 +1840,55 @@ def test_12_windows_supervised_background_start_fails_fast_on_initial_error(tmp_
     )
     proc = _run_py(
         f"""
-import json, os, subprocess, sys, time
+import io, json, subprocess, sys, time
+from contextlib import redirect_stderr
 from pathlib import Path
-from forge.state import slack_format
 from forge.workflows import slack, slack_service
 
 cfg_dir = Path({json.dumps(str(cfg_dir))})
-data = slack_format.config(cfg_dir)
+log_path = cfg_dir / "slack" / "listener.log"
 sys.platform = "win32"
 slack_service.register_service = lambda _log: slack_service.ServiceResult(
     registered=True, started=False, backend="schtasks", path=None,
 )
+slack_service.supervisor_command = lambda: [sys.executable, "-c", {json.dumps(child_code)}, str(log_path)]
+orig_spawn = slack_service.spawn_supervised_listener
 spawned = []
-def _spawn(log_path):
-    log_fd, log_offset = slack_service._open_append_log(log_path)
-    try:
-        p = subprocess.Popen(
-            [sys.executable, "-c", {json.dumps(child_code)}, str(log_path)],
-            stdin=subprocess.DEVNULL, stdout=log_fd, stderr=log_fd, close_fds=True,
-        )
-    finally:
-        os.close(log_fd)
+def _track_spawn(path):
+    p, offset = orig_spawn(path)
     spawned.append(p)
-    return p, log_offset
-slack_service.spawn_supervised_listener = _spawn
+    return p, offset
+slack_service.spawn_supervised_listener = _track_spawn
 slack.BACKGROUND_START_TIMEOUT = 15.0
 
+stderr_buf = io.StringIO()
 t0 = time.monotonic()
-err = ""
+rc = None
+proc_rc = None
 try:
-    slack._start_background_listener(cfg_dir, data)
-except ValueError as exc:
-    err = str(exc)
-elapsed = time.monotonic() - t0
-proc_rc = spawned[0].poll() if spawned else None
-print(json.dumps({{"err": err, "elapsed": elapsed, "proc_rc": proc_rc}}))
+    with redirect_stderr(stderr_buf):
+        rc = slack.main(["listen", "--background"])
+    elapsed = time.monotonic() - t0
+    proc_rc = spawned[0].poll() if spawned else None
+finally:
+    for p in spawned:
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=2)
+print(json.dumps({{"rc": rc, "stderr": stderr_buf.getvalue(), "elapsed": elapsed, "proc_rc": proc_rc}}))
 """,
         env,
     )
     assert proc.returncode == 0, proc.stderr
     result = json.loads(proc.stdout.strip().splitlines()[-1])
-    assert "Slack listener failed to start" in result["err"], result
-    assert "bad auth with" in result["err"], result
-    assert bot_token not in result["err"], result
-    assert "forge-slack supervisor:" not in result["err"], result
+    assert result["rc"] == 1, result
+    assert "Slack listener failed to start" in result["stderr"], result
+    assert "bad auth with" in result["stderr"], result
+    assert bot_token not in result["stderr"], result
+    assert "forge-slack supervisor:" not in result["stderr"], result
     assert result["elapsed"] < 5.0, result
     assert result["proc_rc"] is not None, result

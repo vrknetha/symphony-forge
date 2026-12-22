@@ -1472,13 +1472,26 @@ print(slack_inbox.inbox(fdir, "U1"))
             init_st = status_json()
             assert init_st["running"] is False and init_st["connected"] is False
 
-            # 3. Failed-connect startup reports error without leaking tokens or leaving a PID file.
+            # 3. Failed-connect startup reports error promptly without leaking tokens, PID file, or live supervisor.
+            import time as _time
             fail_flag.write_text("fail", encoding="utf-8")
+            fail_t0 = _time.monotonic()
             failed_start = run_slack("listen", "--background")
+            fail_elapsed = _time.monotonic() - fail_t0
             assert failed_start.returncode == 1
+            assert fail_elapsed < 10.0, f"failed startup waited {fail_elapsed:.2f}s: {failed_start.stderr}"
             assert "failed to start" in failed_start.stderr
+            assert "forge-slack supervisor:" not in failed_start.stderr
             assert _APP_TOKEN not in failed_start.stderr and _BOT_TOKEN not in failed_start.stderr
             assert not pid_path.exists()
+            sup_lock_check = _run_python(
+                f"from pathlib import Path; from forge.state import slack_platform; "
+                f"lock = Path({json.dumps(str(slack_state / 'supervisor.lock'))}); "
+                f"ctx = slack_platform.exclusive_lock(lock, busy_message='busy'); "
+                f"ctx.__enter__(); ctx.__exit__(None, None, None); print('free')",
+                env=env, cwd=repo_dir,
+            )
+            assert sup_lock_check.returncode == 0 and sup_lock_check.stdout.strip() == "free", sup_lock_check.stderr
             assert log_path.is_file()
             prior_log = log_path.read_text(encoding="utf-8")
             assert prior_log.strip() != ""
