@@ -52,6 +52,7 @@
 | `forge hook handoff` | Saves current state before context compaction |
 | `forge hook approval` | After the plan and question tools: records approvals and counts human touches |
 | `forge hook deny` | Before each shell command: blocks destructive commands, `--no-verify` and `gh pr merge` |
+| `forge hook usage` | Records native Claude Code subagent usage in the background |
 | `forge hook pre-commit` | The git pre-commit rules |
 | `forge hook pre-push` | The git pre-push rules |
 | `forge hook merge-roadmap` | Git's merge rule for the roadmap and spotted list |

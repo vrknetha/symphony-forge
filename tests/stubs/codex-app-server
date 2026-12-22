@@ -259,8 +259,20 @@ def main():
         method, params = message["method"], message.get("params") or {}
         log(method=method, params=params)
         resumed_call = False
+        pending_replay = []
         if method == "thread/resume":
             resumed_call = True
+            if replay_map := os.environ.get("STUB_CODEX_REPLAY_USAGE"):
+                entries = json.loads(replay_map)
+                tid = params.get("threadId")
+                if isinstance(entries, dict):
+                    for other_tid, other_usage in entries.items():
+                        if other_tid == tid:
+                            pending_replay.append((tid, "previous-turn", other_usage))
+                        elif other_tid == "__other__":
+                            pending_replay.append(("unrelated-parent-thread", "parent-turn", other_usage))
+                        elif other_tid != tid and isinstance(other_usage, dict):
+                            pending_replay.append((other_tid, "other-turn", other_usage))
             if usage_by_turn := os.environ.get("STUB_CODEX_USAGE_BY_TURN"):
                 so_far = sum("turn_started" in entry for entry in LOG.read_text(encoding="utf-8").splitlines()) if LOG.exists() else 0
                 replay = json.loads(usage_by_turn).get(str(so_far + 1), {}).get("replay")
@@ -304,6 +316,19 @@ def main():
                             "reasoningEffort": (config or {}).get("model_reasoning_effort"),
                             "modelProvider": "openai", "sandbox": {"type": "dangerFullAccess"},
                             "thread": thread})
+            if pending_replay:
+                delay_ms = float(os.environ.get("STUB_CODEX_REPLAY_DELAY_MS", "0") or 0)
+                def _emit_replay(items, delay):
+                    if delay > 0:
+                        time.sleep(delay / 1000.0)
+                    for r_tid, r_turn, r_usage in items:
+                        notify("thread/tokenUsage/updated", threadId=r_tid,
+                               turnId=r_turn,
+                               tokenUsage={"last": r_usage, "total": r_usage})
+                if delay_ms > 0:
+                    threading.Thread(target=_emit_replay, args=(pending_replay, delay_ms), daemon=True).start()
+                else:
+                    _emit_replay(pending_replay, 0)
         elif method == "model/list":
             assert params["includeHidden"] is True
             model = (config or {}).get("model", "stub-model") if params.get("cursor") else "other-model"

@@ -407,7 +407,11 @@ def test_8_native_round_names_the_requested_effort(
                                  "--subagent", "worker-session", "--text", "Report: Built it.",
                                  cwd=folder)
         assert handed_back.returncode == 0, handed_back.stdout + handed_back.stderr
-        assert calls(log) == before
+        if family == "claude":
+            assert calls(log) == before
+        else:
+            # Native Codex handback only performs read-only usage replay, never starting a worker turn.
+            assert not any(c.get("method") in ("thread/start", "turn/start") for c in calls(log)[len(before):])
 
         closed = env.close("BOARD/HELP")
         assert closed.returncode == 1, closed.stdout + closed.stderr
@@ -433,6 +437,9 @@ def test_8_native_round_names_the_requested_effort(
                   and event.get("event") == "run start" and event.get("kind") == "work"]
         assert [(event["round"], event["effort"], event["requested"]) for event in starts] == [
             (1, "low", True), (2, raised, True)]
-        assert calls(log) == before
+        if family == "claude":
+            assert calls(log) == before
+        else:
+            assert not any(c.get("method") in ("thread/start", "turn/start") for c in calls(log)[len(before):])
     finally:
         host.close()
