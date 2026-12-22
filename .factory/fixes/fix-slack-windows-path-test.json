@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-22T17:30:53.452319+00:00",
+  "base": "d5db9c8f656308e04bc6e6ca2318d653f6b9c769",
+  "branch": "fix/fix-slack-windows-path-test",
+  "done_when": "test_2_pull_requests_isolate_slack_windows_workflow includes src/forge/state/slack*.py and src/forge/workflows/slack*.py in its expected slack-windows.yml pull_request paths and passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "d5db9c8f656308e04bc6e6ca2318d653f6b9c769",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "d5db9c8f6",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T17:30:53.438257+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: test_2_pull_requests_isolate_slack_windows_workflow fails because PR #767 added src/forge/state/slack*.py and src/forge/workflows/slack*.py to slack-windows.yml without updating its expected path list."
+}
