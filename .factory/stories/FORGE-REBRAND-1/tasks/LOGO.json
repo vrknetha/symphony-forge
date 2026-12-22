@@ -1,0 +1,13 @@
+{
+  "accounting_since": "2026-12-22T11:19:26.972064+00:00",
+  "branch": "task/FORGE-REBRAND-1-LOGO",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T11:19:26.959300+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
