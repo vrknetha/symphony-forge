@@ -94,8 +94,9 @@ def _parse_status_paths(output: str) -> tuple[str, ...]:
 def worktree_status_paths(path: Path) -> tuple[str, ...] | None:
     """Return changed and untracked paths in `path`, or None if the worktree vanished mid-scan."""
     try:
-        output = repo.git("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no", cwd=path)
-        return _parse_status_paths(output)
+        result = repo.run("git", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=no", cwd=path)
+        result.check_returncode()
+        return _parse_status_paths(result.stdout)
     except (FileNotFoundError, NotADirectoryError):
         return None
     except (subprocess.CalledProcessError, repo.Refused):
