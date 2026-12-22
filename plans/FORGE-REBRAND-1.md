@@ -1,101 +1,74 @@
 # Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge
 
-<n> parts · Risks: ... · New moving parts: ...
+3 parts · Risks: GitHub repository transfer and new PyPI package names · New moving parts: none
 
 ## What changes for you
 
-<What the people who use this will notice, in plain English. No IDs, codes or jargon. End each
-item with its source in plain words, such as (Source: the client's note on late orders, 12 Oct),
-or with the sourced item that needs it, such as (Needed by: the Customers screen). A source is a
-client note, a brief answer, a decision, a screen marked Build now at sign-off, a fixed rule of
-the app, or the owner's own request with its date. Name each screen, field, endpoint, tool and
-setting that the plan adds in one of these items.>
+- New and existing installs use **SymphonyForge** as the brand name in prose, headings, Slack fallback card footers, and documentation, and `symphonyforge` in URLs, package names, and plugin names, while keeping the familiar `forge` and `forge-slack` commands unchanged (Source: owner's request, 22 Dec).
+- All repository links, installer scripts, bug-filing commands, upgrade recovery guides, and Claude Code pane plugin sources point to `knacklabs/symphonyforge` on GitHub (Source: owner's request, 22 Dec).
+- The Python packages publish under `symphonyforge` (plus `symphonyforge-starters`, `symphonyforge-ui`, and `symphonyforge-aws`), alongside a thin `symphony-forge` transition package that pulls in the matching `symphonyforge` release so existing users can upgrade without breaking (Source: owner's request, 22 Dec).
+- Running `forge upgrade` on an existing repository migrates an older `symphony-forge` installation smoothly to `symphonyforge`, keeps older pinned branches working against previously published `symphony-forge` releases, and migrates the Claude Code pane plugin to `symphonyforge` on `forge sync` (Source: owner's request, 22 Dec).
+- The logo, wordmark, hero banners, and overview diagrams switch to the **Forge Monolith** emblem (chamfered dark-steel badge with stepped amber, white, and blue bars) paired with single-word **SymphonyForge** typography in light and dark variants (Source: owner's logo approval, 22 Dec).
 
-<!-- For user-facing parts: run impeccable init if PRODUCT.md is absent. Design the screens
-in a Claude Design artifact made with the client's design system (link in
-docs/design/design-system.md); on a Codex-only host without artifact tools, use HTML artboards.
-Save each screen and its images in docs/design/<KEY>/. Copy .forge/design/support.js beside
-the HTML screens and run it for a 1440 by 900 PNG per screen. Commit the folder. Use its git tree
-id (git rev-parse HEAD:docs/design/<KEY>) in the last line below. For small changes to existing
-screens that add no screen and change no flow, use Design: none (<why>) instead.
-Remove this comment and omit
-the Design line for a backend-only story. Cold read follows the design; one plan approval binds
-these exact files. A folder edit needs its new tree id. Before the first approval it needs a new read;
-after it, a design part's redraw that changes only that id keeps the approval; any other edit needs a new one.
-The rule starts with the next plan read and approval. Plans approved without a Design line
-before this rule keep their existing approval. -->
-Design: docs/design/<KEY>/ (<tree id>)
+Design: none (brand logo SVGs and documentation refresh; no app screen or user flow added; owner approved Concept C Forge Monolith logo on 22 Dec)
 
 ## Why
 
-Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge
-
-
+Align SymphonyForge's public brand, logo, Python package names, and GitHub home under `knacklabs/symphonyforge` without stranding existing client repositories or breaking older pinned branches.
 
 ## Done when
 
-<!-- One bold plain sentence per result, which the owner approves: no code names, file paths or
-test names. Its evidence, edge cases and proving tests go under the same number in Done-when
-details. -->
-
-1. **Something anyone can observe once this is done.**
+1. **The core package and all companion packages build and install under the new SymphonyForge package names, and a thin transition package under the old name pulls in the matching new release.**
+2. **Upgrading, running pinned older branches, syncing the Claude Code pane plugin, and running remote host rounds work seamlessly across both the old and new package and repository names.**
+3. **The brand logo, wordmark, hero banners, overview diagrams, installer scripts, guides, and synced coordinator prompts reflect SymphonyForge, the Forge Monolith emblem, and the new GitHub home.**
 
 ## Risks
 
-<!-- Each one-way step: deleting data, a destructive migration, a new vendor. -->
-
-Risks: none
+- Moving the GitHub repository from `vrknetha/symphony-forge` to `knacklabs/symphonyforge` (after removing the empty placeholder repository) is a one-way owner action in GitHub Settings; transferring preserves pull requests, issues, release assets, and automatic redirects for older installs.
+- Publishing `symphonyforge`, `symphonyforge-starters`, `symphonyforge-ui`, and `symphonyforge-aws` registers permanent PyPI package names, and publishing the thin `symphony-forge` transition package depends on matching versions being published in order (`symphonyforge-*` companions, then `symphonyforge`, then the `symphony-forge` shim).
 
 ## For the builders
 
-<!-- Everything from here down is for the agents. The owner doesn't see it when approving, and
-tightening it needs no new approval. -->
-
 ### Done-when details
 
-<!-- Under each Done-when item's number: its evidence, edge cases and the tests that prove it.
-For runtime items, name: (a) the primary end-to-end journey plus 1–2 realistic mid-flow
-transition or failure cases with concrete observable assertions (both persisted and visible state
-after reload or re-query whenever a change touches visible and persisted data; refusal reason and
-unchanged state on failure), and (b) real entry points with third-party edge-only fakes and no
-internal-module monkeypatching.
-Whenever packaging, build, entry-point, or app-shell files change and selective CI omits it
-(including packaging/build-only changes), name a built-artifact or production-build smoke command,
-run it, and record it in a separate `Smoke check:` paragraph before `Proof list:` in the commit
-body and in the handoff, keeping the named runtime test in `Proof list:`; never add a `check:`
-line inside `Proof list:` for a runtime item, neither replacing nor alongside its named runtime
-test.
-Workers and reviewers get the entries of the items they cover. An item with nothing to add has
-no entry. -->
+1. **Packages and transition shim (`PKG`):**
+   - Rename `pyproject.toml` to `name = "symphonyforge"` with repository/documentation/issues URLs under `https://github.com/knacklabs/symphonyforge`, keeping entry points `forge` and `forge-slack`.
+   - Rename `companions/starters/pyproject.toml` (`symphonyforge-starters`), `companions/ui/pyproject.toml` (`symphonyforge-ui`), and `companions/aws/pyproject.toml` (`symphonyforge-aws`) with `SymphonyForge` descriptions.
+   - Add `companions/legacy-shim/pyproject.toml` publishing package `symphony-forge` at the exact same version with `dependencies = ["symphonyforge==<version>"]` and no colliding console scripts or Python modules (pure PEP 517 meta-wheel using `hatchling` or `setuptools`/minimal wheel metadata matching the other `companions/*/pyproject.toml` files).
+   - Update `uv.lock`, `.github/workflows/starter-smoke.yml` (wheels job builds and verifies all 5 wheels including `companions/legacy-shim`), and `scripts/refresh-release-pins.py` (keeps `pyproject.toml`, all 4 `companions/*/pyproject.toml` including `companions/legacy-shim`'s pinned dependency version, `.claude-plugin/marketplace.json`, `docs/guide.md`, and `uv.lock` synchronized on version bumps).
+   - Add shared package/repo helpers in `src/forge/state/settings.py`: `PACKAGE = "symphonyforge"`, `LEGACY_PACKAGE = "symphony-forge"`, `REPO = "knacklabs/symphonyforge"`, `LEGACY_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")`, `PACKAGE_RENAMED_AT = (1, 2, 68)` (so releases `< (1, 2, 68)` resolve to `symphony-forge` and releases `>= (1, 2, 68)` resolve to `symphonyforge` via a pure `package_for_release(version_or_release: str) -> str` helper).
+   - Update `src/forge/workflows/companion.py` (`symphonyforge-{name}`) and `src/forge/cli.py` (check `metadata.distributions(name="symphonyforge")` first, falling back to `"symphony-forge"`).
+   - **Proving tests & edge cases:** Extend `tests/test_companion_release.py::test_4_built_wheels_support_core_and_all_companion_entry_points` to build all 5 wheels (`symphonyforge`, `symphonyforge_starters`, `symphonyforge_ui`, `symphonyforge_aws`, and `symphony_forge` shim), prove installing `symphony_forge` from the local wheel dir pulls in `symphonyforge` and runs `forge --version`, and prove core + all 3 companions (`init`, `feature`, UI skills, AWS setup) work end to end. Update `tests/test_release_version.py`, `tests/test_companion_starters.py`, `tests/test_package_installs_from_pypi.py`, and add a unit/CLI test for `package_for_release` across `< 1.2.68` and `>= 1.2.68` plus invalid/unparsed strings.
+   - **Smoke check (packaging change):** Run `uv build --wheel` for `.`, `companions/starters`, `companions/ui`, `companions/aws`, and `companions/legacy-shim` into a temp directory and install the built `symphony-forge` shim wheel with `--find-links` + run `forge --version`; record the exact command and result in `Smoke check:` before `Proof list:`.
 
-1. <Evidence, edge cases and the tests that prove item 1.>
+2. **Runtime upgrade, pinned branches, SSH box, Slack fallback, and Claude plugin migration (`UPGRADE`):**
+   - Update `src/forge/workflows/upgrade.py`: query `https://pypi.org/pypi/symphonyforge/json` (falling back to `symphony-forge` only when the requested explicit release is `< PACKAGE_RENAMED_AT`), install `symphonyforge=={version}` via `uv tool install`, point `RECOVERY` to `https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository`, and cleanly remove an existing `uv tool` install of `symphony-forge` when migrating to `symphonyforge` (only after verifying `symphonyforge` installed successfully, or before `--force` if needed so `PATH` resolves cleanly without stale wrappers; verify `forge --version` matches the target release and fail loudly with unchanged state if install fails).
+   - Update pinned-release execution in `src/forge/workflows/pins.py`, `src/forge/workflows/runner_env.py`, `src/forge/workflows/close.py`, `src/forge/workflows/prcheck_ships.py`, `src/forge/workflows/resources.py`, `src/forge/workflows/refusals.py`, and `src/forge/workflows/runner.py` (`_UNPUBLISHED_PIN` matches both `symphonyforge==...` and `symphony-forge==...`) so pins `< 1.2.68` invoke `symphony-forge==<ver>` while pins `>= 1.2.68` invoke `symphonyforge==<ver>`.
+   - Update `src/forge/adapters/box_ssh.py` to locate `$tools/symphonyforge/bin/python` first, falling back to `$tools/symphony-forge/bin/python` and `$tools/forge/bin/python` so existing remote boxes keep working during transition.
+   - Update `.claude-plugin/marketplace.json` and `src/forge/mod/.claude-plugin/plugin.json` (plus `src/forge/mod/hooks/pane.test.ts`) to name the marketplace and plugin `symphonyforge` with repository URL `https://github.com/knacklabs/symphonyforge.git`, and update `src/forge/workflows/sync_output.py` (`_MOD = "symphonyforge@symphonyforge"`, `_FORGE_REPOS = ("knacklabs/symphonyforge", "vrknetha/symphony-forge", "knacklabs/symphony-forge")`) so `forge sync` installs `symphonyforge@symphonyforge` from `knacklabs/symphonyforge`, cleanly uninstalls Forge's own earlier `symphony-forge@symphony-forge` or `forge@forge` user plugin/marketplace once the new plugin's manifest confirms `"name": "symphonyforge"`, and refuses to overwrite a third-party `symphonyforge` marketplace.
+   - Update `src/forge/state/slack_format.py` default fallback card brand name from `Symphony Forge` to `SymphonyForge`.
+   - **Proving tests & edge cases:** Extend `tests/test_upgrade_to_installed_release.py` (earlier `symphony-forge` repo upgrading to installed `symphonyforge`), `tests/test_upgrade_command.py` (including migration from legacy `symphony-forge` tool install and failure leaving state unchanged), `tests/test_plugin_rename.py` and `tests/test_mod_sync.py` (migrating both `forge` and `symphony-forge` marketplaces to `symphonyforge` under `knacklabs/symphonyforge`, refusing third-party `symphonyforge` marketplace, keeping old plugin when new release tag hasn't shipped `"symphonyforge"` manifest yet), `tests/test_old_branches_explain_their_forge_pin.py`, `tests/test_running_commands_follow_changed_forge_pin.py`, `tests/test_ssh_box_cleanup_and_disk_guard.py`, and `tests/test_slack_card_app_name.py`.
+   - **Smoke check (plugin/runtime change):** Run `uv run --frozen --python 3.11 pytest -q tests/test_mod_sync.py tests/test_plugin_rename.py tests/test_upgrade_command.py` and verify built plugin manifest JSON parses cleanly.
+
+3. **Forge Monolith logo SVGs, README, docs, installers, and synced templates (`BRAND`):**
+   - Replace `docs/assets/logo/mark-dark.svg` and `docs/assets/logo/mark-light.svg` with the owner-approved **Concept C — Forge Monolith** icon (chamfered badge `M12 0 L46 0 L54 8 L54 42 L42 54 L8 54 L0 46 L0 12 Z` scaled cleanly to `viewBox="0 0 160 160"` with stepped amber `#FF9A24`, white `#F0F6FC`/`#FFFFFF`, steel blue `#3B82F6`/`#60A5FA`, and ember `#FF5A14` bars, dark fill `#1E293B` with `#475569` stroke on dark and `#0F172A` fill on light, `aria-label="SymphonyForge"`).
+   - Replace `docs/assets/logo/wordmark-dark.svg` and `docs/assets/logo/wordmark-light.svg` with the Forge Monolith icon beside single-word `SymphonyForge` (`Symphony` in `#F8FAFC`/`#0F172A`, `Forge` in `#94A3B8`/`#64748B`, `aria-label="SymphonyForge"`).
+   - Update `docs/assets/hero-dark.svg`, `docs/assets/hero-light.svg` (embed the Forge Monolith mark and eyebrow `SYMPHONYFORGE · SOFTWARE FACTORY`, `<title>` `SymphonyForge — A software factory for your repository`), and update `<title>` / brand text in `docs/assets/factory-floor-dark.svg`, `docs/assets/factory-floor-light.svg`, `docs/assets/family-pairing-dark.svg`, and `docs/assets/family-pairing-light.svg`.
+   - Update `README.md`, `docs/guide.md`, `docs/start.md`, `docs/start-a-prototype.md`, `docs/slack-pilot.md`, `scripts/install-mac.sh`, `scripts/install-windows.ps1`, `scripts/refresh_readme_results.py`, and `scripts/bench_forge_next.py` to use `SymphonyForge`, `symphonyforge`, and `knacklabs/symphonyforge` (leaving historical decision/spec/release-notes records and historical fixtures under `tests/fixtures/` untouched).
+   - Update `src/forge/templates/skill.md`, `src/forge/templates/run-reference.md`, and `src/forge/templates/settings-reference.md` for `SymphonyForge`, `symphonyforge`, and `knacklabs/symphonyforge` (keeping `skill.md` under the 61,500-byte limit checked by `tests/test_prompt_template_byte_limits.py`), then run `forge sync` in this repo so `.claude/skills/forge/` and `.codex/skills/forge/` match.
+   - **Proving tests & edge cases:** Update `tests/test_sales_install.py` (installer scripts install `symphonyforge==<ver>`), `tests/test_prompt_template_byte_limits.py`, `tests/test_setup.py`, and add a regression check in `tests/test_branding_assets.py` (or extend an existing doc/asset test) verifying the 4 logo SVGs + 6 diagram SVGs are well-formed XML with `SymphonyForge` labels and zero stale `vrknetha/symphony-forge` or `Symphony Forge` references in active templates/installers/README.
 
 ## Tasks
 
-<!-- One row per task. Covers: the Done-when numbers it delivers, at most three. Scope: the paths
-it may change. Before writing each Scope, search the code for the files the task needs. The plan
-check refuses two tasks whose Scope paths have the same prefix up to the first wildcard, unless
-one waits for the other through After, directly or through another task; it names both tasks.
-Paths with a segment named `tests`, `test`, `__tests__` or `spec` do not cause Scope overlaps
-and can be shared without an After link. Explicit After links still apply.
-When tasks need the same production file, put it in the first task's Scope with the shared names and stubs;
-tasks that need them wait for that task through After and then own only their files. Keep a file
-that a script can make at build time out of the repo and out of every Scope; when the repo keeps such
-a file on purpose, give its change to one part that the others wait for. Tests: the
-tests it adds or changes. After: the tasks it waits for. When two tasks share a function, field,
-file format or command, the first task pins it: it commits the shared names and stubs plus one
-test that crosses both sides, and the tasks that use it list it under After. Split tasks so each
-owns its files; shared lines (command table, guide list, registry) go to one task or a small last
-wiring task; After only when a task needs another task's code. The
-Developer column is optional: the lead fills or changes a GitHub username here, below For the
-builders, without another approval. Leave it blank for an unassigned part. Forge next uses
-the caller's GitHub login; another developer may start it with a warning. Existing tables
-without Developer still work. The moving-parts line stays last: "none", or each new dependency, service, datastore,
-queue, background job or abstraction layer, with the Done-when item that needs it. -->
-
 | ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing | Developer |
 |---|---|---|---|---|---|---|---|---|
+| PKG | Rename packages to symphonyforge and add legacy shim | Core & companion `pyproject.toml` rename to `symphonyforge*`, new `companions/legacy-shim` (`symphony-forge` meta-package), `uv.lock`, wheel CI workflow, release-pin refresher, `settings.py` package/repo constants & `package_for_release`, `companion.py`, and `cli.py` metadata lookup | 1 | pyproject.toml, uv.lock, companions/**, .github/workflows/starter-smoke.yml, scripts/refresh-release-pins.py, src/forge/state/settings.py, src/forge/workflows/companion.py, src/forge/cli.py | tests/test_companion_release.py, tests/test_companion_starters.py, tests/test_package_installs_from_pypi.py, tests/test_release_version.py | | no | |
+| UPGRADE | Route runtime, upgrades, SSH box, and plugin to symphonyforge | `upgrade.py` migration from `symphony-forge` to `symphonyforge`, version-aware pinned runs in `pins.py`/`runner_env.py`/`close.py`/`prcheck_ships.py`/`resources.py`/`refusals.py`/`runner.py`, `box_ssh.py` tool lookup fallback, Claude plugin rename & migration (`sync_output.py`, `.claude-plugin/marketplace.json`, `src/forge/mod/**`), and Slack fallback brand name (`slack_format.py`) | 2 | src/forge/workflows/upgrade.py, src/forge/workflows/pins.py, src/forge/workflows/runner_env.py, src/forge/workflows/runner.py, src/forge/workflows/close.py, src/forge/workflows/prcheck_ships.py, src/forge/workflows/resources.py, src/forge/workflows/refusals.py, src/forge/workflows/sync_output.py, src/forge/adapters/box_ssh.py, src/forge/state/slack_format.py, .claude-plugin/marketplace.json, src/forge/mod/** | tests/test_upgrade_to_installed_release.py, tests/test_upgrade_command.py, tests/test_upgrade_check.py, tests/test_upgrade_doctor.py, tests/test_upgrade_pending.py, tests/test_upgrade_synced.py, tests/test_plugin_rename.py, tests/test_mod_sync.py, tests/test_mod_install.py, tests/test_old_branches_explain_their_forge_pin.py, tests/test_running_commands_follow_changed_forge_pin.py, tests/test_ssh_box_cleanup_and_disk_guard.py, tests/test_slack_card_app_name.py, tests/test_work_round_release_after_upgrade.py, tests/test_tasks_inherit_the_upgraded_forge_release.py, tests/test_fix_hooks_find_forge_in_uv_tool_folder.py | PKG | no | |
+| BRAND | Ship Forge Monolith logo and rebrand docs, installers, and templates | Concept C Forge Monolith SVGs (`docs/assets/logo/**`), updated hero/diagram SVGs (`docs/assets/*.svg`), `README.md`, `docs/*.md` active guides, `scripts/install-*.sh/.ps1`, `scripts/refresh_readme_results.py`, `scripts/bench_forge_next.py`, templates (`skill.md`, `run-reference.md`, `settings-reference.md`), and `forge sync` output | 3 | README.md, docs/assets/**, docs/guide.md, docs/start.md, docs/start-a-prototype.md, docs/slack-pilot.md, scripts/install-mac.sh, scripts/install-windows.ps1, scripts/refresh_readme_results.py, scripts/bench_forge_next.py, src/forge/templates/skill.md, src/forge/templates/run-reference.md, src/forge/templates/settings-reference.md, .claude/skills/forge/**, .codex/skills/forge/** | tests/test_sales_install.py, tests/test_prompt_template_byte_limits.py, tests/test_setup.py, tests/test_branding_assets.py | UPGRADE | no | |
 
 New moving parts: none
 
 ## Notes
+
+- Historical release notes (`src/forge/release-notes/v*.md`), historical decision/spec records (`docs/decisions/`, `docs/specs/`), and historical test fixtures (`tests/fixtures/`) intentionally keep the names that were true when they were written.
+- Keep `src/forge/workflows/slack_service.py` LaunchAgent label migration (`dev.symphony-forge.slack-listener` -> `dev.symphonyforge.slack-listener`, if desired) as a tiny follow-up after `slack-listener-restart-and-wait-reconnect` merges so this story does not conflict with that in-flight fix.
