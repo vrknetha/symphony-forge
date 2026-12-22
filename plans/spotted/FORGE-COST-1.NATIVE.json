@@ -67,6 +67,39 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tClaude streaming placeholders are recorded as final output counts\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 195,
+      "text": "Claude streaming placeholders are recorded as final output counts",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tCodex accepts an earlier turn\u2019s replay as usage for the current attempt\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 743,
+      "text": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tNot done: A missing count shows as unknown, and the coordinator\u2019s session is left out.\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 174,
+      "text": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/native_usage.py\tNot done: Agents working inside a Claude Code or Codex session report their own usage.\tFORGE-COST-1/NATIVE",
       "kind": "bug",
       "path": "src/forge/workflows/native_usage.py",
@@ -149,6 +182,28 @@
       "path": "src/forge/native_usage.py",
       "line": 603,
       "text": "Not done: Unconfirmed billing stays unknown.",
+      "from": "review",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/native_usage.py\tForeign Claude sessions can supply usage after handback or on resumed offers",
+      "kind": "edge",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 311,
+      "text": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+      "from": "review",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/native_usage.py\tUpgrading during a resumed native run can charge its entire history to one attempt",
+      "kind": "edge",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 840,
+      "text": "Upgrading during a resumed native run can charge its entire history to one attempt",
       "from": "review",
       "item": "FORGE-COST-1/NATIVE",
       "status": "open",

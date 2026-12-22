@@ -184,6 +184,71 @@
       "security": false,
       "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
       "work": 3
+    },
+    {
+      "area": "read_claude_transcript() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 174,
+      "outcome": "open",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+      "work": 3
+    },
+    {
+      "area": "codex_child_usage._read_stdout() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 743,
+      "outcome": "open",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+      "work": 3
+    },
+    {
+      "area": "read_claude_transcript() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 195,
+      "outcome": "open",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Claude streaming placeholders are recorded as final output counts",
+      "work": 3
+    },
+    {
+      "area": "_find_claude_matches() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 311,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+      "work": 2
+    },
+    {
+      "area": "record_handback_usage() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 840,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrading during a resumed native run can charge its entire history to one attempt",
+      "work": 2
     }
   ],
   "land": {
@@ -201,27 +266,86 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8f6062780276b775dddafc558677537202a5e22f69cb6d1b5b048add06913791",
+    "branch_diff": "1b6641fdc0de44f1d1e5f5bd93176ae08db147ac3a2bf97cf45330dbcc75d05e",
     "changed": "f24d320905a4e06f54de0a6d1f5014bf217806f87cd568abddceed5ddc968da7",
-    "commit": "1796ed1033425b53bf41f5381e1eb51d0e285698",
+    "commit": "f6f54a8fadfb501fa00f1eafe75d60a8799f284d",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "8f50b290-153e-4009-9e1c-5f08c747fb85",
-    "last_finding_number": 14,
+    "finding_numbers": {
+      "1": 15,
+      "2": 16,
+      "3": 17,
+      "4": 18,
+      "5": 19
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - the coordinator delegates work to a child that inherits its conversation.\nThe Claude parser accepts every assistant response in the child file. [Claude Code\u2019s fork transcript example](https://github.com/anthropics/claude-code/issues/97978) shows that the file can begin with the coordinator\u2019s launching response, including its usage. The separate-path check cannot exclude that copy. Codex has the same accounting problem at line 808 because a fresh offer counts the entire cumulative snapshot, while [Codex initializes fork usage from inherited history](https://github.com/openai/codex/blob/main/codex-rs/core/src/session/mod.rs#L2052-L2066). Exclude inherited Claude responses and require a trustworthy child-only baseline for Codex forks. Keep usage unknown when the inherited portion cannot be separated. The existing parent-exclusion tests supply unrelated files or thread IDs and miss both cases.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 174,
+        "priority": "P1",
+        "title": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a resumed child finishes a turn without publishing a new token count.\nThe notification handler checks only threadId and discards turnId. [Codex\u2019s replay implementation](https://github.com/openai/codex/blob/main/codex-rs/app-server/src/request_processors/token_usage_replay.rs#L56-L108) restores the latest persisted count and identifies the turn that produced it, which can precede the last turn. Replaying the previous baseline therefore produces a zero delta that Forge records as measured usage. Validate the replay against the offered attempt\u2019s turn and leave stale counts unknown. Extend the stub to replay an earlier turn\u2019s count when a newer turn has no usage.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 743,
+        "priority": "P1",
+        "title": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Functional\nCase: normal use - a supported Claude Code installation records streamed subagent responses without final usage.\nThe parser selects the largest output_tokens value for each response even when every record has a null stop_reason. Claude Code [fixed placeholder usage in version 2.1.307](https://code.claude.com/docs/en/changelog#2-1-307), while the doctor test in this change identifies 2.1.287 as the minimum. [The provider\u2019s issue](https://github.com/anthropics/claude-code/issues/93620) demonstrates responses for which every block contains only a partial count. Forge consequently understates output and reports misleading coverage. Preserve confirmed counts while treating provisional output as unknown when no final record exists, and exercise that transcript through the hook.",
+        "file": "src/forge/workflows/native_usage.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 195,
+        "priority": "P1",
+        "title": "Claude streaming placeholders are recorded as final output counts",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a coordinator hands back an agent ID belonging to another session and the background stop arrives afterward.\nThe fresh-offer path checks host_session_id at line 269, but the direct matches at lines 307 and 311 accept the agent ID alone. Handback also drops the host session ID from the completed metadata. Reversing the stop and handback order in the new foreign-session test therefore attaches the foreign transcript and billing to the Forge attempt. Retain the host session identity and apply the same session check to pending and completed matches.",
+        "file": "src/forge/workflows/native_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 311,
+        "priority": "P1",
+        "title": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an existing repository upgrades between offering a resumed child and handing it back.\nThe previous offer calls in native_offer.py did not save is_resumed, previous_attempt_id or an attempt ID. Line 840 treats the absent resume marker as false, so a legacy pending Codex handback counts the whole cumulative snapshot without a baseline. A subsequent Claude stop can likewise count the entire transcript through the completed-attempt path. Treat offers lacking the new attribution metadata as having an uncertain baseline, retaining a snapshot for the next attempt where possible. The upgrade test verifies historical event reading and hook installation but does not exercise this transition.",
+        "file": "src/forge/workflows/native_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 840,
+        "priority": "P1",
+        "title": "Upgrading during a resumed native run can charge its entire history to one attempt",
+        "work": 2
+      }
+    ],
+    "id": "1d207529-a9de-4534-994a-a3c49b58beec",
+    "last_finding_number": 19,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cited": "28179ebd0379ab572dca2adf98cc518c69258d1713924bed825439b59e0f18ce",
       "product": "a34a375bf545201cec6b9915a765f05e01c2bb1b252d22eb528063c1b20f34a7",
-      "proof": "fe9ea366967abd91ee909a825467b694692c022645f2d777fc07611c2a0da23d",
+      "proof": "4382fa7a1ad8dbaeed78993ca2193c2f5d5dd75c6ba22699453116e4d80a3f56",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
       "tests_workflows": "94f9a334d0eeb2b58702beaeeb06ab4bc9e6bed458f878bad1a0a6d7bd224bdc"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 10,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -420,16 +544,21 @@
       "at": "2026-12-22T17:45:00.580246+00:00",
       "round": 10,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:54:24.680615+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T17:54:24.681766+00:00",
+      "round": 10,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T17:13:21.377831+00:00",
-    "by": "owner",
-    "choice": "accept",
+    "at": "2026-12-22T17:54:24.681766+00:00",
     "file": "src/forge/workflows/native_usage.py",
-    "reason": "Track resumed Claude commit-nudge baseline edge case as a Known-issue follow-up to unblock FORGE-REBRAND-1",
-    "wait_id": "fadf794a-8f56-4a89-9bce-d8da4057a58b",
-    "worker_round": 8
+    "wait_id": "b74c4145-a67e-469e-bfb1-185f92514922"
   },
   "stuck": {
     "close": "059c77bf-bf04-47e2-a303-7186895247b3",
