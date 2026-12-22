@@ -7,12 +7,61 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "ships() in src/forge/workflows/plain_english.py",
+      "file": "src/forge/workflows/plain_english.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 24,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Retiring a symlinked skill can delete files outside the client repository",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "537f61065e7c82ab2b7b68b81fc5bc920fb386cb501c769930401aab70626f98",
+    "changed": "7d58b7bbc6b6ff5e76fe5277bb4353961679a7dc0208f00fa001ccdfc16f645a",
+    "commit": "7f46565ad9f2f38fca20d7fdc0d3384c6147b7f9",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A client shares an installed skill by linking its skill directory to a shared copy.\nThe file checks in plain_english.py:24 follow directory symlinks. Both deletion paths in sync_output.py:527 and :633 then unlink files inside the shared directory, potentially destroying a skill used by other repositories. The cleanup can also fail when it tries to remove the directory symlink with rmdir(). Skip retirement through symlinked ancestor directories and cover this with a sync test that verifies the shared files survive.\nAdds work: guard retirement against symlinked directories; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "file": "src/forge/workflows/plain_english.py",
+        "gain": 5,
+        "harm": 5,
+        "line": 24,
+        "priority": "P1",
+        "title": "Retiring a symlinked skill can delete files outside the client repository",
+        "work": 2
+      }
+    ],
+    "id": "5012a3cf-ed8c-40c9-9885-7571edf025e4",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "65d53021a9dcd1faae765876582ceed910e98d6c8a1691995698b721d45fa2d5",
+      "product": "c7a04970b0cfd4d2cd0c15a65b96b19eb67ae2ba7fa839bec33b30b2944ed722",
+      "proof": "8ed693f15e583fcf89267209fa9cc855adb5ab29e03a99382df66b8abf2b5f8b",
+      "requirements": "1a3b1eb9750b69cbc586a47f1a454003811a4c756809c9c97125c359e67c88ec",
+      "review_level": "P1",
+      "tests_workflows": "d332f8ef8bc51578a2a5ed2e048bd52d7c13349d92a806bcce55c4869b9d67e2"
+    },
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T03:18:20.637806+00:00",
@@ -27,6 +76,10 @@
       "at": "2026-12-22T04:19:26.640273+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:25:53.110684+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
