@@ -9,7 +9,14 @@
     "session": "c01a489d-c76f-41c1-8371-d6f0052b027c"
   },
   "doc": "plans/REMOTE-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:17:11.425919+00:00",
+    "because": "Superseded by SSH forge-box rounds; unblocking FORGE-REBRAND-1/PLUGIN",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963431 +0530",
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-17T10:43:55.316934+00:00",
