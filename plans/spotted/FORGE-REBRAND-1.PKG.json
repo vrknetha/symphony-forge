@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_companion_release.py\tTest: Exercise forge-slack from the legacy tool installation\tFORGE-REBRAND-1/PKG",
+      "kind": "bug",
+      "path": "tests/test_companion_release.py",
+      "line": 55,
+      "text": "Test: Exercise forge-slack from the legacy tool installation",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/PKG",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_companion_release.py\tTest: Verify the built transition wheel installs the matching SymphonyForge core\tFORGE-REBRAND-1/PKG",
+      "kind": "bug",
+      "path": "tests/test_companion_release.py",
+      "line": 49,
+      "text": "Test: Verify the built transition wheel installs the matching SymphonyForge core",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/PKG",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
