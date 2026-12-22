@@ -112,7 +112,7 @@
     },
     "status": "blocked"
   },
-  "round": 6,
+  "round": 7,
   "status": "fixing",
   "steps": [
     {
@@ -220,6 +220,11 @@
       "choice": "more",
       "round": 6,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-22T07:10:48.695572+00:00",
+      "round": 7,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -232,12 +237,12 @@
     "worker_round": 6
   },
   "stuck": {
-    "close": "ac36d866-e533-438f-9ed3-5661881ad07d",
-    "head": "6f64058122a658e487c42794458ba5e242830cab",
+    "close": "6f44d7c9-a2dd-4300-b37d-957a69daede0",
+    "head": "3ec4c5d14f79f7672a2745bec8a13d868dcd1e64",
     "keys": {
-      "the open P0 sync deletes independently installed copies of the retired skill in src/forge/workflows/plain_english.py": 2
+      "the open P0 sync deletes independently installed copies of the retired skill in src/forge/workflows/plain_english.py": 3
     },
-    "round": 5
+    "round": 6
   },
   "touch_ids": [
     "5845a2fb8830694de68272a0",
