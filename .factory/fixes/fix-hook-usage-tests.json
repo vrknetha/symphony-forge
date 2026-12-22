@@ -8,6 +8,10 @@
   "human_touches": 0,
   "kind": "fix",
   "known": [],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
   "regression": {
     "commit": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
     "item": null,
@@ -36,8 +40,8 @@
     },
     "status": "clean"
   },
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T19:37:29.877520+00:00",
@@ -51,13 +55,18 @@
     {
       "at": "2026-12-22T19:39:48.896284+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-22T19:45:07.622884+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "c6e1dcb45fe9bcfa3e2f6c9d6601851cda78bb51",
+    "close": "b8c68df8-85ec-44ac-bac1-117d22e04095",
+    "head": "e4e5ae7560bae3ec099f6968dd16edc2f85ea2c7",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "The default branch fails hook help and hook count tests after FORGE-COST-1/NATIVE added forge hook usage and the SubagentStop hook",
