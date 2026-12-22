@@ -213,7 +213,16 @@ def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int =
     return script
 
 
-def _make_schtasks_stub(bin_dir: Path, log_file: Path, xml_copy: Path, *, create_rc: int = 0, query_rc: int = 0, delete_rc: int = 0) -> Path:
+def _make_schtasks_stub(
+    bin_dir: Path,
+    log_file: Path,
+    xml_copy: Path,
+    *,
+    create_rc: int = 0,
+    query_rc: int = 0,
+    delete_rc: int = 0,
+    query_stderr: str = "",
+) -> Path:
     bin_dir.mkdir(parents=True, exist_ok=True)
     py_code = f"""import shutil, sys
 from pathlib import Path
@@ -227,6 +236,8 @@ if "/Create" in args:
             shutil.copyfile(args[idx + 1], Path({json.dumps(str(xml_copy))}))
     sys.exit({create_rc})
 if "/Query" in args:
+    if {query_stderr!r}:
+        sys.stderr.write({query_stderr!r} + "\\n")
     sys.exit({query_rc})
 if "/Delete" in args:
     sys.exit({delete_rc})
@@ -353,9 +364,10 @@ unit_exists_after = bool(reg.path and reg.path.exists())
 os.environ["PATH"] = {json.dumps(str(fail_bin))}
 fail_reg = slack_service.register_service(log_path)
 plist_after_fail_reg = slack_service.launchd_plist_path().exists()
-# Seed an existing plist to prove failing remove still reports an error.
+# Seed an existing plist to prove failing remove preserves it and reports removed=False with an error.
 slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
+plist_after_fail_rem = slack_service.launchd_plist_path().exists()
 
 # Unavailable launchctl reports backend="none" and no error.
 # Removing without a plist succeeds cleanly, while removing an existing plist preserves it and reports an error.
@@ -381,7 +393,9 @@ print(json.dumps({{
     "fail_reg_path": str(fail_reg.path) if fail_reg.path else None,
     "plist_after_fail_reg": plist_after_fail_reg,
     "fail_reg_error": fail_reg.error,
+    "fail_rem_removed": fail_rem.removed,
     "fail_rem_error": fail_rem.error,
+    "plist_after_fail_rem": plist_after_fail_rem,
     "unavail_backend": unavail_reg.backend,
     "unavail_error": unavail_reg.error,
     "unavail_no_plist_removed": unavail_no_plist_rem.removed,
@@ -406,7 +420,9 @@ print(json.dumps({{
     assert data["fail_reg_path"] is None
     assert data["plist_after_fail_reg"] is False
     assert data["fail_reg_error"]
+    assert data["fail_rem_removed"] is False
     assert data["fail_rem_error"]
+    assert data["plist_after_fail_rem"] is True
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
     assert data["unavail_no_plist_removed"] is True
@@ -586,17 +602,28 @@ print(json.dumps({{
 
 
 def test_3_windows_task_and_startup_fallback(tmp_path: Path):
-    """Done when 1: Windows registers XML task (PT0S, RestartOnFailure, --supervise), falls back to supervised Startup cmd, and reports delete errors."""
+    """Done when 1: Windows registers XML task (PT0S, RestartOnFailure, --supervise), falls back to supervised Startup cmd, and reports delete and query errors."""
     ok_bin = tmp_path / "ok_bin"
     fail_create_bin = tmp_path / "fail_create_bin"
     fail_del_bin = tmp_path / "fail_del_bin"
+    fail_query_bin = tmp_path / "fail_query_bin"
     ok_log = tmp_path / "ok.log"
     fc_log = tmp_path / "fc.log"
     fd_log = tmp_path / "fd.log"
+    fq_log = tmp_path / "fq.log"
     xml_copy = tmp_path / "captured_task.xml"
     _make_schtasks_stub(ok_bin, ok_log, xml_copy, create_rc=0, query_rc=0, delete_rc=0)
-    _make_schtasks_stub(fail_create_bin, fc_log, tmp_path / "unused1.xml", create_rc=1, query_rc=1, delete_rc=0)
+    _make_schtasks_stub(
+        fail_create_bin, fc_log, tmp_path / "unused1.xml",
+        create_rc=1, query_rc=1, delete_rc=0,
+        query_stderr="ERROR: The system cannot find the file specified.",
+    )
     _make_schtasks_stub(fail_del_bin, fd_log, tmp_path / "unused2.xml", create_rc=0, query_rc=0, delete_rc=1)
+    _make_schtasks_stub(
+        fail_query_bin, fq_log, tmp_path / "unused3.xml",
+        create_rc=0, query_rc=1, delete_rc=0,
+        query_stderr="ERROR: Access is denied.",
+    )
 
     env = _isolated_env(tmp_path, {"PATH": str(ok_bin), **({"PATHEXT": ".cmd"} if os.name != "nt" else {})})
     log_path = Path(env["APPDATA"]) / "forge" / "slack" / "listener.log"
@@ -627,6 +654,13 @@ stale_startup.parent.mkdir(parents=True, exist_ok=True)
 stale_startup.write_text("@echo off\\r\\n", encoding="utf-8", newline="")
 rem_fail = slack_service.remove_service_result()
 
+# 4. Nonzero schtasks /Query error (not task-absent) reports removed=False with an error even if a Startup file is removed.
+os.environ["PATH"] = {json.dumps(str(fail_query_bin))}
+stale_startup.parent.mkdir(parents=True, exist_ok=True)
+stale_startup.write_text("@echo off\\r\\n", encoding="utf-8", newline="")
+rem_query_fail = slack_service.remove_service_result()
+query_fail_startup_exists = stale_startup.exists()
+
 print(json.dumps({{
     "xml_registered": reg_xml.registered,
     "xml_backend": reg_xml.backend,
@@ -638,9 +672,13 @@ print(json.dumps({{
     "fb_error": reg_fb.error,
     "fb_text": fb_text,
     "fb_removed": rem_fb.removed,
+    "fb_rem_error": rem_fb.error,
     "fb_exists_after": bool(reg_fb.path and reg_fb.path.exists()),
     "del_fail_removed": rem_fail.removed,
     "del_fail_error": rem_fail.error,
+    "query_fail_removed": rem_query_fail.removed,
+    "query_fail_error": rem_query_fail.error,
+    "query_fail_startup_exists": query_fail_startup_exists,
 }}))
 """,
         env,
@@ -671,9 +709,14 @@ print(json.dumps({{
     assert "forge.slack listen --supervise" in data["fb_text"]
     assert str(log_path) in data["fb_text"]
     assert data["fb_removed"] is True
+    assert data["fb_rem_error"] is None
     assert data["fb_exists_after"] is False
     assert data["del_fail_removed"] is False
     assert data["del_fail_error"]
+    assert data["query_fail_removed"] is False
+    assert "schtasks /Query failed" in (data["query_fail_error"] or "")
+    assert "Access is denied" in (data["query_fail_error"] or "")
+    assert data["query_fail_startup_exists"] is False
 
 
 def test_4_manual_stop_marker_blocks_autostart_and_listen_clears_it(tmp_path: Path):
@@ -1336,7 +1379,7 @@ slack_service.restart_after_install(Path({json.dumps(str(repo))}))
         if sys.platform.startswith("linux"):
             assert unit_path.exists(), "existing unit file must stay on disk when systemd unload fails"
         elif sys.platform == "darwin":
-            assert not plist_path.exists()
+            assert plist_path.exists(), "existing plist file must stay on disk when launchd unload fails"
 
         second_status = _poll_json_status(
             env, repo,

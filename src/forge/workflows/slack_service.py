@@ -30,6 +30,11 @@ _SYSTEMD_UNAVAILABLE_MARKERS = (
     "failed to connect to user scope bus",
     "system has not been booted with systemd",
 )
+_WINDOWS_TASK_ABSENT_MARKERS = (
+    "cannot find the file specified",
+    "cannot find the path specified",
+    "does not exist",
+)
 _SKIP_RESTART_ENV = ("FORGE_NO_RUNNER", "FORGE_BOX_GUEST", "CI")
 
 
@@ -271,6 +276,11 @@ def _is_systemd_unavailable(result: subprocess.CompletedProcess[str] | None) -> 
     return any(marker in text for marker in _SYSTEMD_UNAVAILABLE_MARKERS)
 
 
+def _is_windows_task_absent(result: subprocess.CompletedProcess[str]) -> bool:
+    text = f"{result.stderr or ''}\n{result.stdout or ''}".lower()
+    return any(marker in text for marker in _WINDOWS_TASK_ABSENT_MARKERS)
+
+
 def _unlink_if_created(path: Path, existed: bool) -> Path | None:
     if existed:
         return path
@@ -485,6 +495,7 @@ def _remove_launchd() -> ServiceRemoval:
         return ServiceRemoval(removed=True, error=None)
     domain = _launchd_domain()
     removed = False
+    unload_failed = False
     errors: list[str] = []
     bootout = _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"])
     if bootout is not None and bootout.returncode == 0:
@@ -494,15 +505,16 @@ def _remove_launchd() -> ServiceRemoval:
         if unload is not None and unload.returncode == 0:
             removed = True
         else:
+            unload_failed = True
             detail = _cmd_detail(unload if unload is not None else bootout, "launchctl failed to run")
             errors.append(f"launchctl failed to unload {LAUNCHD_LABEL} ({detail})")
-    if existed:
+    if existed and not unload_failed:
         try:
             slack_platform.unlink_retry(plist_path)
             removed = True
         except OSError as exc:
             errors.append(f"could not remove {plist_path}: {exc}")
-    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
+    return ServiceRemoval(removed=removed and not unload_failed, error="; ".join(errors) or None)
 
 
 def _register_systemd(log_path: Path) -> ServiceResult:
@@ -635,6 +647,10 @@ def _remove_windows() -> ServiceRemoval:
                 task_failed = True
                 detail = _cmd_detail(del_res, "schtasks failed to run")
                 errors.append(f"schtasks /Delete failed ({detail})")
+        elif not _is_windows_task_absent(query_res):
+            task_failed = True
+            detail = _cmd_detail(query_res, "schtasks failed to run")
+            errors.append(f"schtasks /Query failed ({detail})")
     startup_path = windows_startup_cmd_path()
     if slack_platform.lstat_if_exists(startup_path) is not None:
         try:
