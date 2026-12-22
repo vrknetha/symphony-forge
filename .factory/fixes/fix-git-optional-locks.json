@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-22T14:27:36.595449+00:00",
+  "base": "775f8cd3b196193aeb6f8483597b08307748cbc6",
+  "branch": "fix/fix-git-optional-locks",
+  "done_when": "Git inspection through transport.run (including worktree_status_paths and file_queue dirty scans) passes GIT_OPTIONAL_LOCKS=0 so read-only status checks never lock index.lock or race concurrent git add, commit, or merge calls in the same worktree.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "29cf12376479a51db38d691273566f515312b8a3",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "29cf12376",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T14:27:36.581213+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: test_5_wait_returns_on_first_new_stop, test_4_runner_restarts_without_waiter_and_recovers_every_seeded_item, and test_17_full_disk_pauses_only_affected_work_and_resumes_partial_checkout with fatal index.lock File exists because transport.run runs git status without GIT_OPTIONAL_LOCKS=0 while concurrent workers run git add/commit/merge in the same worktree."
+}
