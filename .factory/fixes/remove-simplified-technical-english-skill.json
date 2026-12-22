@@ -14,12 +14,25 @@
       "gain": 5,
       "harm": 5,
       "line": 24,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
       "title": "Retiring a symlinked skill can delete files outside the client repository",
       "work": 2
+    },
+    {
+      "area": "test_1_clients_do_not_get_retired_skill_and_sync_removes_it() in tests/test_fix_plain_english_skill.py",
+      "file": "tests/test_fix_plain_english_skill.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 89,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Gate: test_1_clients_do_not_get_retired_skill_and_sync_removes_it calls a private helper",
+      "work": 1
     }
   ],
   "land": {
@@ -28,40 +41,40 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c4d21f479ab6bcb9a40cf22b8bffd5b92ef3b66dddcb27b5c199270a7e4c64d5",
-    "changed": "6e889e78196677930acaef4e1d7aeb7886e2a173a07206eb74107edc3a97cb41",
-    "commit": "0728f30e9d45f0c07b1335eaa2c376b16b80ef8d",
+    "branch_diff": "00c5e869633926777de00b5edb82728d33fea9363e1f1dc58abba11aea1eaec5",
+    "changed": "6332fc4a2d40df770bd8de48e3b8cdfa820665f927744f75c8f16e815fcbf4a8",
+    "commit": "a6cef9a90a5682ceae35cdb42d36e458862fee32",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1
+      "1": 2
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A Windows client shares its installed skill through a directory junction.\nThe new ancestor check uses only `is_symlink()`. [CPython 3.11](https://github.com/python/cpython/blob/3.11/Python/fileutils.c#L1016-L1026) distinguishes junctions from symbolic links, so this check lets junctions through. Both `_unlink_retired()` and the inline check in `sync_output.py:641` still allow deletion of shared files outside the repository. The new test creates only a symbolic link. Detect junctions in both guards using the existing junction-aware approach identified in the repair plan, and verify that sync preserves the shared files.\nAdds work: detect Windows junctions during retirement; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/workflows/plain_english.py",
-        "gain": 5,
-        "harm": 5,
-        "line": 16,
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Gate\nCase: normal use - A behaviour-preserving refactor of skill retirement breaks the regression test.\nThe subprocess at lines 84\u201397 calls `_unlink_retired()` directly and requires its return value to be exactly `False`. Renaming the helper or changing its return convention would fail the test even when sync preserves every shared file. This violates the test-audit rule against testing private calls. Remove this subprocess block and retain the real `forge sync` assertions at lines 71\u201381, which already verify shared-file preservation and ordinary retirement.",
+        "file": "tests/test_fix_plain_english_skill.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 89,
         "priority": "P1",
-        "title": "Retiring a symlinked skill can delete files outside the client repository",
-        "work": 2
+        "title": "Gate: test_1_clients_do_not_get_retired_skill_and_sync_removes_it calls a private helper",
+        "work": 1
       }
     ],
-    "id": "43323394-921a-4547-aeed-890d34d1e8a7",
-    "last_finding_number": 1,
+    "id": "624768ce-ae86-4281-8ebc-a63f981a831e",
+    "last_finding_number": 2,
     "review_inputs": {
-      "cited": "eb4d0f77769f9f6691f03675559b8c8ae05d4c593edf33ecdc8db836de42ca12",
-      "product": "c5ce98d876ef1be3d85b9615915fe3cdbb5b88ff3a6e776ef17ee89a14048b28",
-      "proof": "1a81dcc45ebf3509814a5cb2ac2bbd66a882885615daf2006d8c2b8f758374f5",
+      "cited": "9ecd3a2759c57ef43b9aca7bd0c64e19b6ec133cf083644ce4becef50bbf86ab",
+      "product": "6ddeb84c92a277c900f911c9fae4195c1f902cdbcfd389b88e182ebe927a9e55",
+      "proof": "2a8cd4ddd777b7d3fc5486076516a7eec841dec08948730698db365f713fb24e",
       "requirements": "1a3b1eb9750b69cbc586a47f1a454003811a4c756809c9c97125c359e67c88ec",
       "review_level": "P1",
-      "tests_workflows": "9529fd50fecbc90c0618c0ac46d133e6eabe0e0f1c09517103fbfe5efede97ef"
+      "tests_workflows": "78adf47563c3ba7936296e69e39618dab8db3787af4683df6ae8e056e3177ae4"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T03:18:20.637806+00:00",
@@ -106,6 +119,10 @@
       "at": "2026-12-22T04:42:48.398481+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:54:32.760354+00:00",
+      "step": "review"
     }
   ],
   "stop": {
