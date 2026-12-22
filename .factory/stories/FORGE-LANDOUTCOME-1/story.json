@@ -16,7 +16,15 @@
     "start": "3ff501d4e511bc1bb41afd61491e906e69701570"
   },
   "doc": "plans/FORGE-LANDOUTCOME-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:19:26.659268+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963566 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-07T08:11:46.337609+00:00",
