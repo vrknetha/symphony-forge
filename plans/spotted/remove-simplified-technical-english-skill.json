@@ -474,6 +474,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/plain_english.py\tSync deletes independently installed copies of the retired skill\tremove-simplified-technical-english-skill",
+      "kind": "bug",
+      "path": "src/forge/workflows/plain_english.py",
+      "line": 59,
+      "text": "Sync deletes independently installed copies of the retired skill",
+      "from": "blocking",
+      "item": "remove-simplified-technical-english-skill",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/templates/brief.md\tFollow-up: Correct the Forge-source timeout in the worker brief",
       "kind": "edge",
       "path": "src/forge/templates/brief.md",
