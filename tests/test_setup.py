@@ -554,14 +554,13 @@ def test_38_host_hooks_fail_closed(repo, gh, claude_payload, codex_payload, tmp_
         assert handed.returncode == 0, handed.stdout + handed.stderr
     finally:
         host.close()
-    common = Path(client_repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     receipt_check = subprocess.run(
         [sys.executable, "-c",
-         "import json, sys; from pathlib import Path; "
-         "from forge import run_usage; from forge.state import event_log; "
-         "rows = run_usage.attempts(event_log.history_rows(Path(sys.argv[1])), item='unreadable-check'); "
+         "import sys; from pathlib import Path; "
+         "from forge import event_log, run_usage; "
+         "rows = run_usage.attempts(event_log.read(Path(sys.argv[1])), item='unreadable-check'); "
          "assert len(rows) == 1 and not run_usage.has_usage(rows[0]), rows",
-         str(common / "forge")],
+         str(client)],
         capture_output=True, text=True,
     )
     assert receipt_check.returncode == 0, receipt_check.stdout + receipt_check.stderr
