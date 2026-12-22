@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-22T09:57:14.733548+00:00
-seconds: 160.611
-read_hash: 9b77a74ae06bc7b1b17452e5cb8545e993f1cdc7
-round: 2
+read_at: 2026-12-22T10:09:44.489282+00:00
+seconds: 187.44
+read_hash: 87cd8c22f115d898a1d6479673992c097f21ac90
+round: 3
 passed: yes
-doc_seen: 9b77a74ae06bc7b1b17452e5cb8545e993f1cdc7
+doc_seen: 87cd8c22f115d898a1d6479673992c097f21ac90
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 118601c8befcf5fced686a4643d537afed6758a8
+notes_seen: db4f648adbfc439b4afd5977b18fd318f1da35ba
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-conversation: 01a29d2c-9d0c-71d0-9c6d-12b4907fe8b1
+conversation:
 session:
 loop_choice: accept
 loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-22T09:54:34.005962+00:00
-run_ended_at: 2026-12-22T09:57:14.598985+00:00
+run_started_at: 2026-12-22T10:06:36.983600+00:00
+run_ended_at: 2026-12-22T10:09:39.364505+00:00
 ---
 # Cold read notes
 
@@ -169,3 +169,38 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Plan gap
     `companions/starters/pyproject.toml:7,14–15`, `companions/ui/pyproject.toml:7,14–15` and `companions/aws/pyproject.toml:7,14–15` already derive their versions from the core version file. The additional refresh rules at `plans/FORGE-REBRAND-1.md:40` have no version field to replace in those manifests. Keep the dynamic versions and refresh only the transition package's exact dependency.
     Gain 2, Work 1, Harm 2
+
+## Round 3
+
+21. Disputed keep 14: The required historical release tag is missing from the builder’s checkout.
+    Raise: Test
+    Case: normal use - A remote builder runs the compatibility proof.
+    `plans/FORGE-REBRAND-1.md:62` requires `git archive v1.2.67`. That command failed here with `fatal: not a valid object name: v1.2.67`. `src/forge/workflows/box_ssh_rounds.py:640–649` sends the working branch and default branch without release tags. Pin the historical release commit available in the transferred history or provide a verified historical fixture.
+    Gain 5, Work 2, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+22. Disputed keep 14: The archived review workflow bypasses the transition package.
+    Raise: Test
+    Case: normal use - The compatibility proof runs the archived default-branch workflow against an upgrade pull request.
+    The v1.2.67 release commit’s `.github/workflows/forge-review.yml:89` runs `uv tool install .`. `src/forge/workflows/prcheck_ships.py:916–923` generates a different installation command for clients. The proof at `plans/FORGE-REBRAND-1.md:62` could therefore pass with a broken client upgrade. Generate a client’s review workflow using the unchanged historical release and run its required steps against the local wheels.
+    Gain 5, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+23. Blocking: The plugin task excludes the code that removes previous installations.
+    Raise: Plan gap
+    Case: normal use - A user with `symphony-forge@symphony-forge` runs `forge sync`.
+    `plans/FORGE-REBRAND-1.md:69` restricts changes to lines 820–881. `src/forge/workflows/sync_output.py:884–890` performs the uninstall and marketplace removal, hardcoded to `forge@forge` and `forge`. Extend the permitted range through the cleanup block so both previous names can migrate while preserving installations in other scopes.
+    Gain 5, Work 1, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+24. Disputed keep 15: The release preparation test still rejects the renamed host-hook launcher.
+    Raise: Plan gap
+    Case: normal use - UPGRADE runs the release preparation check before PLUGIN starts.
+    `tests/test_release_version.py:45,65–80` simulates release `91.82.73` and requires `symphony-forge==91.82.73` in `.forge/hooks.sh`. The launcher change at `plans/FORGE-REBRAND-1.md:52` must produce `symphonyforge` for that version. UPGRADE’s Tests cell at line 92 omits this file. Assign the line 80 assertion to UPGRADE.
+    Gain 4, Work 1, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+25. Advisory: The proposed package-selection assertions conflict with Forge’s test rules.
+    Raise: Gate
+    `plans/FORGE-REBRAND-1.md:62,65,84` directs tests to use `package_for_release` and `settings.PACKAGE_RENAMED_AT`. `tests/test_rules.py:28–35,45–53` rejects direct imports from Forge settings. Comparing results with the same production helper would also hide a wrong boundary. Use independent expected package names for recorded versions and exercise the commands that select them.
+    Gain 3, Work 2, Harm 3
