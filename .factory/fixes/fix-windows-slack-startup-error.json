@@ -14,13 +14,26 @@
     "origin": "19431cf51",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-22T16:43:51.965308+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-22T16:44:58.280030+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a7720dc30bdcfe1b454bf1743f4ef27206c4eb35",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: slack-windows test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop fails because Windows forge-slack listen --background spawns --supervise and times out after 15s instead of reporting failed to start when the listener fails on initial startup, and slack-windows.yml paths missed src/forge/workflows/slack*.py."
+  "why": "The default branch fails these tests: slack-windows test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop fails because Windows forge-slack listen --background spawns --supervise and times out after 15s instead of reporting failed to start when the listener fails on initial startup, and slack-windows.yml paths missed src/forge/workflows/slack*.py.",
+  "worker": "antigravity"
 }
