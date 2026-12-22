@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-22T13:20:08.874850+00:00",
+  "base": "29cf12376479a51db38d691273566f515312b8a3",
+  "branch": "fix/fix-worktree-status-leading-space",
+  "done_when": "These tests pass on the default branch: worktree_status_paths in src/forge/workflows/work_queue.py preserves leading spaces in git status --porcelain=v1 -z output so uncommitted .factory state edits are detected (tests/test_busy_repo_views_finish_quickly.py, tests/test_machine_views.py, tests/test_next_local_progress.py, tests/test_worker_liveness_controls_next_step.py, tests/test_board_server.py, tests/test_board_status_and_times.py, tests/test_board_reuses_row_facts.py, tests/test_next_reuses_command_work.py, tests/test_board_first_screen_reads_whole.py, tests/test_live_status.py)",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T13:20:08.861688+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_busy_repo_views_finish_quickly.py::test_1_busy_views_finish_within_five_seconds[new-board], tests/test_machine_views.py::test_2_next_and_board_share_the_mod_contract[ready-human-forge close polish], tests/test_next_local_progress.py::test_4_failed_checks_override_next_only_for_the_current_pull_request_head[new-client], tests/test_worker_liveness_controls_next_step.py::test_2_unfinished_worker_waits_only_while_a_process_or_lock_is_live[new-reused lock], tests/test_board_server.py::test_5_uncommitted_edits_in_a_worktree_show_on_the_next_request[new]"
+}
