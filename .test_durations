@@ -1210,7 +1210,7 @@
   "tests/test_fix_one_worktree_with_settings_the_installed.py::test_1_next_lists_other_items_and_names_unreadable_worktrees": 1.368683042000157,
   "tests/test_fix_owner_direction.py::test_1_new_direction_is_grilled_before_changes_in_both_synced_skills": 0.99001112499991,
   "tests/test_fix_people_using_forge_through_the_agent_don.py::test_1_synced_and_new_client_skill_coaches_each_moment_once": 1.4139840419998109,
-  "tests/test_fix_plain_english_skill.py::test_1_clients_get_the_skill_and_agents_write_people_text_with_it[new]": 1.0293902499997785,
+  "tests/test_fix_plain_english_skill.py::test_1_clients_do_not_get_retired_skill_and_sync_removes_it": 1.0293902499997785,
   "tests/test_fix_plan_reads_capped.py::test_1_unchanged_text_gets_two_rounds_and_builders_edits_no_read[init]": 3.3512001670001155,
   "tests/test_fix_plan_without_branch_protection.py::test_1_init_skips_protection_the_plan_does_not_offer": 0.8952081680004085,
   "tests/test_fix_plan_without_branch_protection.py::test_2_init_still_refuses_another_protection_error": 0.825728958000127,
