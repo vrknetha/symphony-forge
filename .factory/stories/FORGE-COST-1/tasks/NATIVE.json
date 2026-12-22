@@ -188,9 +188,9 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b41bdd7dfbcefa5318ff2b736c92f36ada67e8684952a1a9ab80f25330e074ca",
-    "changed": "7aa81fba65d4e027188121e2fb7baf08b551e91682d72152757694448dc5094f",
-    "commit": "fc64025eb997229d73f816a40c42c8dea6492d72",
+    "branch_diff": "91741c437a16014b091543dea219210ce9afac1975393557724b16f9c051569e",
+    "changed": "3a893c422675f42f6246b4c8858709a11426704d35e2d27470619c0171e59390",
+    "commit": "0465b67f80de2213bed2870298c8927263bc5054",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -199,40 +199,40 @@
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs the opt-in hook check.\nThe setup test checks the generated launcher, but the live proof remains unverified. The new installed-hook exercise at tests/test_tools_native_work.py:992 passes `--no-session-persistence`, which [Claude Code documents](https://code.claude.com/docs/en/claude-directory) as disabling transcript writes. Forge depends on the child transcript to measure usage. The proof list also records that the live check could not run. Enable transcript persistence for the receipt exercise and demonstrate that both the exit-2 exercise and the installed-hook handback pass on a signed-in host.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs the opt-in hook check.\nThe repair restores transcript persistence and removes the fixture's Claude stub. However, the proof list explicitly records that the live check could not run because the host was signed out. The setup test at line 562 verifies an unknown receipt for an unreadable transcript. It cannot demonstrate that Claude actually finishes after a hook exits 2 or that the installed hook records a measured, plan-billed handback. Run both exercises on a signed-in host and record their successful results.",
         "file": "tests/test_setup.py",
         "gain": 5,
         "harm": 4,
-        "line": 483,
+        "line": 562,
         "priority": "P1",
         "title": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - native work tests create offers and verify recorded usage.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d Removing the stash-file assertions and manually constructed pending offer addresses part of the finding. However, the new `_declare_scope` helper directly rewrites `.factory/fixes/<item>.json` at line 405, and the receipt and totals assertions still use Python subprocesses over `event_log.history_rows`, as the proof list confirms. A storage refactor preserving command behavior would still break these tests. Declare scope through Forge's supported workflow and verify usage through the owning public boundary.",
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - native work tests verify recorded Claude and Codex usage.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d Using `forge fix drop` removes the direct fixture edits, and `event_log.read` removes knowledge of the Git storage location. However, lines 360 and 374 still run Python subprocesses that serialize Forge's receipt and totals dictionaries. Assertions at lines 809\u2013811 and 913\u2013915 depend on their exact internal field names. The setup test also queries these modules directly at lines 560\u2013562. A change to those representations preserving command behaviour would still break the tests. Verify the usage through the owning user-facing boundary and keep representation-specific assertions out of these workflow tests.",
         "file": "tests/test_tools_native_work.py",
         "gain": 4,
         "harm": 4,
-        "line": 405,
+        "line": 360,
         "priority": "P1",
         "title": "Standard: Tests check behaviour at the boundary the user touches",
         "work": 3
       }
     ],
-    "id": "8bf5ed80-58cb-4044-a997-05baf8ef1a13",
+    "id": "c466bd94-d8af-462e-b4fc-dc0d3f378507",
     "last_finding_number": 13,
     "review_inputs": {
-      "cited": "d3c45e7b0fabbe5cba0d058a0af98db4c63a422441af293bcdabd946da44e786",
+      "cited": "50f690a10b48fdfef421fc36b26a153f36572465ae3cbacafb11a3321f2da243",
       "product": "04a7f080ccc97e03edb7570d6a4b5e02a34839948f8ccce50d8214a3743748a8",
-      "proof": "0326226d64e6e969473f169abb10b225ceb9cbef3e50ccd0e7c6d773056eeb4f",
+      "proof": "82950896d1acb09a6d199cccf8cdce1b5f78d9e3132139215270f947ee380346",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
-      "tests_workflows": "f8daa53ed1224bac1ff6f6aa8bd6e4c8da4a11ba7b1ab51d0a181192964cdb71"
+      "tests_workflows": "33154260ea9522bd34a53c5b29f7d602ab901cf8c782d16150f3ebc9e7b0d368"
     },
     "status": "blocked"
   },
   "round": 6,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -375,16 +375,21 @@
       "at": "2026-12-22T16:18:12.460405+00:00",
       "round": 6,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:29:40.228868+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T16:29:40.229964+00:00",
+      "round": 6,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T16:16:24.045535+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-22T16:29:40.229964+00:00",
     "file": "tests/test_setup.py",
-    "reason": "One more round",
-    "wait_id": "b780df69-5236-4b28-bcc6-9590c249fde8",
-    "worker_round": 5
+    "wait_id": "192c33dd-fc98-4438-be05-f244b0cd43eb"
   },
   "stuck": {
     "close": "284b26fa-9c1f-4f13-95ae-10d90279ed05",
