@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 
@@ -70,3 +71,27 @@ def test_2_wait_follows_git_refs_in_a_fresh_read_only_checkout(repo, tmp_path):
         assert not (git_dir / "forge").exists()
     finally:
         git_dir.chmod(0o700)
+
+
+def test_3_git_status_inspection_never_takes_optional_index_lock(repo, monkeypatch):
+    """Read-only worktree status scans never refresh the index or race concurrent commits."""
+    monkeypatch.setenv("GIT_OPTIONAL_LOCKS", "1")
+    _start_fix(repo, "scan-fix")
+    fix_tree = repo.path.parent / f"{repo.path.name}-fix-scan-fix"
+    tracked = fix_tree / ".factory" / "fixes" / "scan-fix.json"
+    index = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path", "index", cwd=fix_tree))
+
+    old_mtime = index.stat().st_mtime - 10
+    os.utime(index, (old_mtime, old_mtime))
+    tracked_stat = tracked.stat()
+    # Bump tracked mtime without changing contents so Git would otherwise refresh index via index.lock.
+    os.utime(tracked, (tracked_stat.st_atime + 10, tracked_stat.st_mtime + 10))
+    before = (index.stat().st_ino, index.stat().st_mtime_ns)
+
+    listed = repo.forge("next")
+    assert listed.returncode == 0, listed.stderr
+    assert (index.stat().st_ino, index.stat().st_mtime_ns) == before
+
+    queued = repo.forge("next", "--queue")
+    assert queued.returncode == 0, queued.stderr
+    assert (index.stat().st_ino, index.stat().st_mtime_ns) == before

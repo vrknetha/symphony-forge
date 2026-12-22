@@ -491,7 +491,13 @@ if _s.argv[1:] == ['task', 'start', {affected!r}] and _o.environ.get('FORGE_RUNN
     _runner(land, tmp_path, monkeypatch, code, clock=True)
 
     _wait_for(
-        lambda: attempts_path.exists() and sibling_merged.exists() and other_merged.exists(),
+        lambda: (
+            attempts_path.exists()
+            and sibling_merged.exists()
+            and other_merged.exists()
+            and f"[{affected}] · Waiting · Wait for this laptop (local disk is full)."
+            in land.repo.forge("next", "--queue").stdout
+        ),
         timeout=90,
         detail=lambda: f"attempts={attempts_path.exists()} sibling={sibling_merged.exists()} other={other_merged.exists()}\n{_runner_log(land)}",
     )
