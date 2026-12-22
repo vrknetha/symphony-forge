@@ -9,6 +9,12 @@
     "start": "c5fa85c561b73d490a347b72b3c544f69b2da45a"
   },
   "done_when": "After a failed check or test, close's next round runs first the tests that failed, and runs no test again whose files are unchanged since its last pass; CI on the pull request still runs the full suite. New and existing client repos get it on init or upgrade plus sync, and a test covers both.",
+  "drop": {
+    "at": "2026-12-22T18:17:26.473716+00:00",
+    "because": "Paused at round 9 with 6 open findings; unblocking FORGE-REBRAND-1/DOCS",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963446 +0530",
+    "status": "hotspot"
+  },
   "kind": "fix",
   "known": [
     {
@@ -245,7 +251,7 @@
     "status": "blocked"
   },
   "round": 9,
-  "status": "hotspot",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-10-10T15:16:51+00:00",
@@ -301,6 +307,10 @@
       "at": "2026-12-22T16:15:18.520719+00:00",
       "round": 9,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T18:17:26.474043+00:00",
+      "step": "drop"
     }
   ],
   "stop": {
