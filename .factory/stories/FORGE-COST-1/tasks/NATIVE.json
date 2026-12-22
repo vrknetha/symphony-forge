@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 334,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 5,
       "harm": 4,
       "line": 413,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -145,6 +145,32 @@
       "security": false,
       "title": "Standard: Tests check behaviour at the boundary the user touches",
       "work": 3
+    },
+    {
+      "area": "codex_child_usage() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 660,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
+      "work": 2
+    },
+    {
+      "area": "record_claude_stop() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 543,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Claude stops can lose their receipt while the billing probe runs",
+      "work": 3
     }
   ],
   "land": {
@@ -162,22 +188,22 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "043f5cc3620c88d30b2d75ec60dc34b6a24db8b25da1628c7694821a313976f0",
-    "changed": "470c8b373036f799695c1277f4498a5e48df50960a1bcc059772850285271bff",
-    "commit": "278d3dfce47ec0fb4aac2a01bb6bca6f99e9aad5",
+    "branch_diff": "b66bfee542abd10db362f9731c9b4f6580b667525ba97304a59fd632e2675464",
+    "changed": "ed0a65b5d1b08dd658148f08b15c23de9d94761c2c0d2ed2bbb933283a605fbf",
+    "commit": "ccd60ffff9b520a46f01c2318603aafbe8ee6605",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 3,
+      "1": 12,
+      "2": 13,
       "3": 7,
-      "4": 9,
-      "5": 11
+      "4": 11,
+      "5": 9
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - a Codex child resumes after one missing usage replay.\nThe new attempt-ID check correctly rejects the stale baseline, but line 660 returns before requesting a fresh snapshot. Since handback saves a baseline only when a snapshot exists at line 844, every subsequent round of that child also returns unknown. Collect the cumulative snapshot even when the current delta is unknowable, and use it to establish the next round's baseline. Extend the gap test with another successful replay to prove recovery.",
-        "file": "src/forge/native_usage.py",
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done\nCase: normal use - a Codex child resumes after one missing usage replay.\nLine 660 still returns before requesting a cumulative snapshot when the preceding baseline is missing. Handback can therefore never save a replacement baseline at line 844, leaving every subsequent round of that child unknown. Collect the snapshot even when the current delta is unknown and extend the gap test through the next successful round to prove recovery.",
+        "file": "src/forge/workflows/native_usage.py",
         "gain": 5,
         "harm": 4,
         "line": 660,
@@ -186,27 +212,37 @@
         "work": 2
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - the coordinator hands back a round and resumes the same Claude child while its previous billing probe is still running.\nThe second lookup at line 544 discards the original attempt identity. `_find_claude_matches` prefers the new pending offer over the completed round, so the previous transcript is applied to the new attempt. Its baseline is then saved under the new attempt ID, preventing the genuine new stop from finding the preceding baseline. Both rounds can lose their counts. Preserve the original eligible attempt IDs across collection and reconcile against those IDs under the item lock. The probe-barrier tests currently release the hook before offering another round.",
-        "file": "src/forge/native_usage.py",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Functional\nCase: normal use - the coordinator hands back a round and resumes the same Claude child during the previous billing probe.\nThe lookup at line 543 discards the original eligible attempt IDs. `_find_claude_matches` prefers the new pending offer, so the previous transcript can be assigned to the new attempt and its baseline saved under the wrong ID. Both rounds can lose their counts. Preserve the original attempt identity through collection and reconcile against it under the item lock. The probe tests still release the hook before offering another round.",
+        "file": "src/forge/workflows/native_usage.py",
         "gain": 5,
         "harm": 4,
-        "line": 544,
+        "line": 543,
         "priority": "P1",
         "title": "Claude stops can lose their receipt while the billing probe runs",
         "work": 3
       },
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs a native Forge subagent.\nThe setup test now covers unreadable transcripts, and the opt-in test exercises an exit-2 command. However, tests/test_tools_native_work.py:854\u2013861 replaces Forge's registered hook, and lines 871\u2013879 call `claude_billing` directly. No native offer, handback or signed-in receipt is checked. The test can pass even if real Claude Code stops never reach Forge or never record plan billing. Keep the exit-2 exercise and verify a native attempt through the installed hook with the signed-in host. The supplied proof also records the live check as skipped.",
+        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs a native Forge subagent.\nThe setup test verifies the generated async setting, but tests/test_tools_native_work.py:854\u2013861 replaces Forge's hook for the live exit-2 exercise. Lines 871\u2013879 then call `claude_billing` directly. The test can pass even if real stops never reach Forge or produce a plan-billed receipt. Keep the exit-2 exercise and verify a native offer and handback through the installed hook with the signed-in host. The supplied proof records the live check as skipped.",
         "file": "tests/test_setup.py",
         "gain": 5,
         "harm": 4,
-        "line": 511,
+        "line": 506,
         "priority": "P1",
         "title": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
         "work": 3
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a native Claude run reports one-hour cache writes or omits the cache-write duration.\nThe native test supplies only five-minute writes with a zero one-hour count and checks only the five-minute bucket. It would pass if the hook collapsed every cache write into that bucket, leaving the downstream calculator unable to apply the correct price or explain the fallback. The unavailable-auth case also reuses a transcript with no new usage, so dropping real counts on auth failure would pass. Exercise these inputs through the installed hook and handback. The separate PUBLISH and BOARD tasks can verify the resulting dollar estimates and display.",
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - repeated native stops and handbacks update an attempt.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d The receipt and totals helpers still open the internal event store through Python subprocesses. The test also requires a specific private stash file count at line 483, and tests/test_setup.py:522 constructs a pending record by hand. A storage refactor preserving observable behavior would break these checks. Create pending attempts through Forge commands and verify usage through the owning public boundary.",
+        "file": "tests/test_tools_native_work.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 352,
+        "priority": "P1",
+        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - a native Claude run reports one-hour cache writes or omits the cache-write duration.\nThe transcript fixture still supplies only five-minute writes with zero one-hour writes, and line 498 checks only the five-minute bucket. Collapsing all writes into that bucket would pass. The unavailable-auth round also reuses a transcript with no new response, so dropping real counts on auth failure would pass. Exercise both cache-write cases and a fresh response during auth failure through the installed hook and handback. PUBLISH and BOARD can verify the resulting prices and display.",
         "file": "tests/test_tools_native_work.py",
         "gain": 4,
         "harm": 3,
@@ -214,32 +250,22 @@
         "priority": "P1",
         "title": "Test: Forge uses dated model prices and shows plan billing without a dollar estimate",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - repeated native stops and handbacks update an attempt.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never markup, internal record formats or private calls.\u201d The replacement helpers now use Forge's merge logic, which fixes the duplicate implementation, but they still open the internal event store through Python subprocesses. The test additionally requires exactly one private stash JSON file at line 483, and tests/test_setup.py:528 constructs a private pending record by hand. A storage refactor preserving all observable behavior would break these checks. Create pending attempts through Forge commands and verify their resulting usage through the owning public boundary.",
-        "file": "tests/test_tools_native_work.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 353,
-        "priority": "P1",
-        "title": "Standard: Tests check behaviour at the boundary the user touches",
-        "work": 3
       }
     ],
-    "id": "5ff8b1a9-193d-4085-b2ab-1ac6217750ac",
-    "last_finding_number": 11,
+    "id": "96696bdb-7967-4e28-8038-4f7b70395369",
+    "last_finding_number": 13,
     "review_inputs": {
-      "cited": "6398df128056be5957bc3a6fec08cf19c99dfe69286863b2f57a9d69749c5539",
-      "product": "0d5a80113a52564aa9513400cdd71070e74ead1c9c18f6433ec9ad626dbc7daa",
+      "cited": "878089dc9a028d53772d43871d7e2e913b1b96734fa656d0558ee0caaea3207a",
+      "product": "3ae89ad360e4adcf851de4189e9510258699fe1d998540f330fabf35029782fe",
       "proof": "35ef6993c7dc72c3f19d49e007305721a3f18f850f7d08b614bd6a4aef8d5f13",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
-      "tests_workflows": "d236311c0fe504849b53f3eccbb1989da9db6de43bc8671f335d4e61b0bd36bb"
+      "tests_workflows": "e728926cf77ad7e6559b3d5604a14931e1b73fd88cb7f028d30b1c2c9c92c8c2"
     },
     "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -340,16 +366,21 @@
       "at": "2026-12-22T15:44:07.015407+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T15:46:30.426748+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T15:46:30.427716+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-19T14:54:48.476549+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/native_usage.py",
-    "reason": "One more round",
-    "wait_id": "7a748481-d9b9-481c-bfe6-89fda8354417",
-    "worker_round": 2
+    "at": "2026-12-22T15:46:30.427716+00:00",
+    "file": "src/forge/workflows/native_usage.py",
+    "wait_id": "b7fbc9dd-41ba-4109-9c09-607b96fff151"
   },
   "stuck": {
     "close": "26989fe0-4835-4140-8745-aaa25387d6e4",
