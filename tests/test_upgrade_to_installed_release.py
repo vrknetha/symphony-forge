@@ -581,6 +581,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                       'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
+    retired_fixture = ROOT / "tests/fixtures/simplified-technical-english"
     retired_guides = (
         ".claude/skills/forge/migrate-skill.md",
         ".codex/skills/forge/migrate-skill.md",
@@ -590,14 +591,9 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                        "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")),
     )
     for path in retired_guides:
-        if path.endswith("/skills/simplified-technical-english/SKILL.md"):
-            content = "<!-- Forge bundles this skill from github.com/0xpili/simplified-technical-english -->\n"
-        elif path.endswith(("/skills/simplified-technical-english/LICENSE",
-                            "/skills/simplified-technical-english/NOTICE.md")):
-            content = (
-                "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
-                "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org.\n"
-            )
+        if "/skills/simplified-technical-english/" in path:
+            rel_name = path.split("/skills/simplified-technical-english/", 1)[1]
+            content = (retired_fixture / rel_name).read_text(encoding="utf-8")
         else:
             content = "# Retired guide\n"
         upgrade.on_main(path, content)

@@ -1,20 +1,23 @@
 """Ship bundled security audit skill to both agent hosts and retire the plain English skill."""
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 from pathlib import Path
 from typing import Any
 
 RETIRED_SKILL = "skills/simplified-technical-english"
-# Retired MIT parts of the previously bundled skill; removed on sync and upgrade.
-RETIRED_FILES = ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.md",
-                 "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")
-_SKILL_MARKER = "Forge bundles this skill from github.com/0xpili/simplified-technical-english"
-_NOTICE_MARKER = (
-    "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
-    "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org."
-)
+# Exact SHA-256 digests (CRLF normalized to LF) of the 7 former bundled files.
+RETIRED_FILES = {
+    "LICENSE": "46cd8b8b6a54de3476fcd19e1274669a6c6e006e9877435fc9cb4aeb168b89c2",
+    "NOTICE.md": "d1c78c8a1b8125eb3c6e7b43d85e0b18ede625c8c34ea95e3760eb75b251a9da",
+    "SKILL.md": "4ee03513471591a65a44ea8e38e48b42490a185fabbddf83cf5ecc632661e0df",
+    "examples/before-after.md": "b8ad7ffc15228e8e3dd9a8f17f21309caddff19628be13a03cf77319eafeeafd",
+    "references/substitutions.md": "0c5a1d0a92466422adf0731805f4731eccc96c75ff6d029287bf679cebb274d1",
+    "references/writing-rules.md": "3e42a14e35abdea6959cdfcf390e05bb1dcae1dc7120c02c3a588ae924455ab5",
+    "scripts/ste_check.py": "71850aa6f0aebaf980b176c59a18d13c713640ecd30d773e2fd04cf09a2244a2",
+}
 
 
 def _is_junction(path: Path) -> bool:
@@ -48,23 +51,14 @@ def has_symlink_ancestor(top: Path, target: Path) -> bool:
     )
 
 
-def _has_marker(top: Path, path: Path, marker: str) -> bool:
-    if has_symlink_ancestor(top, path) or not path.is_file() or path.is_symlink():
+def _is_bundled_file(top: Path, path: Path, digest: str) -> bool:
+    if has_symlink_ancestor(top, path) or path.is_symlink() or _is_junction(path) or not path.is_file():
         return False
     try:
-        return marker in path.read_text(encoding="utf-8", errors="ignore")
+        raw = path.read_bytes()
     except OSError:
         return False
-
-
-def _is_forge_bundled(top: Path, host: str) -> bool:
-    base = top / host / RETIRED_SKILL
-    if not base.exists() or has_symlink_ancestor(top, base / "SKILL.md"):
-        return False
-    skill = base / "SKILL.md"
-    if skill.exists() or skill.is_symlink():
-        return _has_marker(top, skill, _SKILL_MARKER)
-    return any(_has_marker(top, base / name, _NOTICE_MARKER) for name in ("LICENSE", "NOTICE.md"))
+    return hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest() == digest
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
@@ -75,11 +69,8 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                path.read_bytes().decode("utf-8")
                for host in (".claude", ".codex") for path in paths if path.is_file()}
     for host in (".claude", ".codex"):
-        if not _is_forge_bundled(top, host):
-            continue
-        for name in RETIRED_FILES:
+        for name, digest in RETIRED_FILES.items():
             rel = f"{host}/{RETIRED_SKILL}/{name}"
-            path = top / rel
-            if not has_symlink_ancestor(top, path) and (path.is_file() or path.is_symlink()):
+            if _is_bundled_file(top, top / rel, digest):
                 shipped[rel] = ""
     return shipped
