@@ -63,70 +63,22 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "14536ab90da1b1e02b9f2c7b0e71fe2ccb2651abd5cef98625493093350fcdc3",
-    "changed": "98b43934985c30b62ac0aeb3d585dba03402d00afae6eb4cf1fc793308f6865d",
-    "commit": "cb79b1eef5591498af275d38597744646d0623cd",
+    "branch_diff": "f995da2f120c1c45b4615953465113ffec5239f04cfe5518ad683b52cd70dd68",
+    "changed": "d7dbaabb5b7ab0e7647972ce26ad0799d5d6da1f19eb6fba1b9ef544cb46cefc",
+    "commit": "4285d18423906f97970c637109654a78fe270659",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a task branch is squashed or its first commit is amended to include implementation changes.\nThe new git log command limits its output to repo.state_path(item). Consequently, added_paths contains only the excluded state record, even when that commit also changes source files. The intersection in _ref_diff_paths then removes those implementation changes from the queue's actual scope, allowing overlapping work to proceed. The previous diff-tree check examined the entire commit. Restore that whole-commit check before treating the start commit as an inherited base. [Git's log documentation](https://git-scm.com/docs/git-log#Documentation/git-log.txt---full-diff) confirms the path restriction.",
-        "file": "src/forge/workflows/file_queue.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 178,
-        "priority": "P1",
-        "title": "Preserve task edits made in the commit that creates the state record",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Forge registers a fix successfully but refuses to dispatch its worker.\nTest 13 accepts any failed work command whose stderr omits one particular waiting message. An exception, another refusal, or a wait reported on stdout all pass. Test 12 at lines 520\u2013531 stops at registration for both scenarios, even though the other changed fixtures demonstrate that fixes can be registered before their scope is supplied for work. Exercise actual worker dispatch with the existing external worker fake, assert success, and isolate the removed-part scenarios so the first unknown-scope fix cannot block the second scenario.",
-        "file": "tests/test_file_queue_order.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 548,
-        "priority": "P1",
-        "title": "Gate: Prove that both queue deadlock fixes allow worker dispatch",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nRaise: Functional\nCase: normal use - a shallow checkout contains the default and task branch tips but lacks their common ancestor.\nThe previous implementation fell back to comparing the two trees directly when merge-base failed. The new three-dot diff requires a common ancestor and discards its exit status. Its empty stdout is consequently treated as an unchanged branch, hiding committed paths from overlap detection. Preserve the direct comparison fallback on failure while retaining the shared result for successful diffs. See [Git diff semantics](https://git-scm.com/docs/git-diff) and [shallow history](https://git-scm.com/docs/shallow).\nAdds work: restore the failed-diff fallback; F 1 x H 2 = 2; 2 x C 1 = 2",
-        "file": "src/forge/workflows/file_queue.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 139,
-        "priority": "P2",
-        "title": "Follow-up: Restore committed-path detection when Git cannot find a merge base",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 2, Harm 2\nRaise: Scale\nThe shared ls-tree command now enumerates every tracked file. spotted.read additionally constructs a Path and inspects its parent for every entry, even if there are no spotted records. In a 100,000-file repository this processes 100,000 paths to answer a directory-specific query. The same full listing is introduced in before_signoff and board_facts.landed_fixes. Share a listing restricted to the required directories so reducing Git process count also preserves the previous bound on the amount of data processed.",
-        "file": "src/forge/workflows/spotted.py",
-        "gain": 2,
-        "harm": 2,
-        "line": 91,
-        "priority": "P2",
-        "title": "Follow-up: Bound the shared tree listing to the directories Forge reads",
-        "work": 2
-      }
-    ],
-    "id": "6f4f8cfa-ce49-4884-9f7d-90fc54068e07",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b9da38fb-3070-4bf7-9019-09885f17f45e",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "f03db97533d9c3f172e4768809a3c1990e6013efe25ef4ec3ea2e58f17ed705b",
-      "product": "11ae1a5ada803b8782369c06356fcfb45561e129f54227b296fedd48f376bfa5",
-      "proof": "dee87ccad36f0f00d22ff2d5564fdb341e84a00596d7ed9b738c728d6cce1588",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e8e6d43cd938bbf3547fb5b2ebcc11f7217f45eb2cd189b16001f834b94c9320",
+      "proof": "8f18c286e719a998ca1fc8b916eacd34867fe7ff3f91a3eacd03466ab58374e7",
       "requirements": "cdc9b793e2b5500986d45624e5e87da4e9d51dda51db22015163946c9bef03dc",
       "review_level": "P1",
-      "tests_workflows": "6a5e13d214f07d7e1630847a57fe205f0bf072b9caa0992c7d9b0b1db1b4755f"
+      "tests_workflows": "2b8e5e3d11c311fbd7dbaa464d7adc8f6a7218f15cda1222b98c053bba6bb4a8"
     },
     "status": "clean"
   },
@@ -134,7 +86,7 @@
   "scope": [
     "src/forge/workflows/file_queue.py"
   ],
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T11:42:19.676719+00:00",
@@ -153,6 +105,10 @@
       "at": "2026-12-22T12:20:12.729823+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T12:28:51.652356+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

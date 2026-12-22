@@ -100,6 +100,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/nextstep.py\tIf nextstep._overlaps populates the shared overlap-files cache before file_queue runs in a shallow checkout with no merge-base, it stores empty stdout without trying a two-tree diff fallback.",
+      "kind": "edge",
+      "path": "src/forge/workflows/nextstep.py",
+      "line": 408,
+      "text": "If nextstep._overlaps populates the shared overlap-files cache before file_queue runs in a shallow checkout with no merge-base, it stores empty stdout without trying a two-tree diff fallback.",
+      "from": "worker",
+      "item": "fix-main-red-filequeue-nightly",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/spotted.py\tFollow-up: Bound the shared tree listing to the directories Forge reads",
       "kind": "edge",
       "path": "src/forge/workflows/spotted.py",
