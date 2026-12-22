@@ -101,7 +101,7 @@ def test_3_a_single_entry_asked_for_by_the_other_family_gives_the_default_model(
     _work(repo, _plain_part(repo), "claude", f"[models.build]\n{NOVA}", "BOARD/HELP")
     options = claude_calls(claude)[-1]["options"]
     # Omitted Claude entries now default to Sonnet at low effort.
-    assert (options["model"], options["effort"]) == ("claude-sonnet-5-5", "low")
+    assert (options["model"], options["effort"]) == ("claude-sonnet-5-6", "low")
     assert "gpt-6-nova" not in options.values()
 
 

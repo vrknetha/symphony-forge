@@ -380,12 +380,11 @@ Claude work in a Claude Code chat runs as a background subagent. Codex does the 
 Codex chat when `codex_fast` is on. Work outside its own chat, including background runs, uses
 a separate process (the kit): the Claude Agent SDK or Codex app server. Codex builds also use the app
 server when `codex_fast` is off or absent. Claude-only and Codex-only repos need a coordinating session.
-Antigravity work uses `agy acp`. With `tools = "antigravity"`, run `forge work` and `forge read` from a terminal.
+Antigravity work uses `agy acp` (build default `gemini-helium`). With `tools = "antigravity"`, run `forge work` and `forge read` from a terminal.
 With both tools, Autoreview uses Codex for Claude and Antigravity builds.
 Codex reviews its builds until Claude passes the recorded cases. Missing review tools stop review.
-Claude code reviews and design builds default to `claude-sonnet-5-5` at high effort.
-Codex plan reads default to `gpt-6.3-astra` at high effort. New repos use the same model
-and effort for Codex reviews.
+Claude reviews and design default to `claude-sonnet-5-6` at high.
+Codex reads and new reviews default to `gpt-6.3-astra` at high.
 Pins stay. Codex reviews use Autoreview's default model and effort where unset.
 
 **Running a handed-out round.** Start the named role in the background. Keep the item's chat

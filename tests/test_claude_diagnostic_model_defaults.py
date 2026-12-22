@@ -12,7 +12,7 @@ from test_worker import calls
 STORY = "FIX-NO-OPUS-OUTSIDE-COORDINATOR"
 
 DIAGNOSTICS = ("debugger", "security", "performance")
-SONNET = {"model": "claude-sonnet-5-5", "effort": "high"}
+SONNET = {"model": "claude-sonnet-5-6", "effort": "high"}
 
 
 def _role_budget(client, name):

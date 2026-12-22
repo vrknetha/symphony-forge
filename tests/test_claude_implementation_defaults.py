@@ -15,7 +15,7 @@ from test_worker import calls, install_claude
 from test_close import env  # noqa: F401
 
 STORY = "FIX-CLAUDE-SONNET-DEFAULT"
-SONNET = {"model": "claude-sonnet-5-5", "effort": "high"}
+SONNET = {"model": "claude-sonnet-5-6", "effort": "high"}
 
 
 def test_1_init_claude_only_repo_uses_low_implementation_and_sonnet_reads(repo, gh, tmp_path):
@@ -37,9 +37,9 @@ def test_1_init_claude_only_repo_uses_low_implementation_and_sonnet_reads(repo, 
     assert models["grill"]["claude"] == {**SONNET, "effort": "high"}
     assert models["review"]["claude"] == SONNET
     frontend = (client / ".claude/agents/frontend.md").read_text("utf-8")
-    assert 'model: "claude-sonnet-5-5"' in frontend and 'effort: "high"' in frontend
+    assert 'model: "claude-sonnet-5-6"' in frontend and 'effort: "high"' in frontend
     guide = (client / ".codex/skills/forge/settings-reference.md").read_text("utf-8")
-    assert "Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort." in guide
+    assert "Claude design, including frontend, defaults to `claude-sonnet-5-6` at `high` effort." in guide
 
 
 def test_2_new_repo_keeps_model_pins_on_sync_and_gets_opt_in_notes(repo, gh, tmp_path):
@@ -60,9 +60,9 @@ def test_2_new_repo_keeps_model_pins_on_sync_and_gets_opt_in_notes(repo, gh, tmp
     assert models["design"]["claude"] == {"model": "claude-opus-5-5", "effort": "high"}
     for host in (".claude", ".codex"):
         notes = (client / host / "skills/forge/settings-reference.md").read_text("utf-8")
-        assert "Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort." in notes
-        assert 'model = "claude-sonnet-5-5", effort = "low"' in notes
-        assert 'model = "claude-sonnet-5-5", effort = "high"' in notes
+        assert "Claude design, including frontend, defaults to `claude-sonnet-5-6` at `high` effort." in notes
+        assert 'model = "claude-sonnet-5-6", effort = "low"' in notes
+        assert 'model = "claude-sonnet-5-6", effort = "high"' in notes
         assert "Existing model entries stay unchanged" in notes
 
 
@@ -84,13 +84,13 @@ def test_3_plan_read_with_no_claude_entry_uses_builtin_sonnet_high(repo, tmp_pat
         assert result.returncode == 0, result.stdout + result.stderr
         offered = json.loads(result.stdout)
         assert (offered["role"], offered["tool"], offered["model"], offered["effort"]) == (
-            "reader", "claude", "claude-sonnet-5-5", "high")
+            "reader", "claude", "claude-sonnet-5-6", "high")
         assert Path(offered["checkout"]).resolve() == shop.resolve()
         assert calls(log) == []
         finished = owner.forge("handback", "SHOP", "--round", str(offered["round"]),
                                "--subagent", "default-reader", "--text", "No findings.")
         assert finished.returncode == 0, finished.stdout + finished.stderr
-        assert "reader: claude (claude-sonnet-5-5), a subagent of this Claude Code session" in (
+        assert "reader: claude (claude-sonnet-5-6), a subagent of this Claude Code session" in (
             (shop / "plans/SHOP.read.md").read_text("utf-8"))
     finally:
         owner.close()
@@ -108,4 +108,4 @@ def test_4_lite_and_fix_with_no_claude_entries_use_builtin_sonnet_low(repo):
     for _ in range(2):
         result = repo.forge("work", "correct-greeting")
         assert result.returncode == 0, result.stdout + result.stderr
-        assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "low")
+        assert (calls(log)[-1]["options"]["model"], calls(log)[-1]["options"]["effort"]) == ("claude-sonnet-5-6", "low")

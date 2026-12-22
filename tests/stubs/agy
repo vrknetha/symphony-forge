@@ -79,7 +79,7 @@ model = "gemini-4-argon"
 review_session = None
 prompt_counts = {}
 effort = "low"
-models = [model, "gemini-3.8-flash"]
+models = [model, "gemini-3.8-flash", "gemini-helium"]
 if os.environ.get("STUB_AGY_PLAN") != "plus":
     models.insert(0, "gemini-4-neon")
 

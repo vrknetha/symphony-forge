@@ -94,19 +94,19 @@ VERSION = re.compile(r"v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?")
 KINDS = ("build", "fix", "lite", "explore", "grill", "design", "review", "light_review", "ask")
 SUBAGENTS = ("subagents", "subagent_effort")
 # A worker's models when forge.toml has no entry for its family, so Forge always names them.
-WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "low"},
+WORKER_DEFAULTS = {"claude": {"model": "claude-sonnet-5-6", "effort": "low"},
                    "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
-                   "antigravity": {"model": "default", "effort": "low"}}
-DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-5", "effort": "high"},
+                   "antigravity": {"model": "gemini-helium", "effort": "low"}}
+DESIGN_DEFAULTS = {"claude": {"model": "claude-sonnet-5-6", "effort": "high"},
                    "codex": {"model": "gpt-6.3-astra", "effort": "medium"},
                    "antigravity": {"model": "default", "effort": "high"}}
 EXPLORE_DEFAULTS = {"claude": {"model": "claude-haiku-5-5", "effort": "high"},
                     "codex": {"model": "gpt-6.1-terra", "effort": "medium"},
                     "antigravity": {"model": "gemini-4-neon", "effort": "low"}}
-CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+CLAUDE_GRILL_DEFAULT = {"model": "claude-sonnet-5-6", "effort": "high"}
 GRILL_DEFAULTS = {"claude": CLAUDE_GRILL_DEFAULT,
                   "codex": {"model": "gpt-6.3-astra", "effort": "high"}}
-CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-5", "effort": "high"}
+CLAUDE_REVIEW_DEFAULT = {"model": "claude-sonnet-5-6", "effort": "high"}
 SUBAGENT_DEFAULT = {"model": "claude-haiku-5-5", "effort": "high"}
 
 

@@ -568,16 +568,16 @@ Build, fix, lite, explore and grill set a model and reasoning effort.
 Build, fix, lite and explore can also set the subagents' model and effort. Build, fix, lite and explore may
 instead hold one entry per family, such as `[models.build.codex]` and `[models.build.claude]`. A
 single entry counts for its model's family: a gpt model is Codex's, any other is Claude's. When a
-build, fix or lite kind has no Claude entry, Forge uses `claude-sonnet-5-5` at low effort.
-Claude plan reads default to `claude-sonnet-5-5` at high effort, including when Claude is the only
+build, fix or lite kind has no Claude entry, Forge uses `claude-sonnet-5-6` at low effort.
+Claude plan reads default to `claude-sonnet-5-6` at high effort, including when Claude is the only
 installed tool. Claude planner and architect roles use that plan-read entry; debugger,
-security and performance use Sonnet 5.5 at high effort. Codex build, fix, lite and design use
+security and performance use Sonnet 5.6 at high effort. Codex build, fix, lite and design use
 `gpt-6.3-astra` at medium effort by default. Codex exploration uses `gpt-6.1-terra` at medium effort.
 Ask your agent to change these settings in a fix.
 
 `forge init` writes these Codex defaults and sets Claude build, fix and lite to low effort.
 Codex plan reads default to `gpt-6.3-astra` at high effort.
-Claude design, frontend builds and plan reads default to `claude-sonnet-5-5` at high effort.
+Claude design, frontend builds and plan reads default to `claude-sonnet-5-6` at high effort.
 New repos pin Claude reviews to the same model and effort.
 On upgrade, Forge replaces Terra in Codex review entries with Astra at high effort.
 Forge keeps other configured models and efforts. To switch a role, set both its `model` and `effort`.
@@ -601,13 +601,13 @@ uses the same pair. These options affect only the Claude builder's turn, not
 other Claude sessions or settings. Codex helpers keep their pair, defaulting to
 `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
 
-To opt in, set `model` to `"claude-sonnet-5-5"` and `effort` to `"low"` in the three
+To opt in, set `model` to `"claude-sonnet-5-6"` and `effort` to `"low"` in the three
 Claude implementation entries. Set Sonnet at high in Claude design, grill and review, and
 `gpt-6.3-astra` at high in Codex grill. A missing implementation entry
 can be added before the first table with one line per kind, replacing `build` below:
-`models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
+`models.build.claude = { model = "claude-sonnet-5-6", effort = "low" }`.
 For plan reads, use this line:
-`models.grill.claude = { model = "claude-sonnet-5-5", effort = "high" }`.
+`models.grill.claude = { model = "claude-sonnet-5-6", effort = "high" }`.
 Move a single build, fix or lite entry to its family's table first. Run `forge sync` after
 changing settings to refresh subagent roles.
 
@@ -618,13 +618,13 @@ review. With both tools, prototype sign-off uses Codex when installed and Claude
 If all three families built the item, close selects an installed family that did not build
 the latest round. If merge needs another review, it uses the family that reviewed at close.
 New repos use Astra at high effort for Codex code reviews, including working-prototype reviews.
-With no Claude review entry, Forge uses `claude-sonnet-5-5` at high effort.
+With no Claude review entry, Forge uses `claude-sonnet-5-6` at high effort.
 Unset Codex model or effort values use Autoreview's defaults.
 
 A story task marked User-facing or a client fix allowed as "Prototype before sign-off"
 uses its selected tool's design entry: `[models.design.codex]` on Codex and
 `[models.design.claude]` on Claude. Claude's default is
-`claude-sonnet-5-5` at high effort. With `tools = "both"` and `workers = "split"`, the
+`claude-sonnet-5-6` at high effort. With `tools = "both"` and `workers = "split"`, the
 fallback applies only to Claude design rounds run through its kit. If the `claude` command
 is missing, or Claude fails before changing the checkout,
 Forge uses `[models.design.codex]` instead. The default is `gpt-6.3-astra` at medium effort.

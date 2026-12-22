@@ -61,7 +61,7 @@ def _expected_agents(model: str, effort: str) -> dict[str, dict[str, str]]:
 
 DEFAULT_AGENTS = {
     **_expected_agents("claude-haiku-5-5", "high"),
-    **{name: {"model": "claude-sonnet-5-5", "effort": "high"}
+    **{name: {"model": "claude-sonnet-5-6", "effort": "high"}
        for name in ("debugger", "security", "performance")},
 }
 
@@ -93,7 +93,7 @@ def test_6_claude_builder_gets_haiku_helpers(repo, gh, tmp_path, monkeypatch, sd
     item = f"BOARD/{task}"
     # Configure the client's settings before branching. Close correctly removes task-owned
     # settings edits when the task is not a settings change.
-    budgets = {"build": ("custom-haiku", "medium"), "fix": ("claude-sonnet-5-5", "high"),
+    budgets = {"build": ("custom-haiku", "medium"), "fix": ("claude-sonnet-5-6", "high"),
                "lite": ("claude-haiku-5-5", "low")}
     env, folder, log = _round_client(repo, gh, tmp_path, monkeypatch, "claude", history=history,
                                      sdk_data=sdk_data, task=task, helper_budgets=budgets)
@@ -154,8 +154,8 @@ def test_10_no_process_wide_setting(repo, gh, tmp_path, monkeypatch, sdk_data):
     # A different kind's pair must not replace the default for this build kind.
     config = folder / "forge.toml"
     config.write_text(config.read_text("utf-8").replace(
-        'models.lite = { model = "claude-sonnet-5-5", effort = "low" }',
-        'models.lite = { model = "claude-sonnet-5-5", effort = "low", '
+        'models.lite = { model = "claude-sonnet-5-6", effort = "low" }',
+        'models.lite = { model = "claude-sonnet-5-6", effort = "low", '
         'subagents = "custom-haiku", subagent_effort = "medium" }'), encoding="utf-8")
     repo.git("add", "forge.toml", cwd=folder)
     repo.git("commit", "--allow-empty", "-q", "-m", "Keep a separate lite helper budget", cwd=folder)
@@ -177,8 +177,8 @@ def test_11_one_key_is_refused_as_today(repo, gh, tmp_path, monkeypatch, sdk_dat
     config = folder / "forge.toml"
     text = config.read_text("utf-8")
     text = text.replace(
-        'models.build = { model = "claude-sonnet-5-5", effort = "low" }',
-        'models.build = { model = "claude-sonnet-5-5", effort = "low", '
+        'models.build = { model = "claude-sonnet-5-6", effort = "low" }',
+        'models.build = { model = "claude-sonnet-5-6", effort = "low", '
         'subagents = "claude-haiku-5-5" }')
     assert 'subagents = "claude-haiku-5-5" }' in text
     config.write_text(text, encoding="utf-8")

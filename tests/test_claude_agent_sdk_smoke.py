@@ -22,7 +22,7 @@ from conftest import patient
 
 
 STORY = "codex-0-169-0-and-later-add-environmenti"
-PIN = "0.2.187"
+PIN = "0.2.201"
 READY = "forge-sdk-ready"
 DATA = Path(os.environ.get("XDG_DATA_HOME") or os.environ.get("LOCALAPPDATA")
             or Path.home() / ".local" / "share")

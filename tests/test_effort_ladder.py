@@ -39,7 +39,7 @@ def _round_client(repo, gh, tmp_path, monkeypatch, mode, effort="low", task="HEL
     env = close_env.__wrapped__(repo, gh, tmp_path, monkeypatch)
     version = repo.forge("--version").stdout.split()[-1]
     family = "claude" if mode == "claude" else "codex"
-    model = "claude-sonnet-5-5" if family == "claude" else "gpt-6.1-sol"
+    model = "claude-sonnet-5-6" if family == "claude" else "gpt-6.1-sol"
     helpers = ', subagents = "gpt-6-luna", subagent_effort = "max"' if family == "codex" else ""
     pairs = {kind: (f', subagents = "{helper_budgets[kind][0]}", '
                     f'subagent_effort = "{helper_budgets[kind][1]}"' if helper_budgets else helpers)
@@ -52,9 +52,9 @@ def _round_client(repo, gh, tmp_path, monkeypatch, mode, effort="low", task="HEL
                         for kind in ("build", "fix", "lite")))
     if fixed:
         settings += ('models.review.codex = { model = "gpt-6.1-sol", effort = "medium" }\n'
-                     'models.grill.claude = { model = "claude-sonnet-5-5", effort = "medium" }\n'
+                     'models.grill.claude = { model = "claude-sonnet-5-6", effort = "medium" }\n'
                      'models.design.codex = { model = "gpt-6.1-sol", effort = "medium" }\n'
-                     'models.design.claude = { model = "claude-sonnet-5-5", effort = "medium" }\n')
+                     'models.design.claude = { model = "claude-sonnet-5-6", effort = "medium" }\n')
     if history == "new":
         client = tmp_path / "client"
         client.mkdir()
@@ -126,7 +126,7 @@ def test_1_a_failed_round_runs_at_top_effort_in_the_same_thread(
         monkeypatch.setenv("CODEX_THREAD_ID", "coordinator")
         monkeypatch.delenv("CLAUDECODE", raising=False)
     settings_before = (folder / "forge.toml").read_bytes()
-    model = "claude-sonnet-5-5" if family == "claude" else "gpt-6.1-sol"
+    model = "claude-sonnet-5-6" if family == "claude" else "gpt-6.1-sol"
     commit_env = "STUB_CLAUDE_COMMIT_FROM" if family == "claude" else "STUB_CODEX_COMMIT_FROM"
     monkeypatch.setenv(commit_env, "1")
     (folder / "web/help.py").parent.mkdir(parents=True, exist_ok=True)
@@ -360,7 +360,7 @@ def test_7_claude_rounds_outside_a_chat_require_the_sdk(
     if sdk_installed:
         assert worked.returncode == 0, worked.stdout + worked.stderr
         [call] = calls(log)
-        assert call["options"]["model"] == "claude-sonnet-5-5"
+        assert call["options"]["model"] == "claude-sonnet-5-6"
     else:
         assert worked.returncode == 1
         assert "Claude Agent SDK" in worked.stderr and "forge doctor --fix" in worked.stderr
@@ -379,7 +379,7 @@ def test_8_native_round_names_the_requested_effort(
         missing_data = tmp_path / "without-sdk"
         missing_data.mkdir()
         monkeypatch.setenv("XDG_DATA_HOME", str(missing_data))
-        model, raised = "claude-sonnet-5-5", "xhigh"
+        model, raised = "claude-sonnet-5-6", "xhigh"
         host_name = "claude-session"
     else:
         monkeypatch.delenv("CLAUDECODE", raising=False)
