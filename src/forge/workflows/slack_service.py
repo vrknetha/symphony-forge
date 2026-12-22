@@ -7,9 +7,14 @@ from pathlib import Path
 import plistlib
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
+import threading
+import time
+import uuid
+from xml.sax.saxutils import escape as xml_escape
 
 from forge.state import slack_format, slack_inbox, slack_platform
 
@@ -18,6 +23,8 @@ SYSTEMD_UNIT = "forge-slack-listener.service"
 WINDOWS_TASK_NAME = "ForgeSlackListener"
 WINDOWS_STARTUP_FILE = "forge-slack-listener.cmd"
 MANUAL_STOP_MARKER = "listener.stopped"
+SUPERVISOR_LOCK_FILE = "supervisor.lock"
+MANAGED_SERVICE_ENV = "FORGE_SLACK_MANAGED_SERVICE"
 _SYSTEM_BIN_PREFIXES = ("/bin/", "/usr/bin/", "/sbin/", "/usr/sbin/", "/system/", "/library/")
 _SKIP_RESTART_ENV = ("FORGE_NO_RUNNER", "FORGE_BOX_GUEST", "CI")
 
@@ -28,11 +35,23 @@ class ServiceResult:
     started: bool
     backend: str
     path: Path | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class ServiceRemoval:
+    removed: bool
+    error: str | None = None
 
 
 def listener_command() -> list[str]:
     """Return the argv used to launch forge-slack listen cleanly."""
     return [sys.executable, "-P", "-m", "forge.slack", "listen"]
+
+
+def supervisor_command() -> list[str]:
+    """Return the argv used to launch the crash-supervising listener loop."""
+    return [sys.executable, "-P", "-m", "forge.slack", "listen", "--supervise"]
 
 
 def _slack_dir(directory: Path) -> Path:
@@ -41,6 +60,10 @@ def _slack_dir(directory: Path) -> Path:
 
 def manual_stop_path(directory: Path) -> Path:
     return _slack_dir(directory) / MANUAL_STOP_MARKER
+
+
+def supervisor_lock_path(directory: Path) -> Path:
+    return _slack_dir(directory) / SUPERVISOR_LOCK_FILE
 
 
 def is_manually_stopped(directory: Path) -> bool:
@@ -80,6 +103,31 @@ def ensure_private_log_file(log_path: Path) -> None:
         os.close(fd)
 
 
+def _open_append_log(log_path: Path) -> tuple[int, int]:
+    """Open listener.log in owner-only append mode positioned at EOF."""
+    slack_platform.ensure_private_dir(log_path.parent, allow_existing_posix=True)
+    if os.name == "nt":
+        slack_platform.reject_reparse_point(log_path)
+    created = False
+    base_flags = os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        log_fd = os.open(log_path, base_flags | os.O_CREAT | os.O_EXCL, 0o600)
+        created = True
+    except FileExistsError:
+        if os.name == "nt":
+            slack_platform.reject_reparse_point(log_path)
+        log_fd = os.open(log_path, base_flags, 0o600)
+    try:
+        if created and os.name == "nt":
+            slack_platform.restrict_private_path(log_path, is_dir=False)
+        slack_platform.private(log_path, os.fstat(log_fd), stat.S_IFREG, 0o600)
+        offset = os.lseek(log_fd, 0, os.SEEK_END)
+        return log_fd, offset
+    except Exception:
+        os.close(log_fd)
+        raise
+
+
 def _service_cli_allowed(cmd_path: str | None) -> bool:
     if not cmd_path:
         return False
@@ -99,9 +147,21 @@ def _service_cli_allowed(cmd_path: str | None) -> bool:
     return True
 
 
+def _service_cli_path(name: str) -> str | None:
+    exe = shutil.which(name)
+    return exe if _service_cli_allowed(exe) else None
+
+
+def _cmd_detail(result: subprocess.CompletedProcess[str] | None, fallback: str) -> str:
+    if result is None:
+        return fallback
+    text = (result.stderr or result.stdout or "").strip()
+    return text or f"exit code {result.returncode}"
+
+
 def _run_service_cmd(args: list[str], *, timeout: float = 10.0) -> subprocess.CompletedProcess[str] | None:
-    exe = shutil.which(args[0])
-    if not _service_cli_allowed(exe):
+    exe = _service_cli_path(args[0])
+    if exe is None:
         return None
     clean_env = {k: v for k, v in os.environ.items() if k.upper() not in slack_platform._TOKEN_ENV_VARS}
     try:
@@ -120,7 +180,7 @@ def _run_service_cmd(args: list[str], *, timeout: float = 10.0) -> subprocess.Co
 
 
 def _service_env_vars() -> dict[str, str]:
-    env: dict[str, str] = {}
+    env: dict[str, str] = {MANAGED_SERVICE_ENV: "1"}
     for key in ("XDG_CONFIG_HOME", "APPDATA", "PATH"):
         value = os.environ.get(key)
         if value:
@@ -140,10 +200,8 @@ def build_launchd_plist(log_path: Path, *, command: list[str] | None = None) -> 
         "KeepAlive": True,
         "StandardOutPath": str(log_path),
         "StandardErrorPath": str(log_path),
+        "EnvironmentVariables": _service_env_vars(),
     }
-    env_vars = _service_env_vars()
-    if env_vars:
-        payload["EnvironmentVariables"] = env_vars
     return plistlib.dumps(payload, fmt=plistlib.FMT_XML, sort_keys=True)
 
 
@@ -189,8 +247,73 @@ def windows_startup_cmd_path() -> Path:
 
 
 def build_windows_startup_cmd(log_path: Path, *, command: list[str] | None = None) -> str:
-    cmdline = subprocess.list2cmdline(list(command or listener_command()))
-    return f'@echo off\r\nstart "" /b {cmdline} >> "{log_path}" 2>&1\r\n'
+    cmdline = subprocess.list2cmdline(list(command or supervisor_command()))
+    return (
+        "@echo off\r\n"
+        f'set "{MANAGED_SERVICE_ENV}=1"\r\n'
+        f'start "" /b {cmdline} >> "{log_path}" 2>&1\r\n'
+    )
+
+
+def build_windows_task_xml(log_path: Path, *, command: list[str] | None = None) -> str:
+    """Return Windows Task Scheduler XML with logon trigger, PT0S limit, and RestartOnFailure."""
+    del log_path  # supervisor opens listener.log directly in append mode with owner-only permissions
+    argv = list(command or supervisor_command())
+    exe = xml_escape(argv[0])
+    args = xml_escape(subprocess.list2cmdline(argv[1:])) if len(argv) > 1 else ""
+    description = xml_escape("Symphony Forge Slack Listener (supervised keep-alive)")
+    args_tag = f"\n      <Arguments>{args}</Arguments>" if args else ""
+    return (
+        '<?xml version="1.0" encoding="UTF-16"?>\r\n'
+        '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">\r\n'
+        "  <RegistrationInfo>\r\n"
+        f"    <Description>{description}</Description>\r\n"
+        "  </RegistrationInfo>\r\n"
+        "  <Triggers>\r\n"
+        "    <LogonTrigger>\r\n"
+        "      <Enabled>true</Enabled>\r\n"
+        "    </LogonTrigger>\r\n"
+        "  </Triggers>\r\n"
+        "  <Principals>\r\n"
+        '    <Principal id="Author">\r\n'
+        "      <LogonType>InteractiveToken</LogonType>\r\n"
+        "      <RunLevel>LeastPrivilege</RunLevel>\r\n"
+        "    </Principal>\r\n"
+        "  </Principals>\r\n"
+        "  <Settings>\r\n"
+        "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n"
+        "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n"
+        "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n"
+        "    <AllowHardTerminate>true</AllowHardTerminate>\r\n"
+        "    <StartWhenAvailable>true</StartWhenAvailable>\r\n"
+        "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n"
+        "    <RestartOnFailure>\r\n"
+        "      <Interval>PT1M</Interval>\r\n"
+        "      <Count>999</Count>\r\n"
+        "    </RestartOnFailure>\r\n"
+        "    <Enabled>true</Enabled>\r\n"
+        "  </Settings>\r\n"
+        '  <Actions Context="Author">\r\n'
+        "    <Exec>\r\n"
+        f"      <Command>{exe}</Command>{args_tag}\r\n"
+        "    </Exec>\r\n"
+        "  </Actions>\r\n"
+        "</Task>\r\n"
+    )
+
+
+def _write_private_utf16_file(path: Path, content: str) -> None:
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            if os.name == "nt":
+                slack_platform.restrict_private_path(path, is_dir=False)
+            slack_platform.private(path, os.fstat(handle.fileno()), stat.S_IFREG, 0o600)
+            handle.write(content.encode("utf-16"))
+    except Exception:
+        slack_platform.unlink_retry(path)
+        raise
 
 
 def _launchd_domain() -> str:
@@ -198,10 +321,18 @@ def _launchd_domain() -> str:
 
 
 def _register_launchd(log_path: Path) -> ServiceResult:
+    if _service_cli_path("launchctl") is None:
+        return ServiceResult(registered=False, started=False, backend="none", path=None)
     ensure_private_log_file(log_path)
     plist_path = launchd_plist_path()
-    plist_path.parent.mkdir(parents=True, exist_ok=True)
-    slack_platform.write_private_text(plist_path, "launchd", build_launchd_plist(log_path).decode("utf-8"))
+    try:
+        plist_path.parent.mkdir(parents=True, exist_ok=True)
+        slack_platform.write_private_text(plist_path, "launchd", build_launchd_plist(log_path).decode("utf-8"))
+    except (OSError, ValueError) as exc:
+        return ServiceResult(
+            registered=False, started=False, backend="launchd", path=plist_path,
+            error=f"could not write {plist_path.name}: {exc}",
+        )
     domain = _launchd_domain()
     _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"])
     res = _run_service_cmd(["launchctl", "bootstrap", domain, str(plist_path)])
@@ -210,105 +341,335 @@ def _register_launchd(log_path: Path) -> ServiceResult:
     fallback = _run_service_cmd(["launchctl", "load", "-w", str(plist_path)])
     if fallback is not None and fallback.returncode == 0:
         return ServiceResult(registered=True, started=True, backend="launchd", path=plist_path)
-    return ServiceResult(registered=False, started=False, backend="launchd", path=plist_path)
+    detail = _cmd_detail(fallback if fallback is not None else res, "launchctl failed to run")
+    return ServiceResult(
+        registered=False, started=False, backend="launchd", path=plist_path,
+        error=f"launchctl could not load {plist_path.name} ({detail})",
+    )
 
 
-def _remove_launchd() -> bool:
+def _remove_launchd() -> ServiceRemoval:
     plist_path = launchd_plist_path()
+    existed = slack_platform.lstat_if_exists(plist_path) is not None
     domain = _launchd_domain()
     removed = False
-    if _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"]) is not None:
-        removed = True
-    if slack_platform.lstat_if_exists(plist_path) is not None:
-        _run_service_cmd(["launchctl", "unload", "-w", str(plist_path)])
-        slack_platform.unlink_retry(plist_path)
-        removed = True
-    return removed
+    errors: list[str] = []
+    if _service_cli_path("launchctl") is not None:
+        bootout = _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"])
+        if bootout is not None and bootout.returncode == 0:
+            removed = True
+        elif existed:
+            unload = _run_service_cmd(["launchctl", "unload", "-w", str(plist_path)])
+            if unload is not None and unload.returncode == 0:
+                removed = True
+            else:
+                detail = _cmd_detail(unload if unload is not None else bootout, "launchctl failed to run")
+                errors.append(f"launchctl failed to unload {LAUNCHD_LABEL} ({detail})")
+    if existed:
+        try:
+            slack_platform.unlink_retry(plist_path)
+            removed = True
+        except OSError as exc:
+            errors.append(f"could not remove {plist_path}: {exc}")
+    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
 
 
 def _register_systemd(log_path: Path) -> ServiceResult:
-    if not _service_cli_allowed(shutil.which("systemctl")):
+    if _service_cli_path("systemctl") is None:
         return ServiceResult(registered=False, started=False, backend="none", path=None)
     ensure_private_log_file(log_path)
     unit_path = systemd_unit_path()
-    unit_path.parent.mkdir(parents=True, exist_ok=True)
-    slack_platform.write_private_text(unit_path, "systemd", build_systemd_unit(log_path))
+    try:
+        unit_path.parent.mkdir(parents=True, exist_ok=True)
+        slack_platform.write_private_text(unit_path, "systemd", build_systemd_unit(log_path))
+    except (OSError, ValueError) as exc:
+        return ServiceResult(
+            registered=False, started=False, backend="systemd", path=unit_path,
+            error=f"could not write {unit_path.name}: {exc}",
+        )
     reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
     if reload_res is None or reload_res.returncode != 0:
-        return ServiceResult(registered=False, started=False, backend="systemd", path=unit_path)
+        detail = _cmd_detail(reload_res, "systemctl failed to run")
+        return ServiceResult(
+            registered=False, started=False, backend="systemd", path=unit_path,
+            error=f"systemctl --user daemon-reload failed ({detail})",
+        )
     enable_res = _run_service_cmd(["systemctl", "--user", "enable", "--now", SYSTEMD_UNIT])
     if enable_res is not None and enable_res.returncode == 0:
         return ServiceResult(registered=True, started=True, backend="systemd", path=unit_path)
-    return ServiceResult(registered=False, started=False, backend="systemd", path=unit_path)
+    detail = _cmd_detail(enable_res, "systemctl failed to run")
+    return ServiceResult(
+        registered=False, started=False, backend="systemd", path=unit_path,
+        error=f"systemctl --user enable --now {SYSTEMD_UNIT} failed ({detail})",
+    )
 
 
-def _remove_systemd() -> bool:
+def _remove_systemd() -> ServiceRemoval:
     unit_path = systemd_unit_path()
+    existed = slack_platform.lstat_if_exists(unit_path) is not None
+    has_cli = _service_cli_path("systemctl") is not None
     removed = False
-    if _service_cli_allowed(shutil.which("systemctl")):
-        _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
-        removed = True
-    if slack_platform.lstat_if_exists(unit_path) is not None:
-        slack_platform.unlink_retry(unit_path)
-        removed = True
-    if removed and _service_cli_allowed(shutil.which("systemctl")):
-        _run_service_cmd(["systemctl", "--user", "daemon-reload"])
-    return removed
+    errors: list[str] = []
+    if has_cli:
+        disable_res = _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
+        if disable_res is not None and disable_res.returncode == 0:
+            removed = True
+        elif existed:
+            detail = _cmd_detail(disable_res, "systemctl failed to run")
+            errors.append(f"systemctl --user disable --now {SYSTEMD_UNIT} failed ({detail})")
+    if existed:
+        try:
+            slack_platform.unlink_retry(unit_path)
+            removed = True
+        except OSError as exc:
+            errors.append(f"could not remove {unit_path}: {exc}")
+    if (removed or existed) and has_cli:
+        reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
+        if reload_res is None or reload_res.returncode != 0:
+            detail = _cmd_detail(reload_res, "systemctl failed to run")
+            errors.append(f"systemctl --user daemon-reload failed ({detail})")
+    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
 
 
 def _register_windows(log_path: Path) -> ServiceResult:
     ensure_private_log_file(log_path)
-    cmdline = subprocess.list2cmdline(listener_command())
-    res = _run_service_cmd([
-        "schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "LIMITED",
-        "/TN", WINDOWS_TASK_NAME, "/TR", cmdline,
-    ])
-    if res is not None and res.returncode == 0:
-        startup_path = windows_startup_cmd_path()
-        if slack_platform.lstat_if_exists(startup_path) is not None:
-            slack_platform.unlink_retry(startup_path)
-        return ServiceResult(registered=True, started=False, backend="schtasks", path=None)
+    schtasks_error: str | None = None
+    if _service_cli_path("schtasks") is not None:
+        xml_path = log_path.parent / f"task-{uuid.uuid4().hex}.xml"
+        try:
+            _write_private_utf16_file(xml_path, build_windows_task_xml(log_path))
+            res = _run_service_cmd([
+                "schtasks", "/Create", "/F", "/TN", WINDOWS_TASK_NAME, "/XML", str(xml_path),
+            ])
+        except (OSError, ValueError) as exc:
+            res = None
+            schtasks_error = f"could not write task XML: {exc}"
+        finally:
+            slack_platform.unlink_retry(xml_path)
+        if res is not None and res.returncode == 0:
+            startup_path = windows_startup_cmd_path()
+            unlink_error: str | None = None
+            if slack_platform.lstat_if_exists(startup_path) is not None:
+                try:
+                    slack_platform.unlink_retry(startup_path)
+                except OSError as exc:
+                    unlink_error = f"could not remove old Startup script {startup_path}: {exc}"
+            return ServiceResult(
+                registered=True, started=False, backend="schtasks", path=None, error=unlink_error,
+            )
+        if schtasks_error is None:
+            schtasks_error = f"schtasks /Create failed ({_cmd_detail(res, 'schtasks failed to run')})"
     startup_path = windows_startup_cmd_path()
     try:
         startup_path.parent.mkdir(parents=True, exist_ok=True)
         startup_path.write_text(build_windows_startup_cmd(log_path), encoding="utf-8", newline="")
-    except OSError:
-        return ServiceResult(registered=False, started=False, backend="windows-startup", path=None)
-    return ServiceResult(registered=True, started=False, backend="windows-startup", path=startup_path)
+    except OSError as exc:
+        combined = f"{schtasks_error}; could not write Startup script: {exc}" if schtasks_error else f"could not write Startup script: {exc}"
+        return ServiceResult(
+            registered=False, started=False, backend="windows-startup", path=None, error=combined,
+        )
+    return ServiceResult(
+        registered=True, started=False, backend="windows-startup", path=startup_path,
+        error=schtasks_error,
+    )
 
 
-def _remove_windows() -> bool:
+def _remove_windows() -> ServiceRemoval:
     removed = False
-    res = _run_service_cmd(["schtasks", "/Delete", "/F", "/TN", WINDOWS_TASK_NAME])
-    if res is not None and res.returncode == 0:
-        removed = True
+    errors: list[str] = []
+    if _service_cli_path("schtasks") is not None:
+        query_res = _run_service_cmd(["schtasks", "/Query", "/TN", WINDOWS_TASK_NAME])
+        if query_res is None:
+            errors.append("schtasks /Query failed to run")
+        elif query_res.returncode == 0:
+            del_res = _run_service_cmd(["schtasks", "/Delete", "/F", "/TN", WINDOWS_TASK_NAME])
+            if del_res is not None and del_res.returncode == 0:
+                removed = True
+            else:
+                detail = _cmd_detail(del_res, "schtasks failed to run")
+                errors.append(f"schtasks /Delete failed ({detail})")
     startup_path = windows_startup_cmd_path()
     if slack_platform.lstat_if_exists(startup_path) is not None:
-        slack_platform.unlink_retry(startup_path)
-        removed = True
-    return removed
+        try:
+            slack_platform.unlink_retry(startup_path)
+            removed = True
+        except OSError as exc:
+            errors.append(f"could not remove {startup_path}: {exc}")
+    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
 
 
 def register_service(log_path: Path) -> ServiceResult:
     """Register the OS login/keep-alive service for forge-slack listen."""
     if sys.platform == "darwin":
         return _register_launchd(log_path)
-    if os.name == "nt":
+    if sys.platform == "win32":
         return _register_windows(log_path)
     if sys.platform.startswith("linux"):
         return _register_systemd(log_path)
     return ServiceResult(registered=False, started=False, backend="none", path=None)
 
 
-def remove_service() -> bool:
-    """Unload and remove the OS login/keep-alive service for forge-slack listen."""
+def remove_service_result() -> ServiceRemoval:
+    """Unload and remove the OS login/keep-alive service, returning removal status and any error."""
     if sys.platform == "darwin":
         return _remove_launchd()
-    if os.name == "nt":
+    if sys.platform == "win32":
         return _remove_windows()
     if sys.platform.startswith("linux"):
         return _remove_systemd()
-    return False
+    return ServiceRemoval(removed=False, error=None)
+
+
+def remove_service() -> bool:
+    """Unload and remove the OS login/keep-alive service for forge-slack listen."""
+    return remove_service_result().removed
+
+
+def _spawn_kwargs() -> dict[str, object]:
+    if os.name == "nt":
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
+    return {"start_new_session": True}
+
+
+def _terminate_child(proc: subprocess.Popen[bytes] | subprocess.Popen[str]) -> None:
+    if proc.poll() is not None:
+        return
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=3)
+
+
+def _log_supervisor(log_path: Path | None, message: str) -> None:
+    if log_path is None:
+        print(message, file=sys.stderr, flush=True)
+        return
+    try:
+        log_fd, _ = _open_append_log(log_path)
+        try:
+            os.write(log_fd, (message + "\n").encode("utf-8", errors="replace"))
+        finally:
+            os.close(log_fd)
+    except (OSError, ValueError):
+        print(message, file=sys.stderr, flush=True)
+
+
+def spawn_supervised_listener(log_path: Path) -> tuple[subprocess.Popen[bytes], int]:
+    """Open private append log and spawn a detached supervised listener process."""
+    log_fd, log_offset = _open_append_log(log_path)
+    try:
+        env = {**os.environ, MANAGED_SERVICE_ENV: "1"}
+        proc = subprocess.Popen(
+            supervisor_command(),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log_fd,
+            stderr=log_fd,
+            close_fds=True,
+            **_spawn_kwargs(),
+        )
+    finally:
+        os.close(log_fd)
+    return proc, log_offset
+
+
+def _acquire_supervisor_lock(lock_path: Path, stop: threading.Event, wait_timeout: float = 2.0):
+    deadline = time.monotonic() + wait_timeout
+    while not stop.is_set():
+        ctx = slack_platform.exclusive_lock(
+            lock_path, busy_message="Another Slack listener supervisor is already running.",
+        )
+        try:
+            ctx.__enter__()
+            return ctx
+        except ValueError:
+            if time.monotonic() >= deadline:
+                return None
+            stop.wait(0.05)
+    return None
+
+
+def supervise_listener(
+    directory: Path,
+    *,
+    command: list[str] | None = None,
+    log_path: Path | None = None,
+    base_delay: float = 1.0,
+    max_delay: float = 30.0,
+) -> int:
+    """Run the Slack listener and restart it with backoff after unexpected crashes."""
+    slack_platform.ensure_private_dir(_slack_dir(directory), allow_existing_posix=True)
+    if is_manually_stopped(directory):
+        return 0
+    stop = threading.Event()
+
+    def _on_signal(_signum, _frame) -> None:
+        stop.set()
+
+    prev_handlers: list[tuple[int, object]] = []
+    if threading.current_thread() is threading.main_thread():
+        for sig_name in ("SIGTERM", "SIGBREAK", "SIGINT"):
+            sig = getattr(signal, sig_name, None)
+            if sig is not None:
+                prev_handlers.append((sig, signal.signal(sig, _on_signal)))
+
+    lock_ctx = _acquire_supervisor_lock(supervisor_lock_path(directory), stop)
+    if lock_ctx is None:
+        for sig, prev in prev_handlers:
+            signal.signal(sig, prev)
+        return 0
+
+    active_proc: list[subprocess.Popen[bytes] | None] = [None]
+    child_env = {**os.environ, MANAGED_SERVICE_ENV: "1"}
+    argv = list(command or listener_command())
+    delay = base_delay
+    try:
+        while not stop.is_set():
+            if is_manually_stopped(directory):
+                return 0
+            started_at = time.monotonic()
+            log_fd: int | None = None
+            try:
+                stdio_kwargs: dict[str, object] = {"stdin": subprocess.DEVNULL}
+                if log_path is not None:
+                    log_fd, _ = _open_append_log(log_path)
+                    stdio_kwargs["stdout"] = log_fd
+                    stdio_kwargs["stderr"] = log_fd
+                proc = subprocess.Popen(argv, env=child_env, close_fds=True, **stdio_kwargs)
+            except (OSError, ValueError) as exc:
+                _log_supervisor(log_path, f"forge-slack supervisor: could not start listener ({exc}).")
+                return 1
+            finally:
+                if log_fd is not None:
+                    os.close(log_fd)
+            active_proc[0] = proc
+            while proc.poll() is None:
+                if stop.wait(0.1):
+                    _terminate_child(proc)
+                    return 0
+            rc = proc.returncode
+            active_proc[0] = None
+            if stop.is_set() or rc == 0 or is_manually_stopped(directory):
+                return 0
+            if time.monotonic() - started_at >= max_delay:
+                delay = base_delay
+            _log_supervisor(
+                log_path,
+                f"forge-slack supervisor: listener exited with code {rc}; restarting in {delay:.1f}s.",
+            )
+            if stop.wait(delay):
+                return 0
+            delay = min(delay * 2, max_delay)
+        return 0
+    finally:
+        proc = active_proc[0]
+        if proc is not None and proc.poll() is None:
+            _terminate_child(proc)
+        lock_ctx.__exit__(None, None, None)
+        for sig, prev in prev_handlers:
+            signal.signal(sig, prev)
 
 
 def restart_after_install(top: Path) -> None:
@@ -332,11 +693,20 @@ def restart_after_install(top: Path) -> None:
     clean_env = {k: v for k, v in os.environ.items() if k.upper() not in slack_platform._TOKEN_ENV_VARS}
     try:
         if running:
-            subprocess.run(
-                [forge_slack, "stop"],
+            stopped = subprocess.run(
+                [forge_slack, "stop", "--for-restart"],
                 cwd=top, env=clean_env,
                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
             )
+            if stopped.returncode != 0:
+                detail = (stopped.stderr or stopped.stdout or "").strip()
+                msg = (
+                    f"forge: Could not stop Slack listener for upgrade ({detail})."
+                    if detail
+                    else "forge: Could not stop Slack listener for upgrade."
+                )
+                print(msg, file=sys.stderr)
+                return
         start = subprocess.run(
             [forge_slack, "listen", "--background"],
             cwd=top, env=clean_env,
@@ -344,8 +714,12 @@ def restart_after_install(top: Path) -> None:
         )
         if start.returncode != 0:
             detail = (start.stderr or start.stdout or "").strip()
-            if detail:
-                print(f"forge: Could not restart Slack listener after upgrade ({detail}).", file=sys.stderr)
+            msg = (
+                f"forge: Could not restart Slack listener after upgrade ({detail})."
+                if detail
+                else "forge: Could not restart Slack listener after upgrade."
+            )
+            print(msg, file=sys.stderr)
     except (OSError, subprocess.SubprocessError):
         print("forge: Could not restart Slack listener after upgrade.", file=sys.stderr)
 
@@ -353,4 +727,4 @@ def restart_after_install(top: Path) -> None:
 def format_service_cmd(command: list[str] | None = None) -> str:
     """Format listener command for display."""
     args = list(command or listener_command())
-    return subprocess.list2cmdline(args) if os.name == "nt" else shlex.join(args)
+    return subprocess.list2cmdline(args) if sys.platform == "win32" else shlex.join(args)

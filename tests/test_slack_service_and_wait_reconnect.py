@@ -8,20 +8,121 @@ import plistlib
 import stat
 import subprocess
 import sys
+import time
+import xml.etree.ElementTree as ET
 
 import pytest
 
 from test_slack_wake import SOURCE
 
 STORY = "SLACK-LISTENER-RESTART-FIX"
+UUID_MAIN = "0195a3c0-1234-7000-8000-000000000042"
+
+_FAKE_SLACK_SITECUSTOMIZE = """import json
+import os
+import threading
+import time
+from pathlib import Path
+from types import SimpleNamespace
+import slack_sdk
+import slack_sdk.socket_mode as socket_mode
+
+
+class _StubWebClient:
+    def __init__(self, *, token, logger=None, **kwargs):
+        self.token = token
+
+    def auth_test(self, **kwargs):
+        return {"ok": True, "team_id": "T001", "user_id": "UBOT01", "bot_id": "B001"}
+
+    def reactions_add(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def reactions_remove(self, *, channel, timestamp, name, **kwargs):
+        return {"ok": True}
+
+    def conversations_history(self, **kwargs):
+        return {"ok": True, "messages": [], "has_more": False}
+
+
+class _FakeSocketModeClient:
+    def __init__(self, *, app_token, web_client, logger, auto_reconnect_enabled=False):
+        assert auto_reconnect_enabled is True
+        self.app_token = app_token
+        self.socket_mode_request_listeners = []
+        self._closed = threading.Event()
+        self._connected = False
+
+    def is_connected(self):
+        return self._connected
+
+    def connect(self):
+        self._connected = True
+        events_file = os.environ.get("FORGE_TEST_EVENTS_FILE")
+        if events_file:
+            threading.Thread(target=self._watch_events, args=(Path(events_file),), daemon=True).start()
+
+    def _watch_events(self, path):
+        seen = 0
+        while not self._closed.is_set():
+            if path.is_file():
+                lines = path.read_text(encoding="utf-8").splitlines()
+                while seen < len(lines) and not self._closed.is_set():
+                    raw = lines[seen].strip()
+                    seen += 1
+                    if not raw:
+                        continue
+                    value = json.loads(raw)
+                    request = SimpleNamespace(
+                        type="events_api",
+                        envelope_id=value["envelope_id"],
+                        payload=value["payload"],
+                    )
+                    for handler in list(self.socket_mode_request_listeners):
+                        handler(self, request)
+            time.sleep(0.05)
+
+    def send_socket_mode_response(self, response):
+        return None
+
+    def close(self):
+        self._connected = False
+        self._closed.set()
+
+
+socket_mode.SocketModeClient = _FakeSocketModeClient
+slack_sdk.WebClient = _StubWebClient
+"""
+
+
+def _isolated_env(tmp_path: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+    home = tmp_path / "home"
+    xdg = tmp_path / "xdg"
+    appdata = tmp_path / "AppData" / "Roaming"
+    localappdata = tmp_path / "AppData" / "Local"
+    for folder in (home, xdg, appdata, localappdata):
+        folder.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update({
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "XDG_CONFIG_HOME": str(xdg),
+        "APPDATA": str(appdata),
+        "LOCALAPPDATA": str(localappdata),
+        "PYTHONPATH": str(SOURCE),
+    })
+    for key in ("FORGE_SLACK_APP_TOKEN", "FORGE_SLACK_BOT_TOKEN", "CI", "FORGE_NO_RUNNER", "FORGE_BOX_GUEST", "FORGE_SLACK_MANAGED_SERVICE"):
+        env.pop(key, None)
+    if extra:
+        env.update(extra)
+    return env
 
 
 def _run_py(code: str, env: dict[str, str], *, cwd: Path | None = None, timeout: float = 20.0) -> subprocess.CompletedProcess[str]:
-    run_env = {**os.environ, **env, "PYTHONPATH": str(SOURCE)}
     return subprocess.run(
         [sys.executable, "-c", code],
         cwd=cwd,
-        env=run_env,
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -30,13 +131,18 @@ def _run_py(code: str, env: dict[str, str], *, cwd: Path | None = None, timeout:
     )
 
 
-def _write_slack_toml(config_home: Path, checkout: Path, *, user_id: str = "UOWNER01") -> Path:
-    cfg_dir = config_home / "forge"
+def _config_dir(env: dict[str, str]) -> Path:
+    base = Path(env["APPDATA"]) if os.name == "nt" else Path(env["XDG_CONFIG_HOME"])
+    return base / "forge"
+
+
+def _write_slack_toml(cfg_dir: Path, checkout: Path, *, user_id: str = "UOWNER01", sessions: list[str] | None = None) -> Path:
     cfg_dir.mkdir(parents=True, exist_ok=True)
     if os.name != "nt":
         os.chmod(cfg_dir, 0o700)
     toml_path = cfg_dir / "slack.toml"
     checkout_key = json.dumps(str(checkout))
+    sess_list = json.dumps(sessions or ["main"])
     content = (
         'app_token = "xapp-test-token-do-not-leak"\n'
         'bot_token = "xoxb-test-token-do-not-leak"\n'
@@ -46,12 +152,23 @@ def _write_slack_toml(config_home: Path, checkout: Path, *, user_id: str = "UOWN
         f'B001 = "{user_id}"\n'
         f"[projects.{checkout_key}]\n"
         'channel = "C001"\n'
-        'sessions = ["main"]\n'
+        f"sessions = {sess_list}\n"
     )
     toml_path.write_text(content, encoding="utf-8")
     if os.name != "nt":
         os.chmod(toml_path, 0o600)
     return cfg_dir
+
+
+def _init_git_repo(repo: Path) -> Path:
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "user.name=Test", "-c",
+         "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "init"],
+        check=True,
+    )
+    return repo.resolve()
 
 
 def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int = 0) -> Path:
@@ -75,57 +192,167 @@ def _make_stub_exe(bin_dir: Path, name: str, log_file: Path, *, exit_code: int =
     return script
 
 
-def test_1_macos_launchd_service_register_and_remove(tmp_path: Path):
-    """Done when 1: macOS LaunchAgent plist has RunAtLoad/KeepAlive, private log, no tokens, and clean removal."""
-    home = tmp_path / "home"
-    xdg = tmp_path / "xdg"
-    bin_dir = tmp_path / "bin"
-    calls_log = tmp_path / "launchctl.log"
-    _make_stub_exe(bin_dir, "launchctl", calls_log, exit_code=0)
-    cfg_dir = _write_slack_toml(xdg, tmp_path / "repo")
-    log_path = cfg_dir / "slack" / "listener.log"
+def _make_schtasks_stub(bin_dir: Path, log_file: Path, xml_copy: Path, *, create_rc: int = 0, query_rc: int = 0, delete_rc: int = 0) -> Path:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    py_code = f"""import shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path({json.dumps(str(log_file))}).open("a", encoding="utf-8") as log:
+    log.write("schtasks " + " ".join(args) + "\\n")
+if "/Create" in args:
+    if "/XML" in args:
+        idx = args.index("/XML")
+        if idx + 1 < len(args) and Path(args[idx + 1]).is_file():
+            shutil.copyfile(args[idx + 1], Path({json.dumps(str(xml_copy))}))
+    sys.exit({create_rc})
+if "/Query" in args:
+    sys.exit({query_rc})
+if "/Delete" in args:
+    sys.exit({delete_rc})
+sys.exit(0)
+"""
+    helper = bin_dir / "_schtasks_stub.py"
+    helper.write_text(py_code, encoding="utf-8")
+    if os.name == "nt":
+        script = bin_dir / "schtasks.cmd"
+        script.write_text(
+            f'@echo off\r\n"{sys.executable}" "{helper}" %*\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+        return script
+    script = bin_dir / "schtasks.cmd"
+    script.write_text(
+        f'#!/bin/sh\nexec "{sys.executable}" "{helper}" "$@"\n',
+        encoding="utf-8",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    return script
 
-    env = {
-        "HOME": str(home),
-        "XDG_CONFIG_HOME": str(xdg),
+
+def _make_forge_slack_wrapper(bin_dir: Path, site_dir: Path) -> Path:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    pythonpath = f"{site_dir}{os.pathsep}{SOURCE}"
+    if os.name == "nt":
+        script = bin_dir / "forge-slack.cmd"
+        script.write_text(
+            f'@echo off\r\nset "PYTHONPATH={pythonpath}"\r\n"{sys.executable}" -m forge.slack %*\r\n',
+            encoding="utf-8",
+            newline="",
+        )
+        return script
+    script = bin_dir / "forge-slack"
+    script.write_text(
+        "#!/bin/sh\n"
+        f'PYTHONPATH="{pythonpath}" exec "{sys.executable}" -m forge.slack "$@"\n',
+        encoding="utf-8",
+    )
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    return script
+
+
+def _write_fake_site(tmp_path: Path) -> Path:
+    site_dir = tmp_path / "fake_site"
+    site_dir.mkdir(parents=True, exist_ok=True)
+    (site_dir / "sitecustomize.py").write_text(_FAKE_SLACK_SITECUSTOMIZE, encoding="utf-8")
+    return site_dir
+
+
+def _poll_json_status(env: dict[str, str], cwd: Path, predicate, *, timeout: float = 10.0) -> dict:
+    deadline = time.monotonic() + timeout
+    last = {}
+    while time.monotonic() < deadline:
+        proc = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "status", "--json"],
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+        )
+        if proc.returncode == 0 and proc.stdout.strip():
+            last = json.loads(proc.stdout)
+            if predicate(last):
+                return last
+        time.sleep(0.05)
+    raise AssertionError(f"status did not satisfy predicate within {timeout}s; last={last}")
+
+
+def _stop_quietly(env: dict[str, str], cwd: Path) -> None:
+    subprocess.run(
+        [sys.executable, "-m", "forge.slack", "stop"],
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=15,
+    )
+
+
+def test_1_macos_launchd_service_register_and_remove(tmp_path: Path):
+    """Done when 1: macOS LaunchAgent plist has RunAtLoad/KeepAlive/managed env, no tokens, reports failures, and removes cleanly."""
+    bin_dir = tmp_path / "bin"
+    fail_bin = tmp_path / "fail_bin"
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    calls_log = tmp_path / "launchctl.log"
+    fail_log = tmp_path / "launchctl_fail.log"
+    _make_stub_exe(bin_dir, "launchctl", calls_log, exit_code=0)
+    _make_stub_exe(fail_bin, "launchctl", fail_log, exit_code=1)
+    env = _isolated_env(tmp_path, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "FORGE_SLACK_APP_TOKEN": "xapp-secret-env",
         "FORGE_SLACK_BOT_TOKEN": "xoxb-secret-env",
-    }
-    code = f"""
-import json, sys
-from pathlib import Path
-from forge.workflows import slack_service
-sys.platform = "darwin"
-log_path = Path({json.dumps(str(log_path))})
-reg = slack_service.register_service(log_path)
-removed = slack_service.remove_service() if reg.registered else False
-print(json.dumps({{
-    "registered": reg.registered,
-    "started": reg.started,
-    "backend": reg.backend,
-    "plist": str(reg.path) if reg.path else "",
-    "removed": removed,
-}}))
-"""
+    })
+    cfg_dir = _write_slack_toml(_config_dir(env), tmp_path / "repo")
+    log_path = cfg_dir / "slack" / "listener.log"
+
+    # Pre-seed an isolated Windows Startup file to prove macOS dispatch never touches it.
+    fake_startup = Path(env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "forge-slack-listener.cmd"
+    fake_startup.parent.mkdir(parents=True, exist_ok=True)
+    fake_startup.write_bytes(b"sentinel\r\n")
+
     proc = _run_py(
         f"""
-import json, sys
+import json, os, shutil, sys
 from pathlib import Path
 from forge.workflows import slack_service
 sys.platform = "darwin"
+if os.name == "nt":
+    _orig_which = shutil.which
+    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 log_path = Path({json.dumps(str(log_path))})
 reg = slack_service.register_service(log_path)
 raw = reg.path.read_bytes() if reg.path and reg.path.is_file() else b""
 removed = slack_service.remove_service() if reg.registered else False
+
+# Failing launchctl reports error on register and remove.
+os.environ["PATH"] = {json.dumps(str(fail_bin))}
+fail_reg = slack_service.register_service(log_path)
+fail_rem = slack_service.remove_service_result()
+
+# Unavailable launchctl reports backend="none" and no error.
+os.environ["PATH"] = {json.dumps(str(empty_bin))}
+unavail_reg = slack_service.register_service(log_path)
+
 print(json.dumps({{
     "registered": reg.registered,
     "started": reg.started,
     "backend": reg.backend,
+    "error": reg.error,
     "plist_exists_after": bool(reg.path and reg.path.exists()),
     "log_exists": log_path.is_file(),
     "raw": raw.decode("utf-8"),
     "removed": removed,
+    "fail_reg_registered": fail_reg.registered,
+    "fail_reg_error": fail_reg.error,
+    "fail_rem_error": fail_rem.error,
+    "unavail_backend": unavail_reg.backend,
+    "unavail_error": unavail_reg.error,
 }}))
 """,
         env,
@@ -135,9 +362,16 @@ print(json.dumps({{
     assert data["registered"] is True
     assert data["started"] is True
     assert data["backend"] == "launchd"
+    assert data["error"] is None
     assert data["log_exists"] is True
     assert data["removed"] is True
     assert data["plist_exists_after"] is False
+    assert data["fail_reg_registered"] is False
+    assert data["fail_reg_error"]
+    assert data["fail_rem_error"]
+    assert data["unavail_backend"] == "none"
+    assert data["unavail_error"] is None
+    assert fake_startup.read_bytes() == b"sentinel\r\n"
 
     plist = plistlib.loads(data["raw"].encode("utf-8"))
     assert plist["RunAtLoad"] is True
@@ -148,6 +382,7 @@ print(json.dumps({{
     assert "xapp-secret-env" not in data["raw"]
     assert "xoxb-secret-env" not in data["raw"]
     env_vars = plist.get("EnvironmentVariables", {})
+    assert env_vars.get("FORGE_SLACK_MANAGED_SERVICE") == "1"
     assert "FORGE_SLACK_APP_TOKEN" not in env_vars
     assert "FORGE_SLACK_BOT_TOKEN" not in env_vars
 
@@ -157,38 +392,63 @@ print(json.dumps({{
 
 
 def test_2_linux_systemd_service_register_and_remove(tmp_path: Path):
-    """Done when 1: Linux systemd --user unit enables Restart=always without tokens and removes cleanly."""
-    home = tmp_path / "home"
-    xdg = tmp_path / "xdg"
+    """Done when 1: Linux systemd --user unit enables Restart=always without tokens, dispatches on sys.platform, and reports failures."""
     bin_dir = tmp_path / "bin"
+    fail_bin = tmp_path / "fail_bin"
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
     calls_log = tmp_path / "systemctl.log"
+    fail_log = tmp_path / "systemctl_fail.log"
     _make_stub_exe(bin_dir, "systemctl", calls_log, exit_code=0)
-    cfg_dir = _write_slack_toml(xdg, tmp_path / "repo")
-    log_path = cfg_dir / "slack" / "listener.log"
-
-    env = {
-        "HOME": str(home),
-        "XDG_CONFIG_HOME": str(xdg),
+    _make_stub_exe(fail_bin, "systemctl", fail_log, exit_code=1)
+    env = _isolated_env(tmp_path, {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "FORGE_SLACK_APP_TOKEN": "xapp-secret-env",
-    }
+    })
+    cfg_dir = _write_slack_toml(_config_dir(env), tmp_path / "repo")
+    log_path = cfg_dir / "slack" / "listener.log"
+
+    # Pre-seed an isolated Windows Startup file to prove simulated Linux never touches Startup even on Windows.
+    fake_startup = Path(env["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "forge-slack-listener.cmd"
+    fake_startup.parent.mkdir(parents=True, exist_ok=True)
+    fake_startup.write_bytes(b"sentinel\r\n")
+
     proc = _run_py(
         f"""
-import json, sys
+import json, os, shutil, sys
 from pathlib import Path
 from forge.workflows import slack_service
 sys.platform = "linux"
+if os.name == "nt":
+    _orig_which = shutil.which
+    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 log_path = Path({json.dumps(str(log_path))})
 reg = slack_service.register_service(log_path)
 unit_text = reg.path.read_text(encoding="utf-8") if reg.path and reg.path.is_file() else ""
 removed = slack_service.remove_service() if reg.registered else False
+
+# Failing systemctl reports error on register and remove.
+os.environ["PATH"] = {json.dumps(str(fail_bin))}
+fail_reg = slack_service.register_service(log_path)
+fail_rem = slack_service.remove_service_result()
+
+# Unavailable systemctl reports backend="none" and no error.
+os.environ["PATH"] = {json.dumps(str(empty_bin))}
+unavail_reg = slack_service.register_service(log_path)
+
 print(json.dumps({{
     "registered": reg.registered,
     "started": reg.started,
     "backend": reg.backend,
+    "error": reg.error,
     "unit_exists_after": bool(reg.path and reg.path.exists()),
     "unit_text": unit_text,
     "removed": removed,
+    "fail_reg_registered": fail_reg.registered,
+    "fail_reg_error": fail_reg.error,
+    "fail_rem_error": fail_rem.error,
+    "unavail_backend": unavail_reg.backend,
+    "unavail_error": unavail_reg.error,
 }}))
 """,
         env,
@@ -198,10 +458,18 @@ print(json.dumps({{
     assert data["registered"] is True
     assert data["started"] is True
     assert data["backend"] == "systemd"
+    assert data["error"] is None
     assert data["removed"] is True
     assert data["unit_exists_after"] is False
+    assert data["fail_reg_registered"] is False
+    assert data["fail_reg_error"]
+    assert data["fail_rem_error"]
+    assert data["unavail_backend"] == "none"
+    assert data["unavail_error"] is None
+    assert fake_startup.read_bytes() == b"sentinel\r\n"
     assert "Restart=always" in data["unit_text"]
     assert f"StandardOutput=append:{log_path}" in data["unit_text"]
+    assert 'FORGE_SLACK_MANAGED_SERVICE=1' in data["unit_text"]
     assert "xapp-secret-env" not in data["unit_text"]
     assert "FORGE_SLACK_APP_TOKEN" not in data["unit_text"]
 
@@ -212,167 +480,243 @@ print(json.dumps({{
 
 
 def test_3_windows_task_and_startup_fallback(tmp_path: Path):
-    """Done when 1: Windows registers scheduled logon task, falls back to Startup cmd when schtasks fails, and removes both."""
-    appdata = tmp_path / "AppData" / "Roaming"
-    bin_dir = tmp_path / "bin"
-    calls_log = tmp_path / "schtasks.log"
-    exit_code = 0 if os.name == "nt" else 1
-    _make_stub_exe(bin_dir, "schtasks", calls_log, exit_code=exit_code)
-    log_path = appdata / "forge" / "slack" / "listener.log"
+    """Done when 1: Windows registers XML task (PT0S, RestartOnFailure, --supervise), falls back to supervised Startup cmd, and reports delete errors."""
+    ok_bin = tmp_path / "ok_bin"
+    fail_create_bin = tmp_path / "fail_create_bin"
+    fail_del_bin = tmp_path / "fail_del_bin"
+    ok_log = tmp_path / "ok.log"
+    fc_log = tmp_path / "fc.log"
+    fd_log = tmp_path / "fd.log"
+    xml_copy = tmp_path / "captured_task.xml"
+    _make_schtasks_stub(ok_bin, ok_log, xml_copy, create_rc=0, query_rc=0, delete_rc=0)
+    _make_schtasks_stub(fail_create_bin, fc_log, tmp_path / "unused1.xml", create_rc=1, query_rc=1, delete_rc=0)
+    _make_schtasks_stub(fail_del_bin, fd_log, tmp_path / "unused2.xml", create_rc=0, query_rc=0, delete_rc=1)
 
-    env = {
-        "APPDATA": str(appdata),
-        "HOME": str(tmp_path / "home"),
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-    }
+    env = _isolated_env(tmp_path, {"PATH": str(ok_bin), **({"PATHEXT": ".cmd"} if os.name != "nt" else {})})
+    log_path = Path(env["APPDATA"]) / "forge" / "slack" / "listener.log"
+
     proc = _run_py(
         f"""
-import json, os
+import json, os, sys
 from pathlib import Path
 from forge.workflows import slack_service
+sys.platform = "win32"
 log_path = Path({json.dumps(str(log_path))})
-cmd = slack_service.build_windows_startup_cmd(log_path, command=["python.exe", "-P", "-m", "forge.slack", "listen"])
-if os.name == "nt":
-    reg = slack_service.register_service(log_path)
-    removed = slack_service.remove_service()
-else:
-    reg = slack_service._register_windows(log_path)
-    removed = slack_service._remove_windows()
+
+# 1. Task Scheduler XML registration & clean removal.
+os.environ["PATH"] = {json.dumps(str(ok_bin))}
+reg_xml = slack_service.register_service(log_path)
+rem_xml = slack_service.remove_service_result()
+
+# 2. Failed schtasks /Create falls back to supervised Startup cmd.
+os.environ["PATH"] = {json.dumps(str(fail_create_bin))}
+reg_fb = slack_service.register_service(log_path)
+fb_text = reg_fb.path.read_text(encoding="utf-8") if reg_fb.path and reg_fb.path.is_file() else ""
+rem_fb = slack_service.remove_service_result()
+
+# 3. Failed schtasks /Delete surfaces error loudly.
+os.environ["PATH"] = {json.dumps(str(fail_del_bin))}
+rem_fail = slack_service.remove_service_result()
+
 print(json.dumps({{
-    "cmd": cmd,
-    "registered": reg.registered,
-    "backend": reg.backend,
-    "exists_after": bool(reg.path and reg.path.exists()),
-    "removed": removed,
+    "xml_registered": reg_xml.registered,
+    "xml_backend": reg_xml.backend,
+    "xml_error": reg_xml.error,
+    "xml_removed": rem_xml.removed,
+    "xml_rem_error": rem_xml.error,
+    "fb_registered": reg_fb.registered,
+    "fb_backend": reg_fb.backend,
+    "fb_error": reg_fb.error,
+    "fb_text": fb_text,
+    "fb_removed": rem_fb.removed,
+    "fb_exists_after": bool(reg_fb.path and reg_fb.path.exists()),
+    "del_fail_error": rem_fail.error,
 }}))
 """,
         env,
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout.strip())
-    assert "forge.slack listen" in data["cmd"]
-    assert str(log_path) in data["cmd"]
-    assert data["registered"] is True
-    assert data["removed"] is True
-    assert data["exists_after"] is False
-    if os.name == "nt":
-        assert data["backend"] == "schtasks"
-        assert "ForgeSlackListener" in calls_log.read_text(encoding="utf-8")
-    else:
-        assert data["backend"] == "windows-startup"
+    assert data["xml_registered"] is True
+    assert data["xml_backend"] == "schtasks"
+    assert data["xml_error"] is None
+    assert data["xml_removed"] is True
+    assert data["xml_rem_error"] is None
+
+    # Parse captured UTF-16 Task Scheduler XML.
+    xml_text = xml_copy.read_text(encoding="utf-16")
+    ns = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+    root = ET.fromstring(xml_text)
+    assert root.find(".//t:Triggers/t:LogonTrigger/t:Enabled", ns).text == "true"
+    assert root.find(".//t:Settings/t:ExecutionTimeLimit", ns).text == "PT0S"
+    assert root.find(".//t:Settings/t:RestartOnFailure/t:Interval", ns).text == "PT1M"
+    assert root.find(".//t:Settings/t:RestartOnFailure/t:Count", ns).text == "999"
+    args_text = root.find(".//t:Actions/t:Exec/t:Arguments", ns).text
+    assert "forge.slack listen --supervise" in args_text
+
+    assert data["fb_registered"] is True
+    assert data["fb_backend"] == "windows-startup"
+    assert data["fb_error"]
+    assert "FORGE_SLACK_MANAGED_SERVICE=1" in data["fb_text"]
+    assert "forge.slack listen --supervise" in data["fb_text"]
+    assert str(log_path) in data["fb_text"]
+    assert data["fb_removed"] is True
+    assert data["fb_exists_after"] is False
+    assert data["del_fail_error"]
 
 
 def test_4_manual_stop_marker_blocks_autostart_and_listen_clears_it(tmp_path: Path):
-    """Done when 1, 2: forge-slack stop records manual stop and removes service; wait refuses auto-start until listen clears it."""
-    xdg = tmp_path / "xdg"
+    """Done when 1, 2: stop records manual stop, reports removal failure, managed listen preserves marker, direct clear allows restart."""
+    bin_dir = tmp_path / "bin"
+    fail_bin = tmp_path / "fail_bin"
+    calls_log = tmp_path / "svc.log"
+    fail_log = tmp_path / "svc_fail.log"
+    _make_stub_exe(bin_dir, "systemctl", calls_log, exit_code=0)
+    _make_stub_exe(fail_bin, "systemctl", fail_log, exit_code=1)
     repo = tmp_path / "repo"
     repo.mkdir()
-    bin_dir = tmp_path / "bin"
-    calls_log = tmp_path / "svc.log"
-    _make_stub_exe(bin_dir, "systemctl", calls_log, exit_code=0)
-    cfg_dir = _write_slack_toml(xdg, repo)
+    env = _isolated_env(tmp_path, {"PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"})
+    cfg_dir = _write_slack_toml(_config_dir(env), repo)
 
-    env = {
-        "HOME": str(tmp_path / "home"),
-        "XDG_CONFIG_HOME": str(xdg),
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-    }
+    # Pre-seed a fake systemd unit so failing systemctl reports removal error on stop.
+    unit_path = Path(env["XDG_CONFIG_HOME"]) / "systemd" / "user" / "forge-slack-listener.service"
+    unit_path.parent.mkdir(parents=True, exist_ok=True)
+    unit_path.write_text("[Unit]\n", encoding="utf-8")
+
     proc = _run_py(
         f"""
-import json, sys
+import json, os, shutil, sys
 from pathlib import Path
 from forge.state import slack_format, slack_inbox
 from forge.workflows import slack as slack_cli, slack_service
 sys.platform = "linux"
+if os.name == "nt":
+    _orig_which = shutil.which
+    shutil.which = lambda cmd, *a, **kw: _orig_which(cmd + ".cmd", *a, **kw) or _orig_which(cmd, *a, **kw)
 cfg_dir = Path({json.dumps(str(cfg_dir))})
 data = slack_format.config(cfg_dir)
+
+# Failed unload/removal raises loudly while still recording listener.stopped.
+os.environ["PATH"] = {json.dumps(str(fail_bin))}
+stop_fail_error = ""
+try:
+    slack_cli._stop_listener(cfg_dir, data)
+except ValueError as exc:
+    stop_fail_error = str(exc)
+stopped_after_fail = slack_service.is_manually_stopped(cfg_dir)
+
+# Clean stop succeeds and keeps listener.stopped.
+os.environ["PATH"] = {json.dumps(str(bin_dir))}
 stop_rc = slack_cli._stop_listener(cfg_dir, data)
 stopped_after_stop = slack_service.is_manually_stopped(cfg_dir)
+
 inbox_path = slack_inbox.inbox(cfg_dir, data["user_id"])
 autostart_error = ""
 try:
     slack_cli._ensure_listener_running(cfg_dir, data, inbox_path)
 except ValueError as exc:
     autostart_error = str(exc)
-slack_service.clear_manual_stop(cfg_dir)
-stopped_after_clear = slack_service.is_manually_stopped(cfg_dir)
+
 print(json.dumps({{
+    "stop_fail_error": stop_fail_error,
+    "stopped_after_fail": stopped_after_fail,
     "stop_rc": stop_rc,
     "stopped_after_stop": stopped_after_stop,
     "autostart_error": autostart_error,
-    "stopped_after_clear": stopped_after_clear,
 }}))
 """,
         env,
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert "could not remove the keep-alive service" in data["stop_fail_error"]
+    assert data["stopped_after_fail"] is True
     assert data["stop_rc"] == 0
     assert data["stopped_after_stop"] is True
     assert "manually stopped" in data["autostart_error"]
-    assert data["stopped_after_clear"] is False
+
+    # Real CLI foreground listen launched by a managed service must NOT clear listener.stopped.
+    managed_env = {**env, "FORGE_SLACK_MANAGED_SERVICE": "1"}
+    managed = subprocess.run(
+        [sys.executable, "-m", "forge.slack", "listen"],
+        cwd=repo,
+        env=managed_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=10,
+    )
+    assert managed.returncode == 0, managed.stderr
+    assert "manually stopped" in managed.stderr
+    assert (cfg_dir / "slack" / "listener.stopped").is_file()
 
 
 def test_5_upgrade_restart_restarts_running_listener_and_skips_manual_stop(tmp_path: Path):
-    """Done when 2: restart_after_install restarts a running listener via PATH and leaves a manually stopped listener off."""
-    xdg = tmp_path / "xdg"
+    """Done when 2: restart_after_install uses stop --for-restart, aborts if stop fails, and leaves manually stopped listener off."""
     repo = tmp_path / "repo"
     repo.mkdir()
     bin_dir = tmp_path / "bin"
+    fail_bin = tmp_path / "fail_bin"
     calls_log = tmp_path / "forge_slack.log"
+    fail_log = tmp_path / "forge_slack_fail.log"
     _make_stub_exe(bin_dir, "forge-slack", calls_log, exit_code=0)
-    cfg_dir = _write_slack_toml(xdg, repo)
+    _make_stub_exe(fail_bin, "forge-slack", fail_log, exit_code=1)
+    env = _isolated_env(tmp_path, {"PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"})
+    cfg_dir = _write_slack_toml(_config_dir(env), repo)
 
-    env = {
-        "HOME": str(tmp_path / "home"),
-        "XDG_CONFIG_HOME": str(xdg),
-        "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
-        "CI": "",
-        "FORGE_NO_RUNNER": "",
-        "FORGE_BOX_GUEST": "",
-    }
     proc = _run_py(
         f"""
-import json
+import json, os
 from pathlib import Path
 from forge.state import slack_inbox
 from forge.workflows import slack_service
 cfg_dir = Path({json.dumps(str(cfg_dir))})
 repo = Path({json.dumps(str(repo))})
 calls_log = Path({json.dumps(str(calls_log))})
+fail_log = Path({json.dumps(str(fail_log))})
+
 slack_service.record_manual_stop(cfg_dir)
 slack_service.restart_after_install(repo)
 skipped_when_stopped = not calls_log.exists()
+
 slack_inbox.is_lock_held = lambda _path: True
 slack_service.restart_after_install(repo)
 calls = calls_log.read_text(encoding="utf-8").splitlines() if calls_log.exists() else []
-print(json.dumps({{"skipped_when_stopped": skipped_when_stopped, "calls": calls}}))
+
+os.environ["PATH"] = {json.dumps(str(fail_bin))}
+slack_service.restart_after_install(repo)
+fail_calls = fail_log.read_text(encoding="utf-8").splitlines() if fail_log.exists() else []
+
+print(json.dumps({{
+    "skipped_when_stopped": skipped_when_stopped,
+    "calls": calls,
+    "fail_calls": fail_calls,
+}}))
 """,
         env,
     )
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout.strip())
     assert data["skipped_when_stopped"] is True
-    assert any("stop" in line for line in data["calls"])
+    assert any("stop --for-restart" in line for line in data["calls"])
     assert any("listen --background" in line for line in data["calls"])
+    assert any("stop --for-restart" in line for line in data["fail_calls"])
+    assert not any("listen --background" in line for line in data["fail_calls"])
 
 
 def test_6_wait_reconnects_across_listener_restart_and_fails_on_mismatch(tmp_path: Path):
-    """Done when 3: _wait_with_reconnect survives listener restart and fails loudly on CheckoutMismatchError."""
-    xdg = tmp_path / "xdg"
+    """Done when 3: _wait_with_reconnect survives restart, warns on dropped messages, and fails loudly on mismatch, invalid config, removed session, and PermissionError."""
     repo = tmp_path / "repo"
     wrong_repo = tmp_path / "wrong-repo"
     repo.mkdir()
     wrong_repo.mkdir()
-    cfg_dir = _write_slack_toml(xdg, repo)
+    env = _isolated_env(tmp_path)
+    cfg_dir = _write_slack_toml(_config_dir(env), repo)
 
-    env = {
-        "HOME": str(tmp_path / "home"),
-        "XDG_CONFIG_HOME": str(xdg),
-    }
     proc = _run_py(
         f"""
-import io, json, os, sys, threading, time
+import io, json, os, threading, time
 from contextlib import redirect_stderr
 from pathlib import Path
 from forge.state import slack_inbox
@@ -429,6 +773,8 @@ assert not t1.is_alive()
 second_stop = threading.Event()
 second_ready = threading.Event()
 second_inbox = slack_inbox.LocalInbox(cfg_dir, "UOWNER01", {{"C001": ["main"]}}, session_checkouts={{("C001", "main"): str(repo)}})
+# Record dropped messages before reconnect to prove dropped-message warning.
+second_inbox._dropped[("C001", "main")] = 3
 
 def run_second():
     with slack_inbox.open_inbox(inbox_path) as server:
@@ -462,15 +808,54 @@ try:
         )
     except slack_inbox.CheckoutMismatchError:
         mismatch_raised = True
-
-    print(json.dumps({{
-        "text": msg["text"],
-        "stderr": stderr_buf.getvalue(),
-        "mismatch_raised": mismatch_raised,
-    }}))
 finally:
     second_stop.set()
     t2.join(timeout=5.0)
+
+# Permanent PermissionError fails loudly immediately instead of looping.
+orig_wait_one = slack_inbox.wait_one
+def raise_perm(*args, **kwargs):
+    raise PermissionError("access denied")
+slack_inbox.wait_one = raise_perm
+perm_error = ""
+try:
+    slack_cli._wait_with_reconnect(
+        inbox_path, "C001", "main", checkout=str(repo), replace=False, directory=cfg_dir,
+    )
+except PermissionError as exc:
+    perm_error = str(exc)
+finally:
+    slack_inbox.wait_one = orig_wait_one
+
+# Removed session fails loudly during reconnect.
+orig_toml = (cfg_dir / "slack.toml").read_text(encoding="utf-8")
+(cfg_dir / "slack.toml").write_text(orig_toml.replace('sessions = ["main"]', 'sessions = ["other"]'), encoding="utf-8")
+removed_error = ""
+try:
+    slack_cli._wait_with_reconnect(
+        inbox_path, "C001", "main", checkout=str(repo), replace=False, directory=cfg_dir,
+    )
+except ValueError as exc:
+    removed_error = str(exc)
+
+# Invalid slack.toml fails loudly during reconnect.
+(cfg_dir / "slack.toml").write_text("not = [valid toml", encoding="utf-8")
+invalid_error = ""
+try:
+    slack_cli._wait_with_reconnect(
+        inbox_path, "C001", "main", checkout=str(repo), replace=False, directory=cfg_dir,
+    )
+except ValueError as exc:
+    invalid_error = str(exc)
+
+print(json.dumps({{
+    "text": msg["text"],
+    "stderr": stderr_buf.getvalue(),
+    "mismatch_raised": mismatch_raised,
+    "perm_error": perm_error,
+    "removed_error": removed_error,
+    "invalid_error": invalid_error,
+}}))
 """,
         env,
     )
@@ -479,4 +864,266 @@ finally:
     assert data["text"] == "hello after restart"
     assert "disconnected; waiting to reconnect session main" in data["stderr"]
     assert "Reconnected Slack session main" in data["stderr"]
+    assert "3 earlier Slack message(s) were dropped" in data["stderr"]
     assert data["mismatch_raised"] is True
+    assert "access denied" in data["perm_error"]
+    assert "no longer owns Slack session main" in data["removed_error"]
+    assert data["invalid_error"]
+
+
+def test_7_supervisor_recovers_from_crash_and_honors_manual_stop(tmp_path: Path):
+    """Done when 1: supervise_listener restarts after unexpected crash and stops cleanly on exit 0 or manual stop."""
+    env = _isolated_env(tmp_path)
+    cfg_dir = _config_dir(env)
+    count_file = tmp_path / "attempts.txt"
+    stop_count_file = tmp_path / "stop_attempts.txt"
+
+    crash_then_ok = tmp_path / "crash_then_ok.py"
+    crash_then_ok.write_text(
+        f"""from pathlib import Path
+import sys
+p = Path({json.dumps(str(count_file))})
+n = int(p.read_text(encoding="utf-8")) + 1 if p.exists() else 1
+p.write_text(str(n), encoding="utf-8")
+sys.exit(1 if n == 1 else 0)
+""",
+        encoding="utf-8",
+    )
+    stop_on_crash = tmp_path / "stop_on_crash.py"
+    stop_on_crash.write_text(
+        f"""from pathlib import Path
+import sys
+p = Path({json.dumps(str(stop_count_file))})
+n = int(p.read_text(encoding="utf-8")) + 1 if p.exists() else 1
+p.write_text(str(n), encoding="utf-8")
+marker = Path({json.dumps(str(cfg_dir / 'slack' / 'listener.stopped'))})
+marker.parent.mkdir(parents=True, exist_ok=True)
+marker.write_text("stopped\\n", encoding="utf-8")
+sys.exit(1)
+""",
+        encoding="utf-8",
+    )
+
+    proc = _run_py(
+        f"""
+import json, sys
+from pathlib import Path
+from forge.workflows import slack_service
+cfg_dir = Path({json.dumps(str(cfg_dir))})
+log_path = cfg_dir / "slack" / "listener.log"
+rc1 = slack_service.supervise_listener(
+    cfg_dir, command=[sys.executable, {json.dumps(str(crash_then_ok))}],
+    log_path=log_path, base_delay=0.05, max_delay=0.2,
+)
+rc2 = slack_service.supervise_listener(
+    cfg_dir, command=[sys.executable, {json.dumps(str(stop_on_crash))}],
+    log_path=log_path, base_delay=0.05, max_delay=0.2,
+)
+print(json.dumps({{"rc1": rc1, "rc2": rc2}}))
+""",
+        env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout.strip())
+    assert data["rc1"] == 0
+    assert data["rc2"] == 0
+    assert count_file.read_text(encoding="utf-8") == "2"
+    assert stop_count_file.read_text(encoding="utf-8") == "1"
+
+
+def test_8_real_cli_upgrade_restart_keeps_wait_armed_and_delivers(tmp_path: Path):
+    """Done when 2, 3: real forge-slack wait stays armed across upgrade restart (stop --for-restart) and delivers post-restart message."""
+    repo = _init_git_repo(tmp_path / "repo")
+    site_dir = _write_fake_site(tmp_path)
+    bin_dir = tmp_path / "bin"
+    _make_forge_slack_wrapper(bin_dir, site_dir)
+    events_file = tmp_path / "events.jsonl"
+    env = _isolated_env(tmp_path, {
+        "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
+        "FORGE_TEST_EVENTS_FILE": str(events_file),
+    })
+    cfg_dir = _write_slack_toml(_config_dir(env), repo)
+    wait_proc = None
+    try:
+        start = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "listen", "--background"],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+        )
+        assert start.returncode == 0, start.stderr
+        first_status = _poll_json_status(env, repo, lambda s: s.get("running") and s.get("connected"))
+        first_pid = first_status["pid"]
+
+        wait_proc = subprocess.Popen(
+            [sys.executable, "-m", "forge.slack", "wait", "main"],
+            cwd=repo,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        _poll_json_status(
+            env, repo,
+            lambda s: any(item["session"] == "main" and item["mode"] == "wait" and item["armed"] for item in s.get("sessions", [])),
+        )
+
+        # Run real upgrade restart helper while wait is armed.
+        restart = _run_py(
+            f"""
+from pathlib import Path
+from forge.workflows import slack_service
+slack_service.restart_after_install(Path({json.dumps(str(repo))}))
+""",
+            env,
+            cwd=repo,
+            timeout=45,
+        )
+        assert restart.returncode == 0, restart.stderr
+        assert not (cfg_dir / "slack" / "listener.stopped").exists()
+
+        second_status = _poll_json_status(
+            env, repo,
+            lambda s: (
+                s.get("running")
+                and s.get("connected")
+                and s.get("pid") != first_pid
+                and any(item["session"] == "main" and item["mode"] == "wait" and item["armed"] for item in s.get("sessions", []))
+            ),
+            timeout=15.0,
+        )
+        assert second_status["pid"] != first_pid
+
+        # Deliver a Slack event through the restarted listener.
+        event_payload = {
+            "envelope_id": "env-after-restart",
+            "payload": {
+                "team_id": "T001",
+                "event_id": "evt-after-restart",
+                "event": {
+                    "type": "message",
+                    "channel": "C001",
+                    "user": "UOWNER01",
+                    "text": "<@UOWNER01> main: hello after upgrade",
+                    "ts": "1700000001.000100",
+                },
+            },
+        }
+        events_file.write_text(json.dumps(event_payload) + "\n", encoding="utf-8")
+
+        out, err = wait_proc.communicate(timeout=10)
+        assert wait_proc.returncode == 0, err
+        delivered = json.loads(out)
+        assert delivered["event_id"] == "evt-after-restart"
+        assert "hello after upgrade" in delivered["text"]
+        assert "disconnected; waiting to reconnect session main" in err
+        assert "Reconnected Slack session main" in err
+    finally:
+        if wait_proc is not None and wait_proc.poll() is None:
+            wait_proc.terminate()
+            try:
+                wait_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                wait_proc.kill()
+                wait_proc.wait(timeout=5)
+        _stop_quietly(env, repo)
+
+
+def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path):
+    """Done when 2: wait, channel, and bind each auto-start a stopped listener when slack.toml exists and no manual stop is recorded."""
+    repo = _init_git_repo(tmp_path / "repo")
+    site_dir = _write_fake_site(tmp_path)
+    empty_bin = tmp_path / "empty_bin"
+    empty_bin.mkdir()
+    env = _isolated_env(tmp_path, {
+        "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
+        "PATH": f"{empty_bin}{os.pathsep}{os.environ.get('PATH', '')}",
+    })
+    _write_slack_toml(_config_dir(env), repo)
+
+    # 1. bind auto-starts the listener.
+    try:
+        bind = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "bind", "main", "--thread", UUID_MAIN],
+            cwd=repo,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=25,
+        )
+        assert bind.returncode == 0, bind.stderr
+        assert "Starting Slack listener in the background." in bind.stderr
+        status = _poll_json_status(env, repo, lambda s: s.get("running") and s.get("connected"))
+        assert status["running"] is True
+    finally:
+        _stop_quietly(env, repo)
+
+    # Clear manual stop marker to test channel auto-start.
+    (_config_dir(env) / "slack" / "listener.stopped").unlink(missing_ok=True)
+    try:
+        init_req = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+        channel = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "channel", "main", "--replace"],
+            cwd=repo,
+            env=env,
+            input=init_req,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=25,
+        )
+        assert channel.returncode == 0, channel.stderr
+        assert "Starting Slack listener in the background." in channel.stderr
+        status = _poll_json_status(env, repo, lambda s: s.get("running") and s.get("connected"))
+        assert status["running"] is True
+    finally:
+        _stop_quietly(env, repo)
+
+    # Clear manual stop marker to test wait auto-start.
+    (_config_dir(env) / "slack" / "listener.stopped").unlink(missing_ok=True)
+    wait_proc = None
+    try:
+        wait_proc = subprocess.Popen(
+            [sys.executable, "-m", "forge.slack", "wait", "main"],
+            cwd=repo,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        _poll_json_status(
+            env, repo,
+            lambda s: (
+                s.get("running")
+                and s.get("connected")
+                and any(item["session"] == "main" and item["mode"] == "wait" and item["armed"] for item in s.get("sessions", []))
+            ),
+            timeout=20.0,
+        )
+        # Stopping while wait is armed records manual stop and exits wait loudly.
+        _stop_quietly(env, repo)
+        _, wait_err = wait_proc.communicate(timeout=10)
+        assert wait_proc.returncode != 0
+        assert "Starting Slack listener in the background." in wait_err
+        assert "manually stopped" in wait_err
+    finally:
+        if wait_proc is not None and wait_proc.poll() is None:
+            wait_proc.terminate()
+            try:
+                wait_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                wait_proc.kill()
+                wait_proc.wait(timeout=5)
+        _stop_quietly(env, repo)
