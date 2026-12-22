@@ -169,7 +169,15 @@ def test_5_plan_reads_belong_to_the_coordinating_session(repo, gh, monkeypatch, 
     item_time = next(row["item_time"] for row in rows if row["id"] == "SHOP")
     assert item_time["total_seconds"] == 840
     assert item_time["seconds"]["cold_read"] == 840
-    assert not (repo.bin / "codex-app-server.jsonl").exists()
+    # Old contract: native Codex reads never launched codex-app-server.
+    # New contract (FORGE-COST-1): handback queries read-only thread/resume usage replay
+    # with no turn/start or thread/start.
+    codex_log = repo.bin / "codex-app-server.jsonl"
+    if tool == "codex":
+        codex_text = codex_log.read_text("utf-8") if codex_log.exists() else ""
+        assert '"turn/start"' not in codex_text and '"thread/start"' not in codex_text
+    else:
+        assert not codex_log.exists()
     assert calls(repo.bin / "claude-calls.jsonl") == []
     # A session subagent does not report counts. Each read still records them as unknown.
     ends = {row["round"]: row for row in events if row.get("item") == "SHOP"

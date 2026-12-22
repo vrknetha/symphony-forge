@@ -316,12 +316,20 @@ def test_3_build_rounds_run_as_session_subagents(repo, gh, monkeypatch, tmp_path
             (page / "forge.toml").write_text((page / "forge.toml").read_text("utf-8").replace(
                 'tools = "codex"\nworkers = "claude"', 'tools = "both"\nworkers = "split"'), "utf-8")
             repo.git("commit", "--allow-empty", "-q", "-am", "Both tools, split workers", cwd=page)
+            codex_log = repo.bin / "codex-app-server.jsonl"
+            codex_before = codex_log.read_text("utf-8") if codex_log.exists() else ""
             monkeypatch.setenv("STUB_CLAUDE_EXIT", "3")
             fell = handout("BOARD/PAGE", "frontend")[0]
             monkeypatch.delenv("STUB_CLAUDE_EXIT")
             assert "fell back to Codex" in fell.stdout
             assert "because Claude failed this design round" in fell.stdout
-            assert len(calls(claude_log)) == 1 and not (repo.bin / "codex-app-server.jsonl").exists()
+            # Old contract: native Codex handbacks never launched codex-app-server.
+            # New contract (FORGE-COST-1): handback queries read-only thread/resume usage replay
+            # with no turn/start or thread/start; the design fallback itself must not launch it.
+            codex_after = codex_log.read_text("utf-8") if codex_log.exists() else ""
+            assert len(calls(claude_log)) == 1
+            assert '"turn/start"' not in codex_after and '"thread/start"' not in codex_after
+            assert codex_after == codex_before
 
             # With one tool and no session open, nothing runs.
             monkeypatch.delenv("CODEX_THREAD_ID")
