@@ -435,7 +435,7 @@ def test_3_antigravity_plan_read_records_receipt_and_skips_ask(env, tmp_path, mo
     first = read_receipts[0]
     assert (first['item'], first['activity'], first['family'], first['role'],
             first['model'], first['billing'], first['status']) == (
-        'BOARD', 'read', 'antigravity', 'primary', 'gemini-4-argon', 'unknown', 'completed')
+        'BOARD', 'read', 'antigravity', 'primary', 'gemini-helium', 'unknown', 'completed')
     assert first['run_id'] and first['starter'] and first['duration_seconds'] is not None
     assert first['thread_id']
     assert {k: first[k] for k in TOKEN_FIELDS} == {
