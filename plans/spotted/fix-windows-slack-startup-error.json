@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_slack_service_and_wait_reconnect.py\tTest: Verify that both Slack module patterns are active pull-request path filters\tfix-windows-slack-startup-error",
+      "kind": "bug",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1813,
+      "text": "Test: Verify that both Slack module patterns are active pull-request path filters",
+      "from": "blocking",
+      "item": "fix-windows-slack-startup-error",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_service_and_wait_reconnect.py\tTest: Windows background startup bypasses the actual CLI and supervisor launcher\tfix-windows-slack-startup-error",
+      "kind": "bug",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1860,
+      "text": "Test: Windows background startup bypasses the actual CLI and supervisor launcher",
+      "from": "blocking",
+      "item": "fix-windows-slack-startup-error",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tStandard: Clean up the supervisor when the regression test fails",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1870,
+      "text": "Standard: Clean up the supervisor when the regression test fails",
+      "from": "review",
+      "item": "fix-windows-slack-startup-error",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

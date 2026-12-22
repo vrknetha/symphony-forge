@@ -7,6 +7,47 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 1860,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Windows background startup bypasses the actual CLI and supervisor launcher",
+      "work": 2
+    },
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1870,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Clean up the supervisor when the regression test fails",
+      "work": 2
+    },
+    {
+      "area": "test_12_windows_supervised_background_start_fails_fast_on_initial_error() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1813,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify that both Slack module patterns are active pull-request path filters",
+      "work": 2
+    }
+  ],
   "regression": {
     "commit": "19431cf516755e032756da377194fbb8d5fc89a1",
     "item": null,
@@ -14,8 +55,65 @@
     "origin": "19431cf51",
     "pr": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "626f579be1d0b2525b00664e6f55aad82cf81590a7f522f0871b4d7c13e7a4c7",
+    "changed": "e3ab28b8ccd266b49a4af75c6be63a6e61a0001e2c31b46f0a132480a8e63bc1",
+    "commit": "39554324405ba670f8d27237c6ca0aabd8248145",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A Windows user runs forge-slack listen --background with invalid Slack credentials.\nThe named regression test replaces sys.platform, register_service and spawn_supervised_listener, then calls the private _start_background_listener function. It can pass even if the production launcher fails to propagate the supervisor's exit or the CLI fails to report the required error. The supplied Why identifies test_9_listener_lifecycle_cli_redirecting_launcher_and_clean_stop as the real reproducer. Extend that command-level scenario to verify the failure message, prompt exit and supervisor shutdown through the real Windows launch path.",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 1860,
+        "priority": "P1",
+        "title": "Test: Windows background startup bypasses the actual CLI and supervisor launcher",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The startup timeout regression returns and the regression test fails.\nThe test starts a retrying supervisor but only polls it before returning. If the implementation leaves it running, the test reports the failure while the supervisor continues launching the failing listener and holding the temporary log open. This violates the rule that tests own and clean up every process they start, even after a crash. Capture the observed exit state before cleanup and terminate and reap any surviving process in a finally block.\nAdds work: clean up surviving test processes; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 1870,
+        "priority": "P1",
+        "title": "Standard: Clean up the supervisor when the regression test fails",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A pull request changes only a layered Slack module.\nThe two assertions search the entire workflow for quoted strings. Both would pass if the patterns were commented out or placed under paths-ignore, leaving the Windows check disabled for the changes this fix targets. Verify that both entries belong to the active pull_request.paths configuration. The supplied workflow diff itself places them correctly.",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 1813,
+        "priority": "P1",
+        "title": "Test: Verify that both Slack module patterns are active pull-request path filters",
+        "work": 2
+      }
+    ],
+    "id": "8855613d-66d0-42fc-9d42-9e4ae31554de",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "d0fddc2f8be3535885df7c3ea98cc09f44414c3c6247384e2ffb306def3220c8",
+      "product": "1806d520805a6cbe65b9aaef8c7fd9e50e60a19827be3013db8b8278b111e869",
+      "proof": "b2386af4b14f79f5e20a8d9f7844f0750394c736114b87e0b60fcc35f033a3e7",
+      "requirements": "e660f8796b157cc2c84d88bfdf271f278411eb3a4fa4b30611bed7e3243df4da",
+      "review_level": "P1",
+      "tests_workflows": "4579f1afa19c42ac40cb25c5140c05b1332f81e98a2d2d659c99a4616bfa63e2"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T16:43:51.965308+00:00",
@@ -25,6 +123,10 @@
       "at": "2026-12-22T16:44:58.280030+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T16:48:14.878861+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
