@@ -56,6 +56,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Stop can leave the macOS LaunchAgent repeatedly restarting\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 494,
+      "text": "Not done: Stop can leave the macOS LaunchAgent repeatedly restarting",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade leaves fallback listeners offline when systemd is unavailable\tslack-listener-restart-and-wait-reconnect",
       "kind": "bug",
       "path": "src/forge/workflows/slack_service.py",
