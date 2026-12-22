@@ -14,13 +14,26 @@
     "origin": "8a92ace68",
     "pr": null
   },
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-22T19:37:29.877520+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-22T19:38:10.963511+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c6e1dcb45fe9bcfa3e2f6c9d6601851cda78bb51",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails hook help and hook count tests after FORGE-COST-1/NATIVE added forge hook usage and the SubagentStop hook"
+  "why": "The default branch fails hook help and hook count tests after FORGE-COST-1/NATIVE added forge hook usage and the SubagentStop hook",
+  "worker": "antigravity"
 }
