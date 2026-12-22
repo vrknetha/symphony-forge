@@ -18,6 +18,11 @@ RETIRED_FILES = {
     "references/writing-rules.md": "3e42a14e35abdea6959cdfcf390e05bb1dcae1dc7120c02c3a588ae924455ab5",
     "scripts/ste_check.py": "71850aa6f0aebaf980b176c59a18d13c713640ecd30d773e2fd04cf09a2244a2",
 }
+_SKILL_MARKER = b"Forge bundles this skill from github.com/0xpili/simplified-technical-english"
+_NOTICE_MARKER = (
+    b"Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
+    b"ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org."
+)
 
 
 def _is_junction(path: Path) -> bool:
@@ -51,14 +56,28 @@ def has_symlink_ancestor(top: Path, target: Path) -> bool:
     )
 
 
-def _is_bundled_file(top: Path, path: Path, digest: str) -> bool:
+def _read_regular_lf(top: Path, path: Path) -> bytes | None:
     if has_symlink_ancestor(top, path) or path.is_symlink() or _is_junction(path) or not path.is_file():
-        return False
+        return None
     try:
-        raw = path.read_bytes()
+        return path.read_bytes().replace(b"\r\n", b"\n")
     except OSError:
+        return None
+
+
+def _has_marker(top: Path, path: Path, marker: bytes) -> bool:
+    data = _read_regular_lf(top, path)
+    return data is not None and marker in data
+
+
+def _is_forge_bundled(top: Path, host: str) -> bool:
+    base = top / host / RETIRED_SKILL
+    skill = base / "SKILL.md"
+    if not base.is_dir() or has_symlink_ancestor(top, skill):
         return False
-    return hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest() == digest
+    if skill.exists() or skill.is_symlink() or _is_junction(skill):
+        return _has_marker(top, skill, _SKILL_MARKER)
+    return any(_has_marker(top, base / name, _NOTICE_MARKER) for name in ("NOTICE.md", "LICENSE"))
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
@@ -69,8 +88,11 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                path.read_bytes().decode("utf-8")
                for host in (".claude", ".codex") for path in paths if path.is_file()}
     for host in (".claude", ".codex"):
+        if not _is_forge_bundled(top, host):
+            continue
         for name, digest in RETIRED_FILES.items():
             rel = f"{host}/{RETIRED_SKILL}/{name}"
-            if _is_bundled_file(top, top / rel, digest):
+            data = _read_regular_lf(top, top / rel)
+            if data is not None and hashlib.sha256(data).hexdigest() == digest:
                 shipped[rel] = ""
     return shipped

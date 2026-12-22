@@ -24,10 +24,6 @@ BUNDLED_FILES = {
 BUNDLED_SKILL_MARKER = (
     "<!-- Forge bundles this skill from github.com/0xpili/simplified-technical-english -->\n"
 )
-BUNDLED_NOTICE_MARKER = (
-    "Forge note: Forge ships this skill without references/word-list.md, the words from the\n"
-    "ASD-STE100 dictionary. Get the official dictionary free of charge from https://www.asd-ste100.org.\n"
-)
 
 
 def _link_dir(link: Path, target: Path) -> None:
@@ -79,7 +75,7 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
         for name, raw in BUNDLED_FILES.items():
             target = client / ".codex" / SKILL / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(raw.replace(b"\n", b"\r\n"))
+            target.write_bytes(raw.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
         assert (client / ".codex" / SKILL / "scripts/ste_check.py").is_file()
 
         synced = repo.forge("sync", cwd=client)
@@ -96,26 +92,22 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
     finally:
         _unlink_dir(linked)
 
-    # An independently installed or edited copy stays completely intact (even if it keeps Forge's markers),
-    # and a symlinked regular file targeting genuine bundled bytes is never deleted.
+    # (c) An independently installed upstream copy (SKILL.md lacking Forge's marker) stays
+    # completely intact even when companion files match Forge's former bundled bytes verbatim.
     independent = client / ".claude" / SKILL
     independent_files = {
-        "SKILL.md": BUNDLED_SKILL_MARKER + "# Our own writing skill\n",
-        "LICENSE": BUNDLED_NOTICE_MARKER + "# Our own license notes\n",
-        "references/writing-rules.md": "# Our own rules\n",
+        "SKILL.md": b"# Simplified Technical English\n",
+        "references/writing-rules.md": BUNDLED_FILES["references/writing-rules.md"],
+        "NOTICE.md": BUNDLED_FILES["NOTICE.md"],
     }
-    for name, text in independent_files.items():
+    for name, raw in independent_files.items():
         target = independent / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-    linked_notice_target = tmp_path / "linked-bundled-notice.md"
-    linked_notice_target.write_bytes(BUNDLED_FILES["NOTICE.md"])
-    if os.name != "nt":
-        (independent / "NOTICE.md").symlink_to(linked_notice_target)
+        target.write_bytes(raw)
 
-    # A repo that keeps Forge's bundled SKILL.md (and other unmodified bundled files) while replacing
+    # (b) A repo that keeps Forge's bundled SKILL.md (and other unmodified bundled files) while replacing
     # references/writing-rules.md with locally authored rules preserves the customized file and removes
-    # only the unmodified bundled files and now-empty subdirectories.
+    # only the 6 unmodified bundled files and now-empty subdirectories.
     partial = client / ".codex" / SKILL
     custom_rules = "# Locally authored writing rules\n"
     for name, raw in BUNDLED_FILES.items():
@@ -128,11 +120,8 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
 
     synced_again = repo.forge("sync", cwd=client)
     assert synced_again.returncode == 0, synced_again.stdout + synced_again.stderr
-    for name, text in independent_files.items():
-        assert (independent / name).read_text(encoding="utf-8") == text, name
-    if os.name != "nt":
-        assert (independent / "NOTICE.md").is_symlink()
-        assert linked_notice_target.read_bytes() == BUNDLED_FILES["NOTICE.md"]
+    for name, raw in independent_files.items():
+        assert (independent / name).read_bytes() == raw, name
     assert (partial / "references/writing-rules.md").read_text(encoding="utf-8") == custom_rules
     assert (partial / "references").is_dir()
     for name in ("SKILL.md", "LICENSE", "NOTICE.md", "references/substitutions.md",
@@ -140,6 +129,25 @@ def test_1_clients_do_not_get_retired_skill_and_sync_removes_it(repo, gh, tmp_pa
         assert not (partial / name).exists(), f"unmodified bundled {name} should be removed"
     assert not (partial / "examples").exists(), "empty examples/ subdir should be removed"
     assert not (partial / "scripts").exists(), "empty scripts/ subdir should be removed"
+
+    # (d) Inside a Forge-owned directory, a customized SKILL.md retaining Forge's marker and a
+    # symlinked regular file targeting genuine bundled bytes stay untouched while unmodified
+    # bundled files are retired.
+    custom_skill = BUNDLED_SKILL_MARKER + "# Our own writing skill\n"
+    (partial / "SKILL.md").write_text(custom_skill, encoding="utf-8")
+    (partial / "LICENSE").write_bytes(BUNDLED_FILES["LICENSE"])
+    linked_notice_target = tmp_path / "linked-bundled-notice.md"
+    linked_notice_target.write_bytes(BUNDLED_FILES["NOTICE.md"])
+    if os.name != "nt":
+        (partial / "NOTICE.md").symlink_to(linked_notice_target)
+
+    synced_third = repo.forge("sync", cwd=client)
+    assert synced_third.returncode == 0, synced_third.stdout + synced_third.stderr
+    assert (partial / "SKILL.md").read_text(encoding="utf-8") == custom_skill
+    assert not (partial / "LICENSE").exists(), "unmodified bundled LICENSE should be removed"
+    if os.name != "nt":
+        assert (partial / "NOTICE.md").is_symlink()
+        assert linked_notice_target.read_bytes() == BUNDLED_FILES["NOTICE.md"]
 
     # Verify refresh_merged_guides()'s inline guard preserves files behind a symlink (POSIX) or junction (Windows).
     shared_refresh = tmp_path / "shared-ste-refresh"
