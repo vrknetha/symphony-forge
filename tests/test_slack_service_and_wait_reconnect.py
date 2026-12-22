@@ -8,6 +8,7 @@ import plistlib
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 import xml.etree.ElementTree as ET
 
@@ -15,8 +16,20 @@ import pytest
 
 from test_slack_wake import SOURCE
 
+pytestmark = pytest.mark.platform
+
 STORY = "SLACK-LISTENER-RESTART-FIX"
 UUID_MAIN = "0195a3c0-1234-7000-8000-000000000042"
+
+
+@pytest.fixture
+def sock_root(tmp_path: Path):
+    if os.name == "nt":
+        yield tmp_path
+        return
+    base = "/tmp" if Path("/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="fsv-", dir=base) as short_dir:
+        yield Path(short_dir)
 
 _FAKE_SLACK_SITECUSTOMIZE = """import json
 import os
@@ -95,9 +108,14 @@ slack_sdk.WebClient = _StubWebClient
 """
 
 
-def _isolated_env(tmp_path: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+def _isolated_env(
+    tmp_path: Path,
+    extra: dict[str, str] | None = None,
+    *,
+    xdg_root: Path | None = None,
+) -> dict[str, str]:
     home = tmp_path / "home"
-    xdg = tmp_path / "xdg"
+    xdg = (xdg_root or tmp_path) / "xdg"
     appdata = tmp_path / "AppData" / "Roaming"
     localappdata = tmp_path / "AppData" / "Local"
     for folder in (home, xdg, appdata, localappdata):
@@ -750,13 +768,13 @@ print(json.dumps({{
     assert not any("listen --background" in line for line in data["fail_calls"])
 
 
-def test_6_wait_reconnects_across_listener_restart_and_fails_on_mismatch(tmp_path: Path):
+def test_6_wait_reconnects_across_listener_restart_and_fails_on_mismatch(tmp_path: Path, sock_root: Path):
     """Done when 3: _wait_with_reconnect survives restart, warns on dropped messages, and fails loudly on mismatch, invalid config, removed session, and PermissionError."""
     repo = tmp_path / "repo"
     wrong_repo = tmp_path / "wrong-repo"
     repo.mkdir()
     wrong_repo.mkdir()
-    env = _isolated_env(tmp_path)
+    env = _isolated_env(tmp_path, xdg_root=sock_root)
     cfg_dir = _write_slack_toml(_config_dir(env), repo)
 
     proc = _run_py(
@@ -976,7 +994,7 @@ print(json.dumps({{"rc1": rc1, "rc2": rc2}}))
     assert stop_count_file.read_text(encoding="utf-8") == "1"
 
 
-def test_8_real_cli_upgrade_restart_keeps_wait_armed_and_delivers(tmp_path: Path):
+def test_8_real_cli_upgrade_restart_keeps_wait_armed_and_delivers(tmp_path: Path, sock_root: Path):
     """Done when 2, 3: real forge-slack wait stays armed across upgrade restart (stop --for-restart) and delivers post-restart message."""
     repo = _init_git_repo(tmp_path / "repo")
     site_dir = _write_fake_site(tmp_path)
@@ -987,7 +1005,7 @@ def test_8_real_cli_upgrade_restart_keeps_wait_armed_and_delivers(tmp_path: Path
         "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "FORGE_TEST_EVENTS_FILE": str(events_file),
-    })
+    }, xdg_root=sock_root)
     cfg_dir = _write_slack_toml(_config_dir(env), repo)
     wait_proc = None
     try:
@@ -1081,7 +1099,7 @@ slack_service.restart_after_install(Path({json.dumps(str(repo))}))
         _stop_quietly(env, repo)
 
 
-def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path):
+def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path, sock_root: Path):
     """Done when 2: wait, channel, and bind each auto-start a stopped listener when slack.toml exists and no manual stop is recorded."""
     repo = _init_git_repo(tmp_path / "repo")
     site_dir = _write_fake_site(tmp_path)
@@ -1090,7 +1108,7 @@ def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path):
     env = _isolated_env(tmp_path, {
         "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
         "PATH": f"{empty_bin}{os.pathsep}{os.environ.get('PATH', '')}",
-    })
+    }, xdg_root=sock_root)
     _write_slack_toml(_config_dir(env), repo)
 
     # 1. bind auto-starts the listener.
@@ -1174,7 +1192,7 @@ def test_9_real_cli_autostart_on_wait_channel_and_bind(tmp_path: Path):
         _stop_quietly(env, repo)
 
 
-def test_10_upgrade_restarts_fallback_listener_when_service_removal_errors(tmp_path: Path):
+def test_10_upgrade_restarts_fallback_listener_when_service_removal_errors(tmp_path: Path, sock_root: Path):
     """Done when 1, 2, 3: failed registration leaves no orphan file, and upgrade still restarts a stopped fallback listener when service removal reports an error."""
     repo = _init_git_repo(tmp_path / "repo")
     site_dir = _write_fake_site(tmp_path)
@@ -1204,7 +1222,7 @@ def test_10_upgrade_restarts_fallback_listener_when_service_removal_errors(tmp_p
         _make_schtasks_stub(fail_svc_bin, fail_svc_log, tmp_path / "unused_task2.xml", create_rc=1, query_rc=0, delete_rc=1)
 
     base_extra["PATH"] = f"{svc_bin}{os.pathsep}{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"
-    env = _isolated_env(tmp_path, base_extra)
+    env = _isolated_env(tmp_path, base_extra, xdg_root=sock_root)
     cfg_dir = _write_slack_toml(_config_dir(env), repo)
     unit_path = Path(env["XDG_CONFIG_HOME"]) / "systemd" / "user" / "forge-slack-listener.service"
     plist_path = Path(env["HOME"]) / "Library" / "LaunchAgents" / "dev.symphony-forge.slack-listener.plist"
