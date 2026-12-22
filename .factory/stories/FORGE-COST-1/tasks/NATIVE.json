@@ -171,6 +171,19 @@
       "security": false,
       "title": "Claude stops can lose their receipt while the billing probe runs",
       "work": 3
+    },
+    {
+      "area": "_reconcile_claude_stop_locked() in src/forge/workflows/native_usage.py",
+      "file": "src/forge/workflows/native_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 473,
+      "outcome": "open",
+      "reason": "",
+      "round": 6,
+      "security": false,
+      "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
+      "work": 3
     }
   ],
   "land": {
@@ -188,62 +201,40 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "91741c437a16014b091543dea219210ce9afac1975393557724b16f9c051569e",
-    "changed": "3a893c422675f42f6246b4c8858709a11426704d35e2d27470619c0171e59390",
-    "commit": "0465b67f80de2213bed2870298c8927263bc5054",
-    "dismissals": [
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Production code is clean; live Claude check runs on a signed-in host and user-facing usage readers ship in downstream PUBLISH and BOARD tasks",
-        "finding": 1
-      },
-      {
-        "accepted": true,
-        "because": "Human accepted the remaining finding: Production code is clean; live Claude check runs on a signed-in host and user-facing usage readers ship in downstream PUBLISH and BOARD tasks",
-        "finding": 2
-      }
-    ],
+    "branch_diff": "99ccf317c37cc357225790064c66195ca60aa76328a33372d3014d8f8c215f76",
+    "changed": "64ce3898e26b7f8e0c90d0d3e8d09229fbc103d00a086d0c3bc7178f9d1c9b48",
+    "commit": "e462cd390a04bb43f530597f0fad5f1c2ab9d096",
+    "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7,
-      "2": 11
+      "1": 14
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a signed-in Claude Code session runs the opt-in hook check.\nThe repair restores transcript persistence and removes the fixture's Claude stub. However, the proof list explicitly records that the live check could not run because the host was signed out. The setup test at line 562 verifies an unknown receipt for an unreadable transcript. It cannot demonstrate that Claude actually finishes after a hook exits 2 or that the installed hook records a measured, plan-billed handback. Run both exercises on a signed-in host and record their successful results.",
-        "file": "tests/test_setup.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 562,
-        "priority": "P1",
-        "title": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Gate\nCase: normal use - native work tests verify recorded Claude and Codex usage.\nThe rule says \u201cTests check behaviour at the boundary the user touches, never internal record formats or private calls.\u201d Using `forge fix drop` removes the direct fixture edits, and `event_log.read` removes knowledge of the Git storage location. However, lines 360 and 374 still run Python subprocesses that serialize Forge's receipt and totals dictionaries. Assertions at lines 809\u2013811 and 913\u2013915 depend on their exact internal field names. The setup test also queries these modules directly at lines 560\u2013562. A change to those representations preserving command behaviour would still break the tests. Verify the usage through the owning user-facing boundary and keep representation-specific assertions out of these workflow tests.",
-        "file": "tests/test_tools_native_work.py",
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a resumed Claude worker leaves uncommitted changes and Forge asks the same worker to commit them.\nThe first stop replaces the previous attempt's baseline with the current attempt ID at line 473. The commit nudge in native.py:234 keeps that attempt open. When the worker finishes again, lines 445\u2013450 still request the previous attempt's baseline, which no longer exists. The resumed calculation therefore returns unknown and drops the additional reported tokens. The same problem occurs if the second stop arrives after handback, at lines 486\u2013492. Preserve the original baseline throughout the attempt so its final receipt includes all of the child's reported usage.",
+        "file": "src/forge/workflows/native_usage.py",
         "gain": 4,
         "harm": 4,
-        "line": 360,
+        "line": 473,
         "priority": "P1",
-        "title": "Standard: Tests check behaviour at the boundary the user touches",
+        "title": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
         "work": 3
       }
     ],
-    "id": "c466bd94-d8af-462e-b4fc-dc0d3f378507",
-    "last_finding_number": 13,
+    "id": "6e8d6850-34a7-48cc-9c6d-e4ef1c33a7a5",
+    "last_finding_number": 14,
     "review_inputs": {
-      "cited": "50f690a10b48fdfef421fc36b26a153f36572465ae3cbacafb11a3321f2da243",
-      "product": "04a7f080ccc97e03edb7570d6a4b5e02a34839948f8ccce50d8214a3743748a8",
-      "proof": "82950896d1acb09a6d199cccf8cdce1b5f78d9e3132139215270f947ee380346",
+      "cited": "28179ebd0379ab572dca2adf98cc518c69258d1713924bed825439b59e0f18ce",
+      "product": "a34a375bf545201cec6b9915a765f05e01c2bb1b252d22eb528063c1b20f34a7",
+      "proof": "473a0f875c168419d6ffc97a4eefd9600e774edec25710fd6eb45bb939b7064a",
       "requirements": "e555f58059a5b97bc8fccf1996e41b76bcc0e1dca7463de629da3c7ae2d3f302",
       "review_level": "P1",
-      "tests_workflows": "33154260ea9522bd34a53c5b29f7d602ab901cf8c782d16150f3ebc9e7b0d368"
+      "tests_workflows": "34593123aed8d42f092d470c30044b6defdb8a9f3e014f7e7d65fe76f167cee2"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 8,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -412,16 +403,21 @@
       "at": "2026-12-22T17:10:18.900581+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T17:13:21.376752+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T17:13:21.377831+00:00",
+      "round": 8,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T16:29:40.229964+00:00",
-    "by": "owner",
-    "choice": "accept",
-    "file": "tests/test_setup.py",
-    "reason": "Production code is clean; live Claude check runs on a signed-in host and user-facing usage readers ship in downstream PUBLISH and BOARD tasks",
-    "wait_id": "192c33dd-fc98-4438-be05-f244b0cd43eb",
-    "worker_round": 6
+    "at": "2026-12-22T17:13:21.377831+00:00",
+    "file": "src/forge/workflows/native_usage.py",
+    "wait_id": "fadf794a-8f56-4a89-9bce-d8da4057a58b"
   },
   "stuck": {
     "close": "d192f54c-b034-4598-8022-f5d093e86e9b",
