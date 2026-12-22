@@ -20,9 +20,9 @@ STORY = "FORGE-FILEQUEUE-1"
 pytestmark = pytest.mark.platform
 
 
-def _configure(repo):
+def _configure(repo, extra: str = ""):
     version = repo.forge("--version").stdout.split()[-1]
-    repo.write("forge.toml", f'version = "{version}"\n')
+    repo.write("forge.toml", f'version = "{version}"\n{extra}')
     repo.git("add", "-A")
     repo.git("commit", "-qm", "Configure current release")
     repo.git("push", "-q", "origin", "main")
@@ -473,3 +473,170 @@ def test_11_failed_origin_refresh_holds_dispatch(repo, gh, monkeypatch):
     assert "Forge could not refresh origin before starting STORA/A" in land_res.stdout
     outcome = json.loads(result_file.read_text(encoding="utf-8"))
     assert outcome[2] == "wait" and outcome[3] == "network"
+
+
+def test_12_removed_story_part_branch_does_not_block_queue(repo, gh):
+    from test_worker import calls, install_claude
+
+    gh.respond("pr", "list", stdout="[]")
+    log = install_claude(repo)
+    _configure(
+        repo,
+        'workers = "claude"\n'
+        'models.build = { model = "sonnet", effort = "medium" }\n'
+        'models.lite = { model = "sonnet", effort = "medium" }\n',
+    )
+    story_doc = (
+        "# Two parts\n\n"
+        "## What changes for you\n\n"
+        "Two parts ship.\n\n"
+        "Design: none (no screen)\n\n"
+        "## Why\n\n"
+        "Need this change.\n\n"
+        "## Done when\n\n"
+        "1. Kept part works.\n"
+        "2. Removed part works.\n\n"
+        "## Tasks\n\n"
+        "| ID | Name | What it delivers | Covers | Scope | Tests | After | User-facing |\n"
+        "|---|---|---|---|---|---|---|---|\n"
+        "| KEEP | Kept part | Kept part | 1 | `keep.py` | none | none | no |\n"
+        "| GONE | Removed part | Removed part | 2 | `gone.py` | none | none | no |\n\n"
+        "New moving parts: none\n\n"
+        "## Risks\n\n"
+        "Risks: none\n"
+    )
+    story(repo, doc=story_doc, approved=story_doc, key="STORA")
+    started = repo.forge("task", "start", "STORA/GONE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    gone_tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Update the authoritative story plan so GONE is removed from its Tasks table.
+    updated_doc = _single_task_doc("Two parts", "KEEP", "`keep.py`")
+    repo.git("checkout", "-q", "story/STORA")
+    repo.write("plans/STORA.md", updated_doc)
+    state_rel = ".factory/stories/STORA/story.json"
+    state = json.loads((repo.path / state_rel).read_text(encoding="utf-8"))
+    parts = dict(re.findall(r"^## ([^\n]+)\n(.*?)(?=^## |\Z)", updated_doc, re.M | re.S))
+    both = f"{parts['What changes for you'].strip()}\n{parts['Done when'].strip()}"
+    state["approval"]["hash"] = hashlib.sha256(both.encode("utf-8")).hexdigest()
+    repo.write(state_rel, json.dumps(state, indent=2) + "\n")
+    repo.git("add", "plans/STORA.md", state_rel)
+    repo.git("commit", "-qm", "Remove GONE from STORA")
+    repo.git("push", "-q", "origin", "story/STORA")
+    repo.git("checkout", "-q", "main")
+
+    # 1. Retained empty branch/worktree for the removed part must not block fix start or dispatch.
+    fix_res = repo.forge("fix", "start", "Fix after removed part", "--done", "Fixed it")
+    assert fix_res.returncode == 0, fix_res.stdout + fix_res.stderr
+    assert "waiting for STORA/GONE" not in fix_res.stdout + fix_res.stderr
+    fix_line = next(line for line in fix_res.stdout.splitlines() if line.startswith("Started fix "))
+    fix_slug = fix_line.split()[2]
+    fix_tree = Path(fix_line.rsplit(" in ", 1)[1])
+    # Touch gone.py (the removed part's declared scope, disjoint from STORA/KEEP's keep.py)
+    # so dispatch tests whether STORA/GONE still blocks it rather than unstarted STORA/KEEP.
+    _commit_file(fix_tree, "gone.py", "FIXED = 1\n", "Fix gone.py")
+    work_fix = repo.forge("work", fix_slug, cwd=fix_tree)
+    assert work_fix.returncode == 0, work_fix.stdout + work_fix.stderr
+    assert "waiting for STORA/GONE" not in work_fix.stdout + work_fix.stderr
+    assert any(Path(call["cwd"]).resolve() == fix_tree.resolve() for call in calls(log))
+
+    # Drop the fix so scenario 2 tests only the removed part with committed edits.
+    dropped = repo.forge("fix", "drop", fix_slug, "--because", "Isolate scenario 2")
+    assert dropped.returncode == 0, dropped.stdout + dropped.stderr
+
+    # 2. Retained branch/worktree with committed edits for the removed part must also not block.
+    _commit_file(gone_tree, "shared.py", "GONE = 1\n", "Obsolete edit on removed part")
+    subprocess.run(["git", "push", "-q", "origin", "task/STORA-GONE"], cwd=gone_tree, check=True)
+    doc_c = _single_task_doc("Task C", "C", "`shared.py`")
+    story(repo, doc=doc_c, approved=doc_c, key="STORC")
+    started_c = repo.forge("task", "start", "STORC/C")
+    assert started_c.returncode == 0, started_c.stdout + started_c.stderr
+    assert "waiting for STORA/GONE" not in started_c.stdout + started_c.stderr
+    tree_c = Path(started_c.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    work_c = repo.forge("work", "STORC/C", cwd=tree_c)
+    assert work_c.returncode == 0, work_c.stdout + work_c.stderr
+    assert "waiting for STORA/GONE" not in work_c.stdout + work_c.stderr
+    assert any(Path(call["cwd"]).resolve() == tree_c.resolve() for call in calls(log))
+
+
+def test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item(repo):
+    from test_worker import calls, install_claude
+
+    log = install_claude(repo)
+    _configure(
+        repo,
+        'workers = "claude"\n'
+        'models.build = { model = "sonnet", effort = "medium" }\n'
+        'models.lite = { model = "sonnet", effort = "medium" }\n',
+    )
+    blocker = repo.forge("fix", "start", "Earlier unknown fix", "--done", "Fixed earlier")
+    assert blocker.returncode == 0, blocker.stdout + blocker.stderr
+
+    repair_why = "The default branch fails these tests: tests/test_broken.py::test_example"
+    repair = repo.forge("fix", "start", repair_why, "--done", "These tests pass on the default branch")
+    assert repair.returncode == 0, repair.stdout + repair.stderr
+    assert "waiting for earlier-unknown-fix" not in repair.stdout + repair.stderr
+    repair_line = next(line for line in repair.stdout.splitlines() if line.startswith("Started fix "))
+    repair_slug = repair_line.split()[2]
+    repair_tree = Path(repair_line.rsplit(" in ", 1)[1])
+
+    work_res = repo.forge("work", repair_slug, cwd=repair_tree)
+    assert work_res.returncode == 0, work_res.stdout + work_res.stderr
+    assert "waiting for earlier-unknown-fix" not in work_res.stdout + work_res.stderr
+    assert any(Path(call["cwd"]).resolve() == repair_tree.resolve() for call in calls(log))
+
+
+def test_14_start_commit_with_source_edit_still_blocks_overlap(repo):
+    _configure(repo)
+    repo.write("app.py", "APP = 1\n")
+    repo.git("add", "app.py")
+    repo.git("commit", "-qm", "Seed app.py")
+    repo.git("push", "-q", "origin", "main")
+
+    doc_a = _single_task_doc("Task A", "A", "`declared.py`")
+    doc_b = _single_task_doc("Task B", "B", "`app.py`")
+    story(repo, doc=doc_a, approved=doc_a, key="STORA")
+    story(repo, doc=doc_b, approved=doc_b, key="STORB")
+    _set_story_approval_time(repo, "STORA", "2026-01-01T09:00:00+00:00")
+    _set_story_approval_time(repo, "STORB", "2026-01-01T10:00:00+00:00")
+
+    started_a = repo.forge("task", "start", "STORA/A")
+    assert started_a.returncode == 0, started_a.stdout + started_a.stderr
+    tree_a = Path(started_a.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    # Amend the start commit so it both creates the state record and modifies app.py.
+    (tree_a / "app.py").write_text("APP = 2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "app.py"], cwd=tree_a, check=True)
+    subprocess.run(["git", "commit", "--amend", "--no-edit", "-q"], cwd=tree_a, check=True)
+    subprocess.run(["git", "push", "--force-with-lease", "-q", "origin", "task/STORA-A"], cwd=tree_a, check=True)
+
+    blocked_b = repo.forge("task", "start", "STORB/B")
+    assert blocked_b.returncode == 1, blocked_b.stdout + blocked_b.stderr
+    assert "STORB/B is waiting for STORA/A on app.py." in blocked_b.stderr
+
+
+def test_15_branch_without_merge_base_still_blocks_overlap(repo):
+    _configure(repo)
+    doc_a = _single_task_doc("Task A", "A", "`declared.py`")
+    doc_b = _single_task_doc("Task B", "B", "`shared.py`")
+    story(repo, doc=doc_a, approved=doc_a, key="STORA")
+    story(repo, doc=doc_b, approved=doc_b, key="STORB")
+    _set_story_approval_time(repo, "STORA", "2026-01-01T09:00:00+00:00")
+    _set_story_approval_time(repo, "STORB", "2026-01-01T10:00:00+00:00")
+
+    # Create an unrelated root (no merge-base with main) for task/STORA-A that changes shared.py.
+    orphan = repo.path.parent / "orphan-task-a"
+    repo.git("worktree", "add", "--detach", "-q", str(orphan))
+    subprocess.run(["git", "checkout", "--orphan", "task/STORA-A"], cwd=orphan, check=True)
+    subprocess.run(["git", "rm", "-rfq", "."], cwd=orphan, check=True)
+    state_rel = orphan / ".factory/stories/STORA/tasks/A.json"
+    state_rel.parent.mkdir(parents=True, exist_ok=True)
+    state_rel.write_text(json.dumps({"branch": "task/STORA-A", "status": "working", "round": 1}), encoding="utf-8")
+    (orphan / "shared.py").write_text("SHARED = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=orphan, check=True)
+    subprocess.run(["git", "commit", "-qm", "Orphan start changing shared.py"], cwd=orphan, check=True)
+    subprocess.run(["git", "push", "-q", "-u", "origin", "task/STORA-A"], cwd=orphan, check=True)
+
+    blocked_b = repo.forge("task", "start", "STORB/B")
+    assert blocked_b.returncode == 1, blocked_b.stdout + blocked_b.stderr
+    assert "STORB/B is waiting for STORA/A on shared.py." in blocked_b.stderr
