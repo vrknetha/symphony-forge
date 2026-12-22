@@ -32,6 +32,17 @@
       "item": "fix-windows-slack-startup-error",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tStandard: Fake only third-party services at their edge",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1854,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "review",
+      "item": "fix-windows-slack-startup-error",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
