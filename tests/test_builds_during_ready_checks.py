@@ -1,4 +1,6 @@
 """Free builders can work while a ready pull request waits for CI."""
+from pathlib import Path
+
 import json
 
 import pytest
@@ -33,6 +35,12 @@ def test_1_independent_task_and_fix_build_during_ready_ci_wait_with_merge_priori
     _approve(land, folder, OVERLAP_ONE, claude_payload, monkeypatch)
     started = repo.forge("fix", "start", "Independent fix", "--slug", "independent", "--done", "Add a file")
     assert started.returncode == 0, started.stderr
+    independent_tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    record_rel = ".factory/fixes/independent.json"
+    record = independent_tree / record_rel
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": ["independent.txt"]}), "utf-8")
+    repo.git("add", record_rel, cwd=independent_tree)
+    repo.git("commit", "-qm", "Declare scope for independent", cwd=independent_tree)
     _start_runner_fix(land, "ready-pr", "ready.md")
     land.reviews(*([CLEAN] * 6))
     closed = land.close("ready-pr")

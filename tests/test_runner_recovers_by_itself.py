@@ -557,7 +557,7 @@ def test_18_partial_checkout_recovery_never_discards_existing_work(land, tmp_pat
         "| ONE | First part | First change | 1 | `one.txt` | none | KEEP-1/ONE | no | |",
     ).replace(
         "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |",
-        "| TWO | Second part | Second change | 2 | `two.txt` | none | KEEP-1/ONE | no | |",
+        "| TWO | Second part | Second change | 2 | `keep2-two.txt` | none | KEEP-1/ONE | no | |",
     )
     folder2 = _setup_two_part_story(land, key="KEEP-2", plan=plan2)
     _approve(land, folder2, plan2, claude_payload, monkeypatch)

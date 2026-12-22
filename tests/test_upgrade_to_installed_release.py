@@ -512,8 +512,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
 
     dispatch = "UPGRADE-QUEUE"
     first, held, last = (f"{dispatch}/{part}" for part in ("T2", "HELD", "T1"))
-    # SHOP/T1 already owns app.py in this upgrade fixture.
-    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace("| T1 | yes |", "| — | yes |").replace(
+    # SHOP/T1 already owns app.py and SHOP/T2 owns show.py in this upgrade fixture.
+    plan = STORY_DOC.replace("`app.py`", "`save.py`").replace(
+        "`show.py`", "`upgrade_show.py`"
+    ).replace("| T1 | yes |", "| — | yes |").replace(
         "\n\nNew moving parts: none",
         "\n| HELD | Keep a basket note | Notes stay with the basket | 1 | `note.py` | none | — | no |"
         "\n\nNew moving parts: none",

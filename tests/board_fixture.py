@@ -94,7 +94,8 @@ def build(folder: Path, version: str, *, now: datetime) -> Path:
     branches = [(f"task/{key}-T{(n % 3) + 2}", f".factory/stories/{key}/tasks/T{(n % 3) + 2}.json", {})
                 for n, (key, _) in enumerate(stories[:30]) if 20 <= n < 26]
     branches += [(f"fix/open-{n + 1}", f".factory/fixes/open-{n + 1}.json",
-                  {"kind": "fix", "why": f"The {WHAT[n].split()[-1]} page loads faster", "done_when": "It is fast"})
+                  {"kind": "fix", "why": f"The {WHAT[n].split()[-1]} page loads faster",
+                   "done_when": "It is fast", "scope": [f"open-{n + 1}.txt"]})
                  for n in range(10)]
     for n, (branch, rel, extra) in enumerate(branches):
         git("switch", "-qc", branch, "main")

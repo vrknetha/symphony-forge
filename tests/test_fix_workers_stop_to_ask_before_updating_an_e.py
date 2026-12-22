@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from test_close import env
+import json
+from pathlib import Path
+
 from test_task import story
 from test_worker import calls, install_claude
 
@@ -21,6 +24,8 @@ def test_1_worker_brief_allows_existing_broken_tests_and_requires_handoff(repo):
     started = repo.forge("fix", "start", "Allow broken existing tests", "--done",
                          "Workers update tests their changes break")
     assert started.returncode == 0, started.stderr
+    record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / ".factory/fixes/allow-broken-existing-tests.json"
+    record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": ["allow-broken-existing-tests.txt"]}), "utf-8")
     built = repo.forge("work", "allow-broken-existing-tests")
     assert built.returncode == 0, built.stderr
     brief = calls(log)[-1]["brief"]

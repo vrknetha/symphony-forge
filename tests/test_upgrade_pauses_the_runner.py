@@ -52,6 +52,9 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
             # Keep the runner alive and asleep on an unchanged held lock with no running child.
             monkeypatch.setenv("FORGE_NO_RUNNER", "1")
             second, second_folder = make_work(up.repo, "Second fix")
+            # Declare a unique scope so file-queue ordering lets second run beside the upgrade fix.
+            second_record = up.repo.path.parent / second_folder / f".factory/fixes/{second}.json"
+            second_record.write_text(json.dumps({**json.loads(second_record.read_text("utf-8")), "scope": [f"{second}.txt"]}), "utf-8")
             lock_file = up.repo.path / ".git" / "forge" / f"land-{second}.lock"
             lock_file.parent.mkdir(parents=True, exist_ok=True)
             lock_file.touch()
@@ -101,6 +104,9 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
             assert upgrade.wait(timeout=60) == 0, output.read_text("utf-8")
             return
         first, first_folder = make_work(up.repo, "First fix")
+        # Declare disjoint scopes so file-queue ordering lets second start beside first.
+        first_record = up.repo.path.parent / first_folder / f".factory/fixes/{first}.json"
+        first_record.write_text(json.dumps({**json.loads(first_record.read_text("utf-8")), "scope": [f"{first}.txt"]}), "utf-8")
         _until(lambda: (bin_dir / f"started-{first_folder}").exists(), "the first runner round")
         runner_info = tmp_path / "config" / "forge" / "runner.json"
         old_runner = json.loads(runner_info.read_text("utf-8"))["pid"]
@@ -115,6 +121,8 @@ def test_1_upgrade_waits_and_then_releases_ready_work(up, tmp_path, monkeypatch,
                "the upgrade to name the first round")
         assert waiting in output.read_text("utf-8")
         second, second_folder = make_work(up.repo, "Second fix")
+        second_record = up.repo.path.parent / second_folder / f".factory/fixes/{second}.json"
+        second_record.write_text(json.dumps({**json.loads(second_record.read_text("utf-8")), "scope": [f"{second}.txt"]}), "utf-8")
         second_started = bin_dir / f"started-{second_folder}"
         assert not (bin_dir / "install-started").exists()
 

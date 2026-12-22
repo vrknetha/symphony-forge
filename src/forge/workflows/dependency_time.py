@@ -25,33 +25,58 @@ def _on_branch(top: Path, commit: str, head: str) -> bool:
 def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str, list[str]],
               main: str, top: Path, *, for_timing: bool = False) -> tuple[str | None, repo.Refused | None]:
     """The shared waiting-part admission rule, returning its base or refusal."""
+    from forge import file_queue
+
+    key = item.split("/", 1)[0]
+    waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
     try:
-        key = item.split("/", 1)[0]
-        waiting = [dep for dep in waiting if not task._merged(main, dep, top)]
-        blockers = plan_scope.waits_for(item, waiting, scope, started)
-        if len(blockers) > 1 and any(part.split("/", 1)[0] != key for part in blockers):
-            raise repo.Refused(f"{item} has open blockers: {', '.join(blockers)}. "
+        if len(waiting) > 1 and any(part.split("/", 1)[0] != key for part in waiting):
+            raise repo.Refused(f"{item} has open blockers: {', '.join(waiting)}. "
                                "Parts of another story must merge first.", "forge next")
-        stacked = stack_base(item, blockers, main, top) if for_timing or not os.environ.get("FORGE_RUNNER") else None
+        stacked = (stack_base(item, waiting, main, top)
+                   if waiting and (for_timing or not os.environ.get("FORGE_RUNNER")) else None)
         if waiting and not stacked:
             repo.refuse(refusals.TASK["waiting"], item=item, deps=", ".join(waiting))
-        for other, theirs in started.items():
-            if stacked and other == blockers[0]:
-                continue
-            shared = [path for path in scope if any(task._overlap(path, their) for their in theirs)]
-            if shared:
-                repo.refuse(refusals.TASK["overlap"], item=item, paths=", ".join(shared), other=other)
+        items = repo.command_fact(("file_queue items", main), top, lambda: file_queue.collect_items(top, main))
+        wait = file_queue.check_item(
+            top, item,
+            target_scope=scope,
+            target_after=waiting,
+            main=main,
+            items=items,
+            stacked_parent=waiting[0] if stacked else None,
+        )
+        if wait is not None:
+            if waiting and "/" in wait.blocker and wait.blocker.split("/", 1)[0] != key:
+                blockers = list(dict.fromkeys([*waiting, wait.blocker]))
+                raise repo.Refused(
+                    f"{item} has open blockers: {', '.join(blockers)}. "
+                    "Parts of another story must merge first.",
+                    "forge next",
+                )
+            detail = f"{wait.message}\nScope overlap: {wait.path}." if not wait.unknown else wait.message
+            raise repo.Refused(detail, f"forge close {wait.blocker}", entry=file_queue.WAIT_REFUSAL)
         return stacked, None
     except repo.Refused as error:
+        if error.entry is file_queue.WAIT_REFUSAL:
+            return None, error
         shared = []
-        for other, theirs in started.items():
+        items = repo.command_fact(("file_queue items", main), top, lambda: file_queue.collect_items(top, main))
+        by_name = {entry.item: entry for entry in items}
+        for other in dict.fromkeys([*waiting, *started]):
             if other == item:
                 continue
+            entry = by_name.get(other)
+            if entry is not None:
+                theirs = list(entry.effective_scope)
+                b_actual = entry.has_changes
+            else:
+                theirs = list(started.get(other) or ())
+                b_actual = False
             for a in scope:
                 for b in theirs:
-                    if task._overlap(a, b):
-                        left, right = (re.split(r"[*?[]", path, maxsplit=1)[0] for path in (a, b))
-                        shared.append(a if not left else b if not right else max((left, right), key=len))
+                    if hit := file_queue.shared_path(a, b, a_actual=False, b_actual=b_actual):
+                        shared.append(hit)
         if shared:
             problem, _, next_step = str(error).partition("\nNext: ")
             error = repo.Refused(f"{problem}\nScope overlap: {', '.join(dict.fromkeys(shared))}.",

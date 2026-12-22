@@ -29,6 +29,11 @@ def test_4_remote_run_names_the_host_keeps_a_laptop_slot_free_and_stops(
     for slug, title in ((local, "Local build"), (queued, "Queued build")):
         start = repo.forge("fix", "start", title, "--done", f"Write proof for {slug}")
         assert start.returncode == 0, start.stdout + start.stderr
+        from pathlib import Path
+        tree = Path(start.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        record = tree / f".factory/fixes/{slug}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
+        repo.git("commit", "-qam", f"Record {slug} scope", cwd=tree)
     gates = [host.home / "release", repo.path.parent / "release-local", host.home / "release-queued"]
     processes = []
 

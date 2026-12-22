@@ -165,12 +165,11 @@ def test_3_4_runner_stops_one_item_and_tells_the_owner(case, land, tmp_path, mon
         encoding="utf-8",
     )
 
-    s1 = land.repo.forge("fix", "start", "Ask fix", "--done", "Ask fix done", "--slug", "ask-fix")
-    assert s1.returncode == 0, s1.stderr
-    s2 = land.repo.forge("fix", "start", "Size fix", "--done", "Size fix done", "--slug", "size-fix")
-    assert s2.returncode == 0, s2.stderr
-    s3 = land.repo.forge("fix", "start", "Ok fix", "--done", "Ok fix done", "--slug", "ok-fix")
-    assert s3.returncode == 0, s3.stderr
+    for title, slug in (("Ask fix", "ask-fix"), ("Size fix", "size-fix"), ("Ok fix", "ok-fix")):
+        started = land.repo.forge("fix", "start", title, "--done", f"{title} done", "--slug", slug)
+        assert started.returncode == 0, started.stderr
+        record = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1]) / f".factory/fixes/{slug}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
 
     _wait_for(lambda: (land.repo.bin / "merged-fix-ok-fix").exists() and _runner_exited(tmp_path), timeout=45.0)
     assert not (tmp_path / "repo-fix-ok-fix").exists()

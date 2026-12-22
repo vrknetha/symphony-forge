@@ -119,6 +119,12 @@ def test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_fil
     page_dir = repo.path.parent / f"{repo.path.name}-BOARD-PAGE"
     fix_dir = next(Path(line[9:]) for line in repo.git("worktree", "list", "--porcelain").splitlines()
                    if line.startswith("worktree ") and line.endswith("tidy-copy"))
+    # Declare tidy-copy's scope so file-queue ordering lets it run beside started task parts.
+    fix_record = fix_dir / ".factory/fixes/tidy-copy.json"
+    fix_state = json.loads(fix_record.read_text("utf-8"))
+    fix_state["scope"] = ["copy.txt"]
+    fix_record.write_text(json.dumps(fix_state), "utf-8")
+    repo.git("commit", "-qam", "Record tidy-copy scope", cwd=fix_dir)
     home = tmp_path / "codex-home"
     home.mkdir()
     monkeypatch.setenv("CODEX_HOME", str(home))
