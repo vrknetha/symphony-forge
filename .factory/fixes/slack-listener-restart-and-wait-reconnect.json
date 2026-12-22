@@ -177,7 +177,7 @@
     },
     "status": "blocked"
   },
-  "round": 2,
+  "round": 3,
   "status": "fixing",
   "steps": [
     {
@@ -197,13 +197,22 @@
     {
       "at": "2026-12-22T07:27:06.443121+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-22T07:27:37.619621+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "25ea91bc19a717e46b991ecd87a867e5adac72ed",
-    "keys": {},
-    "round": null
+    "close": "9934abdf-4ddd-48a8-ae8b-98928f1a6f59",
+    "head": "68b6a2693947080c7c6d4ae6af657ae8acf09208",
+    "keys": {
+      "the open P0 isolate windows startup files when testing simulated platforms in tests/test_slack_service_and_wait_reconnect.py": 1,
+      "the open P0 not done: upgrade restarts terminate armed slack waits in src/forge/workflows/slack_service.py": 1,
+      "the open P0 not done: windows listeners remain offline after a crash in src/forge/workflows/slack_service.py": 1
+    },
+    "round": 2
   },
   "touch_tracking": true,
   "why": "forge-slack listen stays off after a computer restart or crash and forge-slack wait exits silently when the listener restarts",
