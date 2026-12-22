@@ -189,6 +189,71 @@
       "security": false,
       "title": "Follow-up: Localized Windows task queries report successful Startup cleanup as a failure",
       "work": 2
+    },
+    {
+      "area": "_remove_launchd() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 505,
+      "outcome": "open",
+      "reason": "",
+      "round": 8,
+      "security": false,
+      "title": "Disputed keep macOS LaunchAgent removal: legacy launchctl reports failed operations as successful",
+      "work": 2
+    },
+    {
+      "area": "_start_background_listener() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 331,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Windows startup timeout can leave a listener running without crash supervision",
+      "work": 2
+    },
+    {
+      "area": "_forge_slack_executable() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 246,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrade misses the installed forge-slack executable in symlinked virtual environments",
+      "work": 2
+    },
+    {
+      "area": "restart_after_install() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 891,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Upgrade suppresses warnings when replacement service registration fails",
+      "work": 2
+    },
+    {
+      "area": "_connect() in src/forge/state/slack_inbox.py",
+      "file": "src/forge/state/slack_inbox.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1064,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 8,
+      "security": false,
+      "title": "Permanent inbox read errors bypass the reconnect error filter",
+      "work": 2
     }
   ],
   "land": {
@@ -205,41 +270,88 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "d18ef7a740fa5ea3ba4871e75049ef3b406e3ee1aff661dd439587465263692c",
-    "changed": "e636ce831e62e06632c14319f41908cfd03c89eda638de6e64fc9a1fc60789a3",
-    "commit": "0a65f6adf82d11b7892ae6d0abf9de9a61b8a252",
+    "branch_diff": "f2f9f9110d9df5e9fe50d9c082a6116d94ca71d12b89658457b96f27dbec7ee1",
+    "changed": "f373b5f7889f91d899400ddd68621fa6664874d0affadb266b4ae3dae4ff35b8",
+    "commit": "1df977108a9e281d69a8cde9faf9e4aad51bbcca",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 14
+      "1": 15,
+      "2": 16,
+      "3": 17,
+      "4": 18,
+      "5": 19
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 2\nRaise: Functional\nCase: normal use - stopping a Startup fallback listener on non-English Windows.\nThe new absence check recognizes only English diagnostics. When no scheduled task exists, localized schtasks output misses every marker, so removal reports a query failure even after deleting the Startup file successfully. The new test covers only English output. Use the locale-independent [/HRESULT option](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-query) to distinguish task absence from actual query failures, and cover a localized missing-task response.",
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - macOS rejects bootstrap or bootout and Forge invokes the legacy fallback.\nThe [launchctl manual](https://keith.github.io/xcode-man-pages/launchctl.1.html) documents that legacy load and unload return nonzero only for improper usage. Consequently, line 505 can accept a failed unload, delete the plist and leave the KeepAlive job running. Line 475 likewise accepts a failed load and suppresses the detached startup fallback. The earlier repair and its tests assume operational failures return nonzero. Verify the resulting launchd job state before declaring either fallback successful, and cover a zero-exit failure in the service tests.",
         "file": "src/forge/workflows/slack_service.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 5,
+        "harm": 3,
+        "line": 505,
+        "priority": "P1",
+        "title": "Disputed keep macOS LaunchAgent removal: legacy launchctl reports failed operations as successful",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Slack authentication or connection takes longer than the 15-second background startup deadline.\nOn Windows, proc is the supervisor. If the listener has not opened its inbox yet, the shutdown request is skipped and line 331 terminates the supervisor directly. [Python uses TerminateProcess on Windows](https://docs.python.org/3.11/library/subprocess.html#subprocess.Popen.terminate), which [does not terminate child processes or run cleanup handlers](https://learn.microsoft.com/en-us/windows/win32/procthread/terminating-a-process). The child can subsequently connect without supervision, despite the command reporting failure, and a retry will encounter an already-running listener. Ensure timeout cleanup stops the owned child and supervisor together, or preserve supervision while startup continues.",
+        "file": "src/forge/workflows/slack.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 331,
+        "priority": "P1",
+        "title": "Windows startup timeout can leave a listener running without crash supervision",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - running .venv/bin/forge upgrade without activating the virtual environment, as with the explicit virtual-environment commands in the pilot guide.\nThe fallback resolves sys.executable before taking its parent. [Python virtual environments can use symlinked interpreters](https://docs.python.org/3.11/library/venv.html), so this searches the base Python installation instead of the virtual environment's bin directory. When forge-slack is absent from PATH, restart_after_install silently returns or selects a different installation. Search the directory containing the invoked interpreter without dereferencing the interpreter symlink, retaining the checkout exclusions.",
+        "file": "src/forge/workflows/slack_service.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 246,
+        "priority": "P1",
+        "title": "Upgrade misses the installed forge-slack executable in symlinked virtual environments",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an upgrade removes an existing service and replacement registration fails while detached startup succeeds.\n_start_background_listener prints the registration warning to stdout and returns zero once the detached listener connects. restart_after_install captures that output and only reports it for a nonzero exit. This loses the warning specifically during upgrade, leaving the user unaware that a previously protected listener will stay offline after the next reboot or crash. Preserve registration warnings from successful upgrade restarts and test this degraded-success path.",
+        "file": "src/forge/workflows/slack_service.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 891,
+        "priority": "P1",
+        "title": "Upgrade suppresses warnings when replacement service registration fails",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a wait encounters a permanent transport error while reading the registration reply or waiting for a receipt.\nBoth readline handlers at lines 1064 and 1094 convert every OSError into ListenerDisconnectedError. This bypasses the transient-error filter in slack.py, including its explicit PermissionError exclusion, and can keep a broken wait retrying indefinitely. The permission regression test replaces wait_one itself, so it bypasses both handlers. Preserve permanent exceptions through the inbox boundary and exercise the error at the actual read boundary.",
+        "file": "src/forge/state/slack_inbox.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
-        "harm": 2,
-        "line": 281,
-        "priority": "P2",
-        "title": "Follow-up: Localized Windows task queries report successful Startup cleanup as a failure",
+        "harm": 3,
+        "line": 1064,
+        "priority": "P1",
+        "title": "Permanent inbox read errors bypass the reconnect error filter",
         "work": 2
       }
     ],
-    "id": "1fda72cb-eb5a-492a-87f6-314105b4d029",
-    "last_finding_number": 14,
+    "id": "590d43cd-1ecc-42e7-95bc-121d65f92522",
+    "last_finding_number": 19,
     "review_inputs": {
-      "cited": "328049bca7ddcc05a37278f7ef8dd09cc460a63a072bd8de9aad6bcd97009a0a",
-      "product": "1df8399735bcd4e97b72b8c0c00c22057f98a00f5e67b6e38515135322636940",
-      "proof": "5c6618ddcf778a1fe27db69d02288c1d374b7614763d2586002f9ee19c147a37",
+      "cited": "acb48538ead8b5ec2cd3aafd79d66217c61d911565de104c47f19954e6d39366",
+      "product": "1a1875f73a6b1f26c6522b9c7b30270b0c44f941167d7bc0ce1e6af1a6ba18ba",
+      "proof": "7a7ac8f5869306fe60411ea1fa1d0417c089813fe8bfbdab3e1bf27c076031f3",
       "requirements": "3470aed500f7d768bd65643de2a545bfaf3e07e08b54ba43eb247d916c6ec496",
       "review_level": "P1",
       "tests_workflows": "ce82bb58b3dcb9d63c5a8d3bdf49a0ffa2c1ef03cdaabaa533445d93a54f71a6"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 9,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-22T07:11:10.497093+00:00",
@@ -377,16 +489,21 @@
       "at": "2026-12-22T10:06:02.317740+00:00",
       "round": 9,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T10:16:37.682940+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T10:16:37.724652+00:00",
+      "round": 9,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T09:17:26.887090+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-22T10:16:37.724652+00:00",
     "file": "src/forge/workflows/slack_service.py",
-    "reason": "One more round",
-    "wait_id": "8630a9c6-d089-4fc7-a1e4-cf689d85d942",
-    "worker_round": 7
+    "wait_id": "fb58cdd7-3735-4959-9474-ec0bf58815ea"
   },
   "stuck": {
     "close": "2b9f1eac-5309-44e1-8452-a843a4567858",
