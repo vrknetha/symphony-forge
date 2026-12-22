@@ -1,5 +1,6 @@
 {
   "accounting_since": "2026-12-22T03:09:21.519632+00:00",
+  "allow_large": "Owner approved all 7 small model/SDK/threshold files in one PR to avoid extra CI runs.",
   "amendments": [
     {
       "at": "2026-12-22T03:10:13.760392+00:00",
@@ -17,14 +18,14 @@
   "done_when": "1) Bump claude_sdk.SDK_PIN to 0.2.201 and codex.SDK_PIN to 0.179.0 (preserving both probes and existing upgrade/doctor behavior); 2) Switch Forge built-in and init Claude defaults from claude-sonnet-5-5 to claude-sonnet-5-6 (and review_retry Opus fallback from claude-opus-5-5 to claude-opus-5-6, plus forge.toml and synced coordinator/settings/run guides while keeping skill.md under 61,500 bytes and keeping claude-haiku-5-5 for explore/subagents); 3) Set Antigravity's built-in and init worker build/fix/lite default model to gemini-helium (update settings.py WORKER_DEFAULTS['antigravity'], init.py if it writes Antigravity build defaults, settings-reference.md, skill.md, and tests); 4) In contextsize.py, nudge Claude 1M-window coordinator chats to hand off starting at 400K tokens (40% of 1M) instead of 500K while keeping 50% for 200K and non-Claude windows; 5) New and adopted repos get these defaults and SDK pins at setup, and existing repos get the updated SDK pins, 400K handoff cue, and 5-6 / gemini-helium fallbacks for unconfigured routes on forge upgrade while keeping explicit forge.toml entries untouched.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "land": {
     "rounds": 0,
     "stop": null
   },
   "round": 1,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-22T03:09:21.503924+00:00",
@@ -42,7 +43,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "85d870de779928295551b4e0"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Update Claude defaults to 5.6, bump Claude Agent SDK to 0.2.201 and Codex SDK to 0.179.0, and nudge Claude 1M chat handoff at 400K",
   "worker": "antigravity"
 }
