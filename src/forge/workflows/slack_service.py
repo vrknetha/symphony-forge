@@ -159,13 +159,52 @@ def _is_abs_search_dir(entry: str) -> bool:
     return True
 
 
-def _which_without_cwd(name: str, *, path: str | None = None) -> str | None:
-    """Resolve an executable from absolute PATH entries only, never searching CWD."""
+def _resolve_dir_safe(value: str | Path) -> Path:
+    try:
+        return Path(value).resolve()
+    except OSError:
+        return Path(os.path.normpath(os.path.abspath(str(value))))
+
+
+def _excluded_search_dirs(exclude_dirs: tuple[Path | str, ...]) -> tuple[tuple[Path, str], ...]:
+    raw_targets: list[Path | str] = list(exclude_dirs)
+    try:
+        raw_targets.append(os.getcwd())
+    except OSError:
+        pass
+    targets: list[tuple[Path, str]] = []
+    for raw in raw_targets:
+        resolved = _resolve_dir_safe(raw)
+        targets.append((resolved, os.path.normcase(os.path.normpath(str(resolved)))))
+    return tuple(targets)
+
+
+def _is_excluded_dir(entry: str, excluded: tuple[tuple[Path, str], ...]) -> bool:
+    resolved = _resolve_dir_safe(entry)
+    entry_key = os.path.normcase(os.path.normpath(str(resolved)))
+    for target_resolved, target_key in excluded:
+        if (
+            entry_key == target_key
+            or slack_platform.same_checkout(entry, target_resolved)
+            or slack_platform.same_checkout(resolved, target_resolved)
+        ):
+            return True
+    return False
+
+
+def _which_without_cwd(
+    name: str,
+    *,
+    path: str | None = None,
+    exclude_dirs: tuple[Path | str, ...] = (),
+) -> str | None:
+    """Resolve an executable from absolute PATH entries, excluding CWD and given checkouts."""
     if os.sep in name or (os.altsep and os.altsep in name):
         return None
     raw_path = os.environ.get("PATH", "") if path is None else path
     if not raw_path:
         return None
+    excluded = _excluded_search_dirs(exclude_dirs)
     if sys.platform == "win32" or os.name == "nt":
         pathext_raw = os.environ.get("PATHEXT")
         if pathext_raw is None:
@@ -182,7 +221,7 @@ def _which_without_cwd(name: str, *, path: str | None = None) -> str | None:
         candidates = [name]
     for entry in raw_path.split(os.pathsep):
         cleaned = entry.strip('"') if (sys.platform == "win32" or os.name == "nt") else entry
-        if not _is_abs_search_dir(cleaned):
+        if not _is_abs_search_dir(cleaned) or _is_excluded_dir(cleaned, excluded):
             continue
         for candidate_name in candidates:
             candidate = os.path.join(cleaned, candidate_name)
@@ -191,12 +230,17 @@ def _which_without_cwd(name: str, *, path: str | None = None) -> str | None:
     return None
 
 
-def _forge_slack_executable() -> str | None:
-    """Resolve forge-slack from absolute PATH entries or sys.executable's directory."""
-    found = _which_without_cwd("forge-slack")
+def _forge_slack_executable(checkout: Path | None = None) -> str | None:
+    """Resolve forge-slack from non-checkout PATH entries or sys.executable's directory."""
+    excluded: tuple[Path | str, ...] = (checkout,) if checkout is not None else ()
+    found = _which_without_cwd("forge-slack", exclude_dirs=excluded)
     if found:
         return found
-    return _which_without_cwd("forge-slack", path=str(Path(sys.executable).resolve().parent))
+    return _which_without_cwd(
+        "forge-slack",
+        path=str(Path(sys.executable).resolve().parent),
+        exclude_dirs=excluded,
+    )
 
 
 def _service_cli_path(name: str) -> str | None:
@@ -493,24 +537,30 @@ def _remove_systemd() -> ServiceRemoval:
     unit_path = systemd_unit_path()
     existed = slack_platform.lstat_if_exists(unit_path) is not None
     has_cli = _service_cli_path("systemctl") is not None
+    if not has_cli:
+        if existed:
+            return ServiceRemoval(
+                removed=False,
+                error="systemctl not found; cannot unload existing systemd user service",
+            )
+        return ServiceRemoval(removed=True, error=None)
     removed = False
     unload_failed = False
     errors: list[str] = []
-    if has_cli:
-        disable_res = _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
-        if disable_res is not None and disable_res.returncode == 0:
-            removed = True
-        elif existed:
-            unload_failed = True
-            detail = _cmd_detail(disable_res, "systemctl failed to run")
-            errors.append(f"systemctl --user disable --now {SYSTEMD_UNIT} failed ({detail})")
+    disable_res = _run_service_cmd(["systemctl", "--user", "disable", "--now", SYSTEMD_UNIT])
+    if disable_res is not None and disable_res.returncode == 0:
+        removed = True
+    elif existed:
+        unload_failed = True
+        detail = _cmd_detail(disable_res, "systemctl failed to run")
+        errors.append(f"systemctl --user disable --now {SYSTEMD_UNIT} failed ({detail})")
     if existed and not unload_failed:
         try:
             slack_platform.unlink_retry(unit_path)
             removed = True
         except OSError as exc:
             errors.append(f"could not remove {unit_path}: {exc}")
-    if removed and has_cli:
+    if removed:
         reload_res = _run_service_cmd(["systemctl", "--user", "daemon-reload"])
         if reload_res is None or reload_res.returncode != 0:
             detail = _cmd_detail(reload_res, "systemctl failed to run")
@@ -774,7 +824,7 @@ def restart_after_install(top: Path) -> None:
         data = slack_format.config(directory)
     except (ValueError, OSError):
         return
-    forge_slack = _forge_slack_executable()
+    forge_slack = _forge_slack_executable(checkout=top)
     if not forge_slack:
         return
     inbox_path = slack_inbox.inbox(directory, data["user_id"])

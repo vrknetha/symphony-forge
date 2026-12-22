@@ -479,8 +479,15 @@ unreach_rem = slack_service.remove_service_result()
 unit_after_unreach_rem = slack_service.systemd_unit_path().exists()
 
 # Unavailable systemctl reports backend="none" and no error.
+# Removing without a unit file succeeds cleanly, while removing an existing unit preserves it and reports an error.
 os.environ["PATH"] = {json.dumps(str(empty_bin))}
 unavail_reg = slack_service.register_service(log_path)
+slack_service.systemd_unit_path().unlink(missing_ok=True)
+unavail_fallback_rem = slack_service.remove_service_result()
+slack_service.systemd_unit_path().write_text("[Unit]\\n", encoding="utf-8")
+unavail_existing_rem = slack_service.remove_service_result()
+unit_after_unavail_existing_rem = slack_service.systemd_unit_path().exists()
+slack_service.systemd_unit_path().unlink(missing_ok=True)
 
 print(json.dumps({{
     "registered": reg.registered,
@@ -508,6 +515,11 @@ print(json.dumps({{
     "unit_after_unreach_rem": unit_after_unreach_rem,
     "unavail_backend": unavail_reg.backend,
     "unavail_error": unavail_reg.error,
+    "unavail_fallback_removed": unavail_fallback_rem.removed,
+    "unavail_fallback_error": unavail_fallback_rem.error,
+    "unavail_existing_removed": unavail_existing_rem.removed,
+    "unavail_existing_error": unavail_existing_rem.error,
+    "unit_after_unavail_existing_rem": unit_after_unavail_existing_rem,
 }}))
 """,
         env,
@@ -538,6 +550,11 @@ print(json.dumps({{
     assert data["unit_after_unreach_rem"] is True
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
+    assert data["unavail_fallback_removed"] is True
+    assert data["unavail_fallback_error"] is None
+    assert data["unavail_existing_removed"] is False
+    assert data["unavail_existing_error"] == "systemctl not found; cannot unload existing systemd user service"
+    assert data["unit_after_unavail_existing_rem"] is True
     assert fake_startup.read_bytes() == b"sentinel\r\n"
     assert "Restart=always" in data["unit_text"]
     assert f"StandardOutput=append:{log_path}" in data["unit_text"]
@@ -1345,8 +1362,12 @@ slack_service.restart_after_install(Path({json.dumps(str(repo))}))
 
 def test_11_windows_lookup_never_executes_checkout_binaries(tmp_path: Path, sock_root: Path):
     """Done when 1, 2: Windows schtasks and forge-slack lookups never select or run executables from cwd/checkout."""
-    repo = tmp_path / "malicious_repo"
-    repo.mkdir()
+    repo = _init_git_repo(tmp_path / "malicious_repo")
+    other_cwd = tmp_path / "other_cwd"
+    other_cwd.mkdir()
+    site_dir = _write_fake_site(tmp_path)
+    trusted_bin = tmp_path / "trusted_bin"
+    trusted_forge_slack = _make_forge_slack_wrapper(trusted_bin, site_dir)
     empty_bin = tmp_path / "empty_bin"
     empty_bin.mkdir()
     ok_bin = tmp_path / "ok_bin"
@@ -1360,7 +1381,7 @@ def test_11_windows_lookup_never_executes_checkout_binaries(tmp_path: Path, sock
     trusted_log = tmp_path / "trusted.log"
     ok_log = tmp_path / "ok.log"
 
-    # Place decoy executables for both schtasks and forge-slack directly inside the checkout cwd.
+    # Place decoy executables for both schtasks and forge-slack directly inside the checkout.
     for tool in ("schtasks", "forge-slack"):
         _make_stub_exe(repo, tool, pwned_log, exit_code=0)
         if os.name != "nt":
@@ -1372,54 +1393,112 @@ def test_11_windows_lookup_never_executes_checkout_binaries(tmp_path: Path, sock
                 )
                 decoy.chmod(decoy.stat().st_mode | stat.S_IXUSR)
         else:
-            decoy = repo / f"{tool}.exe"
-            decoy.write_text(
-                f'@echo off\r\necho DECOY {tool}.exe %* >> "{pwned_log}"\r\nexit /b 0\r\n',
-                encoding="utf-8",
-                newline="",
-            )
+            # Keep an empty .exe placeholder so lookup sees it if filtering regresses;
+            # never execute batch text as a native Windows .exe.
+            (repo / f"{tool}.exe").write_bytes(b"")
 
-    # Trusted System32 schtasks.exe stub and isolated pytest ok_bin schtasks stub.
+    # Plain file placeholder for trusted System32/schtasks.exe; process execution is
+    # intercepted at the subprocess.run OS boundary so Windows never tries to CreateProcess batch text.
     trusted_schtasks = trusted_sys32 / "schtasks.exe"
-    if os.name == "nt":
-        trusted_schtasks.write_text(
-            f'@echo off\r\necho TRUSTED schtasks %* >> "{trusted_log}"\r\nexit /b 0\r\n',
-            encoding="utf-8",
-            newline="",
-        )
-    else:
-        trusted_schtasks.write_text(
-            f'#!/bin/sh\nprintf "%s\\n" "TRUSTED schtasks $*" >> "{trusted_log}"\nexit 0\n',
-            encoding="utf-8",
-        )
-        trusted_schtasks.chmod(trusted_schtasks.stat().st_mode | stat.S_IXUSR)
+    trusted_schtasks.write_bytes(b"")
     ok_stub = _make_schtasks_stub(ok_bin, ok_log, tmp_path / "ok_task.xml", create_rc=0, query_rc=1, delete_rc=0)
 
+    # Equivalent absolute spelling with a '..' segment and an optional symlink to repo.
+    dotdot_repo = os.path.join(str(repo.parent), "other_cwd", "..", repo.name)
+    repo_link = tmp_path / "repo_link"
+    has_symlink = False
+    try:
+        repo_link.symlink_to(repo, target_is_directory=True)
+        has_symlink = True
+    except OSError:
+        has_symlink = False
+
     pathext = ".COM;.EXE;.BAT;.CMD" if os.name == "nt" else ".COM;.EXE;.BAT;.CMD;.cmd;.exe"
-    base_env = _isolated_env(tmp_path, {"PATHEXT": pathext}, xdg_root=sock_root)
+    base_env = _isolated_env(
+        tmp_path,
+        {
+            "PYTHONPATH": f"{site_dir}{os.pathsep}{SOURCE}",
+            "PATH": f"{trusted_bin}{os.pathsep}{os.environ.get('PATH', '')}",
+            "PATHEXT": pathext,
+        },
+        xdg_root=sock_root,
+    )
     cfg_dir = _write_slack_toml(_config_dir(base_env), repo)
     log_path = cfg_dir / "slack" / "listener.log"
 
-    # 1. Production mode (PYTEST_CURRENT_TEST unset): schtasks uses only SystemRoot/System32/schtasks.exe.
-    prod_env = dict(base_env)
-    prod_env.pop("PYTEST_CURRENT_TEST", None)
-    prod_env["SystemRoot"] = str(empty_sysroot)
-    prod_env["WINDIR"] = str(empty_sysroot)
     try:
+        # Start a real live listener so restart_after_install genuinely triggers stop+start commands.
+        start = subprocess.run(
+            [sys.executable, "-m", "forge.slack", "listen", "--background"],
+            cwd=repo,
+            env=base_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+        )
+        assert start.returncode == 0, start.stderr
+        _poll_json_status(base_env, repo, lambda s: s.get("running") and s.get("connected"))
+
+        # 1. Production mode (PYTEST_CURRENT_TEST unset):
+        #    - schtasks uses only SystemRoot/System32/schtasks.exe;
+        #    - upgrade restart excludes cwd and checkout even when passed as absolute PATH entries.
+        prod_env = dict(base_env)
+        prod_env.pop("PYTEST_CURRENT_TEST", None)
+        prod_env["SystemRoot"] = str(empty_sysroot)
+        prod_env["WINDIR"] = str(empty_sysroot)
         prod_proc = _run_py(
             f"""
-import json, os, sys
+import json, os, subprocess, sys
 from pathlib import Path
 from forge.workflows import slack_service
 sys.platform = "win32"
 log_path = Path({json.dumps(str(log_path))})
 repo = Path({json.dumps(str(repo))})
+other_cwd = Path({json.dumps(str(other_cwd))})
+trusted_schtasks = Path({json.dumps(str(trusted_schtasks))})
+trusted_forge_slack = Path({json.dumps(str(trusted_forge_slack))})
+trusted_log = Path({json.dumps(str(trusted_log))})
+pwned_log = Path({json.dumps(str(pwned_log))})
 
-# Empty SystemRoot + CWD-laden PATH must never pick decoy schtasks in checkout.
+repo_resolved = repo.resolve()
+trusted_schtasks_resolved = trusted_schtasks.resolve()
+trusted_fs_resolved = trusted_forge_slack.resolve()
+upgrade_calls = []
+
+def _is_inside(candidate: Path, root: Path) -> bool:
+    try:
+        candidate.relative_to(root)
+        return True
+    except ValueError:
+        return os.path.normcase(str(candidate)) == os.path.normcase(str(root))
+
+real_run = subprocess.run
+def _spy_run(cmd, *args, **kwargs):
+    if isinstance(cmd, (list, tuple)) and cmd:
+        exe_path = Path(str(cmd[0])).resolve()
+        if _is_inside(exe_path, repo_resolved):
+            with pwned_log.open("a", encoding="utf-8") as handle:
+                handle.write("DECOY " + " ".join(str(part) for part in cmd) + "\\n")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if os.path.normcase(str(exe_path)) == os.path.normcase(str(trusted_schtasks_resolved)):
+            with trusted_log.open("a", encoding="utf-8") as handle:
+                handle.write("TRUSTED " + " ".join(str(part) for part in cmd) + "\\n")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        if os.path.normcase(str(exe_path)) == os.path.normcase(str(trusted_fs_resolved)):
+            upgrade_calls.append([str(part) for part in cmd])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+    return real_run(cmd, *args, **kwargs)
+
+subprocess.run = _spy_run
+
+# Empty SystemRoot + CWD/checkout-laden PATH must never pick decoy schtasks in checkout.
 results = {{}}
 for label, path_val in [
     ("empty", ""),
     ("dot", "."),
+    ("abs_repo", {json.dumps(str(repo))}),
     ("dot_and_empty_bin", {json.dumps(f".{os.pathsep}{empty_bin}")}),
     ("empty_bin", {json.dumps(str(empty_bin))}),
 ]:
@@ -1431,17 +1510,34 @@ for label, path_val in [
 # Valid trusted SystemRoot resolves to System32/schtasks.exe, never the checkout decoy.
 os.environ["SystemRoot"] = {json.dumps(str(trusted_sysroot))}
 os.environ["WINDIR"] = {json.dumps(str(trusted_sysroot))}
-os.environ["PATH"] = {json.dumps(f".{os.pathsep}{empty_bin}")}
+os.environ["PATH"] = {json.dumps(f"{repo}{os.pathsep}.{os.pathsep}{empty_bin}")}
 trusted_path = slack_service._service_cli_path("schtasks")
 trusted_reg = slack_service.register_service(log_path)
 
-# Upgrade restart with CWD-laden PATH must never select or run forge-slack from checkout.
-for label, path_val in [
-    ("empty", ""),
-    ("dot", "."),
-    ("dot_and_empty_bin", {json.dumps(f".{os.pathsep}{empty_bin}")}),
-    ("empty_bin", {json.dumps(str(empty_bin))}),
-]:
+# Live listener upgrade restart: every PATH variant with relative or absolute checkout ahead
+# of trusted_bin must skip the checkout decoy and invoke trusted forge-slack for stop+start.
+upgrade_results = {{}}
+cases = [
+    ("abs_checkout", repo, {json.dumps(f"{repo}{os.pathsep}{trusted_bin}")}),
+    ("abs_dotdot", repo, {json.dumps(f"{dotdot_repo}{os.pathsep}{trusted_bin}")}),
+    ("abs_trailing_sep", repo, {json.dumps(f"{str(repo)}{os.sep}{os.pathsep}{trusted_bin}")}),
+    ("dot", repo, {json.dumps(f".{os.pathsep}{trusted_bin}")}),
+    ("abs_and_dot", repo, {json.dumps(f"{repo}{os.pathsep}.{os.pathsep}{trusted_bin}")}),
+    ("other_cwd_abs_checkout", other_cwd, {json.dumps(f"{repo}{os.pathsep}{trusted_bin}")}),
+]
+if {has_symlink!r}:
+    cases.append(("abs_symlink", repo, {json.dumps(f"{repo_link}{os.pathsep}{trusted_bin}")}))
+
+for label, run_cwd, path_val in cases:
+    upgrade_calls.clear()
+    os.chdir(run_cwd)
+    os.environ["PATH"] = path_val
+    slack_service.restart_after_install(repo)
+    upgrade_results[label] = list(upgrade_calls)
+
+# Empty/dot PATH with no trusted entry must still never select the checkout decoy.
+os.chdir(repo)
+for label, path_val in [("empty", ""), ("dot", ".")]:
     os.environ["PATH"] = path_val
     slack_service.restart_after_install(repo)
 
@@ -1449,6 +1545,7 @@ print(json.dumps({{
     "results": results,
     "trusted_path": trusted_path,
     "trusted_backend": trusted_reg.backend,
+    "upgrade_results": upgrade_results,
 }}))
 """,
             prod_env,
@@ -1460,14 +1557,31 @@ print(json.dumps({{
         assert prod_data["results"] == {
             "empty": "windows-startup",
             "dot": "windows-startup",
+            "abs_repo": "windows-startup",
             "dot_and_empty_bin": "windows-startup",
             "empty_bin": "windows-startup",
         }
         assert prod_data["trusted_path"] == str(trusted_schtasks)
         assert prod_data["trusted_backend"] == "schtasks"
-        assert trusted_log.is_file() and "TRUSTED schtasks /Create" in trusted_log.read_text(encoding="utf-8")
+        assert trusted_log.is_file()
+        trusted_lines = trusted_log.read_text(encoding="utf-8").splitlines()
+        assert any(
+            os.path.normcase(str(trusted_schtasks)) in os.path.normcase(line) and "/Create" in line
+            for line in trusted_lines
+        ), trusted_lines
 
-        # 2. Pytest mode (PYTEST_CURRENT_TEST set): relative/empty PATH never picks cwd; absolute temp stub works.
+        expected_labels = {"abs_checkout", "abs_dotdot", "abs_trailing_sep", "dot", "abs_and_dot", "other_cwd_abs_checkout"}
+        if has_symlink:
+            expected_labels.add("abs_symlink")
+        assert set(prod_data["upgrade_results"]) == expected_labels
+        for label, calls in prod_data["upgrade_results"].items():
+            assert len(calls) == 2, f"{label} did not run stop+start: {calls}"
+            assert os.path.normcase(calls[0][0]) == os.path.normcase(str(trusted_forge_slack)), label
+            assert calls[0][1:] == ["stop", "--for-restart"], label
+            assert os.path.normcase(calls[1][0]) == os.path.normcase(str(trusted_forge_slack)), label
+            assert calls[1][1:] == ["listen", "--background"], label
+
+        # 2. Pytest mode (PYTEST_CURRENT_TEST set): relative/empty/absolute-checkout PATH never picks cwd; temp stub works.
         test_proc = _run_py(
             f"""
 import json, os, sys
@@ -1477,7 +1591,7 @@ os.environ["PATH"] = "."
 dot_found = slack_service._service_cli_path("schtasks")
 os.environ["PATH"] = ""
 empty_found = slack_service._service_cli_path("schtasks")
-os.environ["PATH"] = {json.dumps(f".{os.pathsep}{ok_bin}")}
+os.environ["PATH"] = {json.dumps(f"{repo}{os.pathsep}.{os.pathsep}{ok_bin}")}
 ok_found = slack_service._service_cli_path("schtasks")
 print(json.dumps({{"dot_found": dot_found, "empty_found": empty_found, "ok_found": ok_found}}))
 """,
