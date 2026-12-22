@@ -85,8 +85,8 @@
       "text": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
       "from": "blocking",
       "item": "FORGE-COST-1/NATIVE",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_setup.py\tTest: The same facts are available from the first run and after upgrade and sync\tFORGE-COST-1/NATIVE",
@@ -107,8 +107,8 @@
       "text": "Standard: Tests check behaviour at the boundary the user touches",
       "from": "blocking",
       "item": "FORGE-COST-1/NATIVE",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     },
     {
       "key": "bug\ttests/test_tools_native_work.py\tTest: Agents report their own usage, missing counts stay unknown and the coordinator is excluded\tFORGE-COST-1/NATIVE",
