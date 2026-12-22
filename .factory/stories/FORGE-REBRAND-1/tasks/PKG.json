@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-22T18:19:35.507154+00:00",
+  "branch": "task/FORGE-REBRAND-1-PKG",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T11:18:52.872946+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "92bce205-ebb0-4a19-b221-e1b1a07f6ae1"
+    },
+    {
+      "at": "2026-12-22T18:19:35.493822+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
