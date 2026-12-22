@@ -19,7 +19,15 @@
     "start": "407e680b86e284ae3e35b5f89db6cd3aa43f2c7e"
   },
   "doc": "plans/FORGE-COST-1.md",
-  "status": "approved",
+  "drop": {
+    "at": "2026-12-22T18:19:04.284395+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963544 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-05T07:30:04.750554+00:00",
