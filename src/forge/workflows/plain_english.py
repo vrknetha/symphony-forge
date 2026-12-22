@@ -10,6 +10,13 @@ RETIRED_FILES = ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.m
                  "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")
 
 
+def has_symlink_ancestor(top: Path, target: Path) -> bool:
+    """Return True when target's parent escapes top or passes through a symlinked directory."""
+    return not target.parent.is_relative_to(top) or any(
+        parent.is_symlink() for parent in target.parents if parent != top and parent.is_relative_to(top)
+    )
+
+
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     from forge.workflows import resources
 
@@ -20,11 +27,9 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
     for host in (".claude", ".codex"):
         if not (top / host / RETIRED_SKILL).exists():
             continue
-        from forge.workflows.worktree_recovery import _has_symlink_ancestor
-
         for name in RETIRED_FILES:
             rel = f"{host}/{RETIRED_SKILL}/{name}"
             path = top / rel
-            if not _has_symlink_ancestor(top, path) and (path.is_file() or path.is_symlink()):
+            if not has_symlink_ancestor(top, path) and (path.is_file() or path.is_symlink()):
                 shipped[rel] = ""
     return shipped

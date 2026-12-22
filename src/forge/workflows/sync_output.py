@@ -523,10 +523,8 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
 
 
 def _unlink_retired(top: Path, rel: str) -> bool:
-    from forge.workflows.worktree_recovery import _has_symlink_ancestor
-
     target = top / rel
-    if not target.parent.is_relative_to(top) or _has_symlink_ancestor(top, target):
+    if plain_english.has_symlink_ancestor(top, target):
         return False
     target.unlink()
     parent = target.parent
