@@ -1805,3 +1805,90 @@ print(json.dumps({{"dot_found": dot_found, "empty_found": empty_found, "ok_found
         assert not pwned_log.exists(), f"checkout decoy was executed: {pwned_log.read_text(encoding='utf-8')}"
     finally:
         _stop_quietly(base_env, repo)
+
+
+def test_12_windows_supervised_background_start_fails_fast_on_initial_error(tmp_path: Path):
+    """Windows supervised background startup fails fast through the CLI and workflow covers layered Slack files."""
+    import yaml
+
+    workflow = yaml.safe_load(
+        (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "slack-windows.yml").read_text(encoding="utf-8")
+    )
+    triggers = workflow.get("on", workflow.get(True)) or {}
+    pr_paths = (triggers.get("pull_request") or {}).get("paths") or []
+    assert "src/forge/workflows/slack*.py" in pr_paths, pr_paths
+    assert "src/forge/state/slack*.py" in pr_paths, pr_paths
+
+    env = _isolated_env(tmp_path)
+    cfg_dir = _config_dir(env)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _write_slack_toml(cfg_dir, repo)
+    bot_token = "xoxb-test-token-do-not-leak"
+    fail_script = tmp_path / "fail_listener.py"
+    fail_script.write_text(
+        f"import sys\nprint('bad auth with {bot_token}', file=sys.stderr, flush=True)\nsys.exit(1)\n",
+        encoding="utf-8",
+    )
+
+    child_code = (
+        "from pathlib import Path; import sys; "
+        "from forge.workflows import slack_service; "
+        f"sys.exit(slack_service.supervise_listener(Path({str(cfg_dir)!r}), "
+        f"command=[sys.executable, {str(fail_script)!r}], "
+        "log_path=Path(sys.argv[1]), base_delay=30.0, max_delay=30.0))"
+    )
+    proc = _run_py(
+        f"""
+import io, json, subprocess, sys, time
+from contextlib import redirect_stderr
+from pathlib import Path
+from forge.workflows import slack, slack_service
+
+cfg_dir = Path({json.dumps(str(cfg_dir))})
+log_path = cfg_dir / "slack" / "listener.log"
+sys.platform = "win32"
+slack_service.register_service = lambda _log: slack_service.ServiceResult(
+    registered=True, started=False, backend="schtasks", path=None,
+)
+slack_service.supervisor_command = lambda: [sys.executable, "-c", {json.dumps(child_code)}, str(log_path)]
+orig_spawn = slack_service.spawn_supervised_listener
+spawned = []
+def _track_spawn(path):
+    p, offset = orig_spawn(path)
+    spawned.append(p)
+    return p, offset
+slack_service.spawn_supervised_listener = _track_spawn
+slack.BACKGROUND_START_TIMEOUT = 15.0
+
+stderr_buf = io.StringIO()
+t0 = time.monotonic()
+rc = None
+proc_rc = None
+try:
+    with redirect_stderr(stderr_buf):
+        rc = slack.main(["listen", "--background"])
+    elapsed = time.monotonic() - t0
+    proc_rc = spawned[0].poll() if spawned else None
+finally:
+    for p in spawned:
+        if p.poll() is None:
+            p.terminate()
+            try:
+                p.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait(timeout=2)
+print(json.dumps({{"rc": rc, "stderr": stderr_buf.getvalue(), "elapsed": elapsed, "proc_rc": proc_rc}}))
+""",
+        env,
+    )
+    assert proc.returncode == 0, proc.stderr
+    result = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert result["rc"] == 1, result
+    assert "Slack listener failed to start" in result["stderr"], result
+    assert "bad auth with" in result["stderr"], result
+    assert bot_token not in result["stderr"], result
+    assert "forge-slack supervisor:" not in result["stderr"], result
+    assert result["elapsed"] < 5.0, result
+    assert result["proc_rc"] is not None, result
