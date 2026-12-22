@@ -5,7 +5,7 @@
   "done_when": "1) Delete src/forge/templates/skills/simplified-technical-english/ and stop shipping it in src/forge/workflows/plain_english.py (keep shipping skills/security-audit); 2) Remove the simplified-technical-english skill instruction from src/forge/templates/skill.md and src/forge/templates/brief.md while keeping the plain-English rule in AGENTS.md; 3) Have forge sync and forge upgrade cleanly remove retired .claude/skills/simplified-technical-english and .codex/skills/simplified-technical-english files/folders on existing client repos (and remove them in this repo via forge sync); 4) Update tests (test_setup.py, test_split_ships.py, test_fix_plain_english_skill.py, and upgrade test coverage) so new repos never receive the skill and existing repos have it removed cleanly on upgrade/sync.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -61,7 +61,7 @@
     "status": "blocked"
   },
   "round": 3,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T03:18:20.637806+00:00",
@@ -94,12 +94,23 @@
       "at": "2026-12-22T04:38:33.705861+00:00",
       "round": 3,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T04:42:33.548317+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-22T04:38:33.705861+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/plain_english.py",
-    "wait_id": "07088783-6973-4d77-b2d7-642d6bc3d908"
+    "reason": "One more round",
+    "wait_id": "07088783-6973-4d77-b2d7-642d6bc3d908",
+    "worker_round": 3
   },
   "stuck": {
     "close": "ae7af449-f4d7-41d0-8913-53943dd2eee2",
@@ -109,7 +120,11 @@
     },
     "round": 2
   },
+  "touch_ids": [
+    "becd61528add7d5ee928877c"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Remove the bundled simplified-technical-english skill and its prompt instructions because it adds bloat and confuses Opus 5.6",
   "worker": "antigravity"
 }
