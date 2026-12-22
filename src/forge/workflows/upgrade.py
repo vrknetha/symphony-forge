@@ -24,6 +24,7 @@ from forge.workflows import repo_runtime as repo
 
 from forge.workflows import native_offer as native
 from forge.workflows import runner_env as runner
+from forge.workflows import slack_service
 
 from forge.workflows import lane_state as machine
 from forge.workflows import plan_records, resources
@@ -108,6 +109,7 @@ def _install_pause(top: Path):
             gate.close()
             runner.signal_wake()
             runner.resume_after_install(top)
+            slack_service.restart_after_install(top)
 
 
 def _wait_to_install(top: Path, release: str) -> None:
