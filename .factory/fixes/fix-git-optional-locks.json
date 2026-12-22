@@ -31,36 +31,22 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "098499cb6d13d0759f68fda8ba886f4de47c82d1fbcb7aface193e42a8bc59a3",
-    "changed": "5a6b00c6811282f4395242cd43c2b5b9c74ad9048948962e79a3af764a19fa2d",
-    "commit": "a5dfcc83d2e4ffa78b5b335285eb12b1dcc9c3c3",
+    "branch_diff": "f0b2b3cd45e8c9e916411d58da9e76817e117a1de92bac90fdc5ead39ed92b77",
+    "changed": "2b1e8593df7f759347f08dcb676f34b58264b3ebdd61df4bfc91246e36113e19",
+    "commit": "b8318471841840fc289f825c115305c55a741e17",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 2\nRaise: Gate\nCase: normal use - reviewing the new Git lock regression test.\nThe proof list names the new test at line 76 but omits the required closest existing test (or `closest none`) and the outcome existing coverage does not prove. Record that choice on the Done-when proof line, identifying the unchanged worktree index during both inspection commands as the distinct outcome.",
-        "file": "tests/test_wait_with_read_only_git.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 2,
-        "line": 76,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 1
-      }
-    ],
-    "id": "e91dcd04-6501-49ee-8a6c-82f9b0921f8a",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f4a7d418-26b3-4339-8ca6-ec0a002236d1",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "ede5342460bce3dab5f95a30a129d8ef808df162388be141a439004a6fa16aa6",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "25e203d88d541cc2cf20a2b92817b48826a67cd22d0699e8b4268b2748e7ffd3",
       "proof": "fd3a109ac45b092daa9f7c1cfd91c211f17c5013f89f8db384e2cd17ad1c2164",
       "requirements": "4ba9225b4d3d31881fa9dc4846fa018346f248b9fd1fbf6df006fd5a2905647b",
       "review_level": "P1",
-      "tests_workflows": "729cfe9565e4c77767ad489578babd21186a7ecbc4ff4ebd02d40348a0faec13"
+      "tests_workflows": "c327560379ce4166c81dc4ed7e19ea13f823609fe39058c2f7dbd61cfc03524b"
     },
     "status": "clean"
   },
@@ -78,6 +64,10 @@
     },
     {
       "at": "2026-12-22T14:34:55.108700+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T14:36:56.500428+00:00",
       "step": "review"
     }
   ],
