@@ -131,6 +131,13 @@ Merge and each item in land print the start time, merge time, elapsed hours and 
 and largest wait from How it went. The board shows the median start-to-merge time for
 items merged today in UTC.
 
+Pull request `How it went` keeps grouped token totals, run counts, unknown counts and dated
+API cost estimates across compaction and refresh. Confirmed sign-in plan runs (including
+native Claude Code runs) show their tokens and `on plan` with no dollar amount; unconfirmed
+billing and unsupported models stay unpriced. Unspecified cache writes use the 5-minute rate
+and explain the fallback. Legacy folded records without an attempt count show incomplete
+historical coverage.
+
 New stories, parts and fixes record accepted owner actions from the time they start. After an
 upgrade, newly started work does the same. Earlier work keeps any measured owner-wait history and
 shows its human-touch count as unknown unless its history proves the count.

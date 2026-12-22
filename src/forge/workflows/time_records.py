@@ -12,7 +12,7 @@ from typing import Any
 
 from forge.workflows import repo_runtime as repo
 from forge.state.item_records import date_transitions as date_transitions, now as now
-from forge.workflows import event_log, owner_touches
+from forge.workflows import event_log, item_usage, owner_touches
 from forge.workflows.event_log import (
     HISTORY_SECTION as HISTORY_SECTION, MANAGED_BLOCK as MANAGED_BLOCK,
     _timestamp as _timestamp, replace_history, when as when,
@@ -558,66 +558,9 @@ def token_usage(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return totals
 
 
-def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, shortened: bool) -> list[str]:
-    starts = {e.get("id"): e for e in events if e.get("event") == "run start" and e.get("id")}
-    builds: list[str] = []
-    seen_runs: set[str] = set()
-    for event in events:
-        if event.get("event") != "run end" or event.get("kind") not in ("work", "worker"):
-            continue
-        run_id = event.get("run_id")
-        if run_id:
-            if run_id in seen_runs:
-                continue
-            seen_runs.add(run_id)
-        start = starts.get(run_id) or {}
-        if event.get("model"):
-            model = event["model"]
-            effort = event.get("effort") or start.get("effort")
-            requested = bool(event.get("requested"))
-        else:
-            model = start.get("model")
-            effort = event.get("effort") or start.get("effort")
-            requested = bool(model)
-        if not model:
-            continue
-        label = f"{model} at {effort}" if effort else str(model)
-        if requested:
-            label += " requested"
-        if label not in builds:
-            builds.append(label)
-    lines: list[str] = []
-    if builds:
-        lines.append("Build: " + ", ".join(builds))
-    usage = token_usage(events)
-    for key, label in (("build", "Build tokens"), ("review", "Review tokens"), ("read", "Plan read tokens")):
-        entry = usage[key]
-        if not entry["runs"]:
-            continue
-        if not entry["reported"]:
-            lines.append(f"{label}: no tokens recorded (input unknown, cached input unknown, output unknown)")
-        else:
-            inp, cached, out = (f"{entry[field]:,}" if entry[field] is not None else "unknown"
-                                for field in ("input_tokens", "cached_input_tokens", "output_tokens"))
-            line = f"{label}: input {inp} (cached {cached}), output {out}"
-            if entry["reported"] < entry["runs"]:
-                line += f"; {entry['reported']} of {entry['runs']} runs reported tokens"
-            if entry["partial"]:
-                line += ". Some counts are unknown."
-            lines.append(line)
-    size = (ready or {}).get("size")
-    if isinstance(size, dict) and type(size.get("lines")) is int and type(size.get("files")) is int:
-        if size["lines"] == 0:
-            lines.append("Size: no product lines")
-        else:
-            grade = "S" if size["lines"] <= 100 else "M" if size["lines"] <= 400 else "L"
-            line_word = "line" if size["lines"] == 1 else "lines"
-            file_word = "file" if size["files"] == 1 else "files"
-            lines.append(f"Size: {grade} ({size['lines']} {line_word} in {size['files']} {file_word})")
-    lines.append("Cost: unavailable")
-    if shortened:
-        lines.append("Earlier history was shortened; its models and tokens are not shown.")
-    return lines
+def _usage_lines(events: list[dict[str, Any]], ready: dict[str, Any] | None, shortened: bool, *,
+                 usage: dict[str, Any] | None = None) -> list[str]:
+    return item_usage.render_lines(events, ready, shortened, usage=usage)
 
 
 CI_REVIEW_REUSED = "Close reused the clean review after a CI repair."
@@ -694,7 +637,26 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     clean = [{k: r[k] for k in ("id", "commit", "at", "round", "outcome") if k in r} for r in data["clean_reviews"]]
     # Close's saved review snapshot has no round or time: keep only the newest one.
     clean = [r for r in clean if r.get("at")] + [r for r in clean if not r.get("at")][-1:]
-    summary, rows, clean = _compact(data, base, clean)
+    incoming_pub = view_body(published)
+    incoming_summary = incoming_pub.get("summary") or {}
+    published_usage = incoming_pub.get("usage") or incoming_summary.get("usage")
+    settled_round = incoming_summary.get("round")
+    settled_until = when(incoming_summary.get("until") or (published_usage or {}).get("until"))
+    has_legacy_folded = bool(
+        incoming_summary
+        and not published_usage
+    )
+    usage = item_usage.compact_usage(
+        data["events"],
+        published_usage=published_usage,
+        settled_round=settled_round,
+        settled_until=settled_until,
+        has_legacy_summary=has_legacy_folded,
+    )
+    usage_for_budget = {"usage": usage} if (usage.get("groups") or usage.get("incomplete_history") or usage.get("open_attempts")) else {}
+    summary, rows, clean = _compact(data, {**base, **usage_for_budget}, clean)
+    if summary:
+        summary = {**summary, "usage": usage}
     # Show what the pull request keeps, so the visible history stays as bounded as the record.
     view = merged({"ended_at": data.get("ended_at")}, {**rows, "summary": summary, "state": data["state"]}) \
         if summary else data
@@ -706,7 +668,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     retained_rounds = set(re.findall(r"^Round (\d+):", retained, re.M)) if data.get("rebuilt") else set()
     current = times + "\n\n" + "\n".join(r["line"] for r in view["rounds"]
                                             if str(r["round"]) not in retained_rounds)
-    current += "\n\n" + "\n".join(_usage_lines(rows["events"], data.get("ready"), bool(summary)))
+    current += "\n\n" + "\n".join(_usage_lines(rows["events"], data.get("ready"), bool(summary), usage=usage))
     if any(e.get("event") == "review reused after CI repair" for e in rows["events"]):
         current += "\n\n" + CI_REVIEW_REUSED
     if starts:
@@ -748,6 +710,8 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     current = f"Human touches: {count}\n\n" + re.sub(r"(?m)^Human touches: [^\n]*\n\n", "", current)
     saved = {name: checkpoint(found) for name, found in records.items()}
     shared = {**base, "clean_reviews": clean, **rows, "summary": summary}
+    if not summary and (usage.get("groups") or usage.get("incomplete_history") or usage.get("open_attempts")):
+        shared["usage"] = usage
     return "## How it went\n\n" + current.rstrip() + "\n<!-- forge:history " + json.dumps(saved) + " -->" + \
         "\n<!-- forge:time-record " + record_json(shared) + " -->"
 
@@ -756,9 +720,17 @@ TEN_YEARS = 10 * 365 * 86400
 
 
 def _sane(text: str) -> float:
-    """Every number in the record is a duration or a count: never negative, never over ten years."""
+    """Every non-token number in the record is a duration or a count: never negative, never over ten years."""
     value = float(text)
     if not 0 <= value <= TEN_YEARS:  # also refuses NaN and infinity
+        raise ValueError(f"{text} is outside the record's range")
+    return value
+
+
+def _sane_int(text: str) -> int:
+    """JSON integer parser allowing token totals up to 2**53 - 1; other fields stay bounded by TEN_YEARS."""
+    value = int(text)
+    if not 0 <= value <= item_usage.MAX_TOKENS:
         raise ValueError(f"{text} is outside the record's range")
     return value
 
@@ -818,7 +790,14 @@ def _from_body(body: str) -> dict[str, Any]:
     # board, next and close read it, and any wrong type, null or out-of-range number makes it no
     # record instead of a crash.
     try:
-        data = json.loads(match[1], parse_float=_sane, parse_int=lambda text: int(_sane(text)), parse_constant=_sane)
+        data = json.loads(match[1], parse_float=_sane, parse_int=_sane_int, parse_constant=_sane)
+        item_usage.validate_usage(data.get("usage"))
+        if isinstance(summary := data.get("summary"), dict):
+            item_usage.validate_usage(summary.get("usage"))
+        for row in data.get("events") or []:
+            if isinstance(row, dict) and row.get("event") in ("usage attempt", "run end"):
+                item_usage.validate_event_tokens(row)
+        item_usage.check_non_token_bounds(data, TEN_YEARS)
         # A folded entry without valid times and seconds counts as unknown time.
         if isinstance(summary := data.get("summary"), dict) and (folded := summary.get("folded")) is not None and not (
                 isinstance(folded, dict) and when(folded.get("start")) and when(folded.get("end"))
@@ -1110,6 +1089,9 @@ def merged(local: dict[str, Any], published: dict[str, Any]) -> dict[str, Any]:
     data["truncated"] = bool(local.get("truncated") or published.get("truncated"))
     data["clean_reviews"] = list({r.get("id") or r.get("commit"): r for r in
                                   [*published.get("clean_reviews", []), *local.get("clean_reviews", [])]}.values())
+    pub_usage = published.get("usage") or ((published.get("summary") or {}).get("usage"))
+    if pub_usage is not None:
+        data["usage"] = pub_usage
     return data
 
 

@@ -649,3 +649,112 @@ assert any(e.get("event") == "lane left" and e.get("lane_id") == "lane-work-1" f
         text=True,
     )
     assert cleanup.returncode == 0, cleanup.stdout + cleanup.stderr
+
+
+def test_31_large_folded_token_total_survives_fresh_clone_and_refresh(env):
+    """Plan read note 5: 15 attempts x 23M cached tokens = 345M (> 10-year duration limit) survive
+    compaction, fresh clone, and repeat refresh without double-counting or rejecting the record."""
+    import os
+    from pathlib import Path
+
+    item = "large-tokens"
+    clone = env.tmp / "fresh-large-clone"
+    env.repo.git("clone", "-q", env.repo.git("remote", "get-url", "origin"), str(clone))
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    script = f"""
+import json, re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from forge.workflows import run_usage, time_records
+
+top = Path({json.dumps(env.repo.path.as_posix())})
+clone = Path({json.dumps(clone.as_posix())})
+item = {json.dumps(item)}
+logs = top / ".git/forge"
+logs.mkdir(parents=True, exist_ok=True)
+began = datetime(2026, 10, 15, 10, 0, tzinfo=timezone.utc)
+events_path = logs / "events.jsonl"
+timings_path = logs / "timings.jsonl"
+events_path.write_text("", "utf-8")
+timings_rows = []
+
+for i in range(15):
+    at = (began + timedelta(seconds=i * 10)).isoformat()
+    receipt = run_usage.build_receipt(
+        item, "build", attempt_id=f"large-{{i}}", run_id=f"run-{{i}}",
+        model="claude-sonnet-5-6", billing="api_key",
+        started_at=at, ended_at=at, duration_seconds=2.5, status="completed",
+        tokens={{"cache_read_tokens": 23_000_000}},
+    )
+    run_usage.record_attempt(top, receipt, round_number=1)
+    review_event = {{
+        "id": f"rev-{{i}}", "item": item, "round": i + 1, "event": "review result",
+        "at": at, "outcome": "blocked", "review_round": i + 1,
+        "findings": [{{"priority": "P2", "title": f"Note {{i}}-{{j}} " + "x" * 180, "file": "app.py"}} for j in range(6)],
+    }}
+    with events_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(review_event) + "\\n")
+    timings_rows.append({{"item": item, "round": i + 1, "step": "review", "start": at, "seconds": 5, "outcome": "blocked"}})
+timings_path.write_text("".join(json.dumps(r) + "\\n" for r in timings_rows), "utf-8")
+
+state = {{"status": "open", "round": 15, "steps": [{{"step": "start", "at": began.isoformat()}}]}}
+history = time_records.how_it_went(top, item, state)
+published = f"<!-- forge:begin -->\\n{{history}}\\n<!-- forge:end -->"
+assert "345,000,000" in published
+assert "$34.50 estimated API cost" in published
+
+# Fresh clone with NO local .git/forge/ logs reads the folded record cleanly.
+parsed = time_records.view_body(published)
+assert parsed, "Folded record with 345M cached tokens must remain readable"
+assert parsed.get("summary"), "Compaction should have folded earlier history into summary"
+group = parsed["summary"]["usage"]["groups"][0]
+assert group["attempts"] == 15
+assert group["unknown_attempts"] == 0
+assert group["duration_seconds"] == 37.5
+assert group["tokens"]["cache_read_tokens"] == 345_000_000
+assert parsed["summary"]["time_breakdown"]["reviewing"] == 70.0
+
+# Refresh from the fresh clone (no local logs) preserves exact totals, estimate and time.
+clone_refreshed = time_records.refresh_record(clone, item, state, published)
+assert "345,000,000" in clone_refreshed
+assert "$34.50 estimated API cost" in clone_refreshed
+clone_parsed = time_records.view_body(clone_refreshed)
+assert clone_parsed["summary"]["usage"]["groups"][0]["tokens"]["cache_read_tokens"] == 345_000_000
+assert clone_parsed["summary"]["usage"]["groups"][0]["attempts"] == 15
+assert clone_parsed["summary"]["time_breakdown"]["reviewing"] == 70.0
+
+# Refresh from the original checkout WITH all 15 local events must not double-count.
+local_refreshed = time_records.refresh_record(top, item, state, published)
+assert "345,000,000" in local_refreshed
+assert "$34.50 estimated API cost" in local_refreshed
+local_parsed = time_records.view_body(local_refreshed)
+assert local_parsed["summary"]["usage"]["groups"][0]["tokens"]["cache_read_tokens"] == 345_000_000
+assert local_parsed["summary"]["usage"]["groups"][0]["attempts"] == 15
+
+# Non-token fields remain bounded by the ten-year duration limit.
+tampered = re.sub(r'"total_seconds":[0-9.]+', '"total_seconds":345000000', published, count=1)
+assert tampered != published
+assert time_records.view_body(tampered) == {{}}
+
+# A folded legacy record with no usage denominator shows incomplete historical coverage.
+raw = json.loads(re.search(r"<!-- forge:time-record (\\{{.*?\\}}) -->", published, re.S)[1])
+raw["summary"].pop("usage", None)
+legacy_body = re.sub(
+    r"<!-- forge:time-record \\{{.*?\\}} -->",
+    lambda _: "<!-- forge:time-record " + json.dumps(raw, separators=(",", ":")) + " -->",
+    published,
+    count=1,
+    flags=re.S,
+)
+legacy_refreshed = time_records.refresh_record(clone, item, state, legacy_body)
+assert "earlier history is incomplete" in legacy_refreshed or "Cost: unavailable" in legacy_refreshed
+assert time_records.view_body(legacy_refreshed)["summary"]["usage"]["incomplete_history"] is True
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=env.repo.path,
+        env={**os.environ, "PYTHONPATH": src},
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
