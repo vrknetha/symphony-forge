@@ -623,9 +623,28 @@ def refresh_merged_guides(top: Path, before: str) -> None:
     is_source = repo.config(top)["repo"] == "forge-source"
     package = top / "src" if is_source else resources.PACKAGE.parent
     options = {} if is_source else {"ui_paths": ()}
-    script = f"""import sys
+    script = f"""import os, stat, sys
 sys.path.insert(0, {json.dumps(package.as_posix())})
 from forge import repo, sync
+def _is_link_or_junction(path):
+    if path.is_symlink():
+        return True
+    if os.name != 'nt':
+        return False
+    isjunction = getattr(os.path, 'isjunction', None)
+    if callable(isjunction):
+        try:
+            return bool(isjunction(path))
+        except OSError:
+            return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if not (getattr(st, 'st_file_attributes', 0) & getattr(stat, 'FILE_ATTRIBUTE_REPARSE_POINT', 0x0400)):
+        return False
+    tag = getattr(st, 'st_reparse_tag', 0)
+    return tag == getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003) if tag else stat.S_ISDIR(st.st_mode)
 top = repo.root()
 tracked = set(repo.git('ls-files', '-z', '--', '.claude/skills', '.codex/skills', cwd=top).split('\\0'))
 wanted = {{rel: text for rel, text in sync.files(top, repo.config(top), **{options!r}).items() if rel in tracked}}
@@ -638,7 +657,7 @@ for rel in changed:
     else:
         target = top / rel
         if (not target.parent.is_relative_to(top)
-                or any(p.is_symlink() for p in target.parents if p != top and p.is_relative_to(top))):
+                or any(_is_link_or_junction(p) for p in target.parents if p != top and p.is_relative_to(top))):
             continue
         target.unlink()
         parent = target.parent
