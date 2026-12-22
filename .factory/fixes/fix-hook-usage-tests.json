@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-22T19:37:29.890768+00:00",
+  "base": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
+  "branch": "fix/fix-hook-usage-tests",
+  "done_when": "Update HELP_GOLDEN['hook'] and hook-path test expectations so test_commands_load_only_their_owner, test_split_commands_rest, and test_fix_hooks_find_forge_in_uv_tool_folder pass on main.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "8a92ace68c04df10fda16f3a8945b3ab3f8f351b",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "8a92ace68",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T19:37:29.877520+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails hook help and hook count tests after FORGE-COST-1/NATIVE added forge hook usage and the SubagentStop hook"
+}
