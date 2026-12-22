@@ -88,6 +88,8 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
     assert sorted(slack_paths) == [
         ".github/workflows/slack-windows.yml",
         "src/forge/slack*.py",
+        "src/forge/state/slack*.py",
+        "src/forge/workflows/slack*.py",
         "tests/test_slack_windows.py",
         "tests/test_upgrade_to_installed_release.py",
     ]
@@ -99,6 +101,8 @@ def test_2_pull_requests_isolate_slack_windows_workflow():
         ("src/forge/slack.py", True, False),
         ("src/forge/slack_inbox.py", True, False),
         ("src/forge/slack_platform.py", True, False),
+        ("src/forge/state/slack_inbox.py", True, False),
+        ("src/forge/workflows/slack_service.py", True, False),
         ("tests/test_slack_windows.py", True, False),
         ("tests/test_upgrade_to_installed_release.py", True, False),
         (".github/workflows/slack-windows.yml", True, False),
