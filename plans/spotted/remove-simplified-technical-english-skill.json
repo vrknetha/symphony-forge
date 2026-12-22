@@ -881,6 +881,17 @@
       "closed_by": "remove-simplified-technical-english-skill"
     },
     {
+      "key": "edge\ttests/test_fix_plain_english_skill.py\tFollow-up: CRLF fixture conversion can break the sync test on Windows",
+      "kind": "edge",
+      "path": "tests/test_fix_plain_english_skill.py",
+      "line": 82,
+      "text": "Follow-up: CRLF fixture conversion can break the sync test on Windows",
+      "from": "review",
+      "item": "remove-simplified-technical-english-skill",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "improve\t.claude/skills/forge/SKILL.md\tBoth generated coordinator guides lag source-template guidance; their unrelated drift remains outside this release bump.",
       "kind": "improve",
       "path": ".claude/skills/forge/SKILL.md",
