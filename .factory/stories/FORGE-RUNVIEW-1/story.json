@@ -16,8 +16,16 @@
     "start": "2356034405347ad08fbde4a499e465e26f330d10"
   },
   "doc": "plans/FORGE-RUNVIEW-1.md",
+  "drop": {
+    "at": "2026-12-22T18:19:15.558633+00:00",
+    "because": "Hold unstarted parts while FORGE-REBRAND-1 ships first; restore with --undo after",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963555 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
   "human_touches": 2,
-  "status": "approved",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-12-06T15:33:08.885601+00:00",
