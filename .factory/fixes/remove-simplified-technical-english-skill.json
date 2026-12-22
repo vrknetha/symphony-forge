@@ -28,9 +28,9 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "537f61065e7c82ab2b7b68b81fc5bc920fb386cb501c769930401aab70626f98",
-    "changed": "7d58b7bbc6b6ff5e76fe5277bb4353961679a7dc0208f00fa001ccdfc16f645a",
-    "commit": "7f46565ad9f2f38fca20d7fdc0d3384c6147b7f9",
+    "branch_diff": "c4d21f479ab6bcb9a40cf22b8bffd5b92ef3b66dddcb27b5c199270a7e4c64d5",
+    "changed": "6e889e78196677930acaef4e1d7aeb7886e2a173a07206eb74107edc3a97cb41",
+    "commit": "0728f30e9d45f0c07b1335eaa2c376b16b80ef8d",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -38,30 +38,30 @@
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A client shares an installed skill by linking its skill directory to a shared copy.\nThe file checks in plain_english.py:24 follow directory symlinks. Both deletion paths in sync_output.py:527 and :633 then unlink files inside the shared directory, potentially destroying a skill used by other repositories. The cleanup can also fail when it tries to remove the directory symlink with rmdir(). Skip retirement through symlinked ancestor directories and cover this with a sync test that verifies the shared files survive.\nAdds work: guard retirement against symlinked directories; F 1 x H 3 = 3; 2 x C 1 = 2",
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Data loss\nCase: normal use - A Windows client shares its installed skill through a directory junction.\nThe new ancestor check uses only `is_symlink()`. [CPython 3.11](https://github.com/python/cpython/blob/3.11/Python/fileutils.c#L1016-L1026) distinguishes junctions from symbolic links, so this check lets junctions through. Both `_unlink_retired()` and the inline check in `sync_output.py:641` still allow deletion of shared files outside the repository. The new test creates only a symbolic link. Detect junctions in both guards using the existing junction-aware approach identified in the repair plan, and verify that sync preserves the shared files.\nAdds work: detect Windows junctions during retirement; F 1 x H 3 = 3; 2 x C 1 = 2",
         "file": "src/forge/workflows/plain_english.py",
         "gain": 5,
         "harm": 5,
-        "line": 24,
+        "line": 16,
         "priority": "P1",
         "title": "Retiring a symlinked skill can delete files outside the client repository",
         "work": 2
       }
     ],
-    "id": "5012a3cf-ed8c-40c9-9885-7571edf025e4",
+    "id": "43323394-921a-4547-aeed-890d34d1e8a7",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "65d53021a9dcd1faae765876582ceed910e98d6c8a1691995698b721d45fa2d5",
-      "product": "c7a04970b0cfd4d2cd0c15a65b96b19eb67ae2ba7fa839bec33b30b2944ed722",
-      "proof": "8ed693f15e583fcf89267209fa9cc855adb5ab29e03a99382df66b8abf2b5f8b",
+      "cited": "eb4d0f77769f9f6691f03675559b8c8ae05d4c593edf33ecdc8db836de42ca12",
+      "product": "c5ce98d876ef1be3d85b9615915fe3cdbb5b88ff3a6e776ef17ee89a14048b28",
+      "proof": "1a81dcc45ebf3509814a5cb2ac2bbd66a882885615daf2006d8c2b8f758374f5",
       "requirements": "1a3b1eb9750b69cbc586a47f1a454003811a4c756809c9c97125c359e67c88ec",
       "review_level": "P1",
-      "tests_workflows": "d332f8ef8bc51578a2a5ed2e048bd52d7c13349d92a806bcce55c4869b9d67e2"
+      "tests_workflows": "9529fd50fecbc90c0618c0ac46d133e6eabe0e0f1c09517103fbfe5efede97ef"
     },
     "status": "blocked"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-22T03:18:20.637806+00:00",
@@ -85,8 +85,22 @@
       "at": "2026-12-22T04:26:00.925797+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T04:38:33.691054+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T04:38:33.705861+00:00",
+      "round": 3,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-22T04:38:33.705861+00:00",
+    "file": "src/forge/workflows/plain_english.py",
+    "wait_id": "07088783-6973-4d77-b2d7-642d6bc3d908"
+  },
   "stuck": {
     "close": "ae7af449-f4d7-41d0-8913-53943dd2eee2",
     "head": "448ea4d466bac8c1b5b76e2aa6fa35ef68b3064e",
