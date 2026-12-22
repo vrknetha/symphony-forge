@@ -236,7 +236,7 @@ def _model(cfg: dict, engine: str, light: bool, prototype: bool) -> dict[str, st
         chosen = repo.models(cfg, "light_review", engine)
         model = {**model, **chosen, "effort": chosen.get("effort") or "medium"}
     if engine == "claude" and not model.get("model"):
-        model = {"model": "claude-opus-5-5", "effort": "high"}
+        model = {"model": "claude-opus-5-6", "effort": "high"}
     return model
 
 

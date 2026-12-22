@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 
-VERSION = "0.177.1"
+VERSION = "0.179.0"
 THREAD, TURN = "thr-stub-1", "turn-stub-1"
 DECLINE = {"decision": "decline"}
 LOG = pathlib.Path(__file__).resolve().parent / "codex-app-server.jsonl"

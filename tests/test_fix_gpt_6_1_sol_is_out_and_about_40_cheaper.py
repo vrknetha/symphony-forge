@@ -26,7 +26,7 @@ def test_1_forge_init_defaults_work_to_astra_medium_and_pins_claude_reviews(repo
     assert models["design"]["codex"] == {"model": ASTRA, "effort": "medium"}
     assert models["explore"]["codex"] == {"model": "gpt-6.1-terra", "effort": "medium", **HELPERS}
     assert models["review"] == {"codex": REVIEW,
-                                "claude": {"model": "claude-sonnet-5-5", "effort": "high"}}
+                                "claude": {"model": "claude-sonnet-5-6", "effort": "high"}}
 
 
 def test_2_this_repo_uses_astra_for_cold_reads_and_reviews_and_sol_for_design(repo):
@@ -35,5 +35,5 @@ def test_2_this_repo_uses_astra_for_cold_reads_and_reviews_and_sol_for_design(re
     assert models["design"]["codex"] == {"model": NEW, "effort": "high"}
     assert models["review"] == {
         "codex": REVIEW,
-        "claude": {"model": "claude-sonnet-5-5", "effort": "high"},
+        "claude": {"model": "claude-sonnet-5-6", "effort": "high"},
     }

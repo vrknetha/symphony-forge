@@ -534,7 +534,7 @@ Close then reviews only conflict repairs and later edits when an earlier clean r
 Claude SDK workers get their helper roles and `general-purpose` through turn options only.
 Each worker kind uses its `subagents` and `subagent_effort` pair, or `claude-haiku-5-5` at
 high when it has no pair. With that stock pair, debugger, security and performance use
-`claude-sonnet-5-5` at high. Design turns use the build pair. Helper settings stay the same
+`claude-sonnet-5-6` at high. Design turns use the build pair. Helper settings stay the same
 after a failed round and set no process-wide value or `settings.json` value.
 
 A recorded result or merge frees the builder place even with an open coordinator session.

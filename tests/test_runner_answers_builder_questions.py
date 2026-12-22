@@ -59,7 +59,7 @@ def _patch_question_worker(land) -> None:
         f'                    "STUB_QUESTION", {DEFAULT_QUESTION!r}))\n'
         '                if os.environ.get("STUB_REMOVE_ASKER"):\n'
         '                    marker = (Path(os.environ["XDG_DATA_HOME"]) / "forge/claude-sdk/"\n'
-        '                              / "claude-agent-sdk-0.2.187/forge-sdk-ready")\n'
+        '                              / "claude-agent-sdk-0.2.201/forge-sdk-ready")\n'
         '                    marker.unlink(missing_ok=True)\n'
         '                return\n'
         + worker_commit
