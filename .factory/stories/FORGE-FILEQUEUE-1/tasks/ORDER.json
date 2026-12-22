@@ -305,53 +305,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "1b4381d6349daca7aff244968a30eedbd12dcedcb218d9b7ad3e6281eb1f0c0b",
-    "changed": "7ba5e3af69cb145b231e9cf3898400765395e2db6fff7a61b29511e730a5834a",
-    "commit": "94f10db86f4f8d26647062bd3174dbe2e248d1b5",
+    "branch_diff": "41d4b48d205b54c852bce8c8280041309099960d01cf9884743d6e156e395b5f",
+    "changed": "ec4fa8ca6c657114958987743169ee9975b67f7f2b54c41345b5ef4596c40c39",
+    "commit": "fe6f43d64ef22d5cf67079ecae7d4f03786015b0",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 21,
-      "2": 22
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - an approved plan removes a started part whose branch still contains edits.\nThe missing task row becomes an empty declaration, but the branch remains in the queue and its actual changes still take priority. Consequently an obsolete part can prevent another task from editing the same file, even though the current plan no longer offers that part for completion. Exclude parts absent from a readable authoritative plan when collecting both branch and worktree entries. Extend the removed-part regression case with actual edits on the retained branch.",
-        "file": "src/forge/workflows/file_queue.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 267,
-        "priority": "P1",
-        "title": "Removed story parts can continue blocking overlapping work indefinitely",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a task merges an updated default branch and restores a file to its earlier contents while editing another file.\nThe merge-base diff correctly includes the restored file, but intersecting it with the start-commit diff removes that path because its contents match the original checkout. The remaining edit then replaces the declared scope, allowing another builder to change the restored file concurrently. Limit the start-commit exclusion to inherited files instead of intersecting every changed path. The existing main-merge test covers unrelated incoming changes but does not exercise this restoration case.",
-        "file": "src/forge/workflows/file_queue.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 132,
-        "priority": "P1",
-        "title": "The start-commit intersection can discard a real change against the updated default branch",
-        "work": 2
-      }
-    ],
-    "id": "c21bc4f9-c7ec-4eb2-94eb-56a6d877cbc7",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5cc7c9cc-356d-4e0a-97ff-56eafafe722d",
     "last_finding_number": 22,
     "review_inputs": {
-      "cited": "6b9dc756b744862b73ada96ed02787807c5e75c1e01869a6930393e9466bd77a",
-      "product": "1cb49b5983bc5ee8f3813a0c85629690aee746c943f5dc4e103053ceb6aca500",
-      "proof": "bfde30eca0b079dd4e319cbd0ce80db14d495eee1d06eb210e18ba0928018bd0",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "4494f3280b03c60065072e5ed33dc33c4fc40f9fed85702ec7f9f79ecbad1335",
+      "proof": "39f320dcaff74706ead5abe5a557dafd01fc0d6de19e45518db3871a4d879b62",
       "requirements": "324f623597390760fd1c00fd5ee64aac012ba8843cc8a10c6510de2ed28937d1",
       "review_level": "P1",
-      "tests_workflows": "dbafae80b139188216831fa12ce4da1ee60a3a594a3086c6a3a06cc11f064ccd"
+      "tests_workflows": "f2a088d3449f07da0ae76693fc286af4f78dfd856cb09dc1d6f25a8782ec8402"
     },
     "status": "clean"
   },
   "round": 8,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-15T01:13:04.172056+00:00",
@@ -644,6 +618,10 @@
       "at": "2026-12-22T07:58:42.356501+00:00",
       "round": 8,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T08:13:44.129456+00:00",
+      "step": "review"
     }
   ],
   "stop": {
