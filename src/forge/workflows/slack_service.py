@@ -475,20 +475,27 @@ def _register_launchd(log_path: Path) -> ServiceResult:
 def _remove_launchd() -> ServiceRemoval:
     plist_path = launchd_plist_path()
     existed = slack_platform.lstat_if_exists(plist_path) is not None
+    has_cli = _service_cli_path("launchctl") is not None
+    if not has_cli:
+        if existed:
+            return ServiceRemoval(
+                removed=False,
+                error="launchctl not found; cannot unload existing LaunchAgent",
+            )
+        return ServiceRemoval(removed=True, error=None)
     domain = _launchd_domain()
     removed = False
     errors: list[str] = []
-    if _service_cli_path("launchctl") is not None:
-        bootout = _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"])
-        if bootout is not None and bootout.returncode == 0:
+    bootout = _run_service_cmd(["launchctl", "bootout", f"{domain}/{LAUNCHD_LABEL}"])
+    if bootout is not None and bootout.returncode == 0:
+        removed = True
+    elif existed:
+        unload = _run_service_cmd(["launchctl", "unload", "-w", str(plist_path)])
+        if unload is not None and unload.returncode == 0:
             removed = True
-        elif existed:
-            unload = _run_service_cmd(["launchctl", "unload", "-w", str(plist_path)])
-            if unload is not None and unload.returncode == 0:
-                removed = True
-            else:
-                detail = _cmd_detail(unload if unload is not None else bootout, "launchctl failed to run")
-                errors.append(f"launchctl failed to unload {LAUNCHD_LABEL} ({detail})")
+        else:
+            detail = _cmd_detail(unload if unload is not None else bootout, "launchctl failed to run")
+            errors.append(f"launchctl failed to unload {LAUNCHD_LABEL} ({detail})")
     if existed:
         try:
             slack_platform.unlink_retry(plist_path)
@@ -613,16 +620,19 @@ def _register_windows(log_path: Path) -> ServiceResult:
 
 def _remove_windows() -> ServiceRemoval:
     removed = False
+    task_failed = False
     errors: list[str] = []
     if _service_cli_path("schtasks") is not None:
         query_res = _run_service_cmd(["schtasks", "/Query", "/TN", WINDOWS_TASK_NAME])
         if query_res is None:
+            task_failed = True
             errors.append("schtasks /Query failed to run")
         elif query_res.returncode == 0:
             del_res = _run_service_cmd(["schtasks", "/Delete", "/F", "/TN", WINDOWS_TASK_NAME])
             if del_res is not None and del_res.returncode == 0:
                 removed = True
             else:
+                task_failed = True
                 detail = _cmd_detail(del_res, "schtasks failed to run")
                 errors.append(f"schtasks /Delete failed ({detail})")
     startup_path = windows_startup_cmd_path()
@@ -632,7 +642,7 @@ def _remove_windows() -> ServiceRemoval:
             removed = True
         except OSError as exc:
             errors.append(f"could not remove {startup_path}: {exc}")
-    return ServiceRemoval(removed=removed, error="; ".join(errors) or None)
+    return ServiceRemoval(removed=removed and not task_failed, error="; ".join(errors) or None)
 
 
 def register_service(log_path: Path) -> ServiceResult:

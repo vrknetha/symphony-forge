@@ -358,8 +358,15 @@ slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
 fail_rem = slack_service.remove_service_result()
 
 # Unavailable launchctl reports backend="none" and no error.
+# Removing without a plist succeeds cleanly, while removing an existing plist preserves it and reports an error.
 os.environ["PATH"] = {json.dumps(str(empty_bin))}
 unavail_reg = slack_service.register_service(log_path)
+slack_service.launchd_plist_path().unlink(missing_ok=True)
+unavail_no_plist_rem = slack_service.remove_service_result()
+slack_service.launchd_plist_path().write_text("<plist/>", encoding="utf-8")
+unavail_existing_rem = slack_service.remove_service_result()
+plist_after_unavail_existing_rem = slack_service.launchd_plist_path().exists()
+slack_service.launchd_plist_path().unlink(missing_ok=True)
 
 print(json.dumps({{
     "registered": reg.registered,
@@ -377,6 +384,11 @@ print(json.dumps({{
     "fail_rem_error": fail_rem.error,
     "unavail_backend": unavail_reg.backend,
     "unavail_error": unavail_reg.error,
+    "unavail_no_plist_removed": unavail_no_plist_rem.removed,
+    "unavail_no_plist_error": unavail_no_plist_rem.error,
+    "unavail_existing_removed": unavail_existing_rem.removed,
+    "unavail_existing_error": unavail_existing_rem.error,
+    "plist_after_unavail_existing_rem": plist_after_unavail_existing_rem,
 }}))
 """,
         env,
@@ -397,6 +409,11 @@ print(json.dumps({{
     assert data["fail_rem_error"]
     assert data["unavail_backend"] == "none"
     assert data["unavail_error"] is None
+    assert data["unavail_no_plist_removed"] is True
+    assert data["unavail_no_plist_error"] is None
+    assert data["unavail_existing_removed"] is False
+    assert data["unavail_existing_error"] == "launchctl not found; cannot unload existing LaunchAgent"
+    assert data["plist_after_unavail_existing_rem"] is True
     assert fake_startup.read_bytes() == b"sentinel\r\n"
 
     plist = plistlib.loads(data["raw"].encode("utf-8"))
@@ -603,8 +620,11 @@ reg_fb = slack_service.register_service(log_path)
 fb_text = reg_fb.path.read_text(encoding="utf-8") if reg_fb.path and reg_fb.path.is_file() else ""
 rem_fb = slack_service.remove_service_result()
 
-# 3. Failed schtasks /Delete surfaces error loudly.
+# 3. Failed schtasks /Delete surfaces error loudly and reports removed=False even if a Startup file is removed.
 os.environ["PATH"] = {json.dumps(str(fail_del_bin))}
+stale_startup = slack_service.windows_startup_cmd_path()
+stale_startup.parent.mkdir(parents=True, exist_ok=True)
+stale_startup.write_text("@echo off\\r\\n", encoding="utf-8", newline="")
 rem_fail = slack_service.remove_service_result()
 
 print(json.dumps({{
@@ -619,6 +639,7 @@ print(json.dumps({{
     "fb_text": fb_text,
     "fb_removed": rem_fb.removed,
     "fb_exists_after": bool(reg_fb.path and reg_fb.path.exists()),
+    "del_fail_removed": rem_fail.removed,
     "del_fail_error": rem_fail.error,
 }}))
 """,
@@ -651,6 +672,7 @@ print(json.dumps({{
     assert str(log_path) in data["fb_text"]
     assert data["fb_removed"] is True
     assert data["fb_exists_after"] is False
+    assert data["del_fail_removed"] is False
     assert data["del_fail_error"]
 
 
