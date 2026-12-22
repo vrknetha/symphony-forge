@@ -31,9 +31,12 @@ def test_1_sync_runs_while_another_items_run_holds_its_lock(repo, gh, monkeypatc
     # A client fix whose chat an earlier release left only on this machine.
     folder, item, log, _ = _worker(repo, monkeypatch, sdk_data, "codex", "fix", adopted)
     _old_round(repo, tmp_path, folder, "work", item)
-    # Declare disjoint scopes so file-queue ordering lets tidy-the-footer run while item stays unmerged.
-    item_record = folder / f".factory/fixes/{item}.json"
+    # Declare and commit disjoint scopes so file-queue ordering lets tidy-the-footer run without dirtying state.
+    item_rel = f".factory/fixes/{item}.json"
+    item_record = folder / item_rel
     item_record.write_text(json.dumps({**json.loads(item_record.read_text("utf-8")), "scope": [f"{item}.txt"]}), "utf-8")
+    repo.git("add", item_rel, cwd=folder)
+    repo.git("commit", "-qm", f"Declare scope for {item}", cwd=folder)
     first = _chat(log, "codex")
     started = repo.forge("fix", "start", "Tidy the footer", "--done", "Footer is tidy")
     assert started.returncode == 0, started.stdout + started.stderr
@@ -42,8 +45,11 @@ def test_1_sync_runs_while_another_items_run_holds_its_lock(repo, gh, monkeypatc
         Path(line[9:]) for line in repo.git("worktree", "list", "--porcelain").splitlines()
         if line.startswith("worktree ") and line.endswith("tidy-the-footer")
     )
-    footer_record = footer_tree / ".factory/fixes/tidy-the-footer.json"
+    footer_rel = ".factory/fixes/tidy-the-footer.json"
+    footer_record = footer_tree / footer_rel
     footer_record.write_text(json.dumps({**json.loads(footer_record.read_text("utf-8")), "scope": ["tidy-the-footer.txt"]}), "utf-8")
+    repo.git("add", footer_rel, cwd=footer_tree)
+    repo.git("commit", "-qm", "Declare scope for tidy-the-footer", cwd=footer_tree)
     gh.respond("pr", "list", stdout="[]")  # land asks for the fix's pull request first
     footer = repo.path / ".git/forge/threads/fix/tidy-the-footer.json"
     # The other run is held before its Codex starts, while its chat is not yet on its branch.

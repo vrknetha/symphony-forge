@@ -99,6 +99,8 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     assert "# Worker brief" in next(r["params"]["prompt"][0]["text"] for r in requests
                                     if r.get("method") == "session/prompt")
     assert repo.git("log", "-1", "--format=%s", cwd=folder) == "Build with Antigravity"
+    repo.git("mv", "antigravity.txt", "help.txt", cwd=folder)
+    repo.git("commit", "-qm", "Keep HELP output distinct", cwd=folder)
     def events(item):
         return [event for path in (repo.path / ".git/forge").rglob("*.jsonl")
                 for event in calls(path) if event.get("item") == item
@@ -122,6 +124,8 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     }
     monkeypatch.setenv("STUB_AGY_NO_CACHE", "1")
     work(repo, "BOARD/API")
+    repo.git("mv", "antigravity.txt", "api.txt", cwd=second_folder)
+    repo.git("commit", "-qm", "Keep API output distinct", cwd=second_folder)
     assert any(e["event"] == "run end" and e["input_tokens"] == 200 for e in events("BOARD/API"))
     api_receipts = usage_attempts(repo, "BOARD/API")
     assert len(api_receipts) == 1 and api_receipts[0]["cache_read_tokens"] is None
@@ -135,6 +139,13 @@ def test_1_builds_and_fixes_run_on_antigravity_with_their_model_and_effort(repo,
     started = repo.forge("fix", "start", "Build a spare part", "--done", "The spare part is ready")
     assert started.returncode == 0, started.stdout + started.stderr
     fix_folder = worktree(repo, "fix/build-a-spare-part")
+    # Declare a disjoint scope so file-queue ordering lets this fix run alongside BOARD/HELP and BOARD/API.
+    fix_rel = ".factory/fixes/build-a-spare-part.json"
+    fix_record = fix_folder / fix_rel
+    fix_record.write_text(json.dumps({**json.loads(fix_record.read_text("utf-8")), "scope": ["spare-part.txt"]}),
+                          encoding="utf-8")
+    repo.git("add", fix_rel, cwd=fix_folder)
+    repo.git("commit", "-qm", "Declare scope for build-a-spare-part", cwd=fix_folder)
     assert "Antigravity runs gemini-3.8-flash at medium." in work(repo, "build-a-spare-part")
     fix_launch = [r for r in calls(log) if "argv" in r][-1]
     assert Path(fix_launch["cwd"]).resolve() == fix_folder.resolve()
