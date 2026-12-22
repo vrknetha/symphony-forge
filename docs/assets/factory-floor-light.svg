@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="floor-title floor-desc">
-  <title id="floor-title">The Symphony Forge factory floor</title>
+  <title id="floor-title">The SymphonyForge factory floor</title>
   <desc id="floor-desc">Six stations from Idea, Plan, Cold Read, Approve, Build, and Review and Test to a Merged badge, with the Background Runner bar spanning Plan through Review and Test.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
