@@ -7,16 +7,29 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "scope": [
+    "src/forge/workflows/file_queue.py"
+  ],
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-22T11:42:19.676719+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-22T11:53:25.936505+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a56d87124a017472c3355961eb89b7a2438dae64",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
   "why": "The default branch fails these tests: tests/test_approval.py::test_14_approval_capture, tests/test_approval.py::test_32_client_signoff, tests/test_brief_names_reference_files.py::test_1_first_brief_names_reference_files[correct-the-retry-count-False-command0], tests/test_brief_names_reference_files.py::test_1_first_brief_names_reference_files[fix-the-queue-screen-True-command1], tests/test_brief_names_reference_files.py::test_1_first_brief_names_reference_files[remove-a-typo-False-command2], tests/test_chatview_words.py::test_3_new_chats_get_short_names, tests/test_chatview_words.py::test_4_each_prompt_begins_with_its_round_summary, tests/test_fix_while_merges_are_the_human_s_there_s_no.py::test_1_next_shows_the_link_beside_each_ready_item, tests/test_git_process_ceiling.py::test_1_commands_start_fewer_git_processes[next-read-history], tests/test_land_main_red.py::test_4_dropped_repair_releases_the_branch_once, tests/test_live_stage.py::test_2_live_repo_gets_no_prototype_rules[design routing], tests/test_next_skips_removed_dropped_fixes.py::test_1_next_skips_a_dropped_fix_whose_checkout_is_gone[local], tests/test_next_skips_removed_dropped_fixes.py::test_1_next_skips_a_dropped_fix_whose_checkout_is_gone[teammate], tests/test_readloop_gates.py::test_2_a_story_passes_only_on_no_findings[approval_reaches_promoted_task], tests/test_runner_restart_repeats_nothing.py::test_5_runner_restart_repeats_nothing[owner_stop_survives_restart_and_land_lifts_it], tests/test_source_split_workers.py::test_1_user_facing_and_plain_source_tasks_use_codex_low, tests/test_worker_approval_requests.py::test_1_worker_requests_use_forges_accepting_reviewer",
-  "scope": [
-    "src/forge/workflows/file_queue.py"
-  ]
+  "worker": "antigravity"
 }
