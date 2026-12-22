@@ -22,7 +22,7 @@ from typing import Any
 
 from forge import design_skills, roles
 from forge.workflows import repo_runtime as repo
-from forge.workflows import commands, companion, resources, sync_helpers
+from forge.workflows import commands, companion, plain_english, resources, sync_helpers
 from forge.workflows.selection import REVIEW_WORKFLOW_PATH, WORKFLOW_PATH
 from forge.workflows.sync_helpers import (
     ACCESS_COMMENT,
@@ -326,7 +326,9 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     inputs.update({resources.ANTIGRAVITY_SKILLS, resources.ANTIGRAVITY_HOOKS}.intersection(paths))
     inputs.update({resources.CI_SETUP_PATH, resources.FALLBACK_PATH,
                    ".claude/skills/forge/migrate-skill.md",
-                   ".codex/skills/forge/migrate-skill.md"}.intersection(paths))
+                   ".codex/skills/forge/migrate-skill.md",
+                   *(f"{host}/{plain_english.RETIRED_SKILL}/{name}"
+                     for host in (".claude", ".codex") for name in plain_english.RETIRED_FILES)}.intersection(paths))
     hooks = resources.husky_folder(top)
     if hooks:
         inputs.update((hooks.relative_to(top) / name).as_posix()
@@ -520,6 +522,15 @@ def _client_ci_setup(top: Path, cfg: dict[str, Any], wanted: dict[str, str]) -> 
     return content
 
 
+def _unlink_retired(top: Path, rel: str) -> None:
+    target = top / rel
+    target.unlink()
+    parent = target.parent
+    while parent != top and parent.name != "skills" and parent.is_dir() and not any(parent.iterdir()):
+        parent.rmdir()
+        parent = parent.parent
+
+
 def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
           ui_paths: Collection[str] | None = None) -> list[str]:
     """Write the files that differ from what sync makes, except those in keep; returns them. Never
@@ -559,7 +570,7 @@ def write(top: Path, cfg: dict[str, Any], keep: frozenset[str] = frozenset(), *,
                 # Commit the new client action with the workflow that calls it.
                 repo.git("add", "--", rel, cwd=top)
         else:
-            (top / rel).unlink()
+            _unlink_retired(top, rel)
     shared = cfg.get("shared", cfg)
     if _client_tests_in_ci(top, shared):
         _warn_local_tests(top, shared)
@@ -618,7 +629,12 @@ for rel in changed:
     if wanted[rel]:
         sync.write_file(top, rel, wanted[rel])
     else:
-        (top / rel).unlink()
+        target = top / rel
+        target.unlink()
+        parent = target.parent
+        while parent != top and parent.name != 'skills' and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+            parent = parent.parent
 if changed:
     repo.git('add', '--', *changed, cwd=top)
     repo.git('commit', '-q', '--amend', '--no-edit', cwd=top)

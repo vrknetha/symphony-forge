@@ -581,9 +581,16 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                       'command = "devtools/scripts/test-db.sh --workspace api apps/api/test/conversations.db.test.ts"')}
     for path, content in app_inputs.items():
         upgrade.on_main(path, content)
-    retired_guides = (".claude/skills/forge/migrate-skill.md", ".codex/skills/forge/migrate-skill.md")
+    retired_guides = (
+        ".claude/skills/forge/migrate-skill.md",
+        ".codex/skills/forge/migrate-skill.md",
+        *(f"{host}/skills/simplified-technical-english/{name}"
+          for host in (".claude", ".codex")
+          for name in ("SKILL.md", "LICENSE", "NOTICE.md", "references/writing-rules.md",
+                       "references/substitutions.md", "examples/before-after.md", "scripts/ste_check.py")),
+    )
     for path in retired_guides:
-        upgrade.on_main(path, "# Retired migration guide\nRun `forge migrate`.\n")
+        upgrade.on_main(path, "# Retired guide\n")
     preserved_old_files = {
         "factory/forge.sh": "#!/bin/sh\necho old forge\n",
         ".gstack/config.json": '{"mode": "legacy"}\n',
@@ -760,6 +767,10 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert subprocess.run(["git", "cat-file", "-e", f"fix/{name}:{path}"],
                                   cwd=upgrade.repo.path).returncode != 0
         for host in (".claude", ".codex"):
+            assert subprocess.run(
+                ["git", "cat-file", "-e", f"fix/{name}:{host}/skills/simplified-technical-english"],
+                cwd=upgrade.repo.path).returncode != 0
+        for host in (".claude", ".codex"):
             for skill in ("animate", "animate-expo", "write-swift"):
                 assert f"name: {skill}" in upgrade.show(f"{host}/skills/{skill}/SKILL.md", commit)
         workflows = ".github/workflows"
@@ -845,6 +856,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             assert "item cards & anti-noise" in guide
             assert "forge migrate" not in guide
             assert "migrate-skill.md" not in guide
+            assert "simplified-technical-english" not in guide
             assert "New and adopted repos get runner recovery from setup." in guide
             assert "(excluding upgrade's fix)." in guide
             assert "demonstrable substantial over-engineering" in " ".join(guide.split())
