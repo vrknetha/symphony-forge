@@ -41,7 +41,7 @@
       "gain": 5,
       "harm": 4,
       "line": 59,
-      "outcome": "open",
+      "outcome": "fixed in round 7",
       "reason": "",
       "round": 4,
       "security": false,
@@ -68,52 +68,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "62b58c6a978fcca014fd5a7c1b328d2f95b93f7f41aec6db3d4ada7d11cf9a75",
-    "changed": "2d4b1de79354f616046e1957d6b55eb6e88f84c0414bbd2f7f90426d8e9fcdd6",
-    "commit": "89e3e25d2da76164732d7aef6cf641540881de0c",
+    "branch_diff": "ac7cc40653c3d5c33f66d417a126c87142271219cb97c1ed8ae2ba7fd2cb6f26",
+    "changed": "822478a3415c43a7f5e4311a81c8a51243aa1053b29fb497c5016dd8139a0579",
+    "commit": "0a8af215c1a827fde346cb4271a2e82ebe8ccf23",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 3,
-      "2": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - A client independently installs the upstream skill in its repository.\nThe repair protects customized files but removes the directory ownership check. The fixture's SKILL.md lines 9\u201311 explain that Forge changed only references to the omitted word list. An independent installation can therefore contain identical companion files, including references/writing-rules.md, alongside an upstream SKILL.md. The loop deletes those matching files and leaves the installed skill incomplete. The [upstream skill](https://github.com/0xpili/simplified-technical-english/blob/main/SKILL.md) explicitly uses that reference. The new independent-copy test gives every regular file different contents, so it misses this case. Retain a Forge-origin check alongside the per-file digests and test an independent SKILL.md with an unchanged upstream companion.\nAdds work: distinguish independently installed bundles before retiring matching files; F 1 x H 3 = 3; 2 x C 1 = 2",
-        "file": "src/forge/workflows/plain_english.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 74,
-        "priority": "P1",
-        "title": "Sync deletes independently installed copies of the retired skill",
-        "work": 2
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe fixture is loaded with read_bytes(), so a checkout with CRLF line endings already contains CRLF. Replacing every LF with CRLF produces CRCRLF. The production normalization then leaves CRLF and the digest comparison fails, causing the directory-removal assertion to fail on a valid Windows checkout. Normalize the fixture to LF before constructing the CRLF test input.\nAdds work: normalize fixture line endings before conversion; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "tests/test_fix_plain_english_skill.py",
-        "follow_up": "Follow-up: new finding below P0 in a repair review",
-        "gain": 2,
-        "harm": 2,
-        "line": 82,
-        "priority": "P2",
-        "title": "Follow-up: CRLF fixture conversion can break the sync test on Windows",
-        "work": 1
-      }
-    ],
-    "id": "d8831d36-37de-4e1c-a3fe-233bd25f5683",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "18b57754-80e6-46e7-b892-e5201b3ac1a8",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "11f5fb31395be1230d56c6ae0a4e03fb73292bfe7cf10493d6819f62b0eb4a29",
-      "product": "9a04329a6c879d164d001be22dd57e335836f059db125d244159bbaa2790d391",
-      "proof": "a50712a78351182200974ed683c71cd4e36924519112132d73553b96fc467808",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "29ac0a698bc8a42b3d6076d15787623ae6a033f1cbd0cfc51a5629025418f9e6",
+      "proof": "a6209c9755339c1aa43c3fe1bb5868ffca83fa92f1188ea6efc2cf2b16104046",
       "requirements": "1a3b1eb9750b69cbc586a47f1a454003811a4c756809c9c97125c359e67c88ec",
       "review_level": "P1",
-      "tests_workflows": "da453b115a89e474096dac6b346f4dac6de4db15c8673f5eb845fa65bdaedcb6"
+      "tests_workflows": "a625e6485309630f325d31a464795748c38d6e0e2cf3505ba613be3e08cadd7e"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 7,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T03:18:20.637806+00:00",
@@ -225,6 +200,10 @@
       "at": "2026-12-22T07:10:48.695572+00:00",
       "round": 7,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:16:40.140855+00:00",
+      "step": "review"
     }
   ],
   "stop": {
