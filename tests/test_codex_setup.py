@@ -124,9 +124,10 @@ def test_11_codex_doctor(repo, gh, tmp_path, monkeypatch):
                 UNTRUSTED, APPROVE):
         assert row in first.stdout, first.stdout
     assert not env.exists()
-    # The shared event/command pairs run once, and the Codex prompt hook adds one pair.
+    # The shared event/command pairs run once, plus Codex prompt and Claude SubagentStop hooks.
     calls = hooks.read_text(encoding="utf-8")
-    assert calls.count('"hook_event_name"') == 6
+    assert calls.count('"hook_event_name"') == 7
+    assert calls.count('"hook_event_name": "SubagentStop"') == 1
     assert calls.count('"hook_event_name": "UserPromptSubmit"') == 1
     assert calls.count('"SessionEnd"') == 1
     assert calls.count("hook handoff\n") == 1
