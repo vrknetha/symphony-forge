@@ -7,8 +7,178 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "restart_after_install() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 336,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Upgrade restarts terminate armed Slack waits",
+      "work": 3
+    },
+    {
+      "area": "_register_windows() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 263,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Windows listeners remain offline after a crash",
+      "work": 3
+    },
+    {
+      "area": "test_2_linux_systemd_service_register_and_remove() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 180,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Isolate Windows Startup files when testing simulated platforms",
+      "work": 2
+    },
+    {
+      "area": "_wait_with_reconnect() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 619,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Wait retries indefinitely when configuration prevents restart",
+      "work": 3
+    },
+    {
+      "area": "_start_background_listener() in src/forge/workflows/slack.py",
+      "file": "src/forge/workflows/slack.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 277,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Report failed service registration and removal instead of claiming success",
+      "work": 3
+    },
+    {
+      "area": "test_5_upgrade_restart_restarts_running_listener_and_skips_manual_stop() in tests/test_slack_service_and_wait_reconnect.py",
+      "file": "tests/test_slack_service_and_wait_reconnect.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 347,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise upgrade, auto-start and reconnect through the Slack commands",
+      "work": 3
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e68c47023c8c35e00d30de6f9c24f2250b88f06601902b1f1ad10252f8cec7af",
+    "changed": "577654da9693af3b8cbc453b7b233d92d4d169c8f520ab82d1bbf69bb4c376e2",
+    "commit": "7da91fcf5948f131a11a6d1d76ced7a673510ac0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Functional\nCase: normal use - running forge upgrade while a coordinator is waiting for Slack messages.\nThe upgrade helper invokes `forge-slack stop`, which records the manual-stop marker before disconnecting clients (`slack.py:515`). The reconnect loop sees that marker at line 620 and exits with an error. The subsequent background start clears the marker too late for those clients. Give upgrade restarts a shutdown path that preserves the distinction between an automatic restart and an intentional stop.",
+        "file": "src/forge/workflows/slack_service.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 336,
+        "priority": "P1",
+        "title": "Not done: Upgrade restarts terminate armed Slack waits",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Functional\nCase: normal use - the Windows listener crashes during a logged-in session.\nThe scheduled task has only an [ONLOGON trigger](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/schtasks-create), and the Startup fallback launches Python once. Both return `started=False`, so the initial listener also runs outside Task Scheduler supervision. Neither path arranges crash recovery. The scheduled task additionally retains the [default 72-hour execution limit](https://learn.microsoft.com/en-us/windows/win32/taskschd/tasksettings-executiontimelimit). Provide supervision for both the current session and subsequent logons that honors intentional stops.",
+        "file": "src/forge/workflows/slack_service.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 263,
+        "priority": "P1",
+        "title": "Not done: Windows listeners remain offline after a crash",
+        "work": 3
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - running the new test suite on a Windows developer machine.\nChanging `sys.platform` to Linux leaves `os.name` equal to `nt`. The dispatcher at `slack_service.py:296` therefore chooses Windows before checking Linux. This test inherits the real APPDATA and supplies only a systemctl stub. When the pytest guard rejects the real schtasks executable, registration overwrites the user's Startup script and removal deletes it. The manual-stop test has the same unisolated removal path. The Linux assertions also cannot pass on Windows. Isolate all platform-specific directories and exercise the intended backend without relying on this partial platform override.",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "gain": 5,
+        "harm": 4,
+        "line": 180,
+        "priority": "P1",
+        "title": "Isolate Windows Startup files when testing simulated platforms",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - slack.toml becomes invalid before the listener restarts.\nThe reconnect loop keeps using its original inbox path and registration arguments. It checks only the manual-stop marker after a disconnect. If invalid configuration prevents the replacement listener from opening its inbox, every connection attempt fails and wait never reports the configuration error. The blanket OSError handler also retries permanent failures such as permission denial. Revalidate configuration and session ownership during recovery and limit retries to transient transport failures.",
+        "file": "src/forge/workflows/slack.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 619,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Wait retries indefinitely when configuration prevents restart",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - the OS service manager rejects registration or removal.\nBackground startup checks only `service.started`, so a failed registration is indistinguishable from a successful Windows registration that needs a separate initial launch. A detached listener can consequently report success without reboot protection. Conversely, `_stop_listener` ignores the removal result, and the launchd and systemd helpers count failed commands as successful removal. A surviving service can relaunch `listen`, which clears the manual-stop marker at line 920. Distinguish unavailable managers from failed operations and surface failures that leave persistence or intentional shutdown unfulfilled.",
+        "file": "src/forge/workflows/slack.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 277,
+        "priority": "P1",
+        "title": "Report failed service registration and removal instead of claiming success",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - upgrading with an armed wait or invoking wait, channel or bind with a configured, stopped listener.\nThe upgrade test forces the internal lock check to succeed and verifies only arguments received by a stub. The reconnect test replaces inboxes directly, bypassing the manual-stop marker that makes the real upgrade terminate waits. The manual-stop test clears the marker itself and never demonstrates successful auto-start through any of the three commands. These tests pass despite the upgrade defect and would also pass if the CLI auto-start wiring were removed. Exercise the command lifecycle with external services stubbed at their boundaries, including delivery after upgrade, invalid configuration and the dropped-message warning.",
+        "file": "tests/test_slack_service_and_wait_reconnect.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 347,
+        "priority": "P1",
+        "title": "Test: Exercise upgrade, auto-start and reconnect through the Slack commands",
+        "work": 3
+      }
+    ],
+    "id": "3e678436-751d-4d54-b8e3-3b7baf8b5823",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "c09888fcf393a814cdfcb1647913e4d3227fd3e7035b54d1f4ccb02c61985bb8",
+      "product": "85a332f88c8b1b11acb2cf20b9d79c60d0bd290e194f0ddb01036ff9f6e80b25",
+      "proof": "fa6c56811aa8fa3ea55b2550ff4f69c726d4ab2c9364292cd9f03e00acbdb789",
+      "requirements": "3470aed500f7d768bd65643de2a545bfaf3e07e08b54ba43eb247d916c6ec496",
+      "review_level": "P1",
+      "tests_workflows": "01301c1885863d9f244182882d27e7da7d67c31f9a5d3e6e4ec1918e7fca3e3c"
+    },
+    "status": "blocked"
+  },
   "round": 2,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T07:11:10.497093+00:00",
@@ -23,6 +193,10 @@
       "at": "2026-12-22T07:16:15.541072+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T07:27:06.443121+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

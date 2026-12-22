@@ -1,0 +1,92 @@
+{
+  "items": [
+    {
+      "key": "bug\tdocs/slack-pilot.md\tFix the conflicting session registrations in the live host-wake check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 81,
+      "text": "Fix the conflicting session registrations in the live host-wake check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tdocs/slack-pilot.md\tGate: functional check\tFORGE-SLACK-UX-1/SKILL",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 74,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tdocs/slack-pilot.md\tNot done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected\tFORGE-SLACK-1/PROVE",
+      "kind": "bug",
+      "path": "docs/slack-pilot.md",
+      "line": 62,
+      "text": "Not done: 1. First, prove with two people, two Slack apps and two laptops direct delivery and delivery with one disconnected",
+      "from": "blocking",
+      "item": "FORGE-SLACK-1/PROVE",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack.py\tNot done: Wait retries indefinitely when configuration prevents restart\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack.py",
+      "line": 619,
+      "text": "Not done: Wait retries indefinitely when configuration prevents restart",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade restarts terminate armed Slack waits\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 336,
+      "text": "Not done: Upgrade restarts terminate armed Slack waits",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Windows listeners remain offline after a crash\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 263,
+      "text": "Not done: Windows listeners remain offline after a crash",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_slack_service_and_wait_reconnect.py\tIsolate Windows Startup files when testing simulated platforms\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 180,
+      "text": "Isolate Windows Startup files when testing simulated platforms",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tdocs/slack-pilot.md\tGate: functional check",
+      "kind": "edge",
+      "path": "docs/slack-pilot.md",
+      "line": 79,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-SLACK-UX-1/SKILL",
+      "status": "done",
+      "closed_by": "slack-listener-restart-and-wait-reconnect"
+    }
+  ]
+}
