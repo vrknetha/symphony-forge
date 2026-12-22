@@ -5,7 +5,7 @@
   "done_when": "1) Register an OS login/keep-alive service (macOS LaunchAgent, Linux systemd user unit when available, Windows scheduled logon task / startup fallback) when forge-slack listen --background starts, and cleanly unload/remove it on forge-slack stop so the listener survives reboots and crashes but stays stopped when intentionally stopped; 2) Automatically restart a running forge-slack listener on forge upgrade (alongside runner.resume_after_install) and auto-start the listener when forge-slack wait/channel/bind runs if slack.toml exists and no manual stop was recorded; 3) Make forge-slack wait <session> automatically reconnect (with backoff and dropped-message warning, failing loudly on checkout mismatch or invalid config) when the listener restarts instead of exiting and leaving chats silent; 4) Update skill.md, run-reference.md, docs/slack-pilot.md, and add cross-platform behavior tests covering service registration/removal, upgrade restart, and wait auto-reconnect across listener restarts (new and existing clients get it via forge-slack listen --background, forge upgrade, and forge sync).",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 5,
+  "human_touches": 6,
   "kind": "fix",
   "known": [
     {
@@ -351,7 +351,7 @@
     "status": "blocked"
   },
   "round": 9,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T07:11:10.497093+00:00",
@@ -498,12 +498,23 @@
       "at": "2026-12-22T10:16:37.724652+00:00",
       "round": 9,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-22T11:18:58.427455+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 9,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-22T10:16:37.724652+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/slack_service.py",
-    "wait_id": "fb58cdd7-3735-4959-9474-ec0bf58815ea"
+    "reason": "One more round",
+    "wait_id": "fb58cdd7-3735-4959-9474-ec0bf58815ea",
+    "worker_round": 9
   },
   "stuck": {
     "close": "2b9f1eac-5309-44e1-8452-a843a4567858",
@@ -515,11 +526,12 @@
     "32a2f7ece415b515ed0380cb",
     "5858b0173c44653ef80bf9e7",
     "826f9c1239148b475ca94e2a",
+    "8c3181d9269eaaa0cdd35fa9",
     "8d3763882c7fdf006372da96",
     "bd34fc658ac7b83369729620"
   ],
   "touch_tracking": true,
-  "touches": 5,
+  "touches": 6,
   "why": "forge-slack listen stays off after a computer restart or crash and forge-slack wait exits silently when the listener restarts",
   "worker": "antigravity"
 }
