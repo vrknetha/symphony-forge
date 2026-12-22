@@ -24,13 +24,13 @@ effort = "high"
 """
 CLAUDE_MODELS = """
 [models.build.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "xhigh"
 [models.lite.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "xhigh"
 [models.design.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "xhigh"
 [models.grill.claude]
 model = "custom-opus"
@@ -42,8 +42,8 @@ effort = "low"
 
 
 @pytest.mark.parametrize("models,planning,implementation_effort,design_effort", [
-    (None, ("claude-sonnet-5-5", "high"), "low", "high"),
-    (CODEX_MODELS, ("claude-sonnet-5-5", "high"), "low", "high"),
+    (None, ("claude-sonnet-5-6", "high"), "low", "high"),
+    (CODEX_MODELS, ("claude-sonnet-5-6", "high"), "low", "high"),
     (CODEX_MODELS + CLAUDE_MODELS, ("custom-opus", "medium"), "xhigh", "xhigh"),
 ], ids=["new-repo", "missing-claude-entries", "configured-grill-and-old-review"])
 def test_5_init_and_sync_write_claude_role_defaults_and_preserve_codex_settings(
@@ -70,13 +70,13 @@ def test_5_init_and_sync_write_claude_role_defaults_and_preserve_codex_settings(
     for name in ("worker", "coder", "frontend", "tester", "refactorer"):
         # An omitted entry uses low effort. Explicit pins keep xhigh, and frontend uses the design default.
         effort = design_effort if name == "frontend" else implementation_effort
-        assert _settings(top, name)[1] == ("claude-sonnet-5-5", effort), name
+        assert _settings(top, name)[1] == ("claude-sonnet-5-6", effort), name
     # Missing explore entries use the read-only defaults, regardless of lite settings.
     assert _settings(top, "explorer")[1] == ("claude-haiku-5-5", "high")
     for name in ("planner", "architect"):
         assert _settings(top, name)[1] == planning, name
     for name in ("debugger", "security", "performance"):
-        assert _settings(top, name)[1] == ("claude-sonnet-5-5", "high"), name
+        assert _settings(top, name)[1] == ("claude-sonnet-5-6", "high"), name
 
     if models is None:
         # Init pins both tools' reviews. Codex diagnostic roles use its review entry.

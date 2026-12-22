@@ -88,7 +88,7 @@ model = "gpt-6.3-astra"
 effort = "medium"
 
 [models.build.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "low"
 subagents = "claude-haiku-5-5"
 subagent_effort = "high"
@@ -98,7 +98,7 @@ model = "gpt-6.3-astra"
 effort = "medium"
 
 [models.fix.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "low"
 subagents = "claude-haiku-5-5"
 subagent_effort = "high"
@@ -110,7 +110,7 @@ subagents = "gpt-6-luna"
 subagent_effort = "max"
 
 [models.lite.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "low"
 subagents = "claude-haiku-5-5"
 subagent_effort = "high"
@@ -134,7 +134,7 @@ model = "gpt-6.3-astra"
 effort = "high"
 
 [models.grill.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "high"
 
 [models.review.codex]
@@ -146,11 +146,11 @@ model = "gpt-6.3-astra"
 effort = "high"
 
 [models.review.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "high"
 
 [models.design.claude]
-model = "claude-sonnet-5-5"
+model = "claude-sonnet-5-6"
 effort = "high"
 
 [models.design.codex]

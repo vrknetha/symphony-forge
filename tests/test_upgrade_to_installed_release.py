@@ -557,7 +557,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
             upgrade.on_main(path, upgrade.show(path, "main").replace("forge-db-ignore", "old-rule") + "\n")
     diagnostics = [f".claude/agents/{name}.md" for name in ("debugger", "security", "performance")]
     for path in diagnostics:
-        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-5"', 'model: "claude-opus-5-5"')
+        previous = upgrade.show(path, "main").replace('model: "claude-sonnet-5-6"', 'model: "claude-opus-5-5"')
         assert 'model: "claude-opus-5-5"' in previous
         upgrade.on_main(path, previous + "\n")
     # History.story installs a reader model. Replace it with the earlier release's selection
@@ -912,7 +912,7 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
         assert queue.stdout.count(published_item) == 1, queue.stdout
         for path in diagnostics:
             front = upgrade.show(path, f"fix/{name}").split("---", 2)[1].splitlines()
-            assert 'model: "claude-sonnet-5-5"' in front and 'effort: "high"' in front, path
+            assert 'model: "claude-sonnet-5-6"' in front and 'effort: "high"' in front, path
         expected_settings = settings.replace('version = "v1.0.0"', f'version = "{release}"', 1)
         assert upgrade.show("forge.toml", f"fix/{name}") == expected_settings.rstrip("\n")
         assert rule in upgrade.show("AGENTS.md", f"fix/{name}")

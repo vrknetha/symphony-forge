@@ -165,7 +165,7 @@ The worker brief permits edits to `forge.toml` when the fix's Done-when or the s
 covered Done-when, including its details, names the file.
 
 Use `[models.build.antigravity]`, `[models.fix.antigravity]` or `[models.lite.antigravity]`
-(in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Forge uses the account's default model when the entry is absent.
+(in a settings fix whose `--done` names `forge.toml`, or in `forge.local.toml`) to name a model and effort. Build, fix and lite default to `gemini-helium` at low effort when the entry is absent.
 Gemini 4 Neon uses `gemini-4-neon` and needs a plan above Free and Plus. Repair rounds resume
 on the same machine and raise effort after a failed check or blocking finding. Forge installs
 its command guard and skills path in a separate profile for each worktree. Sign in with Google,
@@ -199,8 +199,8 @@ the selected reader's SDK.
 Antigravity code reviews use `[models.review.antigravity]`, or `[models.light_review.antigravity]`
 for light reviews. If you leave either model or effort unset, Antigravity uses its own default.
 Client sign-off reviews use Codex or Claude.
-New repos pin Claude reviews to `claude-sonnet-5-5` at high effort. Existing repos keep their
-review entries. Forge uses `claude-sonnet-5-5` at high effort when no Claude review entry applies.
+New repos pin Claude reviews to `claude-sonnet-5-6` at high effort. Existing repos keep their
+review entries. Forge uses `claude-sonnet-5-6` at high effort when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
 See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 for Antigravity's shell access and how Forge handles a blocked tool.
@@ -366,7 +366,7 @@ and effort for Codex reviews. Upgrade replaces
 `gpt-6.1-terra` with Astra at high effort for normal and working-prototype Codex reviews.
 Claude build, fix and lite accept a `subagents` and `subagent_effort` pair, or use
 `claude-haiku-5-5` at high when neither is set. With that stock pair, SDK debugger, security
-and performance helpers use `claude-sonnet-5-5` at high. A different pair applies to every
+and performance helpers use `claude-sonnet-5-6` at high. A different pair applies to every
 SDK helper, including `general-purpose`. These options affect only the Claude builder's turn, not other
 Claude sessions or settings. Codex helpers keep their configured pair, defaulting
 to `gpt-6-luna` at max. Neither tool's helpers change effort after a failure.
@@ -377,9 +377,9 @@ come from build's Codex `subagents` and `subagent_effort`, falling back to lite'
 build has none. With neither pair, sync leaves the defaults unset. Hands-on Codex roles use
 that same pair when set, so their worker model does not override the subagent budget.
 
-Claude build, fix and lite default to `claude-sonnet-5-5` at `low` effort.
-Claude design, including frontend, defaults to `claude-sonnet-5-5` at `high` effort.
-Claude plan reads with no Claude grill entry use `claude-sonnet-5-5` at `high` effort, including when Claude is the only installed tool.
+Claude build, fix and lite default to `claude-sonnet-5-6` at `low` effort.
+Claude design, including frontend, defaults to `claude-sonnet-5-6` at `high` effort.
+Claude plan reads with no Claude grill entry use `claude-sonnet-5-6` at `high` effort, including when Claude is the only installed tool.
 `forge init` writes Sonnet at high for Claude plan reads and reviews.
 Existing model and effort entries stay unchanged after upgrade and sync.
 After a red close test, a blocking review finding or a failed required check named
@@ -398,9 +398,9 @@ records without effort. The pull request's "How it went" block also has a build 
 builder model and effort, token lines for build, review and plan read, the change size when
 ready, and `Cost: unavailable`.
 Claude planner and architect roles use the plan-read entry; debugger, security
-and performance roles use Sonnet 5.5 at high effort. Reviews, including prototype sign-off,
+and performance roles use Sonnet 5.6 at high effort. Reviews, including prototype sign-off,
 use the selected tool's `models.review` entry. With no Claude review entry, Forge uses
-`claude-sonnet-5-5` at high effort. Unset Codex review settings use Autoreview's defaults.
+`claude-sonnet-5-6` at high effort. Unset Codex review settings use Autoreview's defaults.
 
 Existing model entries stay unchanged on upgrade. To opt in, start a settings fix whose `--done`
 names `forge.toml` and set each of
@@ -409,9 +409,9 @@ Set `[models.design.claude]`, `[models.grill.claude]` and `[models.review.claude
 at high, and `[models.grill.codex]` to `gpt-6.3-astra` at high.
 For a missing implementation entry,
 add a top-level line before the first table, replacing `build` with each kind:
-`models.build.claude = { model = "claude-sonnet-5-5", effort = "low" }`.
+`models.build.claude = { model = "claude-sonnet-5-6", effort = "low" }`.
 For plan reads, use this line:
-`models.grill.claude = { model = "claude-sonnet-5-5", effort = "high" }`.
+`models.grill.claude = { model = "claude-sonnet-5-6", effort = "high" }`.
 If build, fix or lite has a single entry, move it to its family's table before adding the
 Claude entry. Then run `forge sync` to refresh subagent roles. Existing review entries stay
 unchanged and still set the review model and effort.

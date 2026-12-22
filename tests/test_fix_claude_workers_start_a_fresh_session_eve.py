@@ -80,7 +80,7 @@ def test_2_a_design_claude_worker_continues_its_session_with_the_short_prompt(
     assert again.returncode == 0, again.stdout + again.stderr
     [_, fixed] = calls(log)
     assert _session(fixed, "--resume") == session and not fixed["options"].get("session_id")
-    assert fixed["cwd"] == str(folder) and fixed["options"]["model"] == "claude-sonnet-5-5"
+    assert fixed["cwd"] == str(folder) and fixed["options"]["model"] == "claude-sonnet-5-6"
     assert EARLIER in fixed["brief"] and "Make the heading bigger." in fixed["brief"]
     assert "# Worker brief" not in fixed["brief"]
     assert FRESH not in again.stdout

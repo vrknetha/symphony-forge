@@ -23,11 +23,11 @@ def _new_repos_start_low(env, tmp_path):
         assert models[kind]["codex"]["model"] == "gpt-6.3-astra"
         assert models[kind]["codex"]["effort"] == "medium"
     for kind in ("build", "fix", "lite"):
-        assert models[kind]["claude"]["model"] == "claude-sonnet-5-5"
+        assert models[kind]["claude"]["model"] == "claude-sonnet-5-6"
         assert models[kind]["claude"]["effort"] == "low"
     assert models["explore"]["codex"]["model"] == "gpt-6.1-terra"
     assert models["explore"]["codex"]["effort"] == "medium"
-    assert models["grill"]["claude"] == {"model": "claude-sonnet-5-5", "effort": "high"}
+    assert models["grill"]["claude"] == {"model": "claude-sonnet-5-6", "effort": "high"}
     repo.path = client
     # Select the test's tool through the clone-local override. Keep init's actual
     # defaults in forge.toml and avoid a settings commit on an unregistered branch.
@@ -40,13 +40,13 @@ def _new_repos_start_low(env, tmp_path):
               (client / ".git/forge/events.jsonl").read_text("utf-8").splitlines()]
     first = next(row for row in events if row["event"] == "run start"
                  and row.get("kind") == "worker")
-    assert (first["model"], first["effort"]) == ("claude-sonnet-5-5", "low")
+    assert (first["model"], first["effort"]) == ("claude-sonnet-5-6", "low")
     env.checks(GREEN)
     closed = env.close(item)
     assert closed.returncode == 0, closed.stdout + closed.stderr
     [call] = env.review_calls()
     args = call["args"]
-    assert args[args.index("--model") + 1] == "claude=claude-sonnet-5-5"
+    assert args[args.index("--model") + 1] == "claude=claude-sonnet-5-6"
     assert args[args.index("--thinking") + 1] == "claude=high"
 
 
@@ -73,7 +73,7 @@ def _existing_forge_toml_is_not_changed(unsynced_up):
         item = f"check-{kind}-default"
         worked = up.repo.forge("work", item, cwd=up.folder)
         assert worked.returncode == 0, worked.stdout + worked.stderr
-        assert "(claude-sonnet-5-5, low)" in worked.stdout
+        assert "(claude-sonnet-5-6, low)" in worked.stdout
     assert upgraded.read_bytes() == before
 
 
