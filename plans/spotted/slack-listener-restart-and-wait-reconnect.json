@@ -100,12 +100,34 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Windows task query failures can still produce successful removal\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 645,
+      "text": "Not done: Windows task query failures can still produce successful removal",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/slack_service.py\tPrevent Windows checkouts from supplying service and upgrade executables\tslack-listener-restart-and-wait-reconnect",
       "kind": "bug",
       "path": "src/forge/workflows/slack_service.py",
       "line": 156,
       "text": "Prevent Windows checkouts from supplying service and upgrade executables",
       "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tWhen launchctl is present but both bootout and unload fail on an existing plist, _remove_launchd still deletes the plist and sets removed=True (left untouched here to stay inside Finding #12 scope and keep test_10's darwin expectation passing).",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 499,
+      "text": "When launchctl is present but both bootout and unload fail on an existing plist, _remove_launchd still deletes the plist and sets removed=True (left untouched here to stay inside Finding #12 scope and keep test_10's darwin expectation passing).",
+      "from": "worker",
       "item": "slack-listener-restart-and-wait-reconnect",
       "status": "open",
       "closed_by": null
