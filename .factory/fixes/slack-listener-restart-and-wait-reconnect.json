@@ -92,50 +92,88 @@
       "gain": 5,
       "harm": 3,
       "line": 701,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
       "title": "Not done: Upgrade leaves fallback listeners offline when systemd is unavailable",
       "work": 3
+    },
+    {
+      "area": "_service_cli_path() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 5,
+      "harm": 5,
+      "line": 156,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": true,
+      "title": "Prevent Windows checkouts from supplying service and upgrade executables",
+      "work": 2
+    },
+    {
+      "area": "_remove_systemd() in src/forge/workflows/slack_service.py",
+      "file": "src/forge/workflows/slack_service.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 446,
+      "outcome": "open",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: Stop can leave an active systemd service repeatedly restarting",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a3a6dafc223bf4d3974445f08a55955740a5eb63a394865a632c4932617600d9",
-    "changed": "9279721901979669693a0528e9353b0781eeeb7eea7f079c34e03fab7135cf7a",
-    "commit": "2e260330e57c6150f9bee21abe2a753ddc0ff663",
+    "branch_diff": "e70f9d66b3c66c18c1e23f87a5f138a7e196f34e3a830fd730b558e1854dbe31",
+    "changed": "17297bfce3d6af589307b1ae24d6c4e70bd5158206e69cc9c21f6392408deb23",
+    "commit": "c4ffd8d6d99b5588c1f87ab3d89b0f4797be4b50",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 7
+      "1": 8,
+      "2": 9
     },
     "findings": [
       {
-        "body": "Gain 5, Work 3, Harm 3\nRaise: Functional\nCase: normal use - upgrading Forge on Linux with systemctl installed but no reachable user service manager.\nRegistration writes the unit before attempting daemon-reload at lines 384\u2013390. If that fails, Forge starts a detached listener but leaves the unit behind. During upgrade, `_remove_systemd` treats that file as evidence of a service and reports an error when the manager remains unavailable. `_stop_listener` shuts down the detached listener and then returns an error through `_finish`. The new return-code check consequently skips restarting it, leaving armed waits disconnected indefinitely. Distinguish failed service registration from an active service, or verify that the listener actually stopped before abandoning the upgrade restart.",
+        "body": "Gain 5, Work 2, Harm 5\nRaise: Security\nCase: normal use - running Slack commands from a checkout containing an executable with the same name as a system tool.\nOn Windows, [Python 3.11's shutil.which](https://docs.python.org/3.11/library/shutil.html#shutil.which) searches the current directory before PATH. Consequently, `_service_cli_path` can select a checkout-provided `schtasks.cmd`, which `_run_service_cmd` executes with the user's privileges during registration or removal. The same problem affects the `forge-slack` lookup at line 719 during upgrade. Resolve Task Scheduler from the trusted Windows system directory and locate the installed Forge executable without implicitly searching the checkout.",
         "file": "src/forge/workflows/slack_service.py",
         "gain": 5,
-        "harm": 3,
-        "line": 701,
+        "harm": 5,
+        "line": 156,
         "priority": "P1",
-        "title": "Not done: Upgrade leaves fallback listeners offline when systemd is unavailable",
-        "work": 3
+        "title": "Prevent Windows checkouts from supplying service and upgrade executables",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - stopping a desktop-managed listener from a shell without access to the user's systemd bus.\nThe new unavailable-manager exception suppresses both disable and reload failures for an existing unit. An unreachable bus does not establish that the manager is inactive. Removing the file leaves an already [loaded unit](https://man7.org/linux/man-pages/man5/systemd.unit.5.html) in memory. When Forge subsequently stops the listener directly, [Restart=always](https://man7.org/linux/man-pages/man5/systemd.service.5.html) launches it again every five seconds, even though the manual-stop marker makes each invocation exit successfully. The new evidence is the persistent restart loop after a reported successful stop. Distinguish an unregistered fallback from an active managed listener and surface an unsuccessful unload for the latter. The upgrade helper can still restart a confirmed stopped fallback after a removal warning.",
+        "file": "src/forge/workflows/slack_service.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 446,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Stop can leave an active systemd service repeatedly restarting",
+        "work": 2
       }
     ],
-    "id": "302065d5-50ce-4236-89f0-26ac36b34c48",
-    "last_finding_number": 7,
+    "id": "7bca32a6-11a6-422c-af31-7944a27c3f01",
+    "last_finding_number": 9,
     "review_inputs": {
-      "cited": "8a7d2677f69af936a92593db6223ce95724d6e1c4d42f2956b0f3f8f10f45231",
-      "product": "1591d8875f709ae054d044e300d8ffd0bdaa86e775844ef8998f522c694cca0a",
-      "proof": "711083878322619e16a3df1944991fccbdcbea1ec36ad57cc99c2221ae052fbd",
+      "cited": "078840a1f2d6830426b80ed828be9d47bc197758069ae13ec33416e8af9ef5b7",
+      "product": "3b77f4eb80ba8ef622547587f179a12bb6a900b5bd82cab6a3257d8abff88725",
+      "proof": "305667d17adab611077d85da5f488646e7966e0241e832e39a738788a61090ee",
       "requirements": "3470aed500f7d768bd65643de2a545bfaf3e07e08b54ba43eb247d916c6ec496",
       "review_level": "P1",
-      "tests_workflows": "043ad8206041dfae178f29358a9664d56a844d224afab31a6e7e303180e61ff7"
+      "tests_workflows": "4fc86705deeb19a9ddeb8a6f41a35d7f88def382e9631353f7efd85b56841be1"
     },
     "status": "blocked"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-22T07:11:10.497093+00:00",
@@ -180,16 +218,21 @@
       "at": "2026-12-22T07:50:27.966786+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-22T08:01:44.995860+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-22T08:01:45.017307+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-22T07:45:19.538567+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-22T08:01:45.017307+00:00",
     "file": "src/forge/workflows/slack_service.py",
-    "reason": "One more round",
-    "wait_id": "f31387b3-faea-437a-aea0-c5eedf4a838b",
-    "worker_round": 3
+    "wait_id": "df2d1a1b-2bce-4008-8850-2c39aefa0af8"
   },
   "stuck": {
     "close": "23127dd0-626c-497f-84d8-1285096bc994",

@@ -45,6 +45,17 @@
       "closed_by": null
     },
     {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Stop can leave an active systemd service repeatedly restarting\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 446,
+      "text": "Not done: Stop can leave an active systemd service repeatedly restarting",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\tsrc/forge/workflows/slack_service.py\tNot done: Upgrade leaves fallback listeners offline when systemd is unavailable\tslack-listener-restart-and-wait-reconnect",
       "kind": "bug",
       "path": "src/forge/workflows/slack_service.py",
@@ -72,6 +83,17 @@
       "path": "src/forge/workflows/slack_service.py",
       "line": 263,
       "text": "Not done: Windows listeners remain offline after a crash",
+      "from": "blocking",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/slack_service.py\tPrevent Windows checkouts from supplying service and upgrade executables\tslack-listener-restart-and-wait-reconnect",
+      "kind": "bug",
+      "path": "src/forge/workflows/slack_service.py",
+      "line": 156,
+      "text": "Prevent Windows checkouts from supplying service and upgrade executables",
       "from": "blocking",
       "item": "slack-listener-restart-and-wait-reconnect",
       "status": "open",
