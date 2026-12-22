@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-22T09:51:37.569201+00:00
-seconds: 203.524
-read_hash: ff97c71e1e8cfb7bb7180f31b6001bf3a76e7c09
-round: 1
-passed: no
-doc_seen: ff97c71e1e8cfb7bb7180f31b6001bf3a76e7c09
+read_at: 2026-12-22T09:57:14.733548+00:00
+seconds: 160.611
+read_hash: 9b77a74ae06bc7b1b17452e5cb8545e993f1cdc7
+round: 2
+passed: yes
+doc_seen: 9b77a74ae06bc7b1b17452e5cb8545e993f1cdc7
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 118601c8befcf5fced686a4643d537afed6758a8
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a29d2c-9d0c-71d0-9c6d-12b4907fe8b1
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-22T09:48:13.966726+00:00
-run_ended_at: 2026-12-22T09:51:31.757395+00:00
+run_started_at: 2026-12-22T09:54:34.005962+00:00
+run_ended_at: 2026-12-22T09:57:14.598985+00:00
 ---
 # Cold read notes
 
@@ -111,4 +111,61 @@ Only a genuine trade-off goes to the human, as a question with options.
 11. Advisory: The transition package is missing from the moving-parts inventory.
     Raise: Moving part
     `plans/FORGE-REBRAND-1.md:3,69` says none, while lines 28 and 37 introduce a fifth published package with an exact dependency on every matching core release. The existing release process handles four wheels (`docs/guide.md:1010–1025`). Name the transition package under item 1 and record why existing callers require it.
+    Gain 2, Work 1, Harm 2
+
+## Round 2
+
+12. Disputed keep 1: The first upgrade leaves the old tool installed indefinitely at the target version.
+    Raise: Functional
+    Case: normal use - A user upgrades from v1.2.67 to the first renamed release.
+    `src/forge/workflows/upgrade.py:302–322,345–346` keeps the old upgrade command running and invokes only `sync` and `close` from the new release. The new cleanup in `plans/FORGE-REBRAND-1.md:50` therefore never runs during that upgrade. A retry skips installation or refuses the already-pinned release (`upgrade.py:170–173,285–286`). Define when the transition installation becomes a `symphonyforge` tool and assert the final tool registration and both working commands after that journey.
+    Gain 5, Work 4, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+13. Disputed keep 2: The daily release can publish a partially renamed product.
+    Raise: Plan gap
+    Case: normal use - The packaging task merges before the daily release cut while the upgrade, plugin and documentation tasks are still open.
+    `docs/guide.md:955–974` cuts the newest passing main commit daily. `plans/FORGE-REBRAND-1.md:40–41,79–82` changes the published packages in the first task and assumes v1.2.68 will contain the entire transition. Nothing reserves that version or prevents a partial cut. Pin the release sequence so all required parts and the repository transfer are ready before publishing the first renamed release. Keep the package boundary aligned with the actual cut.
+    Gain 5, Work 2, Harm 5
+   Disposition: keep - must prove all: add a test that proves it
+
+14. Disputed keep 1: The proposed unchanged v1.2.67 upgrade proof has no newer target or unchanged caller.
+    Raise: Test
+    Case: normal use - The upgrade task runs its required compatibility proof before the release bump.
+    `src/forge/__init__.py:6` still reports 1.2.67. `tests/installed_release.py:30–48` builds that same version, which `src/forge/workflows/upgrade.py:170–173` rejects as an upgrade from v1.2.67. The existing historical launcher copies the current source and changes its version (`tests/test_upgrade_command.py:39–55`). That would also exercise the new package selection instead of the unchanged old caller. Specify an authentic pre-rename caller and trusted workflow with a separately versioned newer set of local wheels for the proof at `plans/FORGE-REBRAND-1.md:53`.
+    Gain 5, Work 4, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+15. Disputed keep 6: The revised task assignments still leave required checks failing between merges.
+    Raise: Plan gap
+    Case: normal use - Each task runs its checks before the next task can start.
+    `tests/test_setup.py:128–130,187` reads the old distribution's dependencies, but only DOCS can change it after PKG. `tests/test_package_installs_from_pypi.py:45–49,67–84,111–119` checks runtime and guide commands, but only PKG owns it. `tests/test_upgrade_to_installed_release.py:328–332,728–746` checks the companion requirement and plugin identity, but only UPGRADE owns it, and PLUGIN can merge independently. Assign each assertion to the task changing its behaviour. The Tests cells can share these files.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+16. Disputed keep 6: Additional installed-package, hook, plugin and Slack tests still require the old names.
+    Raise: Plan gap
+    Case: normal use - The release runs its full core and companion suites.
+    `tests/test_fix_app_baseline.py:41` and `tests/test_trim_skills.py:87` select the old core wheel. `tests/test_doctor_fix.py:26–27,103–104`, `tests/test_pr_check_install.py:13–25`, `tests/test_testplace_fullrun.py:239–240` and `tests/test_checkout_forge_for_land_and_hooks.py:37,126–132` require the old package for newer or current pins. `tests/test_board_running_review.py:83–86` requires the old plugin and `tests/test_slack_flattened_envelopes_and_default_fyi.py:358–368` requires the old footer. None appears in the revised Tests cells at `plans/FORGE-REBRAND-1.md:79–82`. Assign these checks to their respective tasks.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+17. Advisory: Unproven: item 2: the generated host-hook launcher selects the renamed package.
+    Raise: Test
+    `src/forge/workflows/sync_output.py:83–93,117–122` separately hardcodes the old package for Claude Code and Codex hooks. Changing the Git hook in `resources.py:95,123–127` leaves that launcher untouched. Only PLUGIN owns `sync_output.py`, and its instructions cover marketplace changes alone (`plans/FORGE-REBRAND-1.md:51,57,80–81`). Assign the launcher change explicitly and preserve the generated-command check at `tests/test_package_installs_from_pypi.py:27–32` across the release boundary.
+    Gain 3, Work 2, Harm 3
+
+18. Advisory: The companion distribution rename leaves the Python entry-point contract unspecified.
+    Raise: Plan gap
+    `src/forge/workflows/companion.py:22–30` derives the expected Python module name from the distribution name. Renaming the distribution makes it expect `symphonyforge_ui.design_payload`, while `companions/ui/pyproject.toml:11–12,20–22` still packages `symphony_forge_ui.design_payload`. Starters and AWS use the same convention. Pin the existing internal module names separately from the new distribution names in PKG so all three companions load without unnecessary module and asset-path changes.
+    Gain 4, Work 2, Harm 3
+
+19. Advisory: Unproven: item 2: remote rounds run from the renamed tool environment.
+    Raise: Test
+    `tests/ssh_host.py:226–235` creates only the legacy environment, and `tests/test_ssh_box_cleanup_and_disk_guard.py:475` reads that same directory. The existing remote tests can pass even if the new lookup at `plans/FORGE-REBRAND-1.md:52` is missing. Exercise a remote round with only `symphonyforge` installed and retain the legacy fallback case. The remote readiness check at `src/forge/workflows/box_ssh_rounds.py:448–456` must accept the requested version.
+    Gain 3, Work 3, Harm 3
+
+20. Advisory: Cut or defer: rewriting release versions in the three existing companion manifests.
+    Raise: Plan gap
+    `companions/starters/pyproject.toml:7,14–15`, `companions/ui/pyproject.toml:7,14–15` and `companions/aws/pyproject.toml:7,14–15` already derive their versions from the core version file. The additional refresh rules at `plans/FORGE-REBRAND-1.md:40` have no version field to replace in those manifests. Keep the dynamic versions and refresh only the transition package's exact dependency.
     Gain 2, Work 1, Harm 2
