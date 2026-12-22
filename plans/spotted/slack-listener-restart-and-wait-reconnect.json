@@ -120,6 +120,28 @@
       "item": "FORGE-SLACK-UX-1/SKILL",
       "status": "done",
       "closed_by": "slack-listener-restart-and-wait-reconnect"
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tGate: Windows executable lookup test cannot run its trusted schtasks stub",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1385,
+      "text": "Gate: Windows executable lookup test cannot run its trusted schtasks stub",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_slack_service_and_wait_reconnect.py\tGate: Windows upgrade lookup test never exercises a running listener",
+      "kind": "edge",
+      "path": "tests/test_slack_service_and_wait_reconnect.py",
+      "line": 1446,
+      "text": "Gate: Windows upgrade lookup test never exercises a running listener",
+      "from": "review",
+      "item": "slack-listener-restart-and-wait-reconnect",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
