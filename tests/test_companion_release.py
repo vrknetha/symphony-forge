@@ -8,7 +8,6 @@ import sys
 import pytest
 
 from aws_fakes import aws_calls, install_fake_aws
-from installed_release import uv_no_index_config
 from test_companion_starters import install_core, installed_command
 from test_release_branch import _enable_release, _remote, _set_status
 
@@ -43,10 +42,9 @@ def test_4_built_wheels_support_core_and_all_companion_entry_points(repo, gh, tm
     # The legacy symphony-forge shim exposes forge and forge-slack backed by symphonyforge.
     shim_env = {
         **os.environ,
-        "UV_CONFIG_FILE": uv_no_index_config(tmp_path / "shim-uv"),
         "UV_TOOL_DIR": str(tmp_path / "shim-tools"),
         "UV_TOOL_BIN_DIR": str(tmp_path / "shim-bin"),
-        "UV_NO_CACHE": "1",
+        "UV_NO_CONFIG": "1",
     }
     shim_install = subprocess.run(
         ["uv", "tool", "install", "--force", "--find-links", str(dist), f"symphony-forge=={version}"],
