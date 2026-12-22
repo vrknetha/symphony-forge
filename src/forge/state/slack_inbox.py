@@ -28,6 +28,10 @@ class CheckoutMismatchError(ValueError):
     """Raised when a session registration's checkout no longer owns (channel, session)."""
 
 
+class ListenerDisconnectedError(ValueError):
+    """Raised when the local Slack listener is unavailable or disconnects mid-wait."""
+
+
 private = slack_platform.private
 write_private_text = slack_platform.write_private_text
 exclusive = slack_platform.exclusive_lock
@@ -1051,13 +1055,16 @@ class LocalInbox:
 def _connect(path: Path, request: dict) -> tuple[socket.socket, object, dict]:
     try:
         connection = slack_platform.connect_inbox(path, request, timeout=WRITE_TIMEOUT)
-    except (FileNotFoundError, ConnectionRefusedError):
-        raise ValueError("Start forge-slack listen before connecting a session.") from None
+    except (FileNotFoundError, ConnectionRefusedError, ConnectionResetError, BrokenPipeError):
+        raise ListenerDisconnectedError("Start forge-slack listen before connecting a session.") from None
     try:
         stream = connection.makefile("rb")
-        reply_line = stream.readline()
+        try:
+            reply_line = stream.readline()
+        except OSError:
+            raise ListenerDisconnectedError("The Slack listener closed the connection.") from None
         if not reply_line:
-            raise ValueError("The Slack listener closed the connection.")
+            raise ListenerDisconnectedError("The Slack listener closed the connection.")
         reply = json.loads(reply_line)
         if not reply.get("ok"):
             message = reply.get("error") or "Could not connect to the Slack listener."
@@ -1082,9 +1089,15 @@ def wait_one(path: Path, channel: str, session: str, *, checkout: str | None = N
         if on_armed is not None:
             on_armed(dropped)
         with stream:
-            line = stream.readline()
+            try:
+                line = stream.readline()
+            except OSError:
+                raise ListenerDisconnectedError(
+                    f"The Slack listener stopped before a message arrived. "
+                    f"Restart forge-slack listen and re-arm forge-slack wait {session}."
+                ) from None
             if not line:
-                raise ValueError(
+                raise ListenerDisconnectedError(
                     f"The Slack listener stopped before a message arrived. "
                     f"Restart forge-slack listen and re-arm forge-slack wait {session}."
                 )

@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from datetime import datetime, timezone
+import errno
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,7 @@ from forge.state.slack_format import (
     repo_slack_config,
 )
 from forge.workflows import lane_state as machine
+from forge.workflows import slack_service
 
 MANIFEST = Path(__file__).resolve().parent.parent / "templates" / "slack-app-manifest.json"
 BACKGROUND_START_TIMEOUT = 15.0
@@ -264,14 +266,25 @@ def _process_started_after(recorded: dict | None, launch_epoch: float) -> bool:
     return dt.replace(tzinfo=timezone.utc).timestamp() >= launch_epoch - 2.0
 
 
-def _start_background_listener(directory: Path, data: dict) -> int:
+def _start_background_listener(directory: Path, data: dict, *, out_stream=None) -> int:
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
     if slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None:
         raise ValueError("That Slack listener is already running.")
+    slack_service.clear_manual_stop(directory)
     log_path = slack_inbox.log_file(directory)
     pid_path = slack_inbox.pid_file(directory, data["user_id"])
     launch_epoch = time.time()
-    proc, log_offset = slack_platform.spawn_background_listener(log_path)
+    target_stream = sys.stdout if out_stream is None else out_stream
+    service = slack_service.register_service(log_path)
+    if service.error:
+        label = "Note: Registered fallback keep-alive service" if service.registered else "Warning: Could not register keep-alive service"
+        print(f"{label} ({service.error}).", file=target_stream, flush=True)
+    if service.started:
+        proc, log_offset = None, _log_size(log_path)
+    elif sys.platform == "win32":
+        proc, log_offset = slack_service.spawn_supervised_listener(log_path)
+    else:
+        proc, log_offset = slack_platform.spawn_background_listener(log_path)
     deadline = time.monotonic() + BACKGROUND_START_TIMEOUT
     launcher_exited_at: float | None = None
     while time.monotonic() < deadline:
@@ -279,16 +292,16 @@ def _start_background_listener(directory: Path, data: dict) -> int:
         if live is not None and live.get("connected"):
             live_pid = live.get("pid")
             if isinstance(live_pid, int) and (
-                live_pid == proc.pid
+                (proc is not None and live_pid == proc.pid)
                 or (
                     slack_inbox.read_pid_file(pid_path) == live_pid
                     and _inspect_listener_pid(live_pid) is True
                     and _process_started_after(process_control.identity(live_pid), launch_epoch)
                 )
             ):
-                print(f"Slack listener started in the background (pid {live_pid}).")
+                print(f"Slack listener started in the background (pid {live_pid}).", file=target_stream, flush=True)
                 return 0
-        rc = proc.poll()
+        rc = proc.poll() if proc is not None else None
         if rc is not None:
             if not slack_inbox.is_lock_held(inbox_path) and live is None:
                 detail = _read_startup_error(log_path, log_offset, data)
@@ -303,13 +316,30 @@ def _start_background_listener(directory: Path, data: dict) -> int:
             else:
                 launcher_exited_at = None
         time.sleep(0.05)
-    if proc.poll() is None:
+    if proc is not None and proc.poll() is None:
+        live = slack_inbox.query_status(inbox_path)
+        live_pid = live.get("pid") if live is not None else None
+        if isinstance(live_pid, int) and (
+            live_pid == proc.pid
+            or (
+                slack_inbox.read_pid_file(pid_path) == live_pid
+                and _inspect_listener_pid(live_pid) is True
+                and _process_started_after(process_control.identity(live_pid), launch_epoch)
+            )
+        ):
+            slack_inbox.request_shutdown(inbox_path)
         proc.terminate()
         try:
             proc.wait(timeout=2)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait(timeout=2)
+    detail = _read_startup_error(log_path, log_offset, data)
+    if detail:
+        raise ValueError(
+            f"Slack listener did not connect to Slack within {int(BACKGROUND_START_TIMEOUT)}s "
+            f"({detail}). Check {log_path} for details."
+        )
     raise ValueError(
         f"Slack listener did not connect to Slack within {int(BACKGROUND_START_TIMEOUT)}s. "
         f"Check {log_path} for details."
@@ -503,7 +533,19 @@ def _inspect_listener_pid(pid: int) -> bool | None:
     return _is_listener_cmdline(tokens)
 
 
-def _stop_listener(directory: Path, data: dict) -> int:
+def _stop_listener(directory: Path, data: dict, *, manual: bool = True) -> int:
+    if manual:
+        slack_service.record_manual_stop(directory)
+    removal = slack_service.remove_service_result()
+
+    def _finish(message: str) -> int:
+        if removal.error:
+            raise ValueError(
+                f"{message} However, could not remove the keep-alive service ({removal.error})."
+            )
+        print(message)
+        return 0
+
     pid_path = slack_inbox.pid_file(directory, data["user_id"])
     inbox_path = slack_inbox.inbox(directory, data["user_id"])
     lock_held = slack_inbox.is_lock_held(inbox_path)
@@ -515,13 +557,11 @@ def _stop_listener(directory: Path, data: dict) -> int:
                 "foreground listener). Stop that forge-slack listen process manually (for example "
                 "with Ctrl-C in its terminal) before restarting."
             )
-        print("Slack listener is already stopped.")
-        return 0
+        return _finish("Slack listener is already stopped.")
     pid = slack_inbox.read_pid_file(pid_path)
     if not lock_held:
         slack_platform.unlink_retry(pid_path)
-        print("Slack listener is already stopped (removed stale PID file).")
-        return 0
+        return _finish("Slack listener is already stopped (removed stale PID file).")
     if live is None:
         raise ValueError(
             "A live Slack listener holds the inbox lock but did not answer status requests "
@@ -542,13 +582,11 @@ def _stop_listener(directory: Path, data: dict) -> int:
     recorded = process_control.identity(pid)
     if recorded is None:
         slack_platform.unlink_retry(pid_path)
-        print("Slack listener is already stopped.")
-        return 0
+        return _finish("Slack listener is already stopped.")
     if not slack_platform.stop_listener_process(pid, inbox_path, shutdown=slack_inbox.request_shutdown):
         if process_control._alive(recorded) is False and not slack_inbox.is_lock_held(inbox_path):
             slack_platform.unlink_retry(pid_path)
-            print("Slack listener is already stopped.")
-            return 0
+            return _finish("Slack listener is already stopped.")
         raise ValueError(f"Could not request shutdown for Slack listener (pid {pid}).")
     deadline = time.monotonic() + STOP_TIMEOUT
     while time.monotonic() < deadline:
@@ -562,14 +600,141 @@ def _stop_listener(directory: Path, data: dict) -> int:
                     f"Stopped Slack listener (pid {pid}), but closing Slack Socket Mode failed "
                     f"({close_detail}). Check {log_path} for details."
                 )
-            print(f"Stopped Slack listener (pid {pid}).")
-            return 0
+            return _finish(f"Stopped Slack listener (pid {pid}).")
         time.sleep(0.05)
     raise ValueError(f"Slack listener (pid {pid}) did not stop within {int(STOP_TIMEOUT)}s.")
 
 
+_TRANSIENT_CONNECT_ERRNOS = frozenset(
+    code for code in (
+        getattr(errno, "ECONNREFUSED", None),
+        getattr(errno, "ECONNRESET", None),
+        getattr(errno, "ECONNABORTED", None),
+        getattr(errno, "EPIPE", None),
+        getattr(errno, "ENOENT", None),
+        getattr(errno, "ETIMEDOUT", None),
+        getattr(errno, "EAGAIN", None),
+        getattr(errno, "EWOULDBLOCK", None),
+        getattr(errno, "EINTR", None),
+        10004,  # WSAEINTR
+        10035,  # WSAEWOULDBLOCK
+        10053,  # WSAECONNABORTED
+        10054,  # WSAECONNRESET
+        10060,  # WSAETIMEDOUT
+        10061,  # WSAECONNREFUSED
+    )
+    if code is not None
+)
+
+
+def _is_transient_transport_error(exc: OSError) -> bool:
+    if isinstance(exc, PermissionError):
+        return False
+    if isinstance(exc, (ConnectionRefusedError, ConnectionResetError, BrokenPipeError, FileNotFoundError, TimeoutError)):
+        return True
+    return exc.errno in _TRANSIENT_CONNECT_ERRNOS or getattr(exc, "winerror", None) in _TRANSIENT_CONNECT_ERRNOS
+
+
+def _revalidate_wait_target(
+    directory: Path,
+    current_channel: str,
+    session: str,
+    checkout: str | None,
+) -> tuple[Path, str]:
+    if slack_service.is_manually_stopped(directory):
+        raise ValueError(
+            f"Slack listener was manually stopped; stopping wait for session {session}. "
+            "Run `forge-slack listen --background` to start it again."
+        )
+    fresh = config(directory)
+    if checkout is not None:
+        matched = find_project(fresh["projects"], checkout)
+        if matched is None or session not in matched[1]["sessions"]:
+            raise slack_inbox.CheckoutMismatchError(
+                f"Checkout {checkout} no longer owns Slack session {session} on "
+                f"channel {current_channel}. Re-run from the configured project checkout."
+            )
+        project = matched[1]
+        return slack_inbox.inbox(directory, fresh["user_id"]), project["channel"]
+    if not any(
+        proj["channel"] == current_channel and session in proj["sessions"]
+        for proj in fresh["projects"].values()
+    ):
+        raise ValueError(
+            f"Session {session} on channel {current_channel} is no longer listed in slack.toml."
+        )
+    return slack_inbox.inbox(directory, fresh["user_id"]), current_channel
+
+
+def _ensure_listener_running(directory: Path, data: dict, inbox_path: Path) -> None:
+    if slack_inbox.is_lock_held(inbox_path) or slack_inbox.query_status(inbox_path) is not None:
+        return
+    if slack_service.is_manually_stopped(directory):
+        raise ValueError(
+            "Slack listener was manually stopped. Run `forge-slack listen --background` to start it again."
+        )
+    print("Starting Slack listener in the background.", file=sys.stderr, flush=True)
+    _start_background_listener(directory, data, out_stream=sys.stderr)
+
+
+def _wait_with_reconnect(
+    path: Path,
+    channel: str,
+    session: str,
+    *,
+    checkout: str | None = None,
+    replace: bool = False,
+    directory: Path | None = None,
+) -> tuple[dict, int]:
+    """Wait for one message, automatically reconnecting across listener restarts."""
+    reconnecting = False
+    current_path = path
+    current_channel = channel
+    current_replace = replace
+    delay = 0.1
+
+    def announce(dropped: int) -> None:
+        if reconnecting:
+            print(f"Reconnected Slack session {session}.", file=sys.stderr, flush=True)
+        _warn_dropped(session, dropped)
+        print(f"Waiting for Slack messages on session {session}.", file=sys.stderr, flush=True)
+
+    while True:
+        if reconnecting and directory is not None:
+            current_path, current_channel = _revalidate_wait_target(
+                directory, current_channel, session, checkout,
+            )
+        try:
+            return slack_inbox.wait_one(
+                current_path, current_channel, session,
+                checkout=checkout, replace=current_replace, on_armed=announce,
+            )
+        except slack_inbox.CheckoutMismatchError:
+            raise
+        except slack_inbox.ListenerDisconnectedError:
+            pass
+        except OSError as exc:
+            if not _is_transient_transport_error(exc):
+                raise
+        except ValueError:
+            raise
+        if directory is not None:
+            current_path, current_channel = _revalidate_wait_target(
+                directory, current_channel, session, checkout,
+            )
+        if not reconnecting:
+            print(
+                f"Slack listener disconnected; waiting to reconnect session {session}.",
+                file=sys.stderr, flush=True,
+            )
+            reconnecting = True
+            current_replace = False
+        time.sleep(delay)
+        delay = min(delay * 2, 0.5)
+
+
 def channel_session(path: Path, channel: str, session: str, *, checkout: str | None = None,
-                    replace: bool = False) -> None:
+                    replace: bool = False, directory: Path | None = None) -> None:
     """Offer the local inbox as a Claude Code stdio channel and reconnect if the listener restarts."""
     output = Lock()
     done = Event()
@@ -620,23 +785,41 @@ def channel_session(path: Path, channel: str, session: str, *, checkout: str | N
                 file=sys.stderr, flush=True,
             )
             delay = 0.1
+            current_path = path
+            current_channel = channel
             while not done.is_set():
                 if done.wait(delay):
                     return
                 delay = min(delay * 2, 0.5)
+                if directory is not None and not slack_service.is_manually_stopped(directory):
+                    try:
+                        current_path, current_channel = _revalidate_wait_target(
+                            directory, current_channel, session, checkout,
+                        )
+                    except (ValueError, OSError) as error:
+                        print(f"forge-slack: {error}", file=sys.stderr, flush=True)
+                        return
                 try:
                     reconnect_request = {
-                        "action": "channel", "channel": channel, "session": session,
+                        "action": "channel", "channel": current_channel, "session": session,
                         "replace": False,
                     }
                     if checkout:
                         reconnect_request["checkout"] = checkout
-                    conn, stream, reply = slack_inbox._connect(path, reconnect_request)
+                    conn, stream, reply = slack_inbox._connect(current_path, reconnect_request)
                 except slack_inbox.CheckoutMismatchError as error:
                     print(f"forge-slack: {error}", file=sys.stderr, flush=True)
                     return
-                except (ValueError, OSError):
+                except slack_inbox.ListenerDisconnectedError:
                     continue
+                except OSError as error:
+                    if not _is_transient_transport_error(error):
+                        print(f"forge-slack: {error}", file=sys.stderr, flush=True)
+                        return
+                    continue
+                except ValueError as error:
+                    print(f"forge-slack: {error}", file=sys.stderr, flush=True)
+                    return
                 with current_conn_lock:
                     current_conn[0] = conn
                 print(f"Reconnected Slack session {session}.", file=sys.stderr, flush=True)
@@ -718,7 +901,7 @@ def main(argv=None) -> int:
   7. Pass `--replace` to `wait`, `channel`, or `bind` to hand a session over
      between Claude and Codex (or switch Codex threads) while keeping pending
      messages. On listener restart, Codex bindings persist, `channel` reconnects
-     automatically, and `wait` exits so you can re-arm it once the listener is up.
+     automatically, and `wait` reconnects automatically once the listener is up.
   8. Send updates or threaded replies with `forge-slack send`:
        forge-slack send --to "<@U123ABC> ui:" --session main "Ready for review."
        forge-slack send --to "<@U123ABC> ui:" --thread 1700000000.000100 "Looks good."
@@ -758,11 +941,19 @@ def main(argv=None) -> int:
         "--background", action="store_true",
         help="Start the listener in the background and wait until Slack connects",
     )
+    listen_parser.add_argument(
+        "--supervise", action="store_true",
+        help="Supervise the listener and restart it after unexpected crashes",
+    )
     status_parser = commands.add_parser(
         "status", help="Show Slack listener, connection, project, and session status",
     )
     status_parser.add_argument("--json", action="store_true", dest="as_json", help="Print status as JSON")
-    commands.add_parser("stop", help="Stop the running Slack listener cleanly")
+    stop_parser = commands.add_parser("stop", help="Stop the running Slack listener cleanly")
+    stop_parser.add_argument(
+        "--for-restart", action="store_true",
+        help="Stop without recording a manual stop so waiting sessions reconnect after upgrade",
+    )
     wait_parser = commands.add_parser("wait", help="Wait for one Slack message for a Claude session")
     wait_parser.add_argument("session")
     wait_parser.add_argument("--replace", action="store_true", help="Take over a Codex-bound session")
@@ -840,10 +1031,23 @@ def main(argv=None) -> int:
             print(json.dumps(report) if args.as_json else _format_status(report))
             return 0
         if args.command == "stop":
-            return _stop_listener(directory, data)
+            return _stop_listener(directory, data, manual=not args.for_restart)
         if args.command == "listen":
+            if args.supervise:
+                return slack_service.supervise_listener(
+                    directory, log_path=slack_inbox.log_file(directory),
+                )
             if args.background:
                 return _start_background_listener(directory, data)
+            if os.environ.get(slack_service.MANAGED_SERVICE_ENV) == "1":
+                if slack_service.is_manually_stopped(directory):
+                    print(
+                        "Slack listener was manually stopped; exiting keep-alive service.",
+                        file=sys.stderr, flush=True,
+                    )
+                    return 0
+            else:
+                slack_service.clear_manual_stop(directory)
             from forge.workflows import slack_transport
 
             slack_transport.listen(directory, data)
@@ -870,17 +1074,11 @@ def main(argv=None) -> int:
             if args.session not in project["sessions"]:
                 raise ValueError("Choose a session listed for this project in slack.toml.")
             path = slack_inbox.inbox(directory, data["user_id"])
+            _ensure_listener_running(directory, data, path)
             if args.command == "wait":
-                def announce(dropped: int) -> None:
-                    _warn_dropped(args.session, dropped)
-                    print(
-                        f"Waiting for Slack messages on session {args.session}.",
-                        file=sys.stderr, flush=True,
-                    )
-
-                message, _ = slack_inbox.wait_one(
+                message, _ = _wait_with_reconnect(
                     path, project["channel"], args.session,
-                    checkout=str(checkout), replace=args.replace, on_armed=announce,
+                    checkout=str(checkout), replace=args.replace, directory=directory,
                 )
                 print(json.dumps(message))
             elif args.command == "bind":
@@ -903,7 +1101,7 @@ def main(argv=None) -> int:
             else:
                 channel_session(
                     path, project["channel"], args.session,
-                    checkout=str(checkout), replace=args.replace,
+                    checkout=str(checkout), replace=args.replace, directory=directory,
                 )
     except KeyboardInterrupt:
         return 0
