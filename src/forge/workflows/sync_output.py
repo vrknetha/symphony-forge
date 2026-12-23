@@ -817,8 +817,9 @@ def synced_changes(top: Path) -> list[str]:
 
 
 
-_MOD = "symphony-forge@symphony-forge"
-_FORGE_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+_MOD = "symphonyforge@symphonyforge"
+_FORGE_REPOS = ("knacklabs/symphonyforge", "vrknetha/symphony-forge", "knacklabs/symphony-forge")
+_OLD_MODS = ("symphony-forge", "forge")
 
 
 def _from_forge(market: dict) -> bool:
@@ -849,45 +850,48 @@ def install_mod(top: Path) -> None:
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
         rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
-        old = rows.get("forge") or {}
-        # Only Forge's own old marketplace moves; another publisher's forge stays.
-        ours = _from_forge(old)
-        if "symphony-forge" in rows and not _from_forge(rows["symphony-forge"]):
+        # Only Forge's own old marketplaces move; another publisher's stays.
+        olds = [name for name in _OLD_MODS if _from_forge(rows.get(name) or {})]
+        if "symphonyforge" in rows and not _from_forge(rows["symphonyforge"]):
             print("- Warning: Forge did not install its pane plugin, because Claude Code already has a "
-                  "symphony-forge marketplace from another source. Remove that marketplace in Claude Code, "
+                  "symphonyforge marketplace from another source. Remove that marketplace in Claude Code, "
                   "then run forge sync.", file=sys.stderr)
             return
-        if "symphony-forge" not in rows:
+        if "symphonyforge" not in rows:
             # Claude Code keeps the old name when the same GitHub shorthand is added again.
-            same = old.get("source") == "github" and old.get("repo") == "vrknetha/symphony-forge"
-            run("marketplace", "add", "https://github.com/vrknetha/symphony-forge.git" if same
-                else "vrknetha/symphony-forge")
-        run("marketplace", "update", "symphony-forge")
+            same = any(rows[name].get("source") == "github" and rows[name].get("repo") == "knacklabs/symphonyforge"
+                       for name in olds)
+            run("marketplace", "add", "https://github.com/knacklabs/symphonyforge.git" if same
+                else "knacklabs/symphonyforge")
+        run("marketplace", "update", "symphonyforge")
         mine = [row for row in installed if isinstance(row, dict)]
         if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
             run("update", _MOD, "--scope", "user")
         else:
             run("install", _MOD, "--scope", "user")
-        if ours:
+        if olds:
             mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
             new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
             if not new:
                 raise ValueError(f"Claude Code does not list {_MOD} after its install")
             # Until the next release tag, the catalog can still deliver the previous release, whose
-            # files name the plugin forge; Claude Code would still load it as forge.
+            # files carry an old plugin name; Claude Code would still load it under that name.
             path = new.get("installPath")
             manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
             named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
-            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
-                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+            if not isinstance(named, dict) or named.get("name") != "symphonyforge":
+                old_name = named.get("name") if isinstance(named, dict) and named.get("name") else "an old name"
+                raise ValueError(f"the new plugin's files still carry the old name {old_name} until the next Forge "
                                  "release, so the old plugin stays")
-            old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
-            if old_user:
-                run("uninstall", "forge@forge", "--scope", "user")
-                # Removing a marketplace also removes every install from it. Remove only the user
-                # declaration: a project's own declaration of it stays in the project's settings.
-                if not any(str(row.get("id", "")).endswith("@forge") for row in mine if row not in old_user):
-                    run("marketplace", "remove", "forge", "--scope", "user")
+            for old_name in olds:
+                old_id = f"{old_name}@{old_name}"
+                old_user = [row for row in mine if row.get("id") == old_id and row.get("scope") == "user"]
+                if old_user:
+                    run("uninstall", old_id, "--scope", "user")
+                    # Removing a marketplace also removes every install from it. Remove only the user
+                    # declaration: a project's own declaration of it stays in the project's settings.
+                    if not any(str(row.get("id", "")).endswith(f"@{old_name}") for row in mine if row not in old_user):
+                        run("marketplace", "remove", old_name, "--scope", "user")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

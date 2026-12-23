@@ -7,7 +7,7 @@ a marketplace also removes the plugins installed from it. A row's 'scopes' (user
 are the settings that declare it: removing with --scope drops only that declaration, and the
 row stays listed while another scope declares it. The listed rows do not show 'scopes'.
 Each install or update writes the plugin's .claude-plugin/plugin.json under the installPath
-that the list shows; the symphony-forge files carry the name in the state's 'manifest'.
+that the list shows; the symphonyforge files carry the name in the state's 'manifest'.
 """
 
 import json
@@ -16,7 +16,7 @@ import sys
 from conftest import _install
 
 
-NEW = {'name': 'symphony-forge', 'source': 'github', 'repo': 'vrknetha/symphony-forge'}
+NEW = {'name': 'symphonyforge', 'source': 'github', 'repo': 'knacklabs/symphonyforge'}
 
 CLAUDE = """#!{python}
 import json, pathlib, sys
@@ -52,9 +52,11 @@ if args[1:3] == ['marketplace', 'add']:
     if any(source in (row.get('repo'), row.get('url')) for row in markets):
         print('Marketplace already added')
     elif '://' in source:
-        markets.append({{'name': 'symphony-forge', 'source': 'git', 'url': source}})
+        name = source.rstrip('/').removesuffix('.git').rsplit('/', 1)[-1]
+        markets.append({{'name': name, 'source': 'git', 'url': source}})
     else:
-        markets.append({{'name': 'symphony-forge', 'source': 'github', 'repo': source}})
+        name = source.rstrip('/').removesuffix('.git').rsplit('/', 1)[-1]
+        markets.append({{'name': name, 'source': 'github', 'repo': source}})
 elif args[1:3] == ['marketplace', 'update']:
     if args[3] not in names:
         fail('Marketplace not found: ' + args[3])
@@ -86,21 +88,21 @@ elif args[1] in ('install', 'update', 'uninstall'):
     if args[1] != 'uninstall':
         folder = here / 'claude-plugins' / plugin.replace('@', '-') / '.claude-plugin'
         folder.mkdir(parents=True, exist_ok=True)
-        name = state['manifest'] if plugin == 'symphony-forge@symphony-forge' else plugin.split('@')[0]
+        name = state['manifest'] if plugin == 'symphonyforge@symphonyforge' else plugin.split('@')[0]
         (folder / 'plugin.json').write_text(json.dumps({{'name': name}}), encoding='utf-8')
 path.write_text(json.dumps(state), encoding='utf-8')
 """
 
 
 def _claude(repo, *, marketplace=False, installed='', offline=False, version='2.1.291',
-            markets=(), plugins=(), manifest='symphony-forge'):
-    """marketplace and installed describe the current symphony-forge install; markets and
-    plugins add other rows, such as Forge's old forge marketplace. offline fails every
-    write, or only the plugin subcommand it names. manifest is the name in the plugin files
-    that the catalog delivers for symphony-forge."""
+            markets=(), plugins=(), manifest='symphonyforge'):
+    """marketplace and installed describe the current symphonyforge install; markets and
+    plugins add other rows, such as Forge's old symphony-forge or forge marketplace. offline
+    fails every write, or only the plugin subcommand it names. manifest is the name in the
+    plugin files that the catalog delivers for symphonyforge."""
     (repo.bin / 'claude-state.json').write_text(json.dumps({
         'markets': ([NEW] if marketplace else []) + list(markets),
-        'plugins': ([{'id': 'symphony-forge@symphony-forge', 'version': installed, 'scope': 'user',
+        'plugins': ([{'id': 'symphonyforge@symphonyforge', 'version': installed, 'scope': 'user',
                       'enabled': True}] if installed else []) + list(plugins),
         'offline': offline, 'version': version, 'release': '9.9.9', 'manifest': manifest}),
         encoding='utf-8')

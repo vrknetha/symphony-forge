@@ -1,4 +1,4 @@
-"""forge sync moves Forge's own Claude Code plugin from forge@forge to symphony-forge.
+"""forge sync moves Forge's own Claude Code plugin from symphony-forge and forge to symphonyforge.
 
 Only Claude Code's plugin CLI is faked; its stub keeps marketplace and install rows, so the
 order of writes and what is left after each sync come from the real forge sync.
@@ -13,17 +13,21 @@ from test_setup import _on_a_branch_with_forge_toml
 STORY = "FORGE-PLUGIN-1"
 pytestmark = pytest.mark.platform
 
-REPLACEMENT = {"id": "symphony-forge@symphony-forge", "version": "9.9.9", "scope": "user", "enabled": True}
-OLD_INSTALL = {"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}
-ADD_URL = ["plugin", "marketplace", "add", "https://github.com/vrknetha/symphony-forge.git"]
-ADD = ["plugin", "marketplace", "add", "vrknetha/symphony-forge"]
-INSTALL = [["plugin", "marketplace", "update", "symphony-forge"],
-           ["plugin", "install", "symphony-forge@symphony-forge", "--scope", "user"]]
-CLEANUP = [["plugin", "uninstall", "forge@forge", "--scope", "user"],
-           ["plugin", "marketplace", "remove", "forge", "--scope", "user"]]
+REPLACEMENT = {"id": "symphonyforge@symphonyforge", "version": "9.9.9", "scope": "user", "enabled": True}
+OLD_FORGE = {"id": "forge@forge", "version": "1.2.55", "scope": "user", "enabled": True}
+OLD_SYMPHONY = {"id": "symphony-forge@symphony-forge", "version": "1.2.67", "scope": "user", "enabled": True}
+ADD_URL = ["plugin", "marketplace", "add", "https://github.com/knacklabs/symphonyforge.git"]
+ADD = ["plugin", "marketplace", "add", "knacklabs/symphonyforge"]
+INSTALL = [["plugin", "marketplace", "update", "symphonyforge"],
+           ["plugin", "install", "symphonyforge@symphonyforge", "--scope", "user"]]
+CLEANUP_FORGE = [["plugin", "uninstall", "forge@forge", "--scope", "user"],
+                 ["plugin", "marketplace", "remove", "forge", "--scope", "user"]]
+CLEANUP_SYMPHONY = [["plugin", "uninstall", "symphony-forge@symphony-forge", "--scope", "user"],
+                    ["plugin", "marketplace", "remove", "symphony-forge", "--scope", "user"]]
 SOURCES = {
     "vrknetha-github": {"source": "github", "repo": "vrknetha/symphony-forge"},
     "knacklabs-github": {"source": "github", "repo": "knacklabs/symphony-forge"},
+    "new-github": {"source": "github", "repo": "knacklabs/symphonyforge"},
     "legacy-https": {"source": "git", "url": "https://github.com/knacklabs/symphony-forge.git"},
     "legacy-https-no-suffix": {"source": "git", "url": "https://github.com/vrknetha/symphony-forge"},
 }
@@ -37,82 +41,96 @@ def _sync(repo):
     return done, writes
 
 
-@pytest.mark.parametrize("case", [*SOURCES, "failed-replacement", "other-scope", "project-declared",
+@pytest.mark.parametrize("old_name", ["symphony-forge", "forge"])
+@pytest.mark.parametrize("case", [*SOURCES, "both-old", "failed-replacement", "other-scope", "project-declared",
                                   "previous-release-files"])
-def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, case):
+def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, old_name, case):
     _on_a_branch_with_forge_toml(repo)
-    old = {"name": "forge", **SOURCES.get(case, SOURCES["vrknetha-github"])}
-    other = {"id": "forge@forge", "version": "1.2.55", "scope": "project", "enabled": True}
+    if case == "both-old":
+        markets = [{"name": "symphony-forge", **SOURCES["vrknetha-github"]},
+                   {"name": "forge", **SOURCES["knacklabs-github"]}]
+        _claude(repo, markets=markets, plugins=[OLD_SYMPHONY, OLD_FORGE])
+        _, writes = _sync(repo)
+        assert writes == [ADD, *INSTALL, *CLEANUP_SYMPHONY, *CLEANUP_FORGE]
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        assert _state(repo)["markets"] == [NEW]
+        return
+    old_install = OLD_SYMPHONY if old_name == "symphony-forge" else OLD_FORGE
+    cleanup = CLEANUP_SYMPHONY if old_name == "symphony-forge" else CLEANUP_FORGE
+    old = {"name": old_name, **SOURCES.get(case, SOURCES["vrknetha-github"])}
+    other = {"id": f"{old_name}@{old_name}", "version": old_install["version"], "scope": "project", "enabled": True}
     # A team's project settings can also declare the old marketplace.
     declared = {**old, "scopes": ["user", "project"]} if case == "project-declared" else old
-    _claude(repo, markets=[declared], plugins=[OLD_INSTALL] + ([other] if case == "other-scope" else []),
+    _claude(repo, markets=[declared], plugins=[old_install] + ([other] if case == "other-scope" else []),
             offline="install" if case == "failed-replacement" else False,
-            # Until the next release tag, the renamed catalog still delivers files named forge.
-            manifest="forge" if case == "previous-release-files" else "symphony-forge")
+            # Until the next release tag, the renamed catalog still delivers files under the old name.
+            manifest=old_name if case == "previous-release-files" else "symphonyforge")
     done, writes = _sync(repo)
     # Claude Code keeps the old name when the same GitHub shorthand is added again.
-    add = ADD_URL if old.get("repo") == "vrknetha/symphony-forge" else ADD
+    add = ADD_URL if old.get("repo") == "knacklabs/symphonyforge" else ADD
     if case == "previous-release-files":
         assert writes == [add, *INSTALL]
         warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
-        assert warnings == ["- Warning: Could not update the Forge mod: the new plugin's files still carry "
-                            "the old name forge until the next Forge release, so the old plugin stays; "
+        assert warnings == [f"- Warning: Could not update the Forge mod: the new plugin's files still carry "
+                            f"the old name {old_name} until the next Forge release, so the old plugin stays; "
                             "run forge sync to retry."], warnings
-        assert _state(repo)["plugins"] == [OLD_INSTALL, REPLACEMENT]
+        assert _state(repo)["plugins"] == [old_install, REPLACEMENT]
         assert old in _state(repo)["markets"]
         # The next release's files carry the new name, so the next sync finishes the move.
         state = _state(repo)
-        (repo.bin / "claude-state.json").write_text(json.dumps({**state, "manifest": "symphony-forge"}),
+        (repo.bin / "claude-state.json").write_text(json.dumps({**state, "manifest": "symphonyforge"}),
                                                      encoding="utf-8")
         _, writes = _sync(repo)
-        assert writes == [INSTALL[0], ["plugin", "update", "symphony-forge@symphony-forge", "--scope", "user"],
-                          *CLEANUP]
+        assert writes == [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"],
+                          *cleanup]
         assert _state(repo)["plugins"] == [REPLACEMENT]
         return
     if case == "failed-replacement":
         assert writes == [add, *INSTALL]
         warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
         assert len(warnings) == 1 and "run forge sync to retry" in warnings[0], warnings
-        assert _state(repo)["plugins"] == [OLD_INSTALL]
+        assert _state(repo)["plugins"] == [old_install]
         assert old in _state(repo)["markets"]
         return
     if case == "other-scope":
         # Another install still uses the old marketplace, so its registration stays.
-        assert writes == [add, *INSTALL, CLEANUP[0]]
+        assert writes == [add, *INSTALL, cleanup[0]]
         assert _state(repo)["plugins"] == [other, REPLACEMENT]
         assert old in _state(repo)["markets"]
         return
-    assert writes == [add, *INSTALL, *CLEANUP]
+    assert writes == [add, *INSTALL, *cleanup]
     assert _state(repo)["plugins"] == [REPLACEMENT]
     # Sync removes only the user declaration; the project's declaration keeps the row listed.
     left = [{**old, "scopes": ["project"]}] if case == "project-declared" else []
-    assert [row for row in _state(repo)["markets"] if row["name"] != "symphony-forge"] == left
+    assert [row for row in _state(repo)["markets"] if row["name"] != "symphonyforge"] == left
     # A second sync only updates the replacement.
     _, writes = _sync(repo)
-    assert writes == [INSTALL[0], ["plugin", "update", "symphony-forge@symphony-forge", "--scope", "user"]]
+    assert writes == [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
 
 
-@pytest.mark.parametrize("case", ["another-publisher", "unknown-source", "another-publisher-s-symphony-forge"])
+@pytest.mark.parametrize("case", ["another-publisher", "unknown-source", "another-publisher-s-symphonyforge"])
 def test_3_another_publisher_s_forge_is_left_alone(repo, case):
     _on_a_branch_with_forge_toml(repo)
-    theirs = [{"name": "forge", "source": "github", "repo": "someone-else/forge-tools"}]
-    plugins = [OLD_INSTALL, {"id": "forge@claude-community", "version": "2.0.0", "scope": "user",
-                             "enabled": True}]
-    if case == "another-publisher-s-symphony-forge":
-        # Forge's own old marketplace sits next to another publisher's symphony-forge, which could
+    theirs = [{"name": "forge", "source": "github", "repo": "someone-else/forge-tools"},
+              {"name": "symphony-forge", "source": "github", "repo": "someone-else/symphony-forge"}]
+    plugins = [OLD_FORGE, OLD_SYMPHONY, {"id": "forge@claude-community", "version": "2.0.0", "scope": "user",
+                                         "enabled": True}]
+    if case == "another-publisher-s-symphonyforge":
+        # Forge's own old marketplaces sit next to another publisher's symphonyforge, which could
         # offer a plugin with the same ID. Sync installs nothing from it and removes nothing.
-        markets = [{"name": "forge", **SOURCES["vrknetha-github"]},
-                   {"name": "symphony-forge", "source": "github", "repo": "someone-else/symphony-forge"}]
+        markets = [{"name": "symphony-forge", **SOURCES["vrknetha-github"]},
+                   {"name": "forge", **SOURCES["vrknetha-github"]},
+                   {"name": "symphonyforge", "source": "github", "repo": "someone-else/symphonyforge"}]
         _claude(repo, markets=markets, plugins=plugins)
         done, writes = _sync(repo)
         assert writes == []
         warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
         assert warnings == ["- Warning: Forge did not install its pane plugin, because Claude Code already "
-                            "has a symphony-forge marketplace from another source. Remove that marketplace "
+                            "has a symphonyforge marketplace from another source. Remove that marketplace "
                             "in Claude Code, then run forge sync."], warnings
         assert _state(repo)["markets"] == markets and _state(repo)["plugins"] == plugins
         return
-    # With no forge marketplace left, nothing shows who published forge@forge.
+    # With no Forge-owned old marketplace left, nothing shows who published forge@forge or symphony-forge.
     _claude(repo, markets=theirs if case == "another-publisher" else [], plugins=plugins)
     _, writes = _sync(repo)
     assert writes == [ADD, *INSTALL]
