@@ -8,9 +8,106 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records() in tests/test_next_survives_conflicted_state_record.py",
+      "file": "tests/test_next_survives_conflicted_state_record.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 120,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify conflict guidance and healthy items in --offline and --queue",
+      "work": 2
+    },
+    {
+      "area": "rows() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 297,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve non-conflict state errors when scanning worktrees",
+      "work": 3
+    },
+    {
+      "area": "read_state() in src/forge/state/item_records.py",
+      "file": "src/forge/state/item_records.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 97,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Avoid an unbound variable when a state record cannot be decoded",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0ad9c78b112b818bdaa08e3f17401da5c85b75675790d2acd13ac1ccdd49b119",
+    "changed": "b035f43e5da7467961fb6ca301ca44d3d20927d2445f1bb9b79266be167a649c",
+    "commit": "f7c6a229df45d9904895d36f308ac35e121145e2",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a coordinator checks conflicted worktrees using offline or queue mode.\nThe offline assertion checks only the exit code, so completely empty output would pass. The queue assertions at lines 112\u2013116 check the abort command only for the fix, so missing task and story diagnostics would also pass. Assert that both modes identify all three conflicted worktrees, provide their respective abort commands and retain the healthy fix.",
+        "file": "tests/test_next_survives_conflicted_state_record.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 120,
+        "priority": "P1",
+        "title": "Test: Verify conflict guidance and healthy items in --offline and --queue",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 3, Harm 3\nThe new catches handle every repo.Refused, including the existing bad_state refusal for malformed JSON without conflict markers. For example, if resolving a merge leaves invalid JSON, workqueue.rows now skips the fix and board_reads._task substitutes committed state, hiding the local parsing error. The same broad handling appears in design, doctor, file_queue, owner_choices, spotted, stop_records and work_queue. Distinguish conflict-marker refusals from ordinary state errors and preserve the existing handling of the latter.",
+        "file": "src/forge/workflows/workqueue.py",
+        "gain": 2,
+        "harm": 3,
+        "line": 297,
+        "priority": "P2",
+        "title": "Follow-up: Preserve non-conflict state errors when scanning worktrees",
+        "work": 3
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nPath.read_text can raise UnicodeDecodeError, a ValueError subclass, before assigning text. The new exception handler then calls has_conflict_markers(text) and raises UnboundLocalError. A state file saved in a different encoding therefore produces a traceback where the previous implementation issued the bad_state refusal. Initialize text before the try or handle decoding errors separately.",
+        "file": "src/forge/state/item_records.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 97,
+        "priority": "P2",
+        "title": "Follow-up: Avoid an unbound variable when a state record cannot be decoded",
+        "work": 1
+      }
+    ],
+    "id": "f5a34652-9fd5-4665-9c7d-d9ea457bc23b",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "bf060720cfcf7f75c9bb3828a3eec1dc29bb66acf66d3775795ccbf9146f77f1",
+      "product": "3ec13104a8a17e93fb34d5e2f430ad29079e714d1623e5ca99e0bc40101be166",
+      "proof": "251e6e7753a418dd7dc03b7b1072eae7a50727162d7ca2277e4483eaba121aa6",
+      "requirements": "013e386f75d1eb66adc41049068c9f4ecce9c7ee71946fdd3c53485a3f9ee27c",
+      "review_level": "P1",
+      "tests_workflows": "a298395e4557212f229cc2e97d148b9740ccb689a61d3f142a3745d3ec0a4415"
+    },
+    "status": "blocked"
+  },
   "reviewer": "codex",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-23T17:05:54.911592+00:00",
@@ -20,6 +117,10 @@
       "at": "2026-12-23T17:14:19.424546+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T17:17:49.724697+00:00",
+      "step": "review"
     }
   ],
   "stuck": {

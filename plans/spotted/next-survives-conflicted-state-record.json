@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_next_survives_conflicted_state_record.py\tTest: Verify conflict guidance and healthy items in --offline and --queue\tnext-survives-conflicted-state-record",
+      "kind": "bug",
+      "path": "tests/test_next_survives_conflicted_state_record.py",
+      "line": 120,
+      "text": "Test: Verify conflict guidance and healthy items in --offline and --queue",
+      "from": "blocking",
+      "item": "next-survives-conflicted-state-record",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/item_records.py\tFollow-up: Avoid an unbound variable when a state record cannot be decoded",
+      "kind": "edge",
+      "path": "src/forge/state/item_records.py",
+      "line": 97,
+      "text": "Follow-up: Avoid an unbound variable when a state record cannot be decoded",
+      "from": "review",
+      "item": "next-survives-conflicted-state-record",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/workqueue.py\tFollow-up: Preserve non-conflict state errors when scanning worktrees",
+      "kind": "edge",
+      "path": "src/forge/workflows/workqueue.py",
+      "line": 297,
+      "text": "Follow-up: Preserve non-conflict state errors when scanning worktrees",
+      "from": "review",
+      "item": "next-survives-conflicted-state-record",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
