@@ -8,13 +8,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-23T17:05:54.911592+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-23T17:14:19.424546+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "3cd4df0ff4a7dc81872cc3c5e214116d529d1380",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Keep forge next working when a worktree state record has merge conflict markers"
+  "why": "Keep forge next working when a worktree state record has merge conflict markers",
+  "worker": "antigravity"
 }
