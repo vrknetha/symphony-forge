@@ -253,7 +253,8 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                    merge_review.repairs(top, state["review"]["commit"]))
     migration_warnings.fetch_default(top, default, refreshed=refreshed)
     refreshed = True
-    if task._merged(f"origin/{default}", item, top):
+    if (task._merged(f"origin/{default}", item, top)
+            and repo.run("git", "merge-base", "--is-ancestor", f"origin/{default}", "HEAD", cwd=top).returncode != 0):
         if adopting:
             init.protect(top, default, cfg["checks"])
         _attach(top, item, branch)
@@ -755,7 +756,8 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                    *, publish: bool = True) -> None:
     migration_warnings.fetch_default(top, default, refreshed=refreshed)
     repo.command_fact(("fetch default", default), top, lambda: None)
-    if task._merged(f"origin/{default}", item, top):
+    if (task._merged(f"origin/{default}", item, top)
+            and repo.run("git", "merge-base", "--is-ancestor", f"origin/{default}", "HEAD", cwd=top).returncode != 0):
         return
     state = repo.read_state(item, top) or {}
     base, parent = str(state.get("base", "")), str(state.get("stacked_on", ""))
