@@ -698,9 +698,12 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
                 remote_item, remote_state = candidate, state
                 break
     if tree is not None:
+        from forge.state import item_records
         try:
             entry = _branch_item(branch, tree)
-        except repo.Refused:
+        except repo.Refused as exc:
+            if not item_records.is_conflict_refusal(exc):
+                raise
             entry = None
         if entry:
             item, state = entry
@@ -789,7 +792,10 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
         try:
             record = (repo.read_state(key, trees[branch]) or {}
                       if ref == branch and branch in trees else story.state_of(top, key, ref, history))
-        except repo.Refused:
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
             record = story.state_of(top, key, ref, history)
         if record.get("status") in ("done", "dropped"):
             continue
@@ -1011,7 +1017,10 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
             continue
         try:
             state = repo.read_state(key, path)
-        except repo.Refused:
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
             state = story.state_of(top, key, f"story/{key}", history) or None
         doc = path / "plans" / f"{key}.md"
         if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":

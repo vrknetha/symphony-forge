@@ -399,7 +399,10 @@ def _task(top: Path, key: str, task: str, trees: dict[str, Path], merged_prs: se
     try:
         state = ((repo.read_state(item, path) if path else remote_state(top, item, branch, (prs or {}).get(branch), history))
                  or {})
-    except repo.Refused:
+    except repo.Refused as exc:
+        from forge.state import item_records
+        if not item_records.is_conflict_refusal(exc):
+            raise
         state = plan_records.json_of(plan_records.show(top, f"refs/heads/{branch}", repo.state_path(item)))
     return {**state, "status": "merged"} if branch in merged_prs else state
 

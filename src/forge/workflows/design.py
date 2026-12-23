@@ -198,7 +198,10 @@ def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str
     """The story doc's section hash when the story waits for a first or renewed approval."""
     try:
         state = repo.read_state(key, top)
-    except repo.Refused:
+    except repo.Refused as exc:
+        from forge.state import item_records
+        if not item_records.is_conflict_refusal(exc):
+            raise
         return None
     doc = top / "plans" / f"{key}.md"
     if state is None or not doc.is_file():

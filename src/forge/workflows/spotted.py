@@ -213,7 +213,10 @@ def hotspot_lines(top: Path, ref: str, trees: dict[str, Path], cap: int | None =
         if re.fullmatch(r"(?:fix|forge)/[a-z0-9][a-z0-9-]*", branch):
             try:
                 whys.add((repo.read_state(branch.partition("/")[2], path) or {}).get("why"))
-            except repo.Refused:
+            except repo.Refused as exc:
+                from forge.state import item_records
+                if not item_records.is_conflict_refusal(exc):
+                    raise
                 continue
     lines: list[list[str]] = []
     for hotspot in hotspots(items, files):

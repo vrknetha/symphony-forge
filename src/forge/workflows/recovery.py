@@ -250,11 +250,12 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
             unreadable = False
             conflict_reason = ""
             if path:
+                from forge.state import item_records
                 try:
                     local = repo.read_state(item, path)
                 except repo.Refused as exc:
                     unreadable = True
-                    if "merge conflict markers" in str(exc):
+                    if item_records.is_conflict_refusal(exc):
                         conflict_reason = f"{rel} in {path} has merge conflict markers from an unfinished merge."
                 except OSError:
                     unreadable = True

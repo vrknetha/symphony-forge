@@ -273,8 +273,10 @@ def _read_state_from_refs(top: Path, item: str, refs: Sequence[str], tree: Path 
         try:
             if state := repo.read_state(item, tree):
                 return state
-        except repo.Refused:
-            pass
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
     rel = repo.state_path(item)
     for ref in refs:
         if raw := task_records.show(ref, rel, top):
@@ -739,7 +741,10 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
         if branch.startswith(("task/", "fix/", "forge/")):
             try:
                 item = task_records.branch_item(branch, tree)
-            except repo.Refused:
+            except repo.Refused as exc:
+                from forge.state import item_records
+                if not item_records.is_conflict_refusal(exc):
+                    raise
                 continue
             if item is not None:
                 name, state = item

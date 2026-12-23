@@ -172,7 +172,10 @@ def _branch_item(branch: str, tree: Path) -> tuple[str, str] | None:
         item = branch.removeprefix("fix/")
         try:
             return (item, "fix") if repo.read_state(item, tree) is not None else None
-        except repo.Refused:
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
             return (item, "fix") if (tree / repo.state_path(item)).is_file() else None
     if branch.startswith("task/"):
         name = branch.removeprefix("task/")

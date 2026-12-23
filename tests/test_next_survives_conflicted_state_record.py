@@ -108,16 +108,41 @@ def test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records(env, tmp
         assert f"Next: git -C {shlex.quote(str(tree))} merge --abort" in shown.stdout, shown.stdout
     assert "merge conflict markers" in shown.stdout, shown.stdout
 
-    # forge next --queue succeeds, marks broken-fix Needs you with abort command, and lists healthy-fix.
+    # forge next --queue succeeds, marks all three conflicted worktrees Needs you with their
+    # abort commands, and keeps listing healthy-fix.
     queued = repo.forge("next", "--queue")
     assert queued.returncode == 0, queued.stdout + queued.stderr
     assert f"[{healthy_item}]" in queued.stdout, queued.stdout
-    assert f"[{broken_item}]" in queued.stdout and "Needs you" in queued.stdout, queued.stdout
-    assert f"git -C {shlex.quote(str(broken_tree))} merge --abort" in queued.stdout, queued.stdout
+    for item_id, tree in ((broken_item, broken_tree), ("CONF-1/ONE", task_tree), ("CONF-2", story_two_folder)):
+        line = next((row for row in queued.stdout.splitlines() if f"[{item_id}]" in row), "")
+        assert "Needs you" in line, queued.stdout
+        assert f"git -C {shlex.quote(str(tree))} merge --abort" in line, queued.stdout
 
-    # forge next --offline also survives without crashing.
+    # forge next --offline reports all three conflicted worktrees with their abort commands
+    # while preserving healthy-fix's saved offline status.
+    runner_json = repo.path / ".git" / "forge" / "runner.json"
+    runner_json.parent.mkdir(parents=True, exist_ok=True)
+    runner_json.write_text(json.dumps({
+        "stopped": [healthy_item],
+        "told": {},
+        "runner_stops": {
+            healthy_item: {
+                "branch": f"fix/{healthy_item}",
+                "head": repo.git("rev-parse", "HEAD", cwd=healthy_tree),
+                "kind": "manual",
+                "reason": "You stopped this item.",
+                "next_step": f"Run forge land {healthy_item} when ready.",
+            }
+        },
+    }), encoding="utf-8")
     offline = repo.forge("next", "--offline")
     assert offline.returncode == 0, offline.stdout + offline.stderr
+    assert f"{healthy_item} needs you:" in offline.stdout, offline.stdout
+    for item_id, tree in ((broken_item, broken_tree), ("CONF-1/ONE", task_tree), ("CONF-2", story_two_folder)):
+        assert f"{item_id} needs you:" in offline.stdout, offline.stdout
+        assert str(tree) in offline.stdout, offline.stdout
+        assert f"Next: git -C {shlex.quote(str(tree))} merge --abort" in offline.stdout, offline.stdout
+    runner_json.unlink()
 
     # A direct single-item command gives the worktree-specific merge --abort refusal.
     direct = repo.forge("close", broken_item)
@@ -133,3 +158,10 @@ def test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records(env, tmp
     assert recovered.returncode == 0, recovered.stdout + recovered.stderr
     assert "merge conflict markers" not in recovered.stdout, recovered.stdout
     assert f"The fix {healthy_item}" in recovered.stdout, recovered.stdout
+
+    # Non-conflict decoding errors still produce the bad_state refusal (not UnboundLocalError).
+    (broken_tree / f".factory/fixes/{broken_item}.json").write_bytes(b"\xff\xfeinvalid")
+    bad_encoding = repo.forge("close", broken_item)
+    assert bad_encoding.returncode == 1
+    assert f".factory/fixes/{broken_item}.json is not usable:" in bad_encoding.stderr, bad_encoding.stderr
+    assert "UnboundLocalError" not in bad_encoding.stderr, bad_encoding.stderr

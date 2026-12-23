@@ -183,7 +183,10 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             continue
         try:
             item = task.branch_item(branch, Path(folder))
-        except repo.Refused:
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
             item = None
         ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
         for pr in ordered:
@@ -240,7 +243,10 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
 def _story_local_done(name: str, folder: Path) -> bool:
     try:
         return (repo.read_state(name, folder) or {}).get("status") == "done"
-    except repo.Refused:
+    except repo.Refused as exc:
+        from forge.state import item_records
+        if not item_records.is_conflict_refusal(exc):
+            raise
         return False
 
 

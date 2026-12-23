@@ -74,6 +74,10 @@ def without_size_stop(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+CONFLICT_STATE = ("{path} has merge conflict markers from an unfinished merge.",
+                  "git -C {worktree} merge --abort")
+
+
 def has_conflict_markers(text: str) -> bool:
     """Whether a file contains Git merge conflict markers."""
     return bool(
@@ -83,11 +87,17 @@ def has_conflict_markers(text: str) -> bool:
     )
 
 
+def is_conflict_refusal(exc: BaseException) -> bool:
+    """Whether an exception is a conflicted .factory state refusal."""
+    return isinstance(exc, Refused) and exc.entry is CONFLICT_STATE
+
+
 def read_state(top: Path, rel: str) -> dict[str, Any] | None:
     """An item's state in this checkout, or None when Forge never started it here."""
     path = top / rel
     if not path.is_file():
         return None
+    text = ""
     try:
         text = path.read_text(encoding="utf-8")
         data = json.loads(text)
@@ -95,10 +105,7 @@ def read_state(top: Path, rel: str) -> dict[str, Any] | None:
         return None  # Merge cleanup can remove the worktree during a scan.
     except ValueError as exc:
         if has_conflict_markers(text):
-            raise Refused(
-                f"{path} has merge conflict markers from an unfinished merge.",
-                f"git -C {shlex.quote(str(top))} merge --abort",
-            )
+            refuse(CONFLICT_STATE, path=path, worktree=shlex.quote(str(top)))
         refuse(REFUSALS["bad_state"], path=rel, problem=exc)
     if not isinstance(data, dict):
         refuse(REFUSALS["bad_state"], path=rel, problem="it is not a JSON object")

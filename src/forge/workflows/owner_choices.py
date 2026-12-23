@@ -318,7 +318,10 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
         if item:
             try:
                 state = repo.read_state(item, where) or board_reads.remote_state(top, item, branch, pr)
-            except repo.Refused:
+            except repo.Refused as exc:
+                from forge.state import item_records
+                if not item_records.is_conflict_refusal(exc):
+                    raise
                 state = board_reads.remote_state(top, item, branch, pr)
         else:
             state = {}
