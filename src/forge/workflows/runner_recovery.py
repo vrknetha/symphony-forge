@@ -26,8 +26,12 @@ def share(top: Path, item: str, record: dict[str, Any], *, clear: bool = False) 
 
 def update_branch(tree: Path, item: str, branch: str, head: str) -> None:
     """Use close's clean update before selecting the release for this checkout."""
+    from forge.workflows import task_records as task
+
     default = repo.default_branch(tree)
     repo.git("fetch", "-q", "origin", default, cwd=tree)
+    if task._merged(f"origin/{default}", item, tree):
+        return
     pr = close._pull_request(tree, branch) or {}
     if repo.current_branch(tree) != branch or repo.git("rev-parse", "HEAD", cwd=tree) != head:
         raise repo.Refused("The work branch changed during recovery.", f"Run forge land {item}")
@@ -97,25 +101,73 @@ def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
         return recovery.inventory(top, opened, merged, history=history, remote=True)
 
 
-def _assigned_to_other(top: Path, item: str, entries: dict[str, Any],
-                       login_cache: list[str | None]) -> bool:
-    from forge.workflows import task_records as task
-    from forge.workflows import plan_records
+def _viewer_email(top: Path, email_cache: list[str | None]) -> str | None:
+    if not email_cache:
+        identity = repo.run("git", "var", "GIT_AUTHOR_IDENT", cwd=top)
+        match = re.search(r"<([^<>]+)> \d+ [+-]\d+", identity.stdout) if identity.returncode == 0 else None
+        email_cache.append(match[1] if match else None)
+    return email_cache[0]
 
-    key, tid = item.split("/", 1)
-    story_entry = entries.get(key)
-    plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
-    if not plan_text:
-        plan_text = plan_records._plan(top, key) or ""
-    if not plan_text:
-        return False
-    row = task.rows(task.sections(plan_text)).get(tid, {})
-    assigned = task.developer(row) or task.owner(plan_text)
-    if not assigned:
-        return False
-    if not login_cache:
-        login_cache.append(task.github_login(top, warn=False))
-    return assigned.casefold() != (login_cache[0] or "").casefold()
+
+def _start_author_email(top: Path, head: str, item: str) -> str:
+    if not head:
+        return ""
+    done = repo.run(
+        "git", "log", "--reverse", "--diff-filter=A", "--no-renames",
+        "--format=%ae", head, "--", repo.state_path(item),
+        cwd=top,
+    )
+    lines = done.stdout.splitlines() if done.returncode == 0 else []
+    return lines[0].strip() if lines else ""
+
+
+def _owned_by_viewer(
+    top: Path,
+    entry: Any,
+    entries: dict[str, Any],
+    login_cache: list[str | None],
+    email_cache: list[str | None],
+) -> bool:
+    """Whether a remote-only item without a published routine stop belongs to this developer."""
+    from forge.workflows import plan_records, task_records as task
+
+    def viewer_login() -> str | None:
+        if not login_cache:
+            login_cache.append(task.github_login(top, warn=False))
+        return login_cache[0]
+
+    item = entry.item
+    if entry.branch.startswith("story/"):
+        assigned = task.owner(entry.plan or "")
+        if assigned:
+            login = viewer_login()
+            return bool(login and assigned.casefold() == login.casefold())
+    elif "/" in item:
+        key, tid = item.split("/", 1)
+        story_entry = entries.get(key)
+        plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
+        if not plan_text:
+            plan_text = plan_records._plan(top, key) or ""
+        if plan_text:
+            row = task.rows(task.sections(plan_text)).get(tid, {})
+            assigned = task.developer(row) or task.owner(plan_text)
+            if assigned:
+                login = viewer_login()
+                return bool(login and assigned.casefold() == login.casefold())
+
+    started_by = entry.state.get("started_by")
+    if isinstance(started_by, str) and started_by.strip():
+        login = viewer_login()
+        return bool(login and started_by.strip().casefold() == login.casefold())
+
+    pr_author = ((entry.pr or {}).get("author") or {}).get("login")
+    if isinstance(pr_author, str) and pr_author.strip():
+        login = viewer_login()
+        return bool(login and pr_author.strip().casefold() == login.casefold())
+
+    start_email = _start_author_email(top, entry.head, item)
+    viewer_email = _viewer_email(top, email_cache)
+    return bool(start_email and viewer_email and start_email.casefold() == viewer_email.casefold())
 
 
 def partition(
@@ -138,6 +190,7 @@ def partition(
     approved_stories: set[str] = set()
     needs_tidy = False
     login_cache: list[str | None] = []
+    email_cache: list[str | None] = []
     for item, entry in entries.items():
         if entry.action == "cleanup":
             if not entry.reason:
@@ -156,7 +209,8 @@ def partition(
                 approved_stories.add(item)
             elif entry.waiting_plan and not ((top, item) in quiet or stops.stopped(top, item)
                                              or stops.parked(top, item, None)):
-                plans[item] = (None, entry.head)
+                if _owned_by_viewer(top, entry, entries, login_cache, email_cache):
+                    plans[item] = (None, entry.head)
             continue
         if item.startswith(upgrade.PREFIX):
             release = item.removeprefix(upgrade.PREFIX).replace("-", ".")
@@ -166,8 +220,8 @@ def partition(
         if shared is not None and shared.get("kind") != "routine":
             if entry.path is None or shared.get("head") == entry.head:
                 continue
-        if entry.path is None:
-            if shared is None and "/" in item and _assigned_to_other(top, item, entries, login_cache):
+        if entry.path is None and shared is None:
+            if not _owned_by_viewer(top, entry, entries, login_cache, email_cache):
                 continue
         work_items.append((item, entry.branch, entry.path, entry.state))
     return work_items, plans, approved_stories, needs_tidy, set(entries)
