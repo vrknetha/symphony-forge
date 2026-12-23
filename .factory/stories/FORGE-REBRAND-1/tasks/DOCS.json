@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-23T01:22:57.281313+00:00",
+  "branch": "task/FORGE-REBRAND-1-DOCS",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T11:18:06.183208+00:00",
+      "dependency": "FORGE-REBRAND-1/LOGO",
+      "ended_at": "2026-12-22T15:32:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "06836071-d824-4e98-af88-81a2097d4da1"
+    },
+    {
+      "at": "2026-12-22T15:41:50.346159+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fdc62976-f9b4-48e8-9eb4-ee330d987317"
+    },
+    {
+      "at": "2026-12-23T01:22:57.267448+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
