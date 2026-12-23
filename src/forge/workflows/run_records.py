@@ -208,24 +208,34 @@ def claude_output(top: Path, item: str, ran: dict[str, Any], event: dict[str, An
         chosen = {key: event[key] for key in ("model", "effort") if key in event}
         record_progress(top, item, run_id, **chosen)
         ran.update(chosen)
-    response = event.get("response") or {}
-    if event.get("type") == "control_response" and response.get("request_id") == "forge-live-settings":
-        applied = (response.get("response") or {}).get("applied") or {}
-        chosen = {key: applied[key] for key in ("model", "effort") if key in applied}
-        record_progress(top, item, run_id, **chosen)
-        ran.update(chosen)
+    response = event.get("response")
+    if event.get("type") == "control_response" and isinstance(response, dict) and response.get("request_id") == "forge-live-settings":
+        inner = response.get("response")
+        applied = inner.get("applied") if isinstance(inner, dict) else None
+        if isinstance(applied, dict):
+            chosen = {key: applied[key] for key in ("model", "effort") if key in applied}
+            record_progress(top, item, run_id, **chosen)
+            ran.update(chosen)
     if event.get("type") == "result" and not event.get("parent_tool_use_id"):
-        ran.update(chat=event.get("session_id"), **claude_tokens(event.get("usage") or {}))
-    content = (event.get("message") or {}).get("content", [])
+        usage = event.get("usage")
+        ran.update(chat=event.get("session_id"), **claude_tokens(usage if isinstance(usage, dict) else {}))
+    message = event.get("message")
+    raw_content = message.get("content") if isinstance(message, dict) else None
+    content = raw_content if isinstance(raw_content, list) else []
     for tool in content:
         if isinstance(tool, dict) and tool.get("type") == "tool_use":
+            tool_input = tool.get("input")
             record_progress(top, item, run_id,
-                            step=worker_step(tool.get("name", "tool"), tool.get("input") or {}))
+                            step=worker_step(str(tool.get("name") or "tool"),
+                                             tool_input if isinstance(tool_input, dict) else {}))
     if event.get("type") == "result":
         if event.get("parent_tool_use_id"):
             return ""
+        raw_errors = event.get("errors")
+        errors = [str(err) for err in raw_errors] if isinstance(raw_errors, list) else (
+            [str(raw_errors)] if raw_errors else [])
         return str(event.get("result") or "\n".join(
-            [str(event.get("subtype", "")), *event.get("errors", [])])) + "\n"
+            [str(event.get("subtype", "")), *errors])) + "\n"
     return "".join(c.get("text", "") + "\n" for c in content
                    if isinstance(c, dict) and c.get("type") == "text")
 

@@ -151,6 +151,8 @@ async def query(*, prompt, options):
         async with asyncio.timeout(75):
             while not Path(gate).exists():
                 await asyncio.sleep(0.05)
+    for extra in json.loads(os.environ.get("STUB_CLAUDE_SYSTEM_MESSAGES", "[]")):
+        yield SystemMessage(subtype=extra.get("subtype", "status"), data=extra.get("data", {}))
     yield AssistantMessage([TextBlock("SDK worker output")], options.model)
     if options.permission_mode == "plan" and "STUB_CLAUDE_RESULT" not in os.environ:
         said = here / "claude-says.md"

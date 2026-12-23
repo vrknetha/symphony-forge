@@ -32,11 +32,17 @@ def _counts(path: str, window: object) -> tuple[object, object, bool] | None:
                 continue
             event = record.get("payload")
             if isinstance(event, dict) and event.get("type") == "token_count":
-                info = event.get("info") or {}
-                latest = info.get("last_token_usage") or {}
+                info = event.get("info")
+                if not isinstance(info, dict):
+                    continue
+                latest = info.get("last_token_usage")
+                if not isinstance(latest, dict):
+                    continue
                 return latest.get("total_tokens"), info.get("model_context_window"), False
             if record.get("type") == "assistant":
-                message = record.get("message") or {}
+                message = record.get("message")
+                if not isinstance(message, dict):
+                    continue
                 usage = message.get("usage")
                 if isinstance(usage, dict):
                     values = [usage.get(key, 0) for key in CLAUDE_USAGE]
