@@ -6,7 +6,7 @@
   "done_when": "src/forge/__init__.py sets __version__ to 1.2.68, forge.toml and all release pins are refreshed via scripts/refresh-release-pins.py and forge sync, README results are refreshed via scripts/refresh_readme_results.py, src/forge/release-notes/v1.2.68.md covers all client-visible changes since v1.2.67 without internal work, tests, or client names, and .github/release-notes-check.py v1.2.68 HEAD passes.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "land": {
     "rounds": 0,
@@ -31,7 +31,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "d725a7a49269130d0ebdce51"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Cut SymphonyForge v1.2.68 with release notes covering all client-visible changes since v1.2.67",
   "worker": "antigravity"
 }
