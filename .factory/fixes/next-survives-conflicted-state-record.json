@@ -106,7 +106,7 @@
     "status": "blocked"
   },
   "reviewer": "codex",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -121,13 +121,18 @@
     {
       "at": "2026-12-23T17:17:49.724697+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-23T17:18:58.194861+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3cd4df0ff4a7dc81872cc3c5e214116d529d1380",
+    "close": "613bd98a-7967-4ba2-a387-f6738c50d370",
+    "head": "5f73f628aab15d0f8838216da69fc993e0fa316f",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Keep forge next working when a worktree state record has merge conflict markers",
