@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-23T05:23:14.143154+00:00",
+  "base": "7efe9b71f813a77e658f56d640982358c545cfb8",
+  "branch": "fix/fix-claude-output-string-message",
+  "done_when": "claude_output and contextsize tolerate non-dict message, response, usage, and tool input fields and non-list content/errors fields without crashing; a behavior test through forge work proves a Claude stream with a string message finishes cleanly for new and existing repos (fixes #764).",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T05:23:14.129866+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Runner crashes in claude_output when a Claude Agent SDK stream event has a string message (#764)"
+}
