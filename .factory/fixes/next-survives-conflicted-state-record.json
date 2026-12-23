@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-23T17:05:54.925637+00:00",
+  "base": "60f9a491e9faa7f020dccbb60926e43fc8ad0d21",
+  "branch": "fix/next-survives-conflicted-state-record",
+  "done_when": "When a worktree's .factory state record has Git merge conflict markers, forge next (and forge next --queue / --offline) does not crash, names the conflicted worktree, suggests git -C <worktree> merge --abort, and keeps listing all other items; v1.2.68 release notes document the #686 fixes",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T17:05:54.911592+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Keep forge next working when a worktree state record has merge conflict markers"
+}
