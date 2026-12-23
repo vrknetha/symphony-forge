@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-23T16:21:45.713360+00:00",
+  "base": "da2dc90172daea6eb025dc17472ed69985f85f8b",
+  "branch": "fix/runner-skips-other-peoples-work",
+  "done_when": "The background runner skips remote-only fixes, tasks, and waiting plans started by or assigned to someone else (including existing branches without started_by), records started_by on new starts, and stops cleanly when an item is already merged on the default branch instead of merging the default branch into it",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T16:21:45.699017+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Stop the background runner from picking up other people's remote work and merging already-merged items"
+}
