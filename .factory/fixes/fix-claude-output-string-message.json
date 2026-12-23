@@ -1,0 +1,98 @@
+{
+  "accounting_since": "2026-12-23T05:23:14.143154+00:00",
+  "base": "7efe9b71f813a77e658f56d640982358c545cfb8",
+  "branch": "fix/fix-claude-output-string-message",
+  "done_when": "claude_output and contextsize tolerate non-dict message, response, usage, and tool input fields and non-list content/errors fields without crashing; a behavior test through forge work proves a Claude stream with a string message finishes cleanly for new and existing repos (fixes #764).",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_claude_stream_events_with_non_dict_fields_do_not_crash_worker() in tests/test_claude_output_string_message.py",
+      "file": "tests/test_claude_output_string_message.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 11,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: prove the string-message stream finishes cleanly through forge work for both new and existing repos",
+      "work": 2
+    },
+    {
+      "area": "test_1_claude_stream_events_with_non_dict_fields_do_not_crash_worker() in tests/test_claude_output_string_message.py",
+      "file": "tests/test_claude_output_string_message.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 14,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise malformed response, usage, content and errors on the event paths that consume them",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "025ca2547e38da2c4c5caab57195613a17aba6fe627eac799035b31bf481c903",
+    "changed": "1967632caaf7984dcb9879a834e81b3ae2dbb87289e12585d6ff6f70c93647d3",
+    "commit": "5525b50d39f5c812bab63ce307b3731348fe8e74",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "6c06b32d-34aa-4cfd-981b-580c6ba89d84",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "ef5ac377ffe84e5c54739cb8a8768c8aabe3f0e85975f3e2cb6c63357647ac74",
+      "proof": "5f332a391893b231341da4c6191bb5529b9fabbe6b3017f0c9f24c4645ef2f8a",
+      "requirements": "e6e245c06e88cc5fa67ebde8deea7e15924f4335ca47d610601cd526b00b091e",
+      "review_level": "P1",
+      "tests_workflows": "a98ba48380588f5c3645c372befa71cdea4e8606ee18077b4328c5bb108033c6"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-23T05:23:14.129866+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-23T05:26:44.508406+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T05:29:44.633300+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T05:31:51.027954+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T05:46:01.853452+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "be78dc03-1e95-4f74-b20e-29ac3e8e0624",
+    "head": "359f2547c54f6a39b391a59fd566d66f09362a8d",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Runner crashes in claude_output when a Claude Agent SDK stream event has a string message (#764)",
+  "worker": "antigravity"
+}
