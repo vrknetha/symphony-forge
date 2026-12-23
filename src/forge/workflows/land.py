@@ -444,7 +444,9 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     f"origin/{repo.default_branch(top)}", stacked_on, top):
                 return land_outcome.publish(item, "wait", "dependency", stacked_on)
             # Merged since close looked: close again, so its merged path reports and tidies.
-            if not merged and task._merged(f"origin/{repo.default_branch(top)}", item, top):
+            default_ref = f"origin/{repo.default_branch(top)}"
+            if (not merged and task._merged(default_ref, item, top)
+                    and repo.run("git", "merge-base", "--is-ancestor", default_ref, "HEAD", cwd=top).returncode != 0):
                 if _merged(top, branch):
                     merged = True
                     continue
