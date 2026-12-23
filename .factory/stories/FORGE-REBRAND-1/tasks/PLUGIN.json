@@ -155,7 +155,7 @@
     },
     "status": "blocked"
   },
-  "round": 4,
+  "round": 5,
   "status": "fixing",
   "steps": [
     {
@@ -249,6 +249,11 @@
       "choice": "more",
       "round": 4,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-23T07:09:39.835393+00:00",
+      "round": 5,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -261,12 +266,14 @@
     "worker_round": 4
   },
   "stuck": {
-    "close": "fde8cf35-7a43-45df-bc8a-3b7876b9969b",
-    "head": "bc027e32b2b9aeacd24f6d021c18d605e7317587",
+    "close": "5440bd6a-fd25-42d9-848c-f05b31be118f",
+    "head": "293fa2c3d91c9737c85d398718b3cbb12ff610f5",
     "keys": {
-      "the open P0 not done: plan check 26: upgrading after an older installer registers the renamed marketplace in src/forge/workflows/sync_output.py": 3
+      "the open P0 gate: functional check in tests/test_pane_session.py": 1,
+      "the open P0 marketplace replacement can corrupt unrelated claude user settings in src/forge/workflows/sync_output.py": 1,
+      "the open P0 project installations prevent the renamed marketplace from migrating in src/forge/workflows/sync_output.py": 1
     },
-    "round": 3
+    "round": 4
   },
   "touch_ids": [
     "3fe8863746007e4045aae713",
