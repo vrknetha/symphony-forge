@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-22T10:09:44.489282+00:00
-seconds: 187.44
-read_hash: 87cd8c22f115d898a1d6479673992c097f21ac90
-round: 3
+read_at: 2026-12-23T01:19:37.975075+00:00
+seconds: 172.126
+read_hash: 1cb1d3bf57d4582ccde715e94150adcc02f27c6e
+round: 4
 passed: yes
-doc_seen: 87cd8c22f115d898a1d6479673992c097f21ac90
+doc_seen: 1cb1d3bf57d4582ccde715e94150adcc02f27c6e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: db4f648adbfc439b4afd5977b18fd318f1da35ba
+notes_seen: 892b556109527b26c377b0e2fa44ecefae23129e
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
 loop_choice: accept
 loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-22T10:06:36.983600+00:00
-run_ended_at: 2026-12-22T10:09:39.364505+00:00
+run_started_at: 2026-12-23T01:16:45.741083+00:00
+run_ended_at: 2026-12-23T01:19:26.228280+00:00
 ---
 # Cold read notes
 
@@ -120,35 +120,35 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: normal use - A user upgrades from v1.2.67 to the first renamed release.
     `src/forge/workflows/upgrade.py:302–322,345–346` keeps the old upgrade command running and invokes only `sync` and `close` from the new release. The new cleanup in `plans/FORGE-REBRAND-1.md:50` therefore never runs during that upgrade. A retry skips installation or refuses the already-pinned release (`upgrade.py:170–173,285–286`). Define when the transition installation becomes a `symphonyforge` tool and assert the final tool registration and both working commands after that journey.
     Gain 5, Work 4, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec)
 
 13. Disputed keep 2: The daily release can publish a partially renamed product.
     Raise: Plan gap
     Case: normal use - The packaging task merges before the daily release cut while the upgrade, plugin and documentation tasks are still open.
     `docs/guide.md:955–974` cuts the newest passing main commit daily. `plans/FORGE-REBRAND-1.md:40–41,79–82` changes the published packages in the first task and assumes v1.2.68 will contain the entire transition. Nothing reserves that version or prevents a partial cut. Pin the release sequence so all required parts and the repository transfer are ready before publishing the first renamed release. Keep the package boundary aligned with the actual cut.
     Gain 5, Work 2, Harm 5
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec; DOCS merges before PLUGIN and PLUGIN merges immediately before cutting v1.2.68)
 
 14. Disputed keep 1: The proposed unchanged v1.2.67 upgrade proof has no newer target or unchanged caller.
     Raise: Test
     Case: normal use - The upgrade task runs its required compatibility proof before the release bump.
     `src/forge/__init__.py:6` still reports 1.2.67. `tests/installed_release.py:30–48` builds that same version, which `src/forge/workflows/upgrade.py:170–173` rejects as an upgrade from v1.2.67. The existing historical launcher copies the current source and changes its version (`tests/test_upgrade_command.py:39–55`). That would also exercise the new package selection instead of the unchanged old caller. Specify an authentic pre-rename caller and trusted workflow with a separately versioned newer set of local wheels for the proof at `plans/FORGE-REBRAND-1.md:53`.
     Gain 5, Work 4, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec)
 
 15. Disputed keep 6: The revised task assignments still leave required checks failing between merges.
     Raise: Plan gap
     Case: normal use - Each task runs its checks before the next task can start.
     `tests/test_setup.py:128–130,187` reads the old distribution's dependencies, but only DOCS can change it after PKG. `tests/test_package_installs_from_pypi.py:45–49,67–84,111–119` checks runtime and guide commands, but only PKG owns it. `tests/test_upgrade_to_installed_release.py:328–332,728–746` checks the companion requirement and plugin identity, but only UPGRADE owns it, and PLUGIN can merge independently. Assign each assertion to the task changing its behaviour. The Tests cells can share these files.
     Gain 4, Work 2, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep (DOCS owns test_package_installs_from_pypi.py recovery URL; PLUGIN owns test_upgrade_to_installed_release.py plugin assertions; PyPI distribution names stay symphony-forge*)
 
 16. Disputed keep 6: Additional installed-package, hook, plugin and Slack tests still require the old names.
     Raise: Plan gap
     Case: normal use - The release runs its full core and companion suites.
     `tests/test_fix_app_baseline.py:41` and `tests/test_trim_skills.py:87` select the old core wheel. `tests/test_doctor_fix.py:26–27,103–104`, `tests/test_pr_check_install.py:13–25`, `tests/test_testplace_fullrun.py:239–240` and `tests/test_checkout_forge_for_land_and_hooks.py:37,126–132` require the old package for newer or current pins. `tests/test_board_running_review.py:83–86` requires the old plugin and `tests/test_slack_flattened_envelopes_and_default_fyi.py:358–368` requires the old footer. None appears in the revised Tests cells at `plans/FORGE-REBRAND-1.md:79–82`. Assign these checks to their respective tasks.
     Gain 4, Work 2, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep (DOCS owns test_slack_flattened_envelopes_and_default_fyi.py; PLUGIN owns test_board_running_review.py and tests/conftest.py; PyPI package names stay symphony-forge*)
 
 17. Advisory: Unproven: item 2: the generated host-hook launcher selects the renamed package.
     Raise: Test
@@ -177,30 +177,56 @@ Only a genuine trade-off goes to the human, as a question with options.
     Case: normal use - A remote builder runs the compatibility proof.
     `plans/FORGE-REBRAND-1.md:62` requires `git archive v1.2.67`. That command failed here with `fatal: not a valid object name: v1.2.67`. `src/forge/workflows/box_ssh_rounds.py:640–649` sends the working branch and default branch without release tags. Pin the historical release commit available in the transferred history or provide a verified historical fixture.
     Gain 5, Work 2, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec)
 
 22. Disputed keep 14: The archived review workflow bypasses the transition package.
     Raise: Test
     Case: normal use - The compatibility proof runs the archived default-branch workflow against an upgrade pull request.
     The v1.2.67 release commit’s `.github/workflows/forge-review.yml:89` runs `uv tool install .`. `src/forge/workflows/prcheck_ships.py:916–923` generates a different installation command for clients. The proof at `plans/FORGE-REBRAND-1.md:62` could therefore pass with a broken client upgrade. Generate a client’s review workflow using the unchanged historical release and run its required steps against the local wheels.
     Gain 5, Work 3, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec)
 
 23. Blocking: The plugin task excludes the code that removes previous installations.
     Raise: Plan gap
     Case: normal use - A user with `symphony-forge@symphony-forge` runs `forge sync`.
     `plans/FORGE-REBRAND-1.md:69` restricts changes to lines 820–881. `src/forge/workflows/sync_output.py:884–890` performs the uninstall and marketplace removal, hardcoded to `forge@forge` and `forge`. Extend the permitted range through the cleanup block so both previous names can migrate while preserving installations in other scopes.
     Gain 5, Work 1, Harm 4
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: keep (PLUGIN covers sync_output.py:820–894 and proves migrating both forge and symphony-forge while preserving other-scope installs)
 
 24. Disputed keep 15: The release preparation test still rejects the renamed host-hook launcher.
     Raise: Plan gap
     Case: normal use - UPGRADE runs the release preparation check before PLUGIN starts.
     `tests/test_release_version.py:45,65–80` simulates release `91.82.73` and requires `symphony-forge==91.82.73` in `.forge/hooks.sh`. The launcher change at `plans/FORGE-REBRAND-1.md:52` must produce `symphonyforge` for that version. UPGRADE’s Tests cell at line 92 omits this file. Assign the line 80 assertion to UPGRADE.
     Gain 4, Work 1, Harm 3
-   Disposition: keep - must prove all: add a test that proves it
+   Disposition: cut (PyPI package names stay symphony-forge* per owner decision on 23 Dec)
 
 25. Advisory: The proposed package-selection assertions conflict with Forge’s test rules.
     Raise: Gate
     `plans/FORGE-REBRAND-1.md:62,65,84` directs tests to use `package_for_release` and `settings.PACKAGE_RENAMED_AT`. `tests/test_rules.py:28–35,45–53` rejects direct imports from Forge settings. Comparing results with the same production helper would also hide a wrong boundary. Use independent expected package names for recorded versions and exercise the commands that select them.
     Gain 3, Work 2, Harm 3
+
+## Round 4
+
+26. Blocking: Unproven: item 3: upgrading after an older installer registers the renamed marketplace.
+    Raise: Functional
+    Case: normal use - A user runs `forge init` with v1.2.67 after the marketplace rename, then upgrades.
+    `src/forge/workflows/init.py:450` calls the old installer, which adds `vrknetha/symphony-forge` before requesting the old marketplace name (`src/forge/workflows/sync_output.py:860–865`). The redirected repository can therefore register `symphonyforge` under the old source. The ownership check at lines 824–829 accepts that source, and an existing marketplace skips registration. The migration rules at `plans/FORGE-REBRAND-1.md:51,55` do not specify how to move this registration to the new repository. Prove that the subsequent sync leaves the marketplace registered under `knacklabs/symphonyforge` and `/forge` working.
+    Gain 4, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+27. Blocking: The old marketplace lookup continues after publication on pinned branches.
+    Raise: Plan gap
+    Case: normal use - A developer upgrades Forge and runs `forge sync` on a branch still pinned to v1.2.67.
+    `src/forge/cli.py:225–228,239–244` installs the plugin before checking the repository pin. `src/forge/workflows/pins.py:216–224` then runs the pinned release, whose own sync requests `symphony-forge` again (`src/forge/workflows/sync_output.py:860–865`). The retry warning at line 893 can therefore recur after every successful migration. `plans/FORGE-REBRAND-1.md:28,71` limits this risk to the publication window. Define the supported outcome for older pinned branches and verify it through the pinned command handoff.
+    Gain 4, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+28. Advisory: Split: DOCS → package metadata and recovery links, public branding and coordinator guidance.
+    Raise: Plan gap
+    `plans/FORGE-REBRAND-1.md:38–47,63` combines 18 hand-edited production files. The four built wheels and upgrade recovery link can be verified independently through `tests/test_companion_release.py:20–47` and `tests/test_package_installs_from_pypi.py:67–84`. Keep the installers, guides, Slack fallback and synced prompts together for the public branding outcome.
+    Gain 3, Work 2, Harm 2
+
+29. Advisory: The plan assigns an unnecessary change to the prompt budget test.
+    Raise: Plan gap
+    `plans/FORGE-REBRAND-1.md:44,47` says the test enforces 61,500 bytes and directs DOCS to update it. `tests/test_prompt_template_byte_limits.py:7–14` enforces 63,000 bytes and contains no brand or repository name. Keep the existing test unchanged and run it against the refreshed template.
+    Gain 2, Work 1, Harm 1
