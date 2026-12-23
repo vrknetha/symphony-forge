@@ -315,7 +315,16 @@ def first(top: Path, lines: list[str], prs: list[dict] | None = None) -> list[st
         where = (Path(shlex.split(location[1])[0]) if location else next(
             (path for branch, path in plan_records.worktrees(top).items() if branch in branches or branch == f"story/{item}"), top))
         branch = pr.get("headRefName") or (f"task/{item.replace('/', '-')}" if "/" in item else f"fix/{item}")
-        state = (repo.read_state(item, where) or board_reads.remote_state(top, item, branch, pr)) if item else {}
+        if item:
+            try:
+                state = repo.read_state(item, where) or board_reads.remote_state(top, item, branch, pr)
+            except repo.Refused as exc:
+                from forge.state import item_records
+                if not item_records.is_conflict_refusal(exc):
+                    raise
+                state = board_reads.remote_state(top, item, branch, pr)
+        else:
+            state = {}
         stop = state.get("stop") or {}
         if item == "client-signoff":
             stop = json.loads(plan_records._text(where / ".factory/client-signoff.json") or "{}").get("owner_wait") or {}

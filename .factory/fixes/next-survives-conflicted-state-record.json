@@ -1,0 +1,160 @@
+{
+  "accounting_since": "2026-12-23T17:05:54.925637+00:00",
+  "allow_large": "Guard all 7 read-only forge next scan sites against conflicted .factory state records across fix, task, and story worktrees",
+  "base": "60f9a491e9faa7f020dccbb60926e43fc8ad0d21",
+  "branch": "fix/next-survives-conflicted-state-record",
+  "done_when": "When a worktree's .factory state record has Git merge conflict markers, forge next (and forge next --queue / --offline) does not crash, names the conflicted worktree, suggests git -C <worktree> merge --abort, and keeps listing all other items; v1.2.68 release notes document the #686 fixes",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records() in tests/test_next_survives_conflicted_state_record.py",
+      "file": "tests/test_next_survives_conflicted_state_record.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 120,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify conflict guidance and healthy items in --offline and --queue",
+      "work": 2
+    },
+    {
+      "area": "rows() in src/forge/workflows/workqueue.py",
+      "file": "src/forge/workflows/workqueue.py",
+      "gain": 2,
+      "harm": 3,
+      "line": 297,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Preserve non-conflict state errors when scanning worktrees",
+      "work": 3
+    },
+    {
+      "area": "read_state() in src/forge/state/item_records.py",
+      "file": "src/forge/state/item_records.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 97,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Avoid an unbound variable when a state record cannot be decoded",
+      "work": 1
+    },
+    {
+      "area": "offline_report() in src/forge/workflows/stops.py",
+      "file": "src/forge/workflows/stops.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 309,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Not done: forge next --offline omits conflict guidance for an already stopped item",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "82775d121a3d6c2c2c2ff014cdf6ad4b394a56ac27c1b0efd5685d42fc91e6c3",
+    "changed": "b4c0c5ea8259c7c825c578078ad6c4fcec5aef25b92d7c75617282832f880cfc",
+    "commit": "86d20877d33fe73d7eabc7e4e70056871d3db7b9",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f505b3a6-5ff1-4026-8058-bf8a4f4d493f",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "72687bb37e85f2ae77f85329b4bff0ba4a5ea8ea38b0634f9dccf79069eedf84",
+      "proof": "41e986f516b821cf5302e2bf6b5f56adcd3578619d5c53ded62677f3ea9cb7a3",
+      "requirements": "013e386f75d1eb66adc41049068c9f4ecce9c7ee71946fdd3c53485a3f9ee27c",
+      "review_level": "P1",
+      "tests_workflows": "56602d5b092b7dcccc4bca720c3ee44e8ed54ee08bf66fbc3eb2398c7d566031"
+    },
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-23T17:05:54.911592+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-23T17:14:19.424546+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T17:17:49.724697+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T17:18:58.194861+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T17:20:26.559435+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T17:20:26.575577+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-23T17:21:12.909706+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-23T17:22:28.572845+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T17:27:13.877561+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T17:28:39.097797+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-23T17:20:26.575577+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/stops.py",
+    "reason": "Give conflict diagnostics precedence over saved stops in forge next --offline",
+    "wait_id": "f3ed21a4-5b9f-48b7-81a7-dd9890fcab1d",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "d9fcb080-4261-4584-b23a-de2d52cbd0b4",
+    "head": "271e67be3fd502a732f02db73235355d3c864754",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "27164fd07902d42810753507"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Keep forge next working when a worktree state record has merge conflict markers",
+  "worker": "antigravity"
+}
