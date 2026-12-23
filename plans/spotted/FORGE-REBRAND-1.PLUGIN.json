@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/sync_output.py\tNot done: Plan check 26: upgrading after an older installer registers the renamed marketplace\tFORGE-REBRAND-1/PLUGIN",
+      "kind": "bug",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 860,
+      "text": "Not done: Plan check 26: upgrading after an older installer registers the renamed marketplace",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/PLUGIN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/sync_output.py\tUnused legacy user marketplaces survive migration and cleanup retries\tFORGE-REBRAND-1/PLUGIN",
+      "kind": "bug",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 889,
+      "text": "Unused legacy user marketplaces survive migration and cleanup retries",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/PLUGIN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_running_review.py\tTest: Fresh setup must actually install the renamed pane plugin\tFORGE-REBRAND-1/PLUGIN",
+      "kind": "bug",
+      "path": "tests/test_board_running_review.py",
+      "line": 86,
+      "text": "Test: Fresh setup must actually install the renamed pane plugin",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/PLUGIN",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_plugin_rename.py\tFollow-up: duplicate test for migrating both old marketplaces",
+      "kind": "edge",
+      "path": "tests/test_plugin_rename.py",
+      "line": 49,
+      "text": "Follow-up: duplicate test for migrating both old marketplaces",
+      "from": "review",
+      "item": "FORGE-REBRAND-1/PLUGIN",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
