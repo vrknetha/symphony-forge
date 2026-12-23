@@ -1,0 +1,26 @@
+{
+  "accounting_since": "2026-12-23T01:06:34.967668+00:00",
+  "base": "5ee472b010d664f32cd52e7dab095501b2ac9433",
+  "branch": "fix/fix-test-durations-hook-help",
+  "done_when": "Update the stale hook help nodeid in .test_durations so tests/test_ci_timing_inventory.py passes on main.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "regression": {
+    "commit": "5ee472b010d664f32cd52e7dab095501b2ac9433",
+    "item": null,
+    "kind": "fix-forward",
+    "origin": "5ee472b01",
+    "pr": null
+  },
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T01:06:34.952502+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails test_ci_timing_inventory after PR #770 updated HELP_GOLDEN['hook'] in .test_durations"
+}
