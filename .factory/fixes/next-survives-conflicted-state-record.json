@@ -54,7 +54,7 @@
       "gain": 3,
       "harm": 3,
       "line": 309,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -64,42 +64,28 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "8fa60dee2fee682d9a8af65d4000f7a5d3ab1f7875ee7086a94822f355664544",
-    "changed": "2fbe9987d7013a1723e789dd9386d15fdb936768906b693533593c531c4ca2c2",
-    "commit": "9f5ee2e99470ccaab4327efe4c9a3104ffdd5bcb",
+    "branch_diff": "1a2388ab3f044343207a3cd7cf08da204c3e7b9be4f54ca698bd5aca273d9cfd",
+    "changed": "df499a0fcfba421f424658f5f47d972371a3a25cd769351ae2b4be038b4e0271",
+    "commit": "73f507be751e50df13ae38f650e85ec7cda56400",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a developer merges into a manually stopped worktree and encounters a state-record conflict.\nThe `seen` filter discards the conflict diagnostic whenever `open_list(top)` already contains the item. A saved manual stop can remain valid because an unfinished merge leaves HEAD unchanged. Offline output then retains the old stop reason and omits the required worktree-specific `git -C <worktree> merge --abort` guidance. The extended test seeds a stop only for the healthy fix, so it misses this overlap. Give conflict diagnostics precedence for matching items and retain the other saved stops.",
-        "file": "src/forge/workflows/stops.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 309,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: forge next --offline omits conflict guidance for an already stopped item",
-        "work": 2
-      }
-    ],
-    "id": "df4ab320-742f-492f-8259-bef1da09d4c5",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "31619d89-1bed-473c-8ffc-e53a1fe40cc8",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "8ef575add11154801e25045f0901c6831478ebdb9bd2e8f77316b26437b929c3",
-      "product": "cee5176779f48b3745fc86d609e0817c7227d330ce5a12791934fd3fc136b9f2",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "34260fea9eb07546c2e5aa54bddd6bff4d2b44994a8e5424e1eb898084e68cff",
       "proof": "d77d013a40a5afd7c2dffda0cc44453ee8cc693a7954dd5d803d6fc5edeefbaf",
       "requirements": "013e386f75d1eb66adc41049068c9f4ecce9c7ee71946fdd3c53485a3f9ee27c",
       "review_level": "P1",
-      "tests_workflows": "25c670eca9e2e787932b7cd2c3e621788fb7f3bc6ae9dbbcd4837fb08c4cf15e"
+      "tests_workflows": "0153424b0d74df7e8f1f0524e7ece34b8a5a123b13e7d75468b3b8e2857097eb"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-23T17:05:54.911592+00:00",
@@ -134,6 +120,10 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-23T17:22:28.572845+00:00",
+      "step": "review"
     }
   ],
   "stop": {
