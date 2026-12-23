@@ -308,7 +308,7 @@ def format_target(address: str | None) -> str | None:
     return f"<@{user_id}>"
 
 
-DEFAULT_APP_NAME = "Symphony Forge"
+DEFAULT_APP_NAME = "SymphonyForge"
 
 
 def resolve_app_name(project: Mapping[str, Any] | None = None) -> str:

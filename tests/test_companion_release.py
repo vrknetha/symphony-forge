@@ -1,9 +1,11 @@
 """Prove the four release wheels work together from a core-only installation."""
+from email.parser import Parser
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
+import zipfile
 
 import pytest
 
@@ -28,13 +30,38 @@ def _wheels(tmp_path: Path) -> Path:
     return dist
 
 
+def _wheel_metadata(wheel: Path):
+    with zipfile.ZipFile(wheel) as archive:
+        [meta_name] = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+        return Parser().parsestr(archive.read(meta_name).decode("utf-8"))
+
+
 @pytest.mark.platform
 @pytest.mark.skipif(os.name == "nt", reason="the AWS command stub requires a POSIX executable")
 def test_4_built_wheels_support_core_and_all_companion_entry_points(repo, gh, tmp_path, monkeypatch):
     dist = _wheels(tmp_path)
     [core] = dist.glob("symphony_forge-[0-9]*.whl")
     version = core.name.split("-")[1]
-    assert len(list(dist.glob(f"*-{version}-*.whl"))) == len(list(dist.glob("*.whl"))) == 4
+    wheel_files = sorted(dist.glob("*.whl"))
+    assert len(list(dist.glob(f"*-{version}-*.whl"))) == len(wheel_files) == 4
+    expected_names = {
+        "symphony-forge",
+        "symphony-forge-starters",
+        "symphony-forge-ui",
+        "symphony-forge-aws",
+    }
+    metadata_by_name = {}
+    for wheel in wheel_files:
+        meta = _wheel_metadata(wheel)
+        metadata_by_name[meta["Name"]] = meta
+    assert set(metadata_by_name) == expected_names
+    for name, meta in metadata_by_name.items():
+        assert "SymphonyForge" in (meta["Summary"] or ""), f"{name} Summary missing SymphonyForge"
+    assert sorted(metadata_by_name["symphony-forge"].get_all("Project-URL") or []) == [
+        "Documentation, https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md",
+        "Issues, https://github.com/knacklabs/symphonyforge/issues",
+        "Repository, https://github.com/knacklabs/symphonyforge",
+    ]
 
     data = tmp_path / "data"
     monkeypatch.setenv("HOME", str(tmp_path))

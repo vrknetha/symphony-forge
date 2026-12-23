@@ -175,3 +175,57 @@ def test_4_branding_assets():
         _assert_forge_monolith_emblem(rel, root, theme)
         _assert_visible_brand_text(rel, root, palette["eyebrow_fill"])
         _assert_no_stale_brand(rel, text)
+
+    repo_root = Path(__file__).resolve().parents[1]
+    rebranded_files = (
+        "README.md",
+        "docs/guide.md",
+        "docs/start.md",
+        "docs/start-a-prototype.md",
+        "docs/slack-pilot.md",
+        "pyproject.toml",
+        "companions/starters/pyproject.toml",
+        "companions/ui/pyproject.toml",
+        "companions/aws/pyproject.toml",
+        "scripts/install-mac.sh",
+        "scripts/install-windows.ps1",
+        "src/forge/templates/skill.md",
+        "src/forge/templates/run-reference.md",
+        "src/forge/templates/settings-reference.md",
+    )
+    expected_destinations = {
+        "README.md": ("https://github.com/knacklabs/symphonyforge/pull/105",),
+        "docs/start.md": (
+            "https://github.com/knacklabs/symphonyforge/blob/main/docs/start.md",
+        ),
+        "docs/start-a-prototype.md": (
+            "https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-mac.sh",
+            "https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-windows.ps1",
+        ),
+        "src/forge/templates/skill.md": (
+            "https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#what-a-read-only-turn-gets",
+            "gh api repos/knacklabs/symphonyforge/contents/.github/ISSUE_TEMPLATE/forge-bug.md",
+            "gh issue create --repo knacklabs/symphonyforge ",
+            "https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-mac.sh",
+            "https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-windows.ps1",
+            "https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository",
+        ),
+        "src/forge/templates/settings-reference.md": (
+            "https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#what-a-read-only-turn-gets",
+        ),
+    }
+    retired_repos = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+    for rel in rebranded_files:
+        text = (repo_root / rel).read_text(encoding="utf-8")
+        assert "symphony forge" not in text.lower(), f"{rel} has stale 'Symphony Forge' text"
+        check_text = text
+        if rel == "src/forge/templates/run-reference.md":
+            # PLUGIN updates '## Installing the mod' alongside src/forge/workflows/sync_output.py.
+            before, _, after = text.partition("\n## Installing the mod\n")
+            _, _, tail = after.partition("\n## ")
+            check_text = before + ("\n## " + tail if tail else "")
+        lowered_check = check_text.lower()
+        for retired in retired_repos:
+            assert retired not in lowered_check, f"{rel} has stale {retired!r} reference"
+        for expected in expected_destinations.get(rel, ()):
+            assert expected in check_text, f"{rel} missing expected destination {expected!r}"
