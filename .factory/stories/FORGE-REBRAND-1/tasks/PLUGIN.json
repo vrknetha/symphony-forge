@@ -61,7 +61,7 @@
       "gain": 4,
       "harm": 4,
       "line": 906,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 4,
       "harm": 4,
       "line": 862,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 3,
       "harm": 4,
       "line": 64,
-      "outcome": "open",
+      "outcome": "fixed in round 5",
       "reason": "",
       "round": 4,
       "security": false,
@@ -101,62 +101,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c2c617ee2daf7ab9d52e33b0feaf06e699c26c264dd727323086f2e1dd272edd",
-    "changed": "e790b6a8818450d951d334710ad914ce42febf7fca3d4fadfb279e4636e4530e",
-    "commit": "fe526e0ad69cce3ad842253c636bfb3c4891afce",
+    "branch_diff": "e907dd2c1a35b692eabeb6d3e1beb91da63ab3d55b65aad1c8b4c1f31358b829",
+    "changed": "4f398b6e62f3f096dcc036e51d22fff06b12e4117d921a38d168db68cb94cd0a",
+    "commit": "6b4f50651541dbfdd31c7dc6e5abb2310a903875",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 5,
-      "2": 6,
-      "3": 7
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - A user has the renamed marketplace registered from the legacy repository and a project-scoped installation of the renamed plugin. When Claude rejects the source change, `other_new` prevents the in-place retry. Sync exits before installing the user plugin, and every subsequent sync encounters the same conflict. `tests/test_plugin_rename.py:87\u201394` explicitly accepts this permanent failure. Use the non-destructive source replacement while preserving the project installation and verify that the canonical user installation succeeds.",
-        "file": "src/forge/workflows/sync_output.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 906,
-        "priority": "P1",
-        "title": "Project installations prevent the renamed marketplace from migrating",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - Sync edits the user's entire Claude settings file to replace one marketplace declaration. `write_text` truncates the existing file before writing the replacement. A failed write, such as a full disk, can leave unrelated settings empty or incomplete. The helper has not returned the saved bytes at that point, so the outer exception handler only prints a warning. The rollback at line 917 also overwrites the complete file, discarding any settings changes made during the network retry. Use an atomic settings update and restore only the affected declaration when intervening changes exist.",
-        "file": "src/forge/workflows/sync_output.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 862,
-        "priority": "P1",
-        "title": "Marketplace replacement can corrupt unrelated Claude user settings",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 4\nRaise: Gate\nCase: normal use - The covered acceptance item requires the renamed plugin to answer `/forge` in a real Claude session. The recorded live check exercises `install_mod` and settings restoration without recording a `/forge` invocation or its result. The proof list also omits the real-session tests and the `real-local-install` case. The changed session checks at lines 64 and 115 can skip when the renamed plugin fails to load. Exercise the installed plugin after reload in a real session, record its response, and include the corresponding real-session proof.",
-        "file": "tests/test_pane_session.py",
-        "gain": 3,
-        "harm": 4,
-        "line": 64,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
-      }
-    ],
-    "id": "0ff27d74-6618-4168-be05-f12bd70c878b",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2b571a27-053e-412a-be37-24fbac2254c9",
     "last_finding_number": 7,
     "review_inputs": {
-      "cited": "97b2d6b4090ba248b961584d1b091d8c07a4ebf13fa549f1f45fc238408c6d09",
-      "product": "f856cc1d0b547430e77ffc3209a2fe38d677c7af464ee8e62d61b973fd5f1221",
-      "proof": "687fcc5396949aa5a3abf46c0a147bcb85e20ae87c9844d172b94e2938a59f03",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e7bbd1bf89bd8b749c499edcdf878da50743ee1322193a2a34c7037d1dfd4ec9",
+      "proof": "b9b860f01624d7c6e20cbd23981c4d8f58f87e7df3084073112288cf9ceab531",
       "requirements": "6df3a36bf08c3f66cfcec691d7c4c5324d1313218d1fa7513c07510375e0730d",
       "review_level": "P1",
-      "tests_workflows": "449bdcf0375a705775fad6010b1f94066cfbaab6033ffbcc074b37d1d2ba8ab9"
+      "tests_workflows": "21c065e1de3c4d778e48a1d460cd3b1b1ec720b255c50c747bdf8657db1397b0"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 5,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T15:41:50.332327+00:00",
@@ -254,6 +219,10 @@
       "at": "2026-12-23T07:09:39.835393+00:00",
       "round": 5,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T07:15:01.054173+00:00",
+      "step": "review"
     }
   ],
   "stop": {
