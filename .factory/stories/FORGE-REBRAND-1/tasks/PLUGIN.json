@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 4,
       "line": 860,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -62,40 +62,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "466b00c36ca230f4daaf55081b0b0ac08c6e3e3b4858963f4916671b093b92b2",
-    "changed": "7d6a99bc18f3d814b12142c90987ccb96bd2fb061e066c822c9586bb82675c17",
-    "commit": "8186b8bd32ae7401cbb02d70d148795bf605d9ea",
+    "branch_diff": "2b228b30c3d040b14341aa1aa6f67baea15a94cb8311f866543f3fdace69e411",
+    "changed": "82111c023c92ee5ae2a83192e7e0766da27ae75c65fc4a166b0dd6744a76587a",
+    "commit": "a6061c157f1f9baa0278cd36d53a1177a796bf66",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 4\nRaise: Not done\nCase: normal use - A user already has the renamed plugin installed from the legacy repository. When Claude rejects the source change, sync removes the marketplace and its working user plugin before the replacement installs. If the subsequent plugin download fails, sync warns and exits with the pane uninstalled. The new offline case in tests/test_plugin_rename.py:71 fails the first marketplace add, before removal, so it misses this failure. Preserve or restore the working installation on replacement failure and exercise the existing `offline=\"install\"` failure against this starting state.",
-        "file": "src/forge/workflows/sync_output.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 884,
-        "priority": "P1",
-        "title": "Not done: Plan check 26: upgrading after an older installer registers the renamed marketplace",
-        "work": 2
-      }
-    ],
-    "id": "5b59e146-316a-4d04-88a5-3f33c9a0ffdc",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "61efeddb-256d-4f2b-ab83-ff1c97e993a0",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "77bb0f9f5e739c2543e1c5c27650970286d510e55e9a0e80879c0eb69e4f5dea",
-      "product": "5a721081e3ee1437f8f8b393a07f4e9ebbe38b6ccab30bcb44d9c1fca387409f",
-      "proof": "2777437756e397209e88fe14c20231beed7962eb671efe1f3ae997d22fc75849",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "f856cc1d0b547430e77ffc3209a2fe38d677c7af464ee8e62d61b973fd5f1221",
+      "proof": "42d4acbfab2f96cc439e7fe8fa2e46f6ed2300b5fef6b43f7ef734381afbbcca",
       "requirements": "6df3a36bf08c3f66cfcec691d7c4c5324d1313218d1fa7513c07510375e0730d",
       "review_level": "P1",
-      "tests_workflows": "777e0bad5bc696c36995e0957baa008bf9bcf07c8d07732733c868c989ddcc68"
+      "tests_workflows": "449bdcf0375a705775fad6010b1f94066cfbaab6033ffbcc074b37d1d2ba8ab9"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 4,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T15:41:50.332327+00:00",
@@ -168,6 +155,10 @@
       "at": "2026-12-23T05:45:38.561198+00:00",
       "round": 4,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T06:02:38.171713+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
