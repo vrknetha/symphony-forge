@@ -7,13 +7,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-23T10:02:24.892248+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-23T10:03:11.432874+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "5612e5adf325233af6e34d90adebd5a44092ed3c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Cut SymphonyForge v1.2.68 with release notes covering all client-visible changes since v1.2.67"
+  "why": "Cut SymphonyForge v1.2.68 with release notes covering all client-visible changes since v1.2.67",
+  "worker": "antigravity"
 }
