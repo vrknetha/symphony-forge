@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 3,
       "line": 180,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -23,40 +23,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f04d2a3bdd0b719a896111dddc88a84a5e9883d5574c28db5f9b56875191ddc1",
-    "changed": "a675192368787b647df8f9975b64c3a4e9a3059092146dde155194a84fa94ef2",
-    "commit": "c5ccd451716a6ade52ae25a8e57db00969ee6ab3",
+    "branch_diff": "2cdb073a9c41600f864f2079f0ec31dd734e361a06378742e0a0434729e7f5db",
+    "changed": "06f9513171610d4d2aea6f19f98c678d43f5737b251a335b491549b0881639e7",
+    "commit": "c3e67b57a5e937aa5025af9614cd7352b21425ca",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A user follows the setup guide or a coordinator files a Forge bug.\nThe new branding check omits all four public guides, including the changed installer links in docs/start-a-prototype.md:16\u201322 and the setup link in docs/start.md:9. Its repository assertion also accepts the retired `knacklabs/symphony-forge` spelling in README.md and the bug-filing commands in src/forge/templates/skill.md:415 and 434. Those mistakes would pass this check while violating item 2. Include the guides and assert the expected `knacklabs/symphonyforge` destinations for these links and commands, retaining the approved plugin-section exception.",
-        "file": "tests/test_branding_assets.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 180,
-        "priority": "P1",
-        "title": "Test: Item 2 does not verify the new GitHub destination in public guides and coordinator commands",
-        "work": 2
-      }
-    ],
-    "id": "6c48427b-2b49-4c7b-a37a-7e85dc863abd",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fa509d78-fc27-4f52-bcf4-40464c7057bf",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "f4aad4770772ae8cba33dc36a062770b6565176627aae7aeb8cc0d4b578d5e59",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "8960e82f5d2bf01365486cd96d82bc2363a5d483fc98c872b5f8ff5cdfe127a1",
-      "proof": "197a8a9c54024d851a61ee7e131a9d57b6c04ee06e0f0477ce6b1525787dd780",
+      "proof": "9aa0c4b4604d877655c47b6db3cd5360361c369e6bd4bf1cee2a2efb464b92d1",
       "requirements": "b3ad7ddc4d897ce69c2153392fccbc294d8f685092dd78e88ddaefa12d38b977",
       "review_level": "P1",
-      "tests_workflows": "381f43cc6fc79e4b7ce63a0d32b3a4706f0a7e5f1ef57d28f7619f5406ab86ad"
+      "tests_workflows": "0c2a966784381489eb292f26bee163f3e7730ddd6b2e3f8e8c9055e7aa1b7cdc"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-22T11:18:06.183208+00:00",
@@ -91,6 +78,10 @@
       "at": "2026-12-23T01:31:25.997055+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T01:34:47.938852+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
