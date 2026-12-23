@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import importlib
 import json
+import os
 import re
 import sys
 import shutil
@@ -817,8 +818,11 @@ def synced_changes(top: Path) -> list[str]:
 
 
 
-_MOD = "symphony-forge@symphony-forge"
-_FORGE_REPOS = ("vrknetha/symphony-forge", "knacklabs/symphony-forge")
+_MOD = "symphonyforge@symphonyforge"
+_CANONICAL_REPO = "knacklabs/symphonyforge"
+_CANONICAL_URL = f"https://github.com/{_CANONICAL_REPO}"
+_FORGE_REPOS = (_CANONICAL_REPO, "vrknetha/symphony-forge", "knacklabs/symphony-forge")
+_OLD_MODS = ("symphony-forge", "forge")
 
 
 def _from_forge(market: dict) -> bool:
@@ -827,6 +831,74 @@ def _from_forge(market: dict) -> bool:
         return market.get("repo") in _FORGE_REPOS
     return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") in {
         f"https://github.com/{name}" for name in _FORGE_REPOS}
+
+
+def _is_canonical(market: dict) -> bool:
+    """A marketplace row that already points at the canonical symphonyforge repository."""
+    if market.get("source") == "github":
+        return market.get("repo") == _CANONICAL_REPO
+    return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") == _CANONICAL_URL
+
+
+def _claude_settings() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+
+
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Replace a file atomically via a same-directory temp file so failures never truncate it."""
+    import tempfile
+
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+        os.replace(tmp_path, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _clear_legacy_marketplace(path: Path) -> tuple[bytes, bytes, Any] | None:
+    """Atomically drop Forge's extraKnownMarketplaces entry so Claude swaps the source in place."""
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    extra = data.get("extraKnownMarketplaces") if isinstance(data, dict) else None
+    entry = extra.get("symphonyforge") if isinstance(extra, dict) else None
+    source = entry.get("source") if isinstance(entry, dict) else None
+    if not isinstance(source, dict) or not _from_forge(source):
+        return None
+    removed = extra.pop("symphonyforge")
+    updated = (json.dumps(data, indent=2) + "\n").encode("utf-8")
+    _write_atomic(path, updated)
+    return raw, updated, removed
+
+
+def _restore_legacy_marketplace(path: Path, saved: tuple[bytes, bytes, Any]) -> None:
+    """Restore Forge's legacy marketplace entry atomically without clobbering concurrent edits."""
+    raw, written, removed = saved
+    if path.is_file():
+        current = path.read_bytes()
+        if current != written:
+            try:
+                data = json.loads(current.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return
+            if isinstance(data, dict):
+                extra = data.get("extraKnownMarketplaces")
+                if not isinstance(extra, dict):
+                    extra = {}
+                    data["extraKnownMarketplaces"] = extra
+                extra.setdefault("symphonyforge", removed)
+                _write_atomic(path, (json.dumps(data, indent=2) + "\n").encode("utf-8"))
+            return
+    _write_atomic(path, raw)
 
 
 def install_mod(top: Path) -> None:
@@ -849,45 +921,69 @@ def install_mod(top: Path) -> None:
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
         rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
-        old = rows.get("forge") or {}
-        # Only Forge's own old marketplace moves; another publisher's forge stays.
-        ours = _from_forge(old)
-        if "symphony-forge" in rows and not _from_forge(rows["symphony-forge"]):
+        mine = [row for row in installed if isinstance(row, dict)]
+        # Only Forge's own old marketplaces move; another publisher's stays.
+        olds = [name for name in _OLD_MODS if _from_forge(rows.get(name) or {})]
+        if "symphonyforge" in rows and not _from_forge(rows["symphonyforge"]):
             print("- Warning: Forge did not install its pane plugin, because Claude Code already has a "
-                  "symphony-forge marketplace from another source. Remove that marketplace in Claude Code, "
+                  "symphonyforge marketplace from another source. Remove that marketplace in Claude Code, "
                   "then run forge sync.", file=sys.stderr)
             return
-        if "symphony-forge" not in rows:
-            # Claude Code keeps the old name when the same GitHub shorthand is added again.
-            same = old.get("source") == "github" and old.get("repo") == "vrknetha/symphony-forge"
-            run("marketplace", "add", "https://github.com/vrknetha/symphony-forge.git" if same
-                else "vrknetha/symphony-forge")
-        run("marketplace", "update", "symphony-forge")
-        mine = [row for row in installed if isinstance(row, dict)]
+        # Claude Code keeps the old name when the same GitHub shorthand is added again.
+        same = any(rows[name].get("source") == "github" and rows[name].get("repo") == _CANONICAL_REPO
+                   for name in olds)
+        target = f"{_CANONICAL_URL}.git" if same else _CANONICAL_REPO
+        if "symphonyforge" not in rows:
+            run("marketplace", "add", target)
+        elif not _is_canonical(rows["symphonyforge"]):
+            try:
+                run("marketplace", "add", target)
+            except ValueError as error:
+                if "extraKnownMarketplaces" not in str(error):
+                    raise
+                settings = _claude_settings()
+                # Removing the marketplace uninstalls its plugins and deletes their cache, so
+                # drop only Forge's user declaration and let Claude swap the source in place.
+                saved = _clear_legacy_marketplace(settings)
+                if saved is None:
+                    raise
+                try:
+                    run("marketplace", "add", target)
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    _restore_legacy_marketplace(settings, saved)
+                    raise
+        run("marketplace", "update", "symphonyforge")
         if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
             run("update", _MOD, "--scope", "user")
         else:
             run("install", _MOD, "--scope", "user")
-        if ours:
+        if olds:
             mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
             new = next((row for row in mine if row.get("id") == _MOD and row.get("scope") == "user"), None)
             if not new:
                 raise ValueError(f"Claude Code does not list {_MOD} after its install")
             # Until the next release tag, the catalog can still deliver the previous release, whose
-            # files name the plugin forge; Claude Code would still load it as forge.
+            # files carry an old plugin name; Claude Code would still load it under that name.
             path = new.get("installPath")
             manifest = Path(path, ".claude-plugin", "plugin.json") if isinstance(path, str) and path else None
             named = json.loads(manifest.read_text("utf-8")) if manifest and manifest.is_file() else {}
-            if not isinstance(named, dict) or named.get("name") != "symphony-forge":
-                raise ValueError("the new plugin's files still carry the old name forge until the next Forge "
+            if not isinstance(named, dict) or named.get("name") != "symphonyforge":
+                old_name = named.get("name") if isinstance(named, dict) and named.get("name") else "an old name"
+                raise ValueError(f"the new plugin's files still carry the old name {old_name} until the next Forge "
                                  "release, so the old plugin stays")
-            old_user = [row for row in mine if row.get("id") == "forge@forge" and row.get("scope") == "user"]
-            if old_user:
-                run("uninstall", "forge@forge", "--scope", "user")
+            for old_name in olds:
+                old_id = f"{old_name}@{old_name}"
+                old_user = [row for row in mine if row.get("id") == old_id and row.get("scope") == "user"]
+                if old_user:
+                    run("uninstall", old_id, "--scope", "user")
                 # Removing a marketplace also removes every install from it. Remove only the user
                 # declaration: a project's own declaration of it stays in the project's settings.
-                if not any(str(row.get("id", "")).endswith("@forge") for row in mine if row not in old_user):
-                    run("marketplace", "remove", "forge", "--scope", "user")
+                if not any(str(row.get("id", "")).endswith(f"@{old_name}") for row in mine if row not in old_user):
+                    try:
+                        run("marketplace", "remove", old_name, "--scope", "user")
+                    except ValueError as error:
+                        if "not declared in user settings" not in str(error):
+                            raise
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

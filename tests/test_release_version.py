@@ -74,7 +74,7 @@ def test_1_release_preparation_generates_matching_pins(repo):
     assert f"[{tag} release notes](src/forge/release-notes/{tag}.md)" in read("README.md")
     assert json.loads(read("src/forge/mod/.claude-plugin/plugin.json"))["version"] == version
     marketplace = json.loads(read(".claude-plugin/marketplace.json"))
-    entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "symphony-forge")
+    entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "symphonyforge")
     assert entry["version"] == version
     assert entry["source"]["ref"] == tag
     assert f"symphony-forge=={version}" in read(".forge/hooks.sh")

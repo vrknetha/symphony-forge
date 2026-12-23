@@ -519,7 +519,7 @@ plan turn, run `forge read <story>`.
 
 ## The Forge pane
 
-`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphony-forge`, installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows. This guide remains a separate skill.
+`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphonyforge` (`symphonyforge@symphonyforge` from `knacklabs/symphonyforge`), installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows (after the plugin rename, this setting resets to `"typed"` — set `"always"` again in `/config`). This guide remains a separate skill.
 
 ## Handoff
 

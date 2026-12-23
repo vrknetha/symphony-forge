@@ -747,8 +747,8 @@ def test_1_upgrade_to_installed_release_continues_during_runs(
                         if call["args"][:2] == ["pip", "install"]
                         and call["args"][-1].startswith(("claude-agent-sdk==", "openai-codex=="))]
             assert [row["id"] for row in _state(plugins)["plugins"]] == [
-                "symphony-forge@symphony-forge"], result.stdout + result.stderr
-            assert [row["name"] for row in _state(plugins)["markets"]] == ["symphony-forge"]
+                "symphonyforge@symphonyforge"], result.stdout + result.stderr
+            assert [row["name"] for row in _state(plugins)["markets"]] == ["symphonyforge"]
 
         name = "upgrade-forge-to-" + release.replace(".", "-")
         assert_ready(upgrade, result, ours(upgrade, installed=False, release=release, name=name),

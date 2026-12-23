@@ -36,7 +36,7 @@ def refresh():
         "docs/guide.md": [(r"^uv tool install symphony-forge==({version})(?=\r?$)", "")],
     }
     sections = {
-        ".claude-plugin/marketplace.json": r'^    \{\r?\n      "name": "symphony-forge",[\s\S]*?^    \}',
+        ".claude-plugin/marketplace.json": r'^    \{\r?\n      "name": "symphonyforge",[\s\S]*?^    \}',
         "uv.lock": r'^\[\[package\]\]\r?\nname = "symphony-forge"\r?\n[\s\S]*?(?=^\[\[package\]\]|\Z)',
     }
     updates = {}
