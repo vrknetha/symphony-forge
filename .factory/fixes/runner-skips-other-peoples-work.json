@@ -1,8 +1,15 @@
 {
   "accounting_since": "2026-12-23T16:21:45.713360+00:00",
+  "amendments": [
+    {
+      "at": "2026-12-23T16:29:19.776144+00:00",
+      "because": "Use existing Git start-commit author, PR author, and plan assignment instead of adding a live gh call on start",
+      "done_when": "The background runner skips remote-only fixes, tasks, and waiting plans started by or assigned to someone else (including existing branches without started_by), records started_by on new starts, and stops cleanly when an item is already merged on the default branch instead of merging the default branch into it"
+    }
+  ],
   "base": "da2dc90172daea6eb025dc17472ed69985f85f8b",
   "branch": "fix/runner-skips-other-peoples-work",
-  "done_when": "The background runner skips remote-only fixes, tasks, and waiting plans started by or assigned to someone else (including existing branches without started_by), records started_by on new starts, and stops cleanly when an item is already merged on the default branch instead of merging the default branch into it",
+  "done_when": "The background runner skips remote-only fixes, start tags, tasks, and waiting plans owned by someone else, and close/land stop cleanly when a duplicate local branch is already merged on the default branch instead of merging the default branch into it",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
   "human_touches": 0,
