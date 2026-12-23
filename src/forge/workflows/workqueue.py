@@ -292,7 +292,10 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         done = branch in merged or repo.state_path(item) in landed_fixes
         if done and not tree:
             continue
-        state = (repo.read_state(item, tree) if tree else board.remote_state(top, item, branch, pr, history)) or {}
+        try:
+            state = (repo.read_state(item, tree) if tree else board.remote_state(top, item, branch, pr, history)) or {}
+        except repo.Refused:
+            continue
         published = not state and pr and board.remote_state(top, item, branch, history=history)
         if published and published.get("status") not in ("dropped", "merged", "done"):
             fixes.add(item)

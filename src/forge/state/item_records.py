@@ -2,10 +2,12 @@
 import json
 import os
 import re
+import shlex
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from forge.state import Refused
 from forge.state.settings import REFUSALS, refuse
 
 
@@ -72,16 +74,31 @@ def without_size_stop(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def has_conflict_markers(text: str) -> bool:
+    """Whether a file contains Git merge conflict markers."""
+    return bool(
+        re.search(r"(?m)^<{7}(?: |$)", text)
+        and re.search(r"(?m)^={7}$", text)
+        and re.search(r"(?m)^>{7}(?: |$)", text)
+    )
+
+
 def read_state(top: Path, rel: str) -> dict[str, Any] | None:
     """An item's state in this checkout, or None when Forge never started it here."""
     path = top / rel
     if not path.is_file():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        data = json.loads(text)
     except FileNotFoundError:
         return None  # Merge cleanup can remove the worktree during a scan.
     except ValueError as exc:
+        if has_conflict_markers(text):
+            raise Refused(
+                f"{path} has merge conflict markers from an unfinished merge.",
+                f"git -C {shlex.quote(str(top))} merge --abort",
+            )
         refuse(REFUSALS["bad_state"], path=rel, problem=exc)
     if not isinstance(data, dict):
         refuse(REFUSALS["bad_state"], path=rel, problem="it is not a JSON object")

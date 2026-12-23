@@ -270,8 +270,11 @@ def _registered_at(state: dict[str, Any], story_record: dict[str, Any] | None, k
 
 def _read_state_from_refs(top: Path, item: str, refs: Sequence[str], tree: Path | None) -> dict[str, Any]:
     if tree is not None and tree.is_dir():
-        if state := repo.read_state(item, tree):
-            return state
+        try:
+            if state := repo.read_state(item, tree):
+                return state
+        except repo.Refused:
+            pass
     rel = repo.state_path(item)
     for ref in refs:
         if raw := task_records.show(ref, rel, top):
@@ -734,7 +737,10 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
     local_by_name: dict[str, tuple[str, Path, dict[str, Any]]] = {}
     for branch, tree in trees.items():
         if branch.startswith(("task/", "fix/", "forge/")):
-            item = task_records.branch_item(branch, tree)
+            try:
+                item = task_records.branch_item(branch, tree)
+            except repo.Refused:
+                continue
             if item is not None:
                 name, state = item
                 if "/" not in name and not _FIX_SLUG.fullmatch(name):

@@ -181,7 +181,10 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         closed_heads = closed_by_branch.get(branch, set())
         if head in closed_heads:
             continue
-        item = task.branch_item(branch, Path(folder))
+        try:
+            item = task.branch_item(branch, Path(folder))
+        except repo.Refused:
+            item = None
         ordered = sorted(prs_for_branch, key=lambda row: (row.get("mergedAt") or "", row.get("number") or 0), reverse=True)
         for pr in ordered:
             pr_head = pr["headRefOid"]
@@ -218,8 +221,7 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
         elif branch in closed:
             state = "closed"
         elif (all_prs and branch.startswith("story/") and plan_records.KEY.fullmatch(branch[6:])
-              and (_story_done(top, branch[6:]) or
-                   (repo.read_state(branch[6:], Path(folder)) or {}).get("status") == "done")):
+              and (_story_done(top, branch[6:]) or _story_local_done(branch[6:], Path(folder)))):
             if not saved_commit(top, head): continue
             state = "done"
         elif branch in candidates and head in in_main:
@@ -233,6 +235,13 @@ def _finished(top: Path, common: Path, requested: Iterable[str], all_prs: bool
             held |= remote_heads.get(f"refs/heads/{branch}") != head
         found.append((path, branch, head, state, held, merged.get(branch)))
     return found
+
+
+def _story_local_done(name: str, folder: Path) -> bool:
+    try:
+        return (repo.read_state(name, folder) or {}).get("status") == "done"
+    except repo.Refused:
+        return False
 
 
 def _story_done(top: Path, name: str) -> bool:
