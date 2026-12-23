@@ -21,6 +21,17 @@
       "item": "fix-claude-output-string-message",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/sdk_read.py\tJoins event.get(\"errors\") or [] directly without guarding against a non-list errors field on the read path.",
+      "kind": "edge",
+      "path": "src/forge/workflows/sdk_read.py",
+      "line": 71,
+      "text": "Joins event.get(\"errors\") or [] directly without guarding against a non-list errors field on the read path.",
+      "from": "worker",
+      "item": "fix-claude-output-string-message",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
