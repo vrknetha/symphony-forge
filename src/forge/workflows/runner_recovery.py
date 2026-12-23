@@ -117,15 +117,28 @@ def _viewer_email(top: Path, email_cache: list[str | None]) -> str | None:
     return email_cache[0]
 
 
+_START_AUTHOR_CACHE: dict[tuple[Path, str, str], str] = {}
+
+
 def _start_author_email(top: Path, head: str, item: str) -> str:
     if not head:
         return ""
+    rel = repo.state_path(item)
+    key = (repo._common_path(top), head, rel)
+    if key in _START_AUTHOR_CACHE:
+        return _START_AUTHOR_CACHE[key]
     done = repo.run(
         "git", "log", "-1", "--diff-filter=A", "--no-renames",
-        "--format=%ae", head, "--", repo.state_path(item),
+        "--format=%ae", head, "--", rel,
         cwd=top,
     )
-    return done.stdout.strip() if done.returncode == 0 else ""
+    if done.returncode != 0:
+        return ""
+    email = done.stdout.strip()
+    if len(_START_AUTHOR_CACHE) > 1024:
+        _START_AUTHOR_CACHE.clear()
+    _START_AUTHOR_CACHE[key] = email
+    return email
 
 
 def _assigned_owner(
@@ -148,7 +161,7 @@ def _assigned_owner(
         if story_entry and story_entry.branch == f"story/{key}":
             plan_text = story_entry.plan or ""
     if not plan_text:
-        plan_text = plan_records._plan(top, key) or ""
+        plan_text = plan_records._plan(top, key, history=repo.transport.history_snapshot(top)) or ""
     if not plan_text:
         return ""
     row = task.rows(task.sections(plan_text)).get(tid, {})
@@ -391,7 +404,6 @@ def routine_claims(
 
     unfinished_items, _ = work_queue.unfinished(top)
     shared_stops = stops._read(stops._path(top)).get("shared_stops", {})
-    login_cache: list[str | None] = []
     eligible_by_branch = {
         entry.branch: entry.item
         for entry in unfinished_items.values()
@@ -402,9 +414,15 @@ def routine_claims(
         and entry.item not in merged_items
         and ((top, entry.item) not in retries or now >= retries[(top, entry.item)])
         and (entry.tree is None and not entry.local_ref or not stops.parked(top, entry.item, entry.tree))
-        and (entry.tree is not None or not _assigned_to_other(top, entry.item, login_cache))
     }
     published_routine = runner_claim.routine_candidates(top, eligible_by_branch, shared_stops)
+    if published_routine:
+        login_cache: list[str | None] = []
+        published_routine = {
+            item: branch for item, branch in published_routine.items()
+            if (unfinished_items[item].tree is not None
+                or not _assigned_to_other(top, item, login_cache))
+        }
     active_claims = runner_claim.active_claimed_branches(top) if eligible_by_branch else set()
     return published_routine, active_claims
 
