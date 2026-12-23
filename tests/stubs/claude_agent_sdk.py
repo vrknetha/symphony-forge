@@ -44,6 +44,11 @@ class SystemMessage:
 
 
 @dataclasses.dataclass
+class control_response:
+    response: object
+
+
+@dataclasses.dataclass
 class TextBlock:
     text: str
 
@@ -152,7 +157,19 @@ async def query(*, prompt, options):
             while not Path(gate).exists():
                 await asyncio.sleep(0.05)
     for extra in json.loads(os.environ.get("STUB_CLAUDE_SYSTEM_MESSAGES", "[]")):
-        yield SystemMessage(subtype=extra.get("subtype", "status"), data=extra.get("data", {}))
+        if extra.get("kind") == "control_response":
+            yield control_response(response=extra.get("response"))
+        elif extra.get("kind") == "result":
+            yield ResultMessage(
+                subtype=extra.get("subtype", "error"),
+                is_error=extra.get("is_error", False),
+                session_id=session,
+                result=extra.get("result"),
+                errors=extra.get("errors"),
+                usage=extra.get("usage"),
+            )
+        else:
+            yield SystemMessage(subtype=extra.get("subtype", "status"), data=extra.get("data", {}))
     yield AssistantMessage([TextBlock("SDK worker output")], options.model)
     if options.permission_mode == "plan" and "STUB_CLAUDE_RESULT" not in os.environ:
         said = here / "claude-says.md"

@@ -49,7 +49,8 @@ def _counts(path: str, window: object) -> tuple[object, object, bool] | None:
                     if all(type(value) is int and value >= 0 for value in values):
                         fallback = 200_000 if CLAUDE_200K.search(str(message.get("model", ""))) else 1_000_000
                         return sum(values), window or fallback, True
-                return None
+                    return None
+                continue
     return None
 
 
