@@ -6,7 +6,7 @@
   "done_when": "When a worktree's .factory state record has Git merge conflict markers, forge next (and forge next --queue / --offline) does not crash, names the conflicted worktree, suggests git -C <worktree> merge --abort, and keeps listing all other items; v1.2.68 release notes document the #686 fixes",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -99,7 +99,7 @@
   },
   "reviewer": "codex",
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-23T17:05:54.911592+00:00",
@@ -127,12 +127,23 @@
       "at": "2026-12-23T17:20:26.575577+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-23T17:21:12.909706+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-23T17:20:26.575577+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/stops.py",
-    "wait_id": "f3ed21a4-5b9f-48b7-81a7-dd9890fcab1d"
+    "reason": "Give conflict diagnostics precedence over saved stops in forge next --offline",
+    "wait_id": "f3ed21a4-5b9f-48b7-81a7-dd9890fcab1d",
+    "worker_round": 2
   },
   "stuck": {
     "close": "613bd98a-7967-4ba2-a387-f6738c50d370",
@@ -140,7 +151,11 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "27164fd07902d42810753507"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Keep forge next working when a worktree state record has merge conflict markers",
   "worker": "antigravity"
 }
