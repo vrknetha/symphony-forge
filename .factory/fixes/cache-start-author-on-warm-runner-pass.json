@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-23T19:31:00.527331+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-23T19:32:12.771556+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "76c605e12a495cefd9c5d6a6c100c21a2c7e97b0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Cache immutable start-commit author lookup across warm runner passes and measure board budget without trace profiler overhead"
+  "why": "Cache immutable start-commit author lookup across warm runner passes and measure board budget without trace profiler overhead",
+  "worker": "antigravity"
 }
