@@ -57,7 +57,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -127,7 +127,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -158,13 +158,22 @@
     {
       "at": "2026-12-23T02:30:49.294578+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-23T02:31:02.826596+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "5ec1fac4c9fe7e5ef9ca96dcbd9f430328bbd4ca",
-    "keys": {},
-    "round": null
+    "close": "938b23c8-e4da-47cb-8d6f-46078140133e",
+    "head": "54e4eb45b98e67fde5acaed66c3b2139c4659e3e",
+    "keys": {
+      "the open P0 not done: plan check 26: upgrading after an older installer registers the renamed marketplace in src/forge/workflows/sync_output.py": 1,
+      "the open P0 test: fresh setup must actually install the renamed pane plugin in tests/test_board_running_review.py": 1,
+      "the open P0 unused legacy user marketplaces survive migration and cleanup retries in src/forge/workflows/sync_output.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
