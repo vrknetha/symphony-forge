@@ -43,9 +43,60 @@ def _sync(repo):
 
 @pytest.mark.parametrize("old_name", ["symphony-forge", "forge"])
 @pytest.mark.parametrize("case", [*SOURCES, "both-old", "failed-replacement", "other-scope", "project-declared",
-                                  "previous-release-files"])
+                                  "previous-release-files", "unused-old-market", "retry-old-market-remove",
+                                  "unused-project-old-market", "renamed-legacy-no-plugin", "renamed-legacy-user-plugin",
+                                  "renamed-legacy-project-only", "renamed-legacy-both-scopes",
+                                  "renamed-legacy-other-scope", "renamed-legacy-offline"])
 def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, old_name, case):
     _on_a_branch_with_forge_toml(repo)
+    if case.startswith("renamed-legacy-"):
+        # An older Forge installer registered the renamed marketplace under a legacy Forge repo.
+        legacy = {"name": "symphonyforge", **SOURCES["vrknetha-github"]}
+        old_install = OLD_SYMPHONY if old_name == "symphony-forge" else OLD_FORGE
+        other_new = {"id": "symphonyforge@symphonyforge", "version": "1.2.67", "scope": "project", "enabled": True}
+        user_new = {"id": "symphonyforge@symphonyforge", "version": "1.2.67", "scope": "user", "enabled": True}
+        if case == "renamed-legacy-project-only":
+            legacy["scopes"] = ["project"]
+        elif case == "renamed-legacy-both-scopes":
+            legacy["scopes"] = ["user", "project"]
+        plugins = [] if case == "renamed-legacy-no-plugin" else (
+            [other_new] if case == "renamed-legacy-other-scope" else [user_new]
+        )
+        if case == "renamed-legacy-user-plugin":
+            # Also confirm an older Forge plugin still migrates cleanly alongside the source fix.
+            plugins.append(old_install)
+        markets = [legacy] + ([{"name": old_name, **SOURCES["vrknetha-github"]}]
+                              if case == "renamed-legacy-user-plugin" else [])
+        _claude(repo, markets=markets, plugins=plugins,
+                offline="marketplace add" if case == "renamed-legacy-offline" else False)
+        done, writes = _sync(repo)
+        if case in ("renamed-legacy-other-scope", "renamed-legacy-offline"):
+            assert not any(args[:3] == ["plugin", "marketplace", "remove"] for args in writes), writes
+            warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
+            assert len(warnings) == 1 and "run forge sync to retry" in warnings[0], warnings
+            assert _state(repo)["markets"] == markets
+            assert _state(repo)["plugins"] == plugins
+            return
+        if case == "renamed-legacy-project-only":
+            assert writes == [ADD, INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
+            assert _state(repo)["markets"] == [{**NEW, "scopes": ["project", "user"]}]
+            assert _state(repo)["plugins"] == [REPLACEMENT]
+            return
+        if case == "renamed-legacy-both-scopes":
+            assert writes == [ADD, ["plugin", "marketplace", "remove", "symphonyforge", "--scope", "user"],
+                              ADD, INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
+            assert _state(repo)["markets"] == [{**NEW, "scopes": ["project", "user"]}]
+            assert _state(repo)["plugins"] == [REPLACEMENT]
+            return
+        expected_cleanup = (CLEANUP_SYMPHONY if old_name == "symphony-forge" else CLEANUP_FORGE) \
+            if case == "renamed-legacy-user-plugin" else []
+        assert writes == [ADD, ["plugin", "marketplace", "remove", "symphonyforge", "--scope", "user"],
+                          ADD, *INSTALL, *expected_cleanup]
+        assert _state(repo)["markets"] == [NEW]
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        _, writes = _sync(repo)
+        assert writes == [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
+        return
     if case == "both-old":
         markets = [{"name": "symphony-forge", **SOURCES["vrknetha-github"]},
                    {"name": "forge", **SOURCES["knacklabs-github"]}]
@@ -60,14 +111,46 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, old_name, case):
     old = {"name": old_name, **SOURCES.get(case, SOURCES["vrknetha-github"])}
     other = {"id": f"{old_name}@{old_name}", "version": old_install["version"], "scope": "project", "enabled": True}
     # A team's project settings can also declare the old marketplace.
-    declared = {**old, "scopes": ["user", "project"]} if case == "project-declared" else old
-    _claude(repo, markets=[declared], plugins=[old_install] + ([other] if case == "other-scope" else []),
-            offline="install" if case == "failed-replacement" else False,
+    declared = {**old, "scopes": ["user", "project"]} if case == "project-declared" else (
+        {**old, "scopes": ["project"]} if case == "unused-project-old-market" else old
+    )
+    plugins = [] if case in ("unused-old-market", "unused-project-old-market") else (
+        [old_install] + ([other] if case == "other-scope" else [])
+    )
+    offline = ("install" if case == "failed-replacement"
+               else ("marketplace remove" if case == "retry-old-market-remove" else False))
+    _claude(repo, markets=[declared], plugins=plugins, offline=offline,
             # Until the next release tag, the renamed catalog still delivers files under the old name.
             manifest=old_name if case == "previous-release-files" else "symphonyforge")
     done, writes = _sync(repo)
     # Claude Code keeps the old name when the same GitHub shorthand is added again.
     add = ADD_URL if old.get("repo") == "knacklabs/symphonyforge" else ADD
+    if case == "unused-old-market":
+        assert writes == [add, *INSTALL, cleanup[1]]
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        assert _state(repo)["markets"] == [NEW]
+        return
+    if case == "unused-project-old-market":
+        assert writes == [add, *INSTALL, cleanup[1]]
+        assert "Warning:" not in done.stdout + done.stderr
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        assert _state(repo)["markets"] == [declared, NEW]
+        return
+    if case == "retry-old-market-remove":
+        assert writes == [add, *INSTALL, *cleanup]
+        warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
+        assert len(warnings) == 1 and "run forge sync to retry" in warnings[0], warnings
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        assert old in _state(repo)["markets"]
+        state = _state(repo)
+        (repo.bin / "claude-state.json").write_text(json.dumps({**state, "offline": False}), encoding="utf-8")
+        done, writes = _sync(repo)
+        assert "Warning:" not in done.stdout + done.stderr
+        assert writes == [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"],
+                          cleanup[1]]
+        assert _state(repo)["plugins"] == [REPLACEMENT]
+        assert _state(repo)["markets"] == [NEW]
+        return
     if case == "previous-release-files":
         assert writes == [add, *INSTALL]
         warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
@@ -103,9 +186,15 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, old_name, case):
     # Sync removes only the user declaration; the project's declaration keeps the row listed.
     left = [{**old, "scopes": ["project"]}] if case == "project-declared" else []
     assert [row for row in _state(repo)["markets"] if row["name"] != "symphonyforge"] == left
-    # A second sync only updates the replacement.
-    _, writes = _sync(repo)
-    assert writes == [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
+    # A second sync only updates the replacement; when project settings still keep the old row
+    # listed, sync checks --scope user once more because marketplace list omits scopes.
+    done, writes = _sync(repo)
+    assert "Warning:" not in done.stdout + done.stderr
+    expected_second = [INSTALL[0], ["plugin", "update", "symphonyforge@symphonyforge", "--scope", "user"]]
+    if case == "project-declared":
+        expected_second.append(cleanup[1])
+    assert writes == expected_second
+    assert [row for row in _state(repo)["markets"] if row["name"] != "symphonyforge"] == left
 
 
 @pytest.mark.parametrize("case", ["another-publisher", "unknown-source", "another-publisher-s-symphonyforge"])

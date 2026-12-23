@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from claude_plugin_stub import _calls, _claude
+from claude_plugin_stub import NEW, _calls, _claude, _state
 from conftest import ROOT, FORGE_SHIM, _install, patient, source_version
 from test_mod_install import real_claude_sync_installs_from_local_release_tag
 from test_mod_native import run_native_plugin_checks
@@ -53,6 +53,10 @@ def _sync_keeps_the_mod_current_at_user_scope(repo, monkeypatch, marketplace, in
         ['plugin', 'update', 'symphonyforge@symphonyforge', '--scope', 'user'] if installed else
         ['plugin', 'install', 'symphonyforge@symphonyforge', '--scope', 'user'],
     ]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert _snapshot(repo.path) == before  # Codex bytes unchanged; no repo-local mod files
 
 
@@ -151,6 +155,10 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     assert writes == [['plugin', 'marketplace', 'add', 'knacklabs/symphonyforge'],
                       ['plugin', 'marketplace', 'update', 'symphonyforge'],
                       ['plugin', 'install', 'symphonyforge@symphonyforge', '--scope', 'user']]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert not (repo.path / '.claude-plugin').exists()
     assert not (repo.path / '.claude' / 'plugins').exists()
     assert 'hooks = true' in (repo.path / '.codex/config.toml').read_text('utf-8')
@@ -164,6 +172,10 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     writes = [args for args in _calls(repo)[before:] if 'list' not in args]
     assert writes == [['plugin', 'marketplace', 'update', 'symphonyforge'],
                       ['plugin', 'update', 'symphonyforge@symphonyforge', '--scope', 'user']]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert cfg.read_bytes() == pinned
 
 

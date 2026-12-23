@@ -44,19 +44,30 @@ if args == ['plugin', 'list', '--json']:
     print(json.dumps([{{**row, 'installPath': str(here / 'claude-plugins' / row['id'].replace('@', '-'))}}
                       for row in plugins]))
     sys.exit(0)
-if state['offline'] is True or state['offline'] == args[1]:
+if state['offline'] is True or state['offline'] in (args[1], ' '.join(args[1:3])):
     fail('Network unavailable\\nretry later')
 names = [row['name'] for row in markets]
 if args[1:3] == ['marketplace', 'add']:
     source = args[3]
     if any(source in (row.get('repo'), row.get('url')) for row in markets):
         print('Marketplace already added')
-    elif '://' in source:
-        name = source.rstrip('/').removesuffix('.git').rsplit('/', 1)[-1]
-        markets.append({{'name': name, 'source': 'git', 'url': source}})
     else:
+        entry = ({{'source': 'git', 'url': source}} if '://' in source
+                 else {{'source': 'github', 'repo': source}})
         name = source.rstrip('/').removesuffix('.git').rsplit('/', 1)[-1]
-        markets.append({{'name': name, 'source': 'github', 'repo': source}})
+        existing = next((row for row in markets if row['name'] == name), None)
+        if existing:
+            scopes = existing.get('scopes', ['user'])
+            if 'user' in scopes:
+                fail('Cannot add marketplace "' + name + '": its source doesn\\'t match its '
+                     'extraKnownMarketplaces entry in user or managed settings; '
+                     'add it from the source that entry lists, or change the entry.')
+            existing.pop('repo', None)
+            existing.pop('url', None)
+            existing.update(entry)
+            existing['scopes'] = [*scopes, 'user']
+        else:
+            markets.append({{'name': name, **entry}})
 elif args[1:3] == ['marketplace', 'update']:
     if args[3] not in names:
         fail('Marketplace not found: ' + args[3])

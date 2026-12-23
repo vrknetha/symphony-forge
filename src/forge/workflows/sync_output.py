@@ -818,7 +818,9 @@ def synced_changes(top: Path) -> list[str]:
 
 
 _MOD = "symphonyforge@symphonyforge"
-_FORGE_REPOS = ("knacklabs/symphonyforge", "vrknetha/symphony-forge", "knacklabs/symphony-forge")
+_CANONICAL_REPO = "knacklabs/symphonyforge"
+_CANONICAL_URL = f"https://github.com/{_CANONICAL_REPO}"
+_FORGE_REPOS = (_CANONICAL_REPO, "vrknetha/symphony-forge", "knacklabs/symphony-forge")
 _OLD_MODS = ("symphony-forge", "forge")
 
 
@@ -828,6 +830,13 @@ def _from_forge(market: dict) -> bool:
         return market.get("repo") in _FORGE_REPOS
     return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") in {
         f"https://github.com/{name}" for name in _FORGE_REPOS}
+
+
+def _is_canonical(market: dict) -> bool:
+    """A marketplace row that already points at the canonical symphonyforge repository."""
+    if market.get("source") == "github":
+        return market.get("repo") == _CANONICAL_REPO
+    return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") == _CANONICAL_URL
 
 
 def install_mod(top: Path) -> None:
@@ -850,6 +859,7 @@ def install_mod(top: Path) -> None:
         if not isinstance(markets, list) or not isinstance(installed, list):
             raise ValueError("Claude Code returned an unreadable plugin list")
         rows = {row.get("name"): row for row in markets if isinstance(row, dict)}
+        mine = [row for row in installed if isinstance(row, dict)]
         # Only Forge's own old marketplaces move; another publisher's stays.
         olds = [name for name in _OLD_MODS if _from_forge(rows.get(name) or {})]
         if "symphonyforge" in rows and not _from_forge(rows["symphonyforge"]):
@@ -857,14 +867,25 @@ def install_mod(top: Path) -> None:
                   "symphonyforge marketplace from another source. Remove that marketplace in Claude Code, "
                   "then run forge sync.", file=sys.stderr)
             return
+        # Claude Code keeps the old name when the same GitHub shorthand is added again.
+        same = any(rows[name].get("source") == "github" and rows[name].get("repo") == _CANONICAL_REPO
+                   for name in olds)
+        target = f"{_CANONICAL_URL}.git" if same else _CANONICAL_REPO
         if "symphonyforge" not in rows:
-            # Claude Code keeps the old name when the same GitHub shorthand is added again.
-            same = any(rows[name].get("source") == "github" and rows[name].get("repo") == "knacklabs/symphonyforge"
-                       for name in olds)
-            run("marketplace", "add", "https://github.com/knacklabs/symphonyforge.git" if same
-                else "knacklabs/symphonyforge")
+            run("marketplace", "add", target)
+        elif not _is_canonical(rows["symphonyforge"]):
+            other_new = any(str(row.get("id", "")).endswith("@symphonyforge") and row.get("scope") != "user"
+                            for row in mine)
+            try:
+                run("marketplace", "add", target)
+            except ValueError as error:
+                if other_new or "extraKnownMarketplaces" not in str(error):
+                    raise
+                run("marketplace", "remove", "symphonyforge", "--scope", "user")
+                run("marketplace", "add", target)
+                # Removing the user declaration may also have removed the user plugin install.
+                mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
         run("marketplace", "update", "symphonyforge")
-        mine = [row for row in installed if isinstance(row, dict)]
         if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
             run("update", _MOD, "--scope", "user")
         else:
@@ -888,10 +909,14 @@ def install_mod(top: Path) -> None:
                 old_user = [row for row in mine if row.get("id") == old_id and row.get("scope") == "user"]
                 if old_user:
                     run("uninstall", old_id, "--scope", "user")
-                    # Removing a marketplace also removes every install from it. Remove only the user
-                    # declaration: a project's own declaration of it stays in the project's settings.
-                    if not any(str(row.get("id", "")).endswith(f"@{old_name}") for row in mine if row not in old_user):
+                # Removing a marketplace also removes every install from it. Remove only the user
+                # declaration: a project's own declaration of it stays in the project's settings.
+                if not any(str(row.get("id", "")).endswith(f"@{old_name}") for row in mine if row not in old_user):
+                    try:
                         run("marketplace", "remove", old_name, "--scope", "user")
+                    except ValueError as error:
+                        if "not declared in user settings" not in str(error):
+                            raise
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         detail = str(error).splitlines()[0]
         print(f"- Warning: Could not update the Forge mod: {detail}; run forge sync to retry.", file=sys.stderr)

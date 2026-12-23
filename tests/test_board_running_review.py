@@ -12,7 +12,7 @@ from conftest import ROOT
 from test_close import CLEAN, env  # noqa: F401
 from test_machine_views import view
 from test_fix_new_repos_get_claude_as_their_worker_by import _new_repo
-from claude_plugin_stub import _calls, _claude
+from claude_plugin_stub import NEW, _calls, _claude, _state
 from test_run_records import configure
 
 STORY = "FIX-PANE-READABLE"
@@ -84,3 +84,8 @@ def test_2_init_delivers_the_board_plugin(repo, gh, tmp_path, history):
     done = repo.forge("init", "--actions", "yes", *args, cwd=client)
     assert done.returncode == 0, done.stdout + done.stderr
     assert ["plugin", "install", "symphonyforge@symphonyforge", "--scope", "user"] in _calls(repo), done.stdout
+    assert "Warning:" not in done.stderr, done.stderr
+    state = _state(repo)
+    assert state["markets"] == [NEW], state
+    assert state["plugins"] == [{"id": "symphonyforge@symphonyforge", "version": state["release"],
+                                 "scope": "user", "enabled": True}], state
