@@ -1,14 +1,14 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="Symphony Forge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
+  <img alt="SymphonyForge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
 </picture>
 
 [![PyPI version](https://img.shields.io/pypi/v/symphony-forge?style=flat-square&color=1D4ED8)](https://pypi.org/project/symphony-forge/)
 [![Python 3.11+](https://img.shields.io/pypi/pyversions/symphony-forge?style=flat-square&color=0F766E)](https://pypi.org/project/symphony-forge/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-59636E?style=flat-square)](LICENSE)
 
-# Symphony Forge
+# SymphonyForge
 
 **A software factory for your repository.**
 
@@ -24,7 +24,7 @@ Open your agent in a GitHub repo and say:
 
 **“Set up Forge in this repo. My first idea is to let users export their search results as a CSV. Show me the plan.”**
 
-Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
+SymphonyForge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
 ## Results so far
 
@@ -65,7 +65,7 @@ After approval, a builder writes the code and an end-to-end test that runs a fil
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/factory-floor-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/factory-floor-light.svg">
-  <img alt="The Symphony Forge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
+  <img alt="The SymphonyForge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
 </picture>
 
 Once you approve a story, Forge's background runner takes over. You can close the chat.
@@ -123,7 +123,7 @@ See the [v1.2.67 release notes](src/forge/release-notes/v1.2.67.md) for the late
 
 ## Inspect a real change
 
-Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
+Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/knacklabs/symphonyforge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
 
 ### Learn more
 

@@ -175,3 +175,27 @@ def test_4_branding_assets():
         _assert_forge_monolith_emblem(rel, root, theme)
         _assert_visible_brand_text(rel, root, palette["eyebrow_fill"])
         _assert_no_stale_brand(rel, text)
+
+    repo_root = Path(__file__).resolve().parents[1]
+    rebranded_files = (
+        "README.md",
+        "pyproject.toml",
+        "companions/starters/pyproject.toml",
+        "companions/ui/pyproject.toml",
+        "companions/aws/pyproject.toml",
+        "scripts/install-mac.sh",
+        "scripts/install-windows.ps1",
+        "src/forge/templates/skill.md",
+        "src/forge/templates/run-reference.md",
+        "src/forge/templates/settings-reference.md",
+    )
+    for rel in rebranded_files:
+        text = (repo_root / rel).read_text(encoding="utf-8")
+        assert "symphony forge" not in text.lower(), f"{rel} has stale 'Symphony Forge' text"
+        check_text = text
+        if rel == "src/forge/templates/run-reference.md":
+            # PLUGIN updates '## Installing the mod' alongside src/forge/workflows/sync_output.py.
+            before, _, after = text.partition("\n## Installing the mod\n")
+            _, _, tail = after.partition("\n## ")
+            check_text = before + ("\n## " + tail if tail else "")
+        assert "vrknetha/symphony-forge" not in check_text, f"{rel} has stale 'vrknetha/symphony-forge' URL"
