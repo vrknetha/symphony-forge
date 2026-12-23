@@ -35,6 +35,10 @@
       "work": 2
     }
   ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "d0ea16adb5ea18fa689e56dc033c99fc9a27a3014438de0a0505d54929ca31bc",
@@ -81,7 +85,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -96,13 +100,18 @@
     {
       "at": "2026-12-23T05:29:44.633300+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-23T05:31:51.027954+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "e318ee7872cc17fbb7bcd0d767ed0b17469af6c8",
+    "close": "be78dc03-1e95-4f74-b20e-29ac3e8e0624",
+    "head": "359f2547c54f6a39b391a59fd566d66f09362a8d",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Runner crashes in claude_output when a Claude Agent SDK stream event has a string message (#764)",
