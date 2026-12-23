@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/workflows/stops.py\tNot done: forge next --offline omits conflict guidance for an already stopped item\tnext-survives-conflicted-state-record",
+      "kind": "bug",
+      "path": "src/forge/workflows/stops.py",
+      "line": 309,
+      "text": "Not done: forge next --offline omits conflict guidance for an already stopped item",
+      "from": "blocking",
+      "item": "next-survives-conflicted-state-record",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_next_survives_conflicted_state_record.py\tTest: Verify conflict guidance and healthy items in --offline and --queue\tnext-survives-conflicted-state-record",
       "kind": "bug",
       "path": "tests/test_next_survives_conflicted_state_record.py",
