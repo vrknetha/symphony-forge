@@ -26,11 +26,14 @@ import shlex
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from test_close import env  # noqa: F401 -- pytest fixture import
 from test_runner_moves_approved_work_to_merge import TWO_PART_PLAN, _approve, _setup_two_part_story
 from test_story import approved_constitution
 
 STORY = "next-survives-conflicted-state-record"
+pytestmark = pytest.mark.platform
 
 
 def _create_state_conflict(repo, worktree: Path, rel: str) -> None:

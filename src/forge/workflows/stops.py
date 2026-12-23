@@ -278,11 +278,11 @@ def work_resumes(tree: Path, item: str) -> Iterator[None]:
 def _conflicted_worktree_stops(top: Path) -> list[tuple[str, str, str]]:
     """Report worktrees whose .factory state record holds Git merge conflict markers."""
     from forge.state import item_records
-    from forge.workflows import recovery
+    from forge.workflows import work_queue
 
     found: list[tuple[str, str, str]] = []
     for branch, tree in sorted(story.worktrees(top).items()):
-        for item in recovery._items(branch):
+        for item in work_queue._branch_items(branch):
             try:
                 repo.read_state(item, tree)
             except repo.Refused as exc:
