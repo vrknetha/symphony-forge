@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-23T18:31:34.584712+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-23T18:32:20.656565+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "02aa29e934dd9399a76eecbf3be85dd0f59b551a",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Keep already-merged short-circuit in close and land scoped to branches behind the default branch"
+  "why": "Keep already-merged short-circuit in close and land scoped to branches behind the default branch",
+  "worker": "antigravity"
 }
