@@ -8,6 +8,7 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "reviewer": "codex",
   "round": 1,
   "status": "working",
   "steps": [
