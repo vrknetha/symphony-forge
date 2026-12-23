@@ -304,9 +304,9 @@ def offline_report(top: Path) -> int:
     live = runner.active()
     status = "paused" if "paused" in live else "running" if live else "stopped"
     lines = ["Offline status", f"Runner is {status}."]
-    rows = open_list(top)
-    seen = {item for item, _, _ in rows}
-    rows.extend(row for row in _conflicted_worktree_stops(top) if row[0] not in seen)
+    conflicts = _conflicted_worktree_stops(top)
+    conflicted_items = {item for item, _, _ in conflicts}
+    rows = [*conflicts, *(row for row in open_list(top) if row[0] not in conflicted_items)]
     if rows:
         for item, reason, step in rows:
             lines.extend([f"{item} needs you:", reason, step])

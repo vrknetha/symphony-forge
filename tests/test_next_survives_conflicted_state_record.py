@@ -119,11 +119,11 @@ def test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records(env, tmp
         assert f"git -C {shlex.quote(str(tree))} merge --abort" in line, queued.stdout
 
     # forge next --offline reports all three conflicted worktrees with their abort commands
-    # while preserving healthy-fix's saved offline status.
+    # (taking precedence over any saved stop on a conflicted item) while preserving healthy-fix.
     runner_json = repo.path / ".git" / "forge" / "runner.json"
     runner_json.parent.mkdir(parents=True, exist_ok=True)
     runner_json.write_text(json.dumps({
-        "stopped": [healthy_item],
+        "stopped": [healthy_item, broken_item],
         "told": {},
         "runner_stops": {
             healthy_item: {
@@ -132,12 +132,20 @@ def test_1_next_and_queue_isolate_conflicted_fix_task_and_story_records(env, tmp
                 "kind": "manual",
                 "reason": "You stopped this item.",
                 "next_step": f"Run forge land {healthy_item} when ready.",
-            }
+            },
+            broken_item: {
+                "branch": f"fix/{broken_item}",
+                "head": repo.git("rev-parse", "HEAD", cwd=broken_tree),
+                "kind": "manual",
+                "reason": "You stopped this item.",
+                "next_step": f"Run forge land {broken_item} when ready.",
+            },
         },
     }), encoding="utf-8")
     offline = repo.forge("next", "--offline")
     assert offline.returncode == 0, offline.stdout + offline.stderr
     assert f"{healthy_item} needs you:" in offline.stdout, offline.stdout
+    assert f"Run forge land {broken_item} when ready." not in offline.stdout, offline.stdout
     for item_id, tree in ((broken_item, broken_tree), ("CONF-1/ONE", task_tree), ("CONF-2", story_two_folder)):
         assert f"{item_id} needs you:" in offline.stdout, offline.stdout
         assert str(tree) in offline.stdout, offline.stdout
