@@ -844,8 +844,24 @@ def _claude_settings() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
 
 
-def _clear_legacy_marketplace(path: Path) -> bytes | None:
-    """Drop Forge's own extraKnownMarketplaces entry so Claude swaps the source in place."""
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Replace a file atomically via a same-directory temp file so failures never truncate it."""
+    import tempfile
+
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+        os.replace(tmp_path, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _clear_legacy_marketplace(path: Path) -> tuple[bytes, bytes, Any] | None:
+    """Atomically drop Forge's extraKnownMarketplaces entry so Claude swaps the source in place."""
     if not path.is_file():
         return None
     raw = path.read_bytes()
@@ -858,9 +874,31 @@ def _clear_legacy_marketplace(path: Path) -> bytes | None:
     source = entry.get("source") if isinstance(entry, dict) else None
     if not isinstance(source, dict) or not _from_forge(source):
         return None
-    extra.pop("symphonyforge")
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    return raw
+    removed = extra.pop("symphonyforge")
+    updated = (json.dumps(data, indent=2) + "\n").encode("utf-8")
+    _write_atomic(path, updated)
+    return raw, updated, removed
+
+
+def _restore_legacy_marketplace(path: Path, saved: tuple[bytes, bytes, Any]) -> None:
+    """Restore Forge's legacy marketplace entry atomically without clobbering concurrent edits."""
+    raw, written, removed = saved
+    if path.is_file():
+        current = path.read_bytes()
+        if current != written:
+            try:
+                data = json.loads(current.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                return
+            if isinstance(data, dict):
+                extra = data.get("extraKnownMarketplaces")
+                if not isinstance(extra, dict):
+                    extra = {}
+                    data["extraKnownMarketplaces"] = extra
+                extra.setdefault("symphonyforge", removed)
+                _write_atomic(path, (json.dumps(data, indent=2) + "\n").encode("utf-8"))
+            return
+    _write_atomic(path, raw)
 
 
 def install_mod(top: Path) -> None:
@@ -898,23 +936,21 @@ def install_mod(top: Path) -> None:
         if "symphonyforge" not in rows:
             run("marketplace", "add", target)
         elif not _is_canonical(rows["symphonyforge"]):
-            other_new = any(str(row.get("id", "")).endswith("@symphonyforge") and row.get("scope") != "user"
-                            for row in mine)
             try:
                 run("marketplace", "add", target)
             except ValueError as error:
-                if other_new or "extraKnownMarketplaces" not in str(error):
+                if "extraKnownMarketplaces" not in str(error):
                     raise
                 settings = _claude_settings()
-                # Removing the marketplace uninstalls its user plugin and deletes its cache, so
-                # drop only the user declaration and let Claude swap the source in place.
+                # Removing the marketplace uninstalls its plugins and deletes their cache, so
+                # drop only Forge's user declaration and let Claude swap the source in place.
                 saved = _clear_legacy_marketplace(settings)
                 if saved is None:
                     raise
                 try:
                     run("marketplace", "add", target)
                 except (OSError, ValueError, subprocess.TimeoutExpired):
-                    settings.write_bytes(saved)
+                    _restore_legacy_marketplace(settings, saved)
                     raise
         run("marketplace", "update", "symphonyforge")
         if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):

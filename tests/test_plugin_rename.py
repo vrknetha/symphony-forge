@@ -47,7 +47,8 @@ def _sync(repo):
                                   "unused-project-old-market", "renamed-legacy-no-plugin", "renamed-legacy-user-plugin",
                                   "renamed-legacy-project-only", "renamed-legacy-both-scopes",
                                   "renamed-legacy-other-scope", "renamed-legacy-offline",
-                                  "renamed-legacy-offline-install", "renamed-legacy-offline-update"])
+                                  "renamed-legacy-offline-install", "renamed-legacy-offline-update",
+                                  "renamed-legacy-retry-add-fails"])
 def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, tmp_path, monkeypatch, old_name, case):
     _on_a_branch_with_forge_toml(repo)
     if case.startswith("renamed-legacy-"):
@@ -65,8 +66,8 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, tmp_path, monkeyp
             legacy["scopes"] = ["user", "project"]
         has_user_market = "user" in legacy.get("scopes", ["user"])
         settings_file = claude_dir / "settings.json"
-        initial_settings = {"extraKnownMarketplaces": {"symphonyforge": {"source": SOURCES["vrknetha-github"]}}} \
-            if has_user_market else {"extraKnownMarketplaces": {}}
+        initial_settings = ({"theme": "dark", "extraKnownMarketplaces": {"symphonyforge": {"source": SOURCES["vrknetha-github"]}}}
+                            if has_user_market else {"theme": "dark", "extraKnownMarketplaces": {}})
         settings_file.write_text(json.dumps(initial_settings), encoding="utf-8")
         has_old_pair = case in ("renamed-legacy-user-plugin", "renamed-legacy-offline-install",
                                 "renamed-legacy-offline-update")
@@ -79,18 +80,38 @@ def test_2_sync_moves_forge_s_own_plugin_to_the_new_name(repo, tmp_path, monkeyp
         markets = [legacy] + ([{"name": old_name, **SOURCES["vrknetha-github"]}] if has_old_pair else [])
         offline = {"renamed-legacy-offline": "marketplace add",
                    "renamed-legacy-offline-install": "install",
-                   "renamed-legacy-offline-update": "update"}.get(case, False)
+                   "renamed-legacy-offline-update": "update",
+                   "renamed-legacy-retry-add-fails": "second marketplace add"}.get(case, False)
         _claude(repo, markets=markets, plugins=plugins, offline=offline)
         done, writes = _sync(repo)
         assert not any(args[:3] == ["plugin", "marketplace", "remove"] and args[3] == "symphonyforge"
                        for args in writes), writes
-        if case in ("renamed-legacy-other-scope", "renamed-legacy-offline"):
+        assert not list(claude_dir.glob("*.tmp"))
+        if case == "renamed-legacy-retry-add-fails":
+            assert writes == [ADD, ADD]
+            warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
+            assert len(warnings) == 1 and "run forge sync to retry" in warnings[0], warnings
+            assert _state(repo)["markets"] == markets
+            assert _state(repo)["plugins"] == plugins
+            restored = json.loads(settings_file.read_text(encoding="utf-8"))
+            assert restored == {**initial_settings, "concurrent": True}
+            return
+        if case == "renamed-legacy-offline":
             assert writes == [ADD]
             warnings = [line for line in (done.stdout + done.stderr).splitlines() if "Warning:" in line]
             assert len(warnings) == 1 and "run forge sync to retry" in warnings[0], warnings
             assert _state(repo)["markets"] == markets
             assert _state(repo)["plugins"] == plugins
             assert json.loads(settings_file.read_text(encoding="utf-8")) == initial_settings
+            return
+        if case == "renamed-legacy-other-scope":
+            assert writes == [ADD, ADD, *INSTALL]
+            assert _state(repo)["markets"] == [NEW]
+            assert _state(repo)["plugins"] == [other_new, REPLACEMENT]
+            saved_settings = json.loads(settings_file.read_text(encoding="utf-8"))
+            assert saved_settings["theme"] == "dark"
+            assert saved_settings["extraKnownMarketplaces"]["symphonyforge"] == {
+                "source": {"source": "github", "repo": "knacklabs/symphonyforge"}}
             return
         expected_cleanup = (CLEANUP_SYMPHONY if old_name == "symphony-forge" else CLEANUP_FORGE) \
             if has_old_pair else []

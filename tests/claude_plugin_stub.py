@@ -48,6 +48,19 @@ if args == ['plugin', 'list', '--json']:
     sys.exit(0)
 if state['offline'] is True or state['offline'] in (args[1], ' '.join(args[1:3])):
     fail('Network unavailable\\nretry later')
+if state['offline'] == 'second marketplace add' and args[1:3] == ['marketplace', 'add']:
+    seen = state.get('add_calls', 0) + 1
+    state['add_calls'] = seen
+    path.write_text(json.dumps(state), encoding='utf-8')
+    if seen >= 2:
+        cfg_dir = os.environ.get('CLAUDE_CONFIG_DIR')
+        if cfg_dir:
+            sp = pathlib.Path(cfg_dir) / 'settings.json'
+            if sp.is_file():
+                cur = json.loads(sp.read_text('utf-8'))
+                cur['concurrent'] = True
+                sp.write_text(json.dumps(cur), encoding='utf-8')
+        fail('Network unavailable on retry\\nretry later')
 names = [row['name'] for row in markets]
 if args[1:3] == ['marketplace', 'add']:
     source = args[3]
