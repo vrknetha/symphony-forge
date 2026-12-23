@@ -12,7 +12,7 @@
   "done_when": "The background runner skips remote-only fixes, start tags, tasks, and waiting plans owned by someone else, and close/land stop cleanly when a duplicate local branch is already merged on the default branch instead of merging the default branch into it",
   "fix_kind": "backend",
   "fix_kind_explicit": true,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -140,7 +140,7 @@
   },
   "reviewer": "codex",
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-23T16:21:45.699017+00:00",
@@ -159,12 +159,23 @@
       "at": "2026-12-23T16:33:24.550977+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-23T16:45:38.245564+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-23T16:33:24.550977+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/runner_recovery.py",
-    "wait_id": "6980bf1f-2b43-4609-9a48-3d7ce4f0f3a9"
+    "reason": "Enforce explicit assignment on routine stops, add remote task coverage, and bound git log with -1",
+    "wait_id": "6980bf1f-2b43-4609-9a48-3d7ce4f0f3a9",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -172,7 +183,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "edfa7820b9ebd93216ae34c5"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Stop the background runner from picking up other people's remote work and merging already-merged items",
   "worker": "antigravity"
 }
