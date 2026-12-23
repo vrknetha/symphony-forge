@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-23T02:16:25.122666+00:00",
   "branch": "task/FORGE-REBRAND-1-PLUGIN",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "install_mod() in src/forge/workflows/sync_output.py",
@@ -95,7 +95,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-22T15:41:50.332327+00:00",
@@ -139,12 +139,23 @@
       "at": "2026-12-23T02:45:11.186696+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-23T05:33:05.577495+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-23T02:45:11.186696+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/sync_output.py",
-    "wait_id": "c7251243-6dd2-4b01-9ae2-7c57c3d40c64"
+    "reason": "Owner chose One more round to preserve/restore the working plugin on offline install failure",
+    "wait_id": "c7251243-6dd2-4b01-9ae2-7c57c3d40c64",
+    "worker_round": 2
   },
   "stuck": {
     "close": "938b23c8-e4da-47cb-8d6f-46078140133e",
@@ -156,6 +167,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "c456b73fb6207417d3ae62e4"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
