@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-23T16:21:45.699017+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-23T16:27:12.178572+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "6d075bb105a93f79b2b8de45bad1a469fbfbc836",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Stop the background runner from picking up other people's remote work and merging already-merged items"
+  "why": "Stop the background runner from picking up other people's remote work and merging already-merged items",
+  "worker": "antigravity"
 }
