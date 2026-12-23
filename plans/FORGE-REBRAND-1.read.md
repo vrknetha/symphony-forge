@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-22T10:09:44.489282+00:00
-seconds: 187.44
-read_hash: 87cd8c22f115d898a1d6479673992c097f21ac90
-round: 3
+read_at: 2026-12-23T01:19:37.975075+00:00
+seconds: 172.126
+read_hash: 1cb1d3bf57d4582ccde715e94150adcc02f27c6e
+round: 4
 passed: yes
-doc_seen: 87cd8c22f115d898a1d6479673992c097f21ac90
+doc_seen: 1cb1d3bf57d4582ccde715e94150adcc02f27c6e
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: db4f648adbfc439b4afd5977b18fd318f1da35ba
+notes_seen: 892b556109527b26c377b0e2fa44ecefae23129e
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation:
 session:
 loop_choice: accept
 loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-22T10:06:36.983600+00:00
-run_ended_at: 2026-12-22T10:09:39.364505+00:00
+run_started_at: 2026-12-23T01:16:45.741083+00:00
+run_ended_at: 2026-12-23T01:19:26.228280+00:00
 ---
 # Cold read notes
 
@@ -204,3 +204,29 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Gate
     `plans/FORGE-REBRAND-1.md:62,65,84` directs tests to use `package_for_release` and `settings.PACKAGE_RENAMED_AT`. `tests/test_rules.py:28–35,45–53` rejects direct imports from Forge settings. Comparing results with the same production helper would also hide a wrong boundary. Use independent expected package names for recorded versions and exercise the commands that select them.
     Gain 3, Work 2, Harm 3
+
+## Round 4
+
+26. Blocking: Unproven: item 3: upgrading after an older installer registers the renamed marketplace.
+    Raise: Functional
+    Case: normal use - A user runs `forge init` with v1.2.67 after the marketplace rename, then upgrades.
+    `src/forge/workflows/init.py:450` calls the old installer, which adds `vrknetha/symphony-forge` before requesting the old marketplace name (`src/forge/workflows/sync_output.py:860–865`). The redirected repository can therefore register `symphonyforge` under the old source. The ownership check at lines 824–829 accepts that source, and an existing marketplace skips registration. The migration rules at `plans/FORGE-REBRAND-1.md:51,55` do not specify how to move this registration to the new repository. Prove that the subsequent sync leaves the marketplace registered under `knacklabs/symphonyforge` and `/forge` working.
+    Gain 4, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+27. Blocking: The old marketplace lookup continues after publication on pinned branches.
+    Raise: Plan gap
+    Case: normal use - A developer upgrades Forge and runs `forge sync` on a branch still pinned to v1.2.67.
+    `src/forge/cli.py:225–228,239–244` installs the plugin before checking the repository pin. `src/forge/workflows/pins.py:216–224` then runs the pinned release, whose own sync requests `symphony-forge` again (`src/forge/workflows/sync_output.py:860–865`). The retry warning at line 893 can therefore recur after every successful migration. `plans/FORGE-REBRAND-1.md:28,71` limits this risk to the publication window. Define the supported outcome for older pinned branches and verify it through the pinned command handoff.
+    Gain 4, Work 3, Harm 4
+   Disposition: keep - must prove all: add a test that proves it
+
+28. Advisory: Split: DOCS → package metadata and recovery links, public branding and coordinator guidance.
+    Raise: Plan gap
+    `plans/FORGE-REBRAND-1.md:38–47,63` combines 18 hand-edited production files. The four built wheels and upgrade recovery link can be verified independently through `tests/test_companion_release.py:20–47` and `tests/test_package_installs_from_pypi.py:67–84`. Keep the installers, guides, Slack fallback and synced prompts together for the public branding outcome.
+    Gain 3, Work 2, Harm 2
+
+29. Advisory: The plan assigns an unnecessary change to the prompt budget test.
+    Raise: Plan gap
+    `plans/FORGE-REBRAND-1.md:44,47` says the test enforces 61,500 bytes and directs DOCS to update it. `tests/test_prompt_template_byte_limits.py:7–14` enforces 63,000 bytes and contains no brand or repository name. Keep the existing test unchanged and run it against the refreshed template.
+    Gain 2, Work 1, Harm 1
