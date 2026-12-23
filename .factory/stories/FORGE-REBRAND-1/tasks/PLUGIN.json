@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-23T02:16:25.122666+00:00",
+  "branch": "task/FORGE-REBRAND-1-PLUGIN",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-22T15:41:50.332327+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d9aec9a2-2a23-4a3b-87f2-0b560e5f2ccc"
+    },
+    {
+      "at": "2026-12-23T01:22:30.276902+00:00",
+      "dependency": "FORGE-REBRAND-1/DOCS",
+      "ended_at": "2026-12-23T01:34:51.863499+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "90ce8901-396c-4e78-b450-cac04387b0f6"
+    },
+    {
+      "at": "2026-12-23T02:16:25.108504+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
