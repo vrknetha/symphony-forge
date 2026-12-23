@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-23T19:31:00.540937+00:00",
+  "base": "ca6fbf6fe0ab065f43dafda94607ec268746f06f",
+  "branch": "fix/cache-start-author-on-warm-runner-pass",
+  "done_when": "Warm runner passes reuse cached start-commit author emails without repeating git log, and busy-repo timed board reads clear _FORGE_MAP_TRACE like next",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T19:31:00.527331+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Cache immutable start-commit author lookup across warm runner passes and measure board budget without trace profiler overhead"
+}
