@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-23T18:31:34.599304+00:00",
+  "base": "cfe4a3d5a838b022c41a05eb0c0ab9c8f242d48d",
+  "branch": "fix/close-already-merged-behind-default",
+  "done_when": "forge close and forge land stop cleanly as already merged only when origin/<default> is not already an ancestor of HEAD, so branches with new commits on top of a fast-forwarded default branch still enforce pin and sync checks",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-23T18:31:34.584712+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Keep already-merged short-circuit in close and land scoped to branches behind the default branch"
+}
