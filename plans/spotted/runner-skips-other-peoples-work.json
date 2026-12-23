@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_runner_skips_other_peoples_work.py\tTest: Close and land stop without merging the default branch into a duplicate\trunner-skips-other-peoples-work",
+      "kind": "bug",
+      "path": "tests/test_runner_skips_other_peoples_work.py",
+      "line": 239,
+      "text": "Test: Close and land stop without merging the default branch into a duplicate",
+      "from": "blocking",
+      "item": "runner-skips-other-peoples-work",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_runner_skips_other_peoples_work.py\tTest: The background runner skips remote-only tasks owned by someone else\trunner-skips-other-peoples-work",
+      "kind": "bug",
+      "path": "tests/test_runner_skips_other_peoples_work.py",
+      "line": 66,
+      "text": "Test: The background runner skips remote-only tasks owned by someone else",
+      "from": "blocking",
+      "item": "runner-skips-other-peoples-work",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/runner_recovery.py\tFollow-up: Bound the Git history lookup for each remote start",
+      "kind": "edge",
+      "path": "src/forge/workflows/runner_recovery.py",
+      "line": 116,
+      "text": "Follow-up: Bound the Git history lookup for each remote start",
+      "from": "review",
+      "item": "runner-skips-other-peoples-work",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
