@@ -54,6 +54,45 @@
       "security": false,
       "title": "Follow-up: duplicate test for migrating both old marketplaces",
       "work": 1
+    },
+    {
+      "area": "install_mod() in src/forge/workflows/sync_output.py",
+      "file": "src/forge/workflows/sync_output.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 906,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Project installations prevent the renamed marketplace from migrating",
+      "work": 2
+    },
+    {
+      "area": "_clear_legacy_marketplace() in src/forge/workflows/sync_output.py",
+      "file": "src/forge/workflows/sync_output.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 862,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Marketplace replacement can corrupt unrelated Claude user settings",
+      "work": 2
+    },
+    {
+      "area": "test_1_a_real_session_answers_slash_forge_with_or_without_the_guide_skill() in tests/test_pane_session.py",
+      "file": "tests/test_pane_session.py",
+      "gain": 3,
+      "harm": 4,
+      "line": 64,
+      "outcome": "open",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
     }
   ],
   "land": {
@@ -62,27 +101,62 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "2b228b30c3d040b14341aa1aa6f67baea15a94cb8311f866543f3fdace69e411",
-    "changed": "82111c023c92ee5ae2a83192e7e0766da27ae75c65fc4a166b0dd6744a76587a",
-    "commit": "a6061c157f1f9baa0278cd36d53a1177a796bf66",
+    "branch_diff": "c2c617ee2daf7ab9d52e33b0feaf06e699c26c264dd727323086f2e1dd272edd",
+    "changed": "e790b6a8818450d951d334710ad914ce42febf7fca3d4fadfb279e4636e4530e",
+    "commit": "fe526e0ad69cce3ad842253c636bfb3c4891afce",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "61efeddb-256d-4f2b-ab83-ff1c97e993a0",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5,
+      "2": 6,
+      "3": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Functional\nCase: normal use - A user has the renamed marketplace registered from the legacy repository and a project-scoped installation of the renamed plugin. When Claude rejects the source change, `other_new` prevents the in-place retry. Sync exits before installing the user plugin, and every subsequent sync encounters the same conflict. `tests/test_plugin_rename.py:87\u201394` explicitly accepts this permanent failure. Use the non-destructive source replacement while preserving the project installation and verify that the canonical user installation succeeds.",
+        "file": "src/forge/workflows/sync_output.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 906,
+        "priority": "P1",
+        "title": "Project installations prevent the renamed marketplace from migrating",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 4\nRaise: Data loss\nCase: normal use - Sync edits the user's entire Claude settings file to replace one marketplace declaration. `write_text` truncates the existing file before writing the replacement. A failed write, such as a full disk, can leave unrelated settings empty or incomplete. The helper has not returned the saved bytes at that point, so the outer exception handler only prints a warning. The rollback at line 917 also overwrites the complete file, discarding any settings changes made during the network retry. Use an atomic settings update and restore only the affected declaration when intervening changes exist.",
+        "file": "src/forge/workflows/sync_output.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 862,
+        "priority": "P1",
+        "title": "Marketplace replacement can corrupt unrelated Claude user settings",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 4\nRaise: Gate\nCase: normal use - The covered acceptance item requires the renamed plugin to answer `/forge` in a real Claude session. The recorded live check exercises `install_mod` and settings restoration without recording a `/forge` invocation or its result. The proof list also omits the real-session tests and the `real-local-install` case. The changed session checks at lines 64 and 115 can skip when the renamed plugin fails to load. Exercise the installed plugin after reload in a real session, record its response, and include the corresponding real-session proof.",
+        "file": "tests/test_pane_session.py",
+        "gain": 3,
+        "harm": 4,
+        "line": 64,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 2
+      }
+    ],
+    "id": "0ff27d74-6618-4168-be05-f12bd70c878b",
+    "last_finding_number": 7,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cited": "97b2d6b4090ba248b961584d1b091d8c07a4ebf13fa549f1f45fc238408c6d09",
       "product": "f856cc1d0b547430e77ffc3209a2fe38d677c7af464ee8e62d61b973fd5f1221",
-      "proof": "42d4acbfab2f96cc439e7fe8fa2e46f6ed2300b5fef6b43f7ef734381afbbcca",
+      "proof": "687fcc5396949aa5a3abf46c0a147bcb85e20ae87c9844d172b94e2938a59f03",
       "requirements": "6df3a36bf08c3f66cfcec691d7c4c5324d1313218d1fa7513c07510375e0730d",
       "review_level": "P1",
       "tests_workflows": "449bdcf0375a705775fad6010b1f94066cfbaab6033ffbcc074b37d1d2ba8ab9"
     },
-    "status": "clean"
+    "status": "blocked"
   },
   "round": 4,
-  "status": "waiting for checks",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-22T15:41:50.332327+00:00",
@@ -159,8 +233,22 @@
     {
       "at": "2026-12-23T06:02:38.171713+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-23T06:50:50.646815+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T06:50:50.647940+00:00",
+      "round": 4,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-23T06:50:50.647940+00:00",
+    "file": "src/forge/workflows/sync_output.py",
+    "wait_id": "59be34cb-3e7f-49fd-b9a2-7d81f20078a0"
+  },
   "stuck": {
     "close": "fde8cf35-7a43-45df-bc8a-3b7876b9969b",
     "head": "bc027e32b2b9aeacd24f6d021c18d605e7317587",
