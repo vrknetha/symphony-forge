@@ -608,10 +608,13 @@ def _start_eligibility(
     ordered = tuple(by_item[item] for item in ordered_ids(top, by_item))
     elsewhere = {item for item in busy.keys() - local_set
                  if not stops.stopped(top, item) and not stops.parked(top, item)}
+    viewer = task.github_login(top, warn=False) if any(entry.assignee for entry in ordered) else None
     waits = {
         entry.item: set(entry.blockers)
         for entry in ordered
         if entry.item not in unavailable_set and entry.hold is None and entry.plan_wait is None
+        and not entry.approver_wait
+        and (not entry.assignee or bool(viewer and entry.assignee.casefold() == viewer.casefold()))
     }
     active = (busy.keys() & (local_set | elsewhere)) - unavailable_set
     while stalled := {item for item, blockers in waits.items() if blockers - active - waits.keys()}:

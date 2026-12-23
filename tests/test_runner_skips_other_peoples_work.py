@@ -31,9 +31,11 @@ from test_close import CLEAN, env  # noqa: F401 -- pytest fixture import
 from test_land import _agent, land  # noqa: F401 -- pytest fixture import
 from test_runner_moves_approved_work_to_merge import (  # noqa: F401 -- pytest fixture import
     TWO_PART_PLAN,
+    _approve,
     _install_multi_gh,
     _runner_exited,
     _runner_log,
+    _setup_two_part_story,
     _wait_for,
     runner_cleanup,
 )
@@ -41,6 +43,7 @@ from test_runner_teammate_recovery import (
     _clone_env,
     _make_clone,
     _patch_multi_gh,
+    _publish_stop_on_pr,
     _run_forge,
     _stop_clone_runner,
 )
@@ -63,13 +66,29 @@ def _git_as(cwd: Path, email: str, name: str, *args: str) -> str:
     ).stdout.strip()
 
 
-def test_1_runner_skips_teammates_remote_pr_start_tag_and_waiting_plan(land, tmp_path, monkeypatch):
+def test_1_runner_skips_teammates_remote_pr_start_tag_and_waiting_plan(land, tmp_path, monkeypatch, claude_payload):
     remote = tmp_path / "remote.git"
     _install_multi_gh(land, tmp_path)
     _patch_multi_gh(land)
     _agent(land, 'merge = "agent"\n')
     approved_constitution(land.repo)
     land.repo.git("push", "-q", "origin", "main")
+
+    # Approved story whose parts are explicitly assigned to sakshi.
+    task_key = "TEAMTASK"
+    assigned_plan = TWO_PART_PLAN.replace(
+        "| ONE | First part | First change | 1 | `one.txt` | none | | no | |",
+        "| ONE | First part | First change | 1 | `one.txt` | none | | no | sakshi |",
+    ).replace(
+        "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | |",
+        "| TWO | Second part | Second change | 2 | `two.txt` | none | ONE | no | sakshi |",
+    )
+    story_folder = _setup_two_part_story(land, key=task_key, plan=assigned_plan)
+    _approve(land, story_folder, assigned_plan, claude_payload, monkeypatch)
+    monkeypatch.delenv("CLAUDECODE", raising=False)
+    monkeypatch.setenv("CODEX_THREAD_ID", "thr-test-coordinator")
+    land.repo.git("worktree", "remove", "--force", str(story_folder))
+    land.repo.git("branch", "-D", f"story/{task_key}")
 
     # Teammate (sakshi) clones the repo with her own Git identity and GitHub login.
     clone_b = _make_clone(remote, tmp_path / "clone-sakshi")
@@ -143,7 +162,32 @@ def test_1_runner_skips_teammates_remote_pr_start_tag_and_waiting_plan(land, tmp
     _git_as(plan_tree, "sakshi@example.com", "Sakshi", "push", "-q", "-u", "origin", plan_branch)
     sakshi_plan_head = _git_as(plan_tree, "sakshi@example.com", "Sakshi", "rev-parse", "HEAD")
 
-    # Advance main so Sakshi's open PR is behind default (the exact trigger that caused commits to be pushed).
+    # 4) Sakshi's explicitly assigned remote task with an open PR carrying a published routine stop.
+    task_item = f"{task_key}/ONE"
+    task_branch = f"task/{task_key}-ONE"
+    started_task = _run_forge(land.repo.bin, clone_b, env_b, "task", "start", task_item)
+    assert started_task.returncode == 0, started_task.stdout + started_task.stderr
+    task_tree = tmp_path / f"clone-sakshi-{task_key}-ONE"
+    (task_tree / "one.txt").write_text("sakshi task work\n", encoding="utf-8")
+    _git_as(task_tree, "sakshi@example.com", "Sakshi", "add", "one.txt")
+    _git_as(task_tree, "sakshi@example.com", "Sakshi", "commit", "-q", "-m",
+            "Sakshi task work\n\nProof list:\n- 1: check: sakshi owns this task")
+    _git_as(task_tree, "sakshi@example.com", "Sakshi", "push", "-q", "-u", "origin", task_branch)
+    sakshi_task_head = _git_as(task_tree, "sakshi@example.com", "Sakshi", "rev-parse", "HEAD")
+    (land.repo.bin / f"pr-task-{task_key}-ONE.json").write_text(json.dumps({
+        "number": 1169,
+        "state": "OPEN",
+        "author": {"login": "sakshi"},
+        "body": "<!-- forge:begin -->\n<!-- forge:end -->",
+        "headRefName": task_branch,
+        "baseRefName": "main",
+        "headRefOid": sakshi_task_head,
+        "isCrossRepository": False,
+        "url": "https://github.com/acme/client/pull/1169",
+    }), encoding="utf-8")
+    _publish_stop_on_pr(land.repo.bin, task_branch, sakshi_task_head, recipient_login="sakshi")
+
+    # Advance main so Sakshi's open PRs are behind default (the exact trigger that caused commits to be pushed).
     land.commit(land.repo.path, "main-moved.txt", "main advanced\n", "Advance default branch")
     land.repo.git("push", "-q", "origin", "main")
 
@@ -206,6 +250,18 @@ def test_1_runner_skips_teammates_remote_pr_start_tag_and_waiting_plan(land, tmp
         ).stdout.split()[0]
         assert remote_plan_head == sakshi_plan_head
         assert not (tmp_path / f"repo-story-{plan_key}").exists()
+
+        # Sakshi's explicitly assigned remote task was never claimed, checked out, pushed, or merged
+        # even with a published routine stop on its PR.
+        remote_task_head = subprocess.run(
+            ["git", "ls-remote", "--heads", str(remote), f"refs/heads/{task_branch}"],
+            capture_output=True, text=True, check=True,
+        ).stdout.split()[0]
+        assert remote_task_head == sakshi_task_head, (
+            f"Runner touched teammate's explicitly assigned task!\n{_runner_log(land)}"
+        )
+        assert not (tmp_path / f"repo-{task_key}-ONE").exists()
+        assert not (land.repo.bin / f"merged-task-{task_key}-ONE").exists()
     finally:
         _stop_clone_runner(tmp_path / "config")
         _end_left(tmp_path)

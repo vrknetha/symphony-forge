@@ -101,6 +101,14 @@ def inventory(top: Path, *, remote: bool = True) -> dict[str, Any]:
         return recovery.inventory(top, opened, merged, history=history, remote=True)
 
 
+def _viewer_login(top: Path, login_cache: list[str | None]) -> str | None:
+    from forge.workflows import task_records as task
+
+    if not login_cache:
+        login_cache.append(task.github_login(top, warn=False))
+    return login_cache[0]
+
+
 def _viewer_email(top: Path, email_cache: list[str | None]) -> str | None:
     if not email_cache:
         identity = repo.run("git", "var", "GIT_AUTHOR_IDENT", cwd=top)
@@ -113,12 +121,54 @@ def _start_author_email(top: Path, head: str, item: str) -> str:
     if not head:
         return ""
     done = repo.run(
-        "git", "log", "--reverse", "--diff-filter=A", "--no-renames",
+        "git", "log", "-1", "--diff-filter=A", "--no-renames",
         "--format=%ae", head, "--", repo.state_path(item),
         cwd=top,
     )
-    lines = done.stdout.splitlines() if done.returncode == 0 else []
-    return lines[0].strip() if lines else ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def _assigned_owner(
+    top: Path,
+    item: str,
+    entries: dict[str, Any] | None = None,
+    *,
+    is_story: bool = False,
+    plan_text: str = "",
+) -> str:
+    from forge.workflows import plan_records, task_records as task
+
+    if is_story:
+        return task.owner(plan_text or "") or ""
+    if "/" not in item:
+        return ""
+    key, tid = item.split("/", 1)
+    if not plan_text and entries is not None:
+        story_entry = entries.get(key)
+        if story_entry and story_entry.branch == f"story/{key}":
+            plan_text = story_entry.plan or ""
+    if not plan_text:
+        plan_text = plan_records._plan(top, key) or ""
+    if not plan_text:
+        return ""
+    row = task.rows(task.sections(plan_text)).get(tid, {})
+    return task.developer(row) or task.owner(plan_text) or ""
+
+
+def _assigned_to_other(
+    top: Path,
+    item: str,
+    login_cache: list[str | None],
+    entries: dict[str, Any] | None = None,
+    *,
+    is_story: bool = False,
+    plan_text: str = "",
+) -> bool:
+    assigned = _assigned_owner(top, item, entries, is_story=is_story, plan_text=plan_text)
+    if not assigned:
+        return False
+    login = _viewer_login(top, login_cache)
+    return not (login and assigned.casefold() == login.casefold())
 
 
 def _owned_by_viewer(
@@ -129,43 +179,23 @@ def _owned_by_viewer(
     email_cache: list[str | None],
 ) -> bool:
     """Whether a remote-only item without a published routine stop belongs to this developer."""
-    from forge.workflows import plan_records, task_records as task
-
-    def viewer_login() -> str | None:
-        if not login_cache:
-            login_cache.append(task.github_login(top, warn=False))
-        return login_cache[0]
-
-    item = entry.item
-    if entry.branch.startswith("story/"):
-        assigned = task.owner(entry.plan or "")
-        if assigned:
-            login = viewer_login()
-            return bool(login and assigned.casefold() == login.casefold())
-    elif "/" in item:
-        key, tid = item.split("/", 1)
-        story_entry = entries.get(key)
-        plan_text = story_entry.plan if story_entry and story_entry.branch == f"story/{key}" else ""
-        if not plan_text:
-            plan_text = plan_records._plan(top, key) or ""
-        if plan_text:
-            row = task.rows(task.sections(plan_text)).get(tid, {})
-            assigned = task.developer(row) or task.owner(plan_text)
-            if assigned:
-                login = viewer_login()
-                return bool(login and assigned.casefold() == login.casefold())
+    is_story = entry.branch.startswith("story/")
+    assigned = _assigned_owner(top, entry.item, entries, is_story=is_story, plan_text=entry.plan or "")
+    if assigned:
+        login = _viewer_login(top, login_cache)
+        return bool(login and assigned.casefold() == login.casefold())
 
     started_by = entry.state.get("started_by")
     if isinstance(started_by, str) and started_by.strip():
-        login = viewer_login()
+        login = _viewer_login(top, login_cache)
         return bool(login and started_by.strip().casefold() == login.casefold())
 
     pr_author = ((entry.pr or {}).get("author") or {}).get("login")
     if isinstance(pr_author, str) and pr_author.strip():
-        login = viewer_login()
+        login = _viewer_login(top, login_cache)
         return bool(login and pr_author.strip().casefold() == login.casefold())
 
-    start_email = _start_author_email(top, entry.head, item)
+    start_email = _start_author_email(top, entry.head, entry.item)
     viewer_email = _viewer_email(top, email_cache)
     return bool(start_email and viewer_email and start_email.casefold() == viewer_email.casefold())
 
@@ -220,8 +250,11 @@ def partition(
         if shared is not None and shared.get("kind") != "routine":
             if entry.path is None or shared.get("head") == entry.head:
                 continue
-        if entry.path is None and shared is None:
-            if not _owned_by_viewer(top, entry, entries, login_cache, email_cache):
+        if entry.path is None:
+            if shared is None:
+                if not _owned_by_viewer(top, entry, entries, login_cache, email_cache):
+                    continue
+            elif _assigned_to_other(top, item, login_cache, entries):
                 continue
         work_items.append((item, entry.branch, entry.path, entry.state))
     return work_items, plans, approved_stories, needs_tidy, set(entries)
@@ -358,6 +391,7 @@ def routine_claims(
 
     unfinished_items, _ = work_queue.unfinished(top)
     shared_stops = stops._read(stops._path(top)).get("shared_stops", {})
+    login_cache: list[str | None] = []
     eligible_by_branch = {
         entry.branch: entry.item
         for entry in unfinished_items.values()
@@ -368,6 +402,7 @@ def routine_claims(
         and entry.item not in merged_items
         and ((top, entry.item) not in retries or now >= retries[(top, entry.item)])
         and (entry.tree is None and not entry.local_ref or not stops.parked(top, entry.item, entry.tree))
+        and (entry.tree is not None or not _assigned_to_other(top, entry.item, login_cache))
     }
     published_routine = runner_claim.routine_candidates(top, eligible_by_branch, shared_stops)
     active_claims = runner_claim.active_claimed_branches(top) if eligible_by_branch else set()
