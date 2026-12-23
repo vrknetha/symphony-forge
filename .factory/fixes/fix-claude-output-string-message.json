@@ -7,8 +7,82 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_claude_stream_events_with_non_dict_fields_do_not_crash_worker() in tests/test_claude_output_string_message.py",
+      "file": "tests/test_claude_output_string_message.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 11,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: prove the string-message stream finishes cleanly through forge work for both new and existing repos",
+      "work": 2
+    },
+    {
+      "area": "test_1_claude_stream_events_with_non_dict_fields_do_not_crash_worker() in tests/test_claude_output_string_message.py",
+      "file": "tests/test_claude_output_string_message.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 14,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: exercise malformed response, usage, content and errors on the event paths that consume them",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "d0ea16adb5ea18fa689e56dc033c99fc9a27a3014438de0a0505d54929ca31bc",
+    "changed": "14848feda9c3868c621fbd5e7f3c3ff46484ad1955be83c3a1fdf61ff6f5bafa",
+    "commit": "9569670662c3af1b574d1ba7bac6d276657d4cf3",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - an existing repository runs a Claude worker after upgrading Forge.\nThe only worker test uses `_client(..., previous=False)`. The other test invokes `forge hook deny`, so neither proves that the string-message stream finishes successfully in an existing repository. The Done-when line explicitly requires both repository states. Parameterize the worker test over the new and existing repository setups and retain the completion assertions for each.",
+        "file": "tests/test_claude_output_string_message.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 11,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: prove the string-message stream finishes cleanly through forge work for both new and existing repos",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Claude emits an unexpected field shape during a worker run.\nThe fixture puts malformed `response` and `usage` on a system event, but the changed readers consume them on `control_response` and `result` events respectively. It supplies no malformed `errors`, and its string `content` was already iterable without crashing before the fix. The transcript test also supplies only dictionary usage. These tests can therefore pass with the corresponding crash guards removed. Exercise the relevant event types through the command boundary, including a result with non-list errors and no result text, non-iterable content, and an assistant transcript entry with non-dict usage.",
+        "file": "tests/test_claude_output_string_message.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 14,
+        "priority": "P1",
+        "title": "Test: exercise malformed response, usage, content and errors on the event paths that consume them",
+        "work": 2
+      }
+    ],
+    "id": "35622cbc-b989-40cc-89bc-faa4ebfdc085",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "4c259b1a1ecb6ec2eb2deced03df41cc662507ad83c9b30bbca31dd0425b0702",
+      "product": "39d3f818dcacafc14efcc05ffcb1130b1e4b218cfa0b04953afbb35864f0d614",
+      "proof": "c1e1237fd832c6816f125df5206c93472ed727255b237f54a40211102cf4cf88",
+      "requirements": "e6e245c06e88cc5fa67ebde8deea7e15924f4335ca47d610601cd526b00b091e",
+      "review_level": "P1",
+      "tests_workflows": "c7be01f32b730c6c424626b3b0b5e11d1b57db6786c96f0def9c975f91cc20c2"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-23T05:23:14.129866+00:00",
@@ -18,6 +92,10 @@
       "at": "2026-12-23T05:26:44.508406+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T05:29:44.633300+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
