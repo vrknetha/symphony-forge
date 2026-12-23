@@ -19,7 +19,7 @@ from conftest import _install
 NEW = {'name': 'symphonyforge', 'source': 'github', 'repo': 'knacklabs/symphonyforge'}
 
 CLAUDE = """#!{python}
-import json, pathlib, sys
+import json, os, pathlib, sys
 here = pathlib.Path(__file__).resolve().parent
 args = sys.argv[1:]
 with open(here / 'claude-calls.jsonl', 'a', encoding='utf-8') as log:
@@ -27,6 +27,8 @@ with open(here / 'claude-calls.jsonl', 'a', encoding='utf-8') as log:
 path = here / 'claude-state.json'
 state = json.loads(path.read_text('utf-8'))
 markets, plugins = state['markets'], state['plugins']
+settings_path = (pathlib.Path(os.environ['CLAUDE_CONFIG_DIR']) / 'settings.json'
+                 if os.environ.get('CLAUDE_CONFIG_DIR') else None)
 
 def fail(message):
     sys.stderr.write(message + '\\n')
@@ -58,14 +60,21 @@ if args[1:3] == ['marketplace', 'add']:
         existing = next((row for row in markets if row['name'] == name), None)
         if existing:
             scopes = existing.get('scopes', ['user'])
-            if 'user' in scopes:
+            settings = (json.loads(settings_path.read_text('utf-8'))
+                        if settings_path and settings_path.is_file() else None)
+            declared = (settings.get('extraKnownMarketplaces') or {{}}).get(name) if isinstance(settings, dict) else None
+            if 'user' in scopes and (settings_path is None or (declared and declared.get('source') != entry)):
                 fail('Cannot add marketplace "' + name + '": its source doesn\\'t match its '
                      'extraKnownMarketplaces entry in user or managed settings; '
                      'add it from the source that entry lists, or change the entry.')
             existing.pop('repo', None)
             existing.pop('url', None)
             existing.update(entry)
-            existing['scopes'] = [*scopes, 'user']
+            if 'user' not in scopes:
+                existing['scopes'] = [*scopes, 'user']
+            if isinstance(settings, dict):
+                settings.setdefault('extraKnownMarketplaces', {{}})[name] = {{'source': entry}}
+                settings_path.write_text(json.dumps(settings), encoding='utf-8')
         else:
             markets.append({{'name': name, **entry}})
 elif args[1:3] == ['marketplace', 'update']:
@@ -82,6 +91,11 @@ elif args[1:3] == ['marketplace', 'remove']:
     if not row['scopes']:
         markets.remove(row)
         plugins[:] = [row for row in plugins if not row['id'].endswith('@' + args[3])]
+    if settings_path and settings_path.is_file() and args[4:] in ([], ['--scope', 'user']):
+        settings = json.loads(settings_path.read_text('utf-8'))
+        if isinstance(settings.get('extraKnownMarketplaces'), dict):
+            settings['extraKnownMarketplaces'].pop(args[3], None)
+            settings_path.write_text(json.dumps(settings), encoding='utf-8')
 elif args[1] in ('install', 'update', 'uninstall'):
     plugin, scope = args[2], args[args.index('--scope') + 1]
     mine = [row for row in plugins if row['id'] == plugin and row['scope'] == scope]

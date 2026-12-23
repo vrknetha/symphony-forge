@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import importlib
 import json
+import os
 import re
 import sys
 import shutil
@@ -839,6 +840,29 @@ def _is_canonical(market: dict) -> bool:
     return market.get("source") == "git" and str(market.get("url", "")).removesuffix(".git") == _CANONICAL_URL
 
 
+def _claude_settings() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+
+
+def _clear_legacy_marketplace(path: Path) -> bytes | None:
+    """Drop Forge's own extraKnownMarketplaces entry so Claude swaps the source in place."""
+    if not path.is_file():
+        return None
+    raw = path.read_bytes()
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    extra = data.get("extraKnownMarketplaces") if isinstance(data, dict) else None
+    entry = extra.get("symphonyforge") if isinstance(extra, dict) else None
+    source = entry.get("source") if isinstance(entry, dict) else None
+    if not isinstance(source, dict) or not _from_forge(source):
+        return None
+    extra.pop("symphonyforge")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return raw
+
+
 def install_mod(top: Path) -> None:
     """Claude owns the one user-scoped install; no plugin files belong in the repo."""
     claude = shutil.which("claude")
@@ -881,10 +905,17 @@ def install_mod(top: Path) -> None:
             except ValueError as error:
                 if other_new or "extraKnownMarketplaces" not in str(error):
                     raise
-                run("marketplace", "remove", "symphonyforge", "--scope", "user")
-                run("marketplace", "add", target)
-                # Removing the user declaration may also have removed the user plugin install.
-                mine = [row for row in json.loads(run("list", "--json")) if isinstance(row, dict)]
+                settings = _claude_settings()
+                # Removing the marketplace uninstalls its user plugin and deletes its cache, so
+                # drop only the user declaration and let Claude swap the source in place.
+                saved = _clear_legacy_marketplace(settings)
+                if saved is None:
+                    raise
+                try:
+                    run("marketplace", "add", target)
+                except (OSError, ValueError, subprocess.TimeoutExpired):
+                    settings.write_bytes(saved)
+                    raise
         run("marketplace", "update", "symphonyforge")
         if any(row.get("id") == _MOD and row.get("scope") == "user" for row in mine):
             run("update", _MOD, "--scope", "user")
