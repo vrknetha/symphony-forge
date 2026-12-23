@@ -53,13 +53,39 @@
       "security": false,
       "title": "Follow-up: Bound the Git history lookup for each remote start",
       "work": 1
+    },
+    {
+      "area": "partition() in src/forge/workflows/runner_recovery.py",
+      "file": "src/forge/workflows/runner_recovery.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 223,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: The background runner skips remote-only tasks owned by someone else",
+      "work": 2
+    },
+    {
+      "area": "_start_author_email() in src/forge/workflows/runner_recovery.py",
+      "file": "src/forge/workflows/runner_recovery.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 116,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Avoid walking the entire Git history for every unassigned remote start",
+      "work": 1
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "6ed22d1b6bc9716fd72d0ba3eb55e7b8caa24d44f03adfdabd22cc81e68234f3",
+    "branch_diff": "12fb9efc16bb20cdf675b15fdbf5f9ad130f2e82a0791a44d1053c062541a393",
     "changed": "2cd8d562d3d86b65a57c1ad3ee872a4f4add92309d12614369d9abec7e8dec8f",
-    "commit": "8a52a1dc8af301b10c6798672dfd4df514483191",
+    "commit": "50562d702cbbf26c4a4a0ba2b26e3bb5a2908eac",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -69,9 +95,20 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A teammate has an active remote task assigned to them in the story plan.\nThe runner test creates two fixes and a waiting story, but never starts a task. It would pass if the task assignment check in runner_recovery.py were removed and the runner recovered a task assigned to someone else. Add a remote task whose plan assigns it to the teammate, with a Git author matching the viewer so the email fallback cannot hide a broken assignment check. Verify its remote head and local checkout remain untouched.",
-        "file": "tests/test_runner_skips_other_peoples_work.py",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a teammate's explicitly assigned task has a published routine stop.\nThe ownership check runs only when `shared is None`. A routine stop passes the preceding condition and bypasses `_owned_by_viewer` entirely, so the runner adds the remote task to `work_items` even when its plan explicitly assigns it to someone else. The same bypass applies to remote fixes. Preserve routine teammate recovery where work is available for handoff, but enforce explicit ownership before accepting it.",
+        "file": "src/forge/workflows/runner_recovery.py",
         "gain": 4,
+        "harm": 3,
+        "line": 223,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: The background runner skips remote-only tasks owned by someone else",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - another developer has a remote task assigned to them in an approved plan.\nThe named runner test creates an open fix PR, a fix start tag and a waiting story plan, but never creates a remote task. Both named tests would pass if the task-specific ownership logic were removed or ignored the developer assignment. Extend the runner scenario with an explicitly assigned remote task and verify that its remote head remains unchanged and no checkout or merge occurs.",
+        "file": "tests/test_runner_skips_other_peoples_work.py",
+        "gain": 3,
         "harm": 3,
         "line": 66,
         "priority": "P1",
@@ -79,40 +116,31 @@
         "work": 2
       },
       {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test\nCase: normal use - A duplicate local branch contains work that differs from the copy already merged on main.\nThe assertions check for an unfinished merge and compare a branch field that is identical in both state files. A completed merge clears MERGE_HEAD and can leave a clean working tree, so an update that resolves the conflicts and incorporates main before reporting completion would pass these checks. Record the duplicate's original Git head and verify after each command that the default tip was not incorporated and the local work remains intact.",
-        "file": "tests/test_runner_skips_other_peoples_work.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 239,
-        "priority": "P1",
-        "title": "Test: Close and land stop without merging the default branch into a duplicate",
-        "work": 1
-      },
-      {
-        "body": "Gain 2, Work 1, Harm 2\nThe start-author lookup uses git log --reverse without a result limit, walking the reachable history for every remote item without a usable assignment or PR author. In a repository with 20,000 commits and ten outstanding start tags, each inventory pass can revisit 200,000 commits to identify ten authors. Query the most recent addition of the current state file with -1 and omit --reverse so Git can stop at the start commit.",
+        "body": "Gain 3, Work 1, Harm 2\nRaise: Scale\nCase: normal use - a repository with 50,000 commits and ten remote starts without PRs or explicit owners.\n`git log --reverse --diff-filter=A` searches the full reachable history for each state path before Python takes the first result. A single inventory pass can therefore traverse 500,000 commits even when all ten state files were recently created. Limit the lookup to the latest addition of the current state file with `git log -1 --diff-filter=A` without `--reverse`, or bound the search to the item's base if the earliest addition is required.",
         "file": "src/forge/workflows/runner_recovery.py",
-        "gain": 2,
+        "gain": 3,
         "harm": 2,
         "line": 116,
-        "priority": "P2",
-        "title": "Follow-up: Bound the Git history lookup for each remote start",
+        "priority": "P1",
+        "title": "Avoid walking the entire Git history for every unassigned remote start",
         "work": 1
       }
     ],
-    "id": "9e6899ee-d4b7-4263-8e72-c8e948e618c2",
+    "id": "5948492e-8edf-4c15-8c0f-c55178ed3f17",
     "last_finding_number": 3,
     "review_inputs": {
       "cited": "a572b04b2f0ba2a882977cd225d375f9798e8205cfa30711b7ee8af1d2906f57",
       "product": "60e76a839d2fc6fdbfe60253f2ac46aafedc12781f2bfee1c3fa83219b97b01e",
-      "proof": "2f29bc7669b12842e8595f23575ab0cc6b6561e506cb2949b89ac20af4b74b51",
+      "proof": "68d20005e38ff72171380bb4c6b28ae96540602d612d3a87cb5b66ebe30f6433",
       "requirements": "fdfbca424284dac4f154f9eb282189d353572066a29fc5139764bd398b8ca281",
       "review_level": "P1",
       "tests_workflows": "b5701e14ceead7ddc0c1a2577f4678bc42aa43c48e5a95da6c4fe327d3d22c64"
     },
     "status": "blocked"
   },
-  "round": 2,
-  "status": "fixing",
+  "reviewer": "codex",
+  "round": 1,
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-23T16:21:45.699017+00:00",
@@ -124,20 +152,25 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-23T16:32:47.860095+00:00",
+      "at": "2026-12-23T16:33:24.534606+00:00",
       "step": "review"
     },
     {
-      "at": "2026-12-23T16:32:55.532271+00:00",
-      "round": 2,
-      "step": "resume"
+      "at": "2026-12-23T16:33:24.550977+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-23T16:33:24.550977+00:00",
+    "file": "src/forge/workflows/runner_recovery.py",
+    "wait_id": "6980bf1f-2b43-4609-9a48-3d7ce4f0f3a9"
+  },
   "stuck": {
-    "close": "016b5421-9c44-439b-b785-ce939cfa9835",
-    "head": "2d555bc8cc424c566372905e66107e561972fe7a",
+    "close": null,
+    "head": "6d075bb105a93f79b2b8de45bad1a469fbfbc836",
     "keys": {},
-    "round": 1
+    "round": null
   },
   "touch_tracking": true,
   "why": "Stop the background runner from picking up other people's remote work and merging already-merged items",

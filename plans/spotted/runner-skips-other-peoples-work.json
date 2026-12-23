@@ -1,6 +1,17 @@
 {
   "items": [
     {
+      "key": "bug\tsrc/forge/workflows/runner_recovery.py\tNot done: The background runner skips remote-only tasks owned by someone else\trunner-skips-other-peoples-work",
+      "kind": "bug",
+      "path": "src/forge/workflows/runner_recovery.py",
+      "line": 223,
+      "text": "Not done: The background runner skips remote-only tasks owned by someone else",
+      "from": "blocking",
+      "item": "runner-skips-other-peoples-work",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "bug\ttests/test_runner_skips_other_peoples_work.py\tTest: Close and land stop without merging the default branch into a duplicate\trunner-skips-other-peoples-work",
       "kind": "bug",
       "path": "tests/test_runner_skips_other_peoples_work.py",
