@@ -19,26 +19,53 @@
   "fix_kind_explicit": true,
   "human_touches": 1,
   "kind": "fix",
-  "known": [],
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.68.md",
+      "file": "src/forge/release-notes/v1.2.68.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 14,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Follow-up: Make the Slack upgrade command compatible with Windows PowerShell",
+      "work": 1
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "97ea4cd28d59f92052e46b33e20053297c76461dc67f63b05fc86c5ef65d542a",
-    "changed": "bc300eff9e5e12fe6dbc9ac8c7944b59d4e0154979318eda17da35d140693305",
-    "commit": "eda5ab95d74f6a9d7d1460fd3bc97b2442e348a9",
+    "branch_diff": "4368fe75a158c4bf1cefce6da623fb8d582bbb01963360583995e54c78703f63",
+    "changed": "34c5125a30dd551d70af573484fc274c6b48b53465175243b828e86fb09fbebc",
+    "commit": "a69d202205b49be23550f0c72a254f72f23fce3d",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "2790bb8f-326b-4d72-b7bd-4aeef1d49969",
-    "last_finding_number": 0,
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe Windows Slack upgrade instructions use `forge-slack stop && forge-slack listen --background`. Windows PowerShell 5.1 rejects this syntax before either command runs, leaving the supervised listener unregistered. [Microsoft documents that `&&` requires PowerShell 7](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_pipeline_chain_operators?view=powershell-7.5). Present the two commands separately and tell users to run the second after the first succeeds.",
+        "file": "src/forge/release-notes/v1.2.68.md",
+        "gain": 2,
+        "harm": 2,
+        "line": 14,
+        "priority": "P2",
+        "title": "Follow-up: Make the Slack upgrade command compatible with Windows PowerShell",
+        "work": 1
+      }
+    ],
+    "id": "d52e4aed-d28a-491e-bd5d-d9d749181c09",
+    "last_finding_number": 1,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "7aa5e74404d4b289f28789784f80e2cbda04dd7889305ea47e0c72f57568d2bf",
-      "proof": "7a3800aa2aa223e78095e9859b02d79dbb586d8681fcaf80183e17f4877e80ed",
+      "cited": "2042a7173477ffbe0c2307a903771d0b9badc21858972b7fb0c11d25941f3944",
+      "product": "e5165568e7da3caa567529abee5d7722d245465f5dddd0b3c3e5837d24737855",
+      "proof": "055090d017162e94b99c42534762673f18b89009cc294b84761d0ff539373b52",
       "requirements": "12874a9e99631768ddf09c5c267553e565f8da3ba366d07f7266b0f32f4e2b0a",
       "review_level": "P1",
       "tests_workflows": "508594831ba55e4e080eb66a8fa03af2d48fc4c41a9482c71860aaa9db3713ab"
@@ -46,7 +73,7 @@
     "status": "clean"
   },
   "round": 3,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-23T10:02:24.892248+00:00",
@@ -70,6 +97,10 @@
       "at": "2026-12-23T12:30:29.572940+00:00",
       "round": 3,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-23T12:32:17.758526+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
