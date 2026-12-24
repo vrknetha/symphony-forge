@@ -1,0 +1,171 @@
+{
+  "accounting_since": "2026-12-24T15:51:15.618034+00:00",
+  "base": "ed968fe0d0b84e26254ba94ca2de4e1018d25586",
+  "branch": "fix/fix-cto-insights-cost-and-numbers",
+  "done_when": "usage_rates includes Gemini 4 Neon and Helium rates and optional API-equivalent pricing across all billing modes; board_cto exposes equivalent_cost_usd/status and reconciles story_reads_tokens strictly to activity=='read'; insights.js formats million/billion token counts cleanly as M/B, renders API-equivalent USD costs when direct API-key pricing is unavailable, and displays unreported instead of 0 for zero-token legacy model rows",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 134,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: insights.js formats million/billion token counts cleanly as M/B",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 352,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Mixed billing can present API-equivalent merge costs as direct spend",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_equivalent_cost_and_reconciled_story_reads() in tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 216,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: optional API-equivalent pricing across all billing modes",
+      "work": 2
+    },
+    {
+      "area": "test_2_insights_compact_tokens_equivalent_cost_and_legacy_unreported() in tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 397,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_equivalent_cost_reconciled_reads_and_uncompacted_recovery() in tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 365,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Test: board_cto exposes equivalent_cost_usd/status",
+      "work": 2
+    },
+    {
+      "area": "_structured_stages() in src/forge/workflows/board_merge_usage.py",
+      "file": "src/forge/workflows/board_merge_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 38,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Unrelated Insights metric changes in the cost repair",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "06450f73f8933034b7c6e0a999ae29029e9da4f4d2df8e25cb3d28e7e6f6c876",
+    "changed": "4405bad0f273645b5b7897c2d0f50726abc24f1ab9b4f8ce82820b2ff367cd02",
+    "commit": "6430e765138b3aa8b2dc0d9e2aa2761f74c3a45b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 5,
+      "2": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - the CTO report combines priced usage with an unreported legacy attempt.\nThe revised HTTP test removes every assertion for equivalent_cost_status, including the summary, story reads, activities, models and people. The replacement assertions check amounts and direct pricing status, so the endpoint could omit equivalent pricing statuses entirely and still pass them. Restore the status assertions with the expected coverage for the revised fixture.",
+        "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+        "follow_up": "Follow-up: new finding below P0 in a repair review",
+        "gain": 3,
+        "harm": 3,
+        "line": 365,
+        "priority": "P1",
+        "title": "Test: board_cto exposes equivalent_cost_usd/status",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a manager opens Insights to compare delivery pace or identify the heaviest merges.\nThe repair changes model attribution and run counts for heaviest merges in board_merge_usage.py, suppresses delivery pace comparisons in board_cto.py:191, and changes CI failure reporting in insights.js:544. These change independent metrics beyond the approved pricing, token formatting and cold-read reconciliation work. The heaviest-merges change even introduces a separate HTTP test for a different endpoint. Remove these independent changes from this repair or move them into separately scoped work.",
+        "file": "src/forge/workflows/board_merge_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 38,
+        "priority": "P1",
+        "title": "Gate: Unrelated Insights metric changes in the cost repair",
+        "work": 2
+      }
+    ],
+    "id": "69883051-3e2c-417d-9884-66229713e4c3",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "952b506afabf9b3cb0875f25a3febd87b15f28691d03b6853bb8bcc1f7204ba8",
+      "product": "aecfe0cf11ed93cc0b581d6a92325bf694eec475ae5060a5ee9600a0c305e8b3",
+      "proof": "c2ce4b3f7b0800c7def147996e22fda45017923c799bcec49d547f77bc2ae85a",
+      "requirements": "675a2be1edeee1beec227b4b329b8d53c6c610c67606641d60c4a74b3737008e",
+      "review_level": "P1",
+      "tests_workflows": "2352b079a63c684187e2c7899f818a6aa3ade42acc5c9d63a309dfea70d5aa6d"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T15:51:15.604353+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T15:52:56.459272+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T15:59:53.871425+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T16:35:34.237546+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "2c11feec9e64bc1e530b847b4d6f54bd4d107996",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Add Gemini API rates, API-equivalent CTO cost estimates, compact M/B token formatting, and reconcile story cold-read totals",
+  "worker": "antigravity"
+}

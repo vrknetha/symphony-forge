@@ -3,8 +3,9 @@
 Rate sources (checked October 2026):
 - Anthropic Claude API pricing: https://claude.com/pricing
 - OpenAI API pricing: https://openai.com/api/pricing/
+- Google Gemini API pricing: https://ai.google.dev/gemini-api/docs/pricing
 
-Reasoning tokens are billed inside output_tokens by both providers and are not added twice.
+Reasoning tokens are billed inside output_tokens by all providers and are not added twice.
 When a provider reports cache writes without a 5-minute / 1-hour duration split, Forge prices
 those tokens at the 5-minute rate and flags the estimate as using the fallback.
 """
@@ -15,6 +16,7 @@ from typing import Any
 
 ANTHROPIC_SOURCE = "https://claude.com/pricing"
 OPENAI_SOURCE = "https://openai.com/api/pricing/"
+GEMINI_SOURCE = "https://ai.google.dev/gemini-api/docs/pricing"
 EFFECTIVE_2026_10_01 = "2026-10-01"
 MILLION = Decimal(1_000_000)
 
@@ -91,6 +93,13 @@ RATES: dict[str, tuple[dict[str, Any], ...]] = {
     "gpt-4.1": (
         _rate(EFFECTIVE_2026_10_01, OPENAI_SOURCE, "2.00", "0.50", "2.00", "2.00", "8.00"),
     ),
+    # Google Gemini models (https://ai.google.dev/gemini-api/docs/pricing, standard global tier)
+    "gemini-4-neon": (
+        _rate(EFFECTIVE_2026_10_01, GEMINI_SOURCE, "3.00", "0.15", "3.00", "3.00", "15.00"),
+    ),
+    "gemini-helium": (
+        _rate(EFFECTIVE_2026_10_01, GEMINI_SOURCE, "1.50", "0.075", "1.50", "1.50", "7.50"),
+    ),
 }
 
 
@@ -133,10 +142,13 @@ def estimate_cost(
     groups: list[dict[str, Any]],
     *,
     has_legacy_unknown: bool = False,
+    include_non_api: bool = False,
 ) -> dict[str, Any]:
     """Price grouped usage rows into a single USD estimate with explicit completeness status.
 
     Each group has model, activity, billing, price_date, attempts, unknown_attempts, and tokens.
+    When include_non_api=True, plan and unknown-billing runs with known rates are priced at
+    standard API rates to produce an API-equivalent estimate.
     """
     total_usd = Decimal(0)
     priced_any = False
@@ -164,12 +176,14 @@ def estimate_cost(
         if billing == "plan":
             has_plan = True
             plan_attempts += attempts
-            continue
-        if billing != "api_key":
+            if not include_non_api:
+                continue
+        elif billing != "api_key":
             unknown_billing_attempts += attempts
-            continue
-
-        api_attempts += attempts
+            if not include_non_api:
+                continue
+        else:
+            api_attempts += attempts
         rate = lookup_rate(model, group.get("price_date"))
         if rate is None:
             unpriced_attempts += attempts
@@ -214,13 +228,19 @@ def estimate_cost(
         has_legacy_unknown
         or unknown_attempts > 0
         or unpriced_attempts > 0
-        or unknown_billing_attempts > 0
+        or (not include_non_api and unknown_billing_attempts > 0)
     )
 
     if priced_any:
         status = "partial" if incomplete else "complete"
         usd: float | None = float(round(total_usd, 6))
-    elif has_plan and api_attempts == 0 and unknown_billing_attempts == 0 and not has_legacy_unknown:
+    elif (
+        not include_non_api
+        and has_plan
+        and api_attempts == 0
+        and unknown_billing_attempts == 0
+        and not has_legacy_unknown
+    ):
         status = "on_plan"
         usd = None
     else:

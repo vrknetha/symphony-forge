@@ -45,6 +45,8 @@ def _person_entry(
             "measured_usage_items": 0,
             "priced_items": 0,
             "priced_cost_usd": 0.0,
+            "equiv_priced_items": 0,
+            "equiv_cost_usd": 0.0,
         }
         people[ident] = existing
     else:
@@ -55,17 +57,22 @@ def _person_entry(
     return existing
 
 
-def _owner_identity(row: Item, by_name: dict[str, str]) -> tuple[str | None, str | None, str | None]:
+def _owner_identity(
+    row: Item,
+    by_name: dict[str, str],
+    by_login: dict[str, str],
+) -> tuple[str | None, str | None, str | None]:
     raw_owner = row.get("owner")
     owner_name = raw_owner.strip() if isinstance(raw_owner, str) and raw_owner.strip() else None
     raw_login = row.get("developer_login")
     owner_login = raw_login.strip() if isinstance(raw_login, str) and raw_login.strip() else None
     # Match insights.js: prefer developer_login when present; when owner is a display name
-    # without a login, merge into an existing person with the same case-insensitive name.
+    # without a login, merge into an existing person with the same case-insensitive name or login.
     if owner_login:
         return _identity(owner_login, owner_name), owner_login, owner_name
     if owner_name:
-        matched = by_name.get(owner_name.casefold())
+        key = owner_name.casefold()
+        matched = by_login.get(key) or by_name.get(key)
         if matched:
             return matched, None, owner_name
         login = owner_name if " " not in owner_name else None
@@ -73,7 +80,12 @@ def _owner_identity(row: Item, by_name: dict[str, str]) -> tuple[str | None, str
     return None, None, None
 
 
-def _author_identity(row: Item, pr: Item | None) -> tuple[str | None, str | None, str | None]:
+def _author_identity(
+    row: Item,
+    pr: Item | None,
+    by_login: dict[str, str],
+    by_name: dict[str, str] | None = None,
+) -> tuple[str | None, str | None, str | None]:
     pr_author = (pr or {}).get("author")
     if not isinstance(pr_author, dict):
         pr_author = {}
@@ -81,6 +93,11 @@ def _author_identity(row: Item, pr: Item | None) -> tuple[str | None, str | None
     name = pr_author.get("name") or row.get("started_by") or login
     clean_login = login.strip() if isinstance(login, str) and login.strip() else None
     clean_name = name.strip() if isinstance(name, str) and name.strip() else None
+    if not clean_login and clean_name:
+        key = clean_name.casefold()
+        matched = by_login.get(key) or (by_name.get(key) if by_name else None)
+        if matched:
+            return matched, None, clean_name
     return _identity(clean_login, clean_name), clean_login, clean_name
 
 
@@ -134,24 +151,50 @@ def build_people(
         for row in (parent, *(child for child in parent.get("children") or [] if isinstance(child, dict)))
     ]
 
-    by_name: dict[str, str] = {
-        str(person["name"]).casefold(): ident
+    by_login: dict[str, str] = {
+        str(person["login"]).casefold(): ident
         for ident, person in people.items()
-        if person.get("name")
+        if person.get("login")
+    }
+    name_idents: dict[str, set[str]] = {}
+
+    def _note_known(login: Any, name: Any) -> None:
+        clean_login = login.strip() if isinstance(login, str) and login.strip() else None
+        clean_name = name.strip() if isinstance(name, str) and name.strip() else None
+        if clean_login:
+            ident = f"login:{clean_login.casefold()}"
+            by_login[clean_login.casefold()] = ident
+            if clean_name:
+                name_idents.setdefault(clean_name.casefold(), set()).add(ident)
+
+    for person in people.values():
+        _note_known(person.get("login"), person.get("name"))
+    for row in all_rows:
+        _note_known(row.get("started_by_login"), row.get("started_by"))
+        _note_known(row.get("developer_login"), row.get("owner"))
+    for metric in item_metrics:
+        pr_author = (metric.get("pr") or {}).get("author")
+        if isinstance(pr_author, dict):
+            _note_known(pr_author.get("login"), pr_author.get("name"))
+
+    by_name: dict[str, str] = {
+        key: next(iter(idents)) for key, idents in name_idents.items() if len(idents) == 1
     }
 
     for row in all_rows:
         # Ensure merged/open item authors appear in the table even without trend rows.
-        author_ident, author_login, author_name = _author_identity(row, None)
+        author_ident, author_login, author_name = _author_identity(row, None, by_login, by_name)
         if author_ident:
             person = _person_entry(author_ident, people, login=author_login, name=author_name)
-            if person.get("name"):
+            if person.get("name") and str(person["name"]).casefold() not in name_idents:
                 by_name.setdefault(str(person["name"]).casefold(), author_ident)
 
     for row in all_rows:
-        owner_ident, owner_login, owner_name = _owner_identity(row, by_name)
+        owner_ident, owner_login, owner_name = _owner_identity(row, by_name, by_login)
         if owner_ident:
             person = _person_entry(owner_ident, people, login=owner_login, name=owner_name)
+            if person.get("name") and str(person["name"]).casefold() not in name_idents:
+                by_name.setdefault(str(person["name"]).casefold(), owner_ident)
             if person.get("name"):
                 by_name.setdefault(str(person["name"]).casefold(), owner_ident)
             kind = row.get("kind")
@@ -165,7 +208,7 @@ def build_people(
     for metric in item_metrics:
         row = metric["row"]
         pr = metric.get("pr")
-        ident, login, name = _author_identity(row, pr)
+        ident, login, name = _author_identity(row, pr, by_login, by_name)
         if not ident:
             continue
         person = _person_entry(ident, people, login=login, name=name)
@@ -191,6 +234,10 @@ def build_people(
             if est.get("usd") is not None:
                 person["priced_items"] += 1
                 person["priced_cost_usd"] += float(est["usd"])
+            equiv_est = usage.get("equivalent_estimate") or {}
+            if equiv_est.get("usd") is not None:
+                person["equiv_priced_items"] += 1
+                person["equiv_cost_usd"] += float(equiv_est["usd"])
 
     result: list[Item] = []
     for person in people.values():
@@ -217,8 +264,14 @@ def build_people(
             person["usage_groups"],
             has_legacy_unknown=person["usage_incomplete"],
         )
+        equiv_usage_est = usage_rates.estimate_cost(
+            person["usage_groups"],
+            has_legacy_unknown=person["usage_incomplete"],
+            include_non_api=True,
+        )
         measured_usage = person["measured_usage_items"]
         priced_items = person["priced_items"]
+        equiv_priced_items = person["equiv_priced_items"]
 
         result.append({
             "name": person["name"],
@@ -236,6 +289,8 @@ def build_people(
             "tokens_per_merge": round(person["usage_tokens"] / measured_usage) if measured_usage > 0 else None,
             "cost_per_merge_usd": round(person["priced_cost_usd"] / priced_items, 2) if priced_items > 0 else None,
             "cost_status": usage_est["status"],
+            "equivalent_cost_per_merge_usd": round(person["equiv_cost_usd"] / equiv_priced_items, 2) if equiv_priced_items > 0 else None,
+            "equivalent_cost_status": equiv_usage_est["status"],
         })
 
     result.sort(key=lambda entry: (str(entry["name"]).casefold(), str(entry["login"] or "").casefold()))
