@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:16:25.281886+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/foreign-work-missing-start-commit",
+  "done_when": "forge close and forge land do not crash with IndexError in check_foreign_work when another started task ref returns no commit from git log --diff-filter=A for its state file",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:16:25.265531+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Stop check_foreign_work from crashing when another open task branch has no add commit for its state file"
+}
