@@ -127,15 +127,58 @@ def approval_hash(text: str) -> str | None:
     return hashlib.sha256("\n".join(found[name].strip() for name in APPROVED).encode("utf-8")).hexdigest()
 
 
+def _split_top_level_commas(text: str) -> list[str]:
+    """Split on commas outside {...} brace groups."""
+    parts, start, depth = [], 0, 0
+    for idx, ch in enumerate(text):
+        if ch == "{":
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+        elif ch == "," and depth == 0:
+            parts.append(text[start:idx])
+            start = idx + 1
+    parts.append(text[start:])
+    return parts
+
+
+def _expand_braces(entry: str, *, limit: int = 64) -> list[str]:
+    """Expand simple {a,b,c} path brace lists with a cap against nested blow-ups."""
+    match = re.search(r"\{([^{}]+)\}", entry)
+    if not match or "," not in match[1]:
+        return [entry]
+    prefix, suffix = entry[:match.start()], entry[match.end():]
+    options = [opt.strip() for opt in match[1].split(",") if opt.strip()]
+    if not options:
+        return [entry]
+    expanded: list[str] = []
+    for opt in options:
+        for tail in _expand_braces(prefix + opt + suffix, limit=limit):
+            expanded.append(tail)
+            if len(expanded) > limit:
+                return [entry]
+    return expanded
+
+
 def cell_list(cell: str) -> list[str]:
     """A comma-separated cell (Scope, Tests, After) as a list; "none" and "—" are empty."""
-    items = (part.strip().strip("`").strip() for part in cell.split(","))
-    return [item for item in items if item.lower() not in ("", "none", "—", "-")]
+    backticked = re.findall(r"`([^`]+)`", cell)
+    if backticked:
+        raw_parts = [part for span in backticked for part in _split_top_level_commas(span)]
+    else:
+        cleaned = re.sub(r"\*\*[^*]*\s[^*]*\*\*\.?", "", cell)
+        raw_parts = _split_top_level_commas(cleaned)
+    out: list[str] = []
+    for part in raw_parts:
+        item = part.strip().strip("`").strip()
+        if item.lower() in ("", "none", "—", "-", "."):
+            continue
+        out.extend(_expand_braces(item))
+    return out
 
 
 def _cell_paths(cell: str) -> list[str]:
-    return [part for part in (piece.strip(" `") for piece in cell.split(","))
-            if part not in ("", "-", "\u2014", "none")]
+    return cell_list(cell)
 
 
 def _overlap(a: str, b: str) -> bool:
