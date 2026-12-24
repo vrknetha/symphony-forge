@@ -690,7 +690,11 @@ def test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_aut
         }),
         ".factory/stories/STORY-BOUNDARY/tasks/B1.json": json.dumps({
             "kind": "task", "branch": "task/STORY-BOUNDARY-B1", "title": "Boundary part", "status": "merged", "owner": "Ana Silva",
-            "touch_tracking": True, "touch_ids": ["3333333333333333333333bb"],
+            "touch_tracking": True, "touch_ids": [
+                "3333333333333333333333b1", "3333333333333333333333b2",
+                "3333333333333333333333b3", "3333333333333333333333b4",
+                "3333333333333333333333b5",
+            ],
             "steps": [{"step": "start", "at": (t_bnd_done - timedelta(hours=1)).isoformat()}, {"step": "merged", "at": t_bnd_done.isoformat()}],
         }),
         "plans/STORY-ENTER.md": (
@@ -719,7 +723,11 @@ def test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_aut
         _pr(17, "story/STORY-OLD", t_old_story_pr, "", ana, [".factory/stories/STORY-OLD/story.json"]),
         _pr(18, "task/STORY-OLD-Q1", t_old_story_done, _task_body(t_old_story_done - timedelta(hours=1), t_old_story_done, []), ana, [".factory/stories/STORY-OLD/tasks/Q1.json"]),
         _pr(19, "story/STORY-BOUNDARY", t_bnd_pr, "", ana, [".factory/stories/STORY-BOUNDARY/story.json"]),
-        _pr(20, "task/STORY-BOUNDARY-B1", t_bnd_done, _task_body(t_bnd_done - timedelta(hours=1), t_bnd_done, ["3333333333333333333333bb"]), ana, [".factory/stories/STORY-BOUNDARY/tasks/B1.json"]),
+        _pr(20, "task/STORY-BOUNDARY-B1", t_bnd_done, _task_body(t_bnd_done - timedelta(hours=1), t_bnd_done, [
+            "3333333333333333333333b1", "3333333333333333333333b2",
+            "3333333333333333333333b3", "3333333333333333333333b4",
+            "3333333333333333333333b5",
+        ]), ana, [".factory/stories/STORY-BOUNDARY/tasks/B1.json"]),
         _pr(21, "story/STORY-ENTER", t_ent_pr, "", ana, [".factory/stories/STORY-ENTER/story.json"]),
         _pr(22, "task/STORY-ENTER-E1", t_ent_done, _task_body(t_ent_done - timedelta(hours=1), t_ent_done, ["5555555555555555555555ee"]), ana, [".factory/stories/STORY-ENTER/tasks/E1.json"]),
     ]
@@ -731,7 +739,8 @@ def test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_aut
         assert code_bnd == 200, raw_bnd
         bnd = json.loads(raw_bnd)
         # STORY-V2 (4 touches) and STORY-ENTER (2 touches) are inside the 6-week window -> median 3.0.
-        # STORY-OLD and STORY-BOUNDARY are excluded despite STORY-BOUNDARY's planning PR falling inside week 5.
+        # STORY-BOUNDARY has 6 touches (1 story + 5 task), so wrongly selecting STORY-BOUNDARY by
+        # its planning PR date instead of STORY-ENTER would yield median 5.0 instead of 3.0.
         assert bnd["completed_stories_6w"] == 2
         assert bnd["stories_with_touches"] == 2
         assert bnd["median_story_touches"] == 3.0
