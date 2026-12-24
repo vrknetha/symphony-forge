@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:20:13.292060+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:21:56.188586+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "47462b03b5dae90c8642f076c356945dbb9fc9c0",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Handle per-theme light and dark token values for shadow, radius, and spacing in theme-drift checks"
+  "why": "Handle per-theme light and dark token values for shadow, radius, and spacing in theme-drift checks",
+  "worker": "antigravity"
 }
