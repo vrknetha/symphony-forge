@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 127,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -67,76 +67,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ff1f707b36a7fcc3d6c952477ec905e588758870ebd6c4dfc8c6a74cd8dc0d79",
-    "changed": "5234fc97b9aad3120ddf320cf284aa2f0ee8e29b6426ae84f9b0df531fd6528d",
-    "commit": "0c9a01a477235b5f7f31622ec5e75d9434df6688",
+    "branch_diff": "003771b9c14a140d949591073a795c9365e722390897e67cf33e623338ad2895",
+    "changed": "840827de048fe31b84387b7cdf385463763bfb7aa78a4bab5263810663fc41be",
+    "commit": "d6c89f022fa2341d0a54f5e31d966780b5896c0c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A coordinator posts asks for two pending items in the same Slack thread and session. The second registration silently overwrites the first item at lines 315\u2013316. An owner replying `Accept` to the earlier question then supplies verification for the later item. The new parser has no other item information to distinguish those answers. Keep the thread routed to its session but disable implicit choices when its item binding becomes ambiguous. Explicit `resolve <target> <choice>` replies can still work.\nAdds work: reject implicit choices in mixed-item threads; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/state/slack_inbox.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 316,
-        "priority": "P1",
-        "title": "Prevent plain Slack replies from approving the wrong item in a shared thread",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - An owner replies to a card posted through `forge-slack send --kind ask --item`. The test registers the item directly through `slack_inbox.notify_thread` instead of sending that card. It would still pass if the changes in `slack_post.py` were removed entirely, leaving real outgoing asks without an item binding. Post the ask through the actual command with Slack faked at its external boundary, then verify the reply through `forge close`. The rejection cases should also establish that verification fails without an eligible answer instead of depending solely on internal exchange records.",
-        "file": "tests/test_resolve_mismatch_and_slack_thread_reply.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 127,
-        "priority": "P1",
-        "title": "Test: 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A new client sets up Forge or an existing client upgrades. The proof list has no entry demonstrating delivery of the updated behavior and skill instructions through either path. The two new tests exercise a client fixture and the two named rules checks cover rule labels and size. None of the supplied proof identifies setup or upgrade coverage for clause 4. Map the applicable existing distribution checks to that clause, including delivery of the changed skill template, and fill any uncovered gap.",
-        "file": "src/forge/templates/skill.md",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 507,
-        "priority": "P1",
-        "title": "Gate: proof list",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - The module-size check accepts a file that exceeds the repository's 1,200-line ceiling when its required counting rule is applied. The standard says \u201cJoining lines or removing blank lines never counts as a reduction.\u201d `slack_inbox.py` reaches at least line 1197, while the existing `track_thread` signature and validation alone were compressed by nine lines at lines 299\u2013300. The patch also combines existing assignments there and compresses several unrelated dictionaries in `ask_tool.py`. Make genuine reductions to meet the ceiling. Storing the optional item alongside the existing thread entry would remove the separate map's repeated cleanup operations.",
-        "file": "src/forge/state/slack_inbox.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 299,
-        "priority": "P1",
-        "title": "Standard: Joining lines or removing blank lines never counts as a reduction",
-        "work": 2
-      }
-    ],
-    "id": "791dc341-3c56-46ac-bbe2-29aca99b3e78",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "27a6d22c-3f36-4d69-83c4-8598b3d35cf9",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "d893161de2d98c75b709eb352de5254326d4399b9adf8a96ee65cf9c3cc65da6",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "c02111a44b8d44a39981325f91807cd5eec5bc2a58d4f0d77bebd00ead0082d8",
-      "proof": "89de286d54b3f8bff0e66583d45c8e2f0a9d45ac4a70742548ab10b0f8baee53",
+      "proof": "fab9c1758a8bdbc5829cc742b1465e8f32c4fc04158d4d293436eff6994d7a42",
       "requirements": "4bca1d68e983a602d168baead1ccbac24aa1801a387d127ec30da446e72d4df1",
       "review_level": "P1",
-      "tests_workflows": "4b097cd476a096c8f3c35f1deef645ea70e5d43ca4105d5fc5bb48e02e20ec8b"
+      "tests_workflows": "68e856727b6e4f7b7c2b1ac1a5b2f2d0557680c4869ae3559c37d844b92c3d8e"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T12:22:21.708920+00:00",
@@ -155,6 +106,10 @@
       "at": "2026-12-24T12:34:32.863055+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:38:36.264620+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
