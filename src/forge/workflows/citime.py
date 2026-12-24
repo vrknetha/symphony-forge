@@ -52,7 +52,7 @@ def _seconds(start: Any, end: Any) -> float:
     return max(0, _at(end) - _at(start))
 
 
-def _eligible(run: dict[str, Any], limit: int | None = None) -> bool:
+def _eligible(run: dict[str, Any], limit: int | tuple[int, ...] | None = None) -> bool:
     if str(run.get("conclusion")).lower() == "cancelled":
         return merge_checks.cancelled_at_limit({
             **run, "status": str(run.get("status")).lower(), "conclusion": "cancelled",

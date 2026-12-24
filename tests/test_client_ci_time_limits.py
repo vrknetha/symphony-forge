@@ -135,3 +135,45 @@ def test_3_independent_failures_keep_worker_recovery_alongside_timeouts(land, hi
     assert f"Next: forge work {ITEM}" in done.stderr
     assert "the tests ran out of time" not in done.stderr
     assert not env.gh_calls("pr", "ready")
+
+
+def test_5_close_recognizes_conditional_full_selection_timeout_limits(land):
+    env = land
+    _client(env, "new", "ubuntu-latest")
+    where = _fix(env, "working", worked=True, changes={
+        "package.json": '{"scripts":{"test":"node --test"}}\n',
+        ".github/workflows/forge.yml": (
+            "name: Forge\non: pull_request\njobs:\n  tests:\n"
+            "    timeout-minutes: ${{ (github.event_name == 'push' || needs.docs-check.outputs.shared-inputs == 'true') && 360 || 60 }}\n"
+            "    runs-on: ubuntu-latest\n"
+            "    steps:\n      - run: node --test\n"),
+    })
+    start = datetime(2026, 10, 19, tzinfo=timezone.utc)
+    for job_id, seconds, expected_minutes in ((711, 3600, 60), (712, 21600, 360), (713, 7200, None)):
+        completed = (start + timedelta(seconds=seconds)).isoformat()
+        failed = {
+            **run("test group 1 of 2", "cancelled"),
+            "check_suite": {"id": job_id},
+            "started_at": start.isoformat(),
+            "completed_at": completed,
+            "details_url": f"https://github.com/acme/shop/actions/runs/301/job/{job_id}",
+        }
+        env.gh.respond("api", "--paginate", "--jq", "[.][]",
+                       f"repos/{{owner}}/{{repo}}/actions/jobs/{job_id}", stdout=json.dumps({
+                           "runner_id": 9, "started_at": start.isoformat(),
+                           "completed_at": completed,
+                           "steps": [{"name": "Run tests", "status": "completed",
+                                      "started_at": start.isoformat()}],
+                       }))
+        env.checks([{**run("tests", "failure"), "check_suite": {"id": job_id}},
+                    failed, run("forge-pr-check")])
+        done = env.repo.forge("close", ITEM, cwd=where)
+        assert done.returncode == 1, (seconds, done.stdout + done.stderr)
+        if expected_minutes is not None:
+            assert (f"On the pull request, the tests ran out of time after {expected_minutes} minutes.\n"
+                    f"Next: rerun the tests job, or split the suite, then forge close {ITEM}\n") in done.stderr
+            assert "forge work" not in done.stderr
+        else:
+            assert "Checks failed on the pull request" in done.stderr
+            assert f"Next: forge work {ITEM}" in done.stderr
+    assert not env.gh_calls("pr", "ready")
