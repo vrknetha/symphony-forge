@@ -239,7 +239,7 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     blocked_close = env.close(fix)
     assert blocked_close.returncode == 1, blocked_close.stdout + blocked_close.stderr
     compact_section = _how_it_went(_pr_body(env))
-    assert "Earlier history was shortened; its models and tokens are not shown." in compact_section
+    assert "Earlier history was shortened; its earlier models are not shown." in compact_section
 
     # Case D: an existing story PR gets its own real plan read when close retries the history rebuild.
     with monkeypatch.context() as reader:
@@ -411,7 +411,7 @@ print(json.dumps({{"body": body, "parsed": time_records.view_body(body)}}))
     return data["body"], data["parsed"]
 
 
-def test_5_pr_how_it_went_prices_cache_writes_mixed_billing_and_unpriced_models(env):
+def test_5_pr_how_it_went_prices_cache_writes_mixed_billing_and_unpriced_models(env, monkeypatch):
     def receipt(aid, *, model="claude-sonnet-5-6", activity="build", billing="api_key",
                 started="2026-10-15T10:00:00+00:00", tokens=None):
         return {
@@ -496,3 +496,79 @@ def test_5_pr_how_it_went_prices_cache_writes_mixed_billing_and_unpriced_models(
     section_unknown = _how_it_went(body_unknown)
     assert "Cost: unavailable" in section_unknown
     assert not re.search(r"\$\d", section_unknown)
+
+    # 9. End-to-end native Claude Code SubagentStop hook + handback + forge close with stubbed
+    #    claude auth status --json -> plan billing reaches the pull request with "; on plan" and no $.
+    import subprocess
+    from test_tools_native_work import Session
+    claude_bin = env.repo.bin / "claude"
+    prev_claude = claude_bin.read_text("utf-8") if claude_bin.exists() else None
+    claude_bin.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        "if sys.argv[1:4] == ['auth', 'status', '--json']:\n"
+        "    print(json.dumps({'loggedIn': True, 'apiProvider': 'firstParty', 'authMethod': 'claude.ai'}))\n"
+        "    sys.exit(0)\n"
+        "sys.exit(1)\n",
+        encoding="utf-8",
+    )
+    claude_bin.chmod(0o755)
+    try:
+        native_fix, native_where = _new_fix(env, "native-plan-pr")
+        assert env.repo.forge("sync", cwd=native_where).returncode == 0
+        env.repo.write("forge.local.toml", 'workers = "claude"\n')
+        child_transcript = env.tmp / "native-plan-child.jsonl"
+        child_transcript.write_text(json.dumps({
+            "type": "assistant",
+            "message": {
+                "id": "resp-native-plan",
+                "model": "claude-sonnet-5-6",
+                "usage": {
+                    "input_tokens": 200_000,
+                    "cache_read_input_tokens": 100_000,
+                    "output_tokens": 50_000,
+                },
+            },
+        }) + "\n", encoding="utf-8")
+        with monkeypatch.context() as native_ctx:
+            native_ctx.delenv("CODEX_THREAD_ID", raising=False)
+            native_ctx.setenv("CLAUDECODE", "1")
+            native_ctx.setenv("CLAUDE_CODE_SESSION_ID", "native-plan-sess")
+            host = Session(env.repo, env.tmp / "claude-host", "claude-session")
+            try:
+                offered = host.forge("work", native_fix)
+                assert offered.returncode == 0, offered.stdout + offered.stderr
+                rnd = int(re.search(r"--round (\d+)", offered.stdout)[1])
+                hook_cmd = json.loads((native_where / ".claude/settings.json").read_text("utf-8"))["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
+                stop_payload = {
+                    "hook_event_name": "SubagentStop",
+                    "session_id": "native-plan-sess",
+                    "agent_id": "native-plan-agent",
+                    "cwd": str(env.repo.path),
+                    "transcript_path": str(env.tmp / "missing-parent.jsonl"),
+                    "agent_transcript_path": str(child_transcript),
+                }
+                hook_run = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
+                                          cwd=native_where, capture_output=True, text=True)
+                assert hook_run.returncode == 0, hook_run.stdout + hook_run.stderr
+                env.commit(native_where, "native_plan.py", "ok = True\n",
+                           "Native plan work\n\nProof list:\n- Done when: check: synthetic fixture")
+                hb = host.forge("handback", native_fix, "--round", str(rnd),
+                                "--subagent", "native-plan-agent", "--text", "Report: Done.")
+                assert hb.returncode == 0, hb.stdout + hb.stderr
+            finally:
+                host.close()
+        env.repo.write("forge.local.toml", "")
+        env.reviews(CLEAN)
+        closed = env.close(native_fix)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        native_body = _pr_body(env)
+        native_section = _how_it_went(native_body)
+        assert "Build tokens: input 300,000 (cached 100,000), output 50,000; on plan" in native_section
+        assert not re.search(r"Cost: \$", native_section)
+    finally:
+        if prev_claude is not None:
+            claude_bin.write_text(prev_claude, encoding="utf-8")
+            claude_bin.chmod(0o755)
+        elif claude_bin.exists():
+            claude_bin.unlink()

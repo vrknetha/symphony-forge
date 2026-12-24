@@ -640,8 +640,12 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     incoming_pub = view_body(published)
     incoming_summary = incoming_pub.get("summary") or {}
     published_usage = incoming_pub.get("usage") or incoming_summary.get("usage")
-    settled_round = incoming_summary.get("round")
-    settled_until = when(incoming_summary.get("until") or (published_usage or {}).get("until"))
+    if published_usage is not None:
+        settled_round = None
+        settled_until = when(published_usage.get("until"))
+    else:
+        settled_round = incoming_summary.get("round")
+        settled_until = when(incoming_summary.get("until"))
     has_legacy_folded = bool(
         incoming_summary
         and not published_usage
@@ -655,6 +659,7 @@ def how_it_went(top: Path, key: str, state: dict[str, Any], published: str = "",
     )
     usage_for_budget = {"usage": usage} if (usage.get("groups") or usage.get("incomplete_history") or usage.get("open_attempts")) else {}
     summary, rows, clean = _compact(data, {**base, **usage_for_budget}, clean)
+    usage = item_usage.prune_settled_runs(usage, rows["events"])
     if summary:
         summary = {**summary, "usage": usage}
     # Show what the pull request keeps, so the visible history stays as bounded as the record.

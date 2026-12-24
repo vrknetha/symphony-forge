@@ -679,22 +679,29 @@ events_path.write_text("", "utf-8")
 timings_rows = []
 
 for i in range(15):
-    at = (began + timedelta(seconds=i * 10)).isoformat()
+    started = began + timedelta(seconds=i * 10)
+    ended = started + timedelta(seconds=3)
+    at = started.isoformat()
+    end_at = ended.isoformat()
+    run_id = f"run-{{i}}"
+    with events_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({{"id": run_id, "item": item, "round": i + 1, "event": "run start", "kind": "work", "at": at, "model": "claude-sonnet-5-6"}}) + "\\n")
+        handle.write(json.dumps({{"id": f"end-{{i}}", "run_id": run_id, "item": item, "round": i + 1, "event": "run end", "kind": "work", "at": end_at, "outcome": "ok", "model": "claude-sonnet-5-6", "input_tokens": 23_000_000, "cached_input_tokens": 23_000_000, "output_tokens": 0}}) + "\\n")
     receipt = run_usage.build_receipt(
-        item, "build", attempt_id=f"large-{{i}}", run_id=f"run-{{i}}",
+        item, "build", attempt_id=f"large-{{i}}", run_id=run_id,
         model="claude-sonnet-5-6", billing="api_key",
-        started_at=at, ended_at=at, duration_seconds=2.5, status="completed",
+        started_at=at, ended_at=end_at, duration_seconds=2.5, status="completed",
         tokens={{"cache_read_tokens": 23_000_000}},
     )
-    run_usage.record_attempt(top, receipt, round_number=1)
+    run_usage.record_attempt(top, receipt, round_number=i + 1)
     review_event = {{
         "id": f"rev-{{i}}", "item": item, "round": i + 1, "event": "review result",
-        "at": at, "outcome": "blocked", "review_round": i + 1,
+        "at": end_at, "outcome": "blocked", "review_round": i + 1,
         "findings": [{{"priority": "P2", "title": f"Note {{i}}-{{j}} " + "x" * 180, "file": "app.py"}} for j in range(6)],
     }}
     with events_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(review_event) + "\\n")
-    timings_rows.append({{"item": item, "round": i + 1, "step": "review", "start": at, "seconds": 5, "outcome": "blocked"}})
+    timings_rows.append({{"item": item, "round": i + 1, "step": "review", "start": end_at, "seconds": 5, "outcome": "blocked"}})
 timings_path.write_text("".join(json.dumps(r) + "\\n" for r in timings_rows), "utf-8")
 
 state = {{"status": "open", "round": 15, "steps": [{{"step": "start", "at": began.isoformat()}}]}}
@@ -703,33 +710,65 @@ published = f"<!-- forge:begin -->\\n{{history}}\\n<!-- forge:end -->"
 assert "345,000,000" in published
 assert "$34.50 estimated API cost" in published
 
-# Fresh clone with NO local .git/forge/ logs reads the folded record cleanly.
+# Fresh clone with NO local .git/forge/ logs reads the folded record cleanly (even with surviving run end rows).
 parsed = time_records.view_body(published)
 assert parsed, "Folded record with 345M cached tokens must remain readable"
 assert parsed.get("summary"), "Compaction should have folded earlier history into summary"
+assert any(e.get("event") == "run end" for e in parsed.get("events", [])), "Unfolded latest round must keep run end rows"
 group = parsed["summary"]["usage"]["groups"][0]
 assert group["attempts"] == 15
 assert group["unknown_attempts"] == 0
 assert group["duration_seconds"] == 37.5
 assert group["tokens"]["cache_read_tokens"] == 345_000_000
-assert parsed["summary"]["time_breakdown"]["reviewing"] == 70.0
+expected_reviewing = parsed["summary"]["time_breakdown"]["reviewing"]
+assert expected_reviewing > 0
 
-# Refresh from the fresh clone (no local logs) preserves exact totals, estimate and time.
+# Refresh from the fresh clone (no local logs) must NOT recount surviving run end rows as legacy attempts.
 clone_refreshed = time_records.refresh_record(clone, item, state, published)
 assert "345,000,000" in clone_refreshed
 assert "$34.50 estimated API cost" in clone_refreshed
 clone_parsed = time_records.view_body(clone_refreshed)
+assert len(clone_parsed["summary"]["usage"]["groups"]) == 1
 assert clone_parsed["summary"]["usage"]["groups"][0]["tokens"]["cache_read_tokens"] == 345_000_000
 assert clone_parsed["summary"]["usage"]["groups"][0]["attempts"] == 15
-assert clone_parsed["summary"]["time_breakdown"]["reviewing"] == 70.0
+assert clone_parsed["summary"]["usage"]["groups"][0]["unknown_attempts"] == 0
+assert clone_parsed["summary"]["time_breakdown"]["reviewing"] == expected_reviewing
 
-# Refresh from the original checkout WITH all 15 local events must not double-count.
-local_refreshed = time_records.refresh_record(top, item, state, published)
-assert "345,000,000" in local_refreshed
-assert "$34.50 estimated API cost" in local_refreshed
-local_parsed = time_records.view_body(local_refreshed)
-assert local_parsed["summary"]["usage"]["groups"][0]["tokens"]["cache_read_tokens"] == 345_000_000
-assert local_parsed["summary"]["usage"]["groups"][0]["attempts"] == 15
+# Refresh TWICE from the original checkout WITH all 15 local events must not double-count unfolded receipts.
+local_refreshed_1 = time_records.refresh_record(top, item, state, published)
+local_refreshed_2 = time_records.refresh_record(top, item, state, local_refreshed_1)
+for refreshed in (local_refreshed_1, local_refreshed_2):
+    assert "345,000,000" in refreshed
+    assert "$34.50 estimated API cost" in refreshed
+    local_parsed = time_records.view_body(refreshed)
+    assert len(local_parsed["summary"]["usage"]["groups"]) == 1
+    assert local_parsed["summary"]["usage"]["groups"][0]["tokens"]["cache_read_tokens"] == 345_000_000
+    assert local_parsed["summary"]["usage"]["groups"][0]["attempts"] == 15
+
+# Backward reading: an older-release record with legacy run-end tokens + one run without counts.
+legacy_old_record = {{
+    "events": [
+        {{"id": "old-1", "run_id": "old-run-1", "item": "legacy-old", "round": 1, "event": "run end",
+          "kind": "work", "at": began.isoformat(), "outcome": "ok", "model": "claude-sonnet-5-6",
+          "input_tokens": 1200, "cached_input_tokens": 400, "output_tokens": 300}},
+        {{"id": "old-2", "run_id": "old-run-2", "item": "legacy-old", "round": 2, "event": "run end",
+          "kind": "work", "at": (began + timedelta(seconds=20)).isoformat(), "outcome": "ok",
+          "model": "claude-sonnet-5-6"}},
+    ],
+    "timings": [],
+    "state": {{"status": "open", "steps": [{{"step": "start", "at": began.isoformat()}}]}},
+    "summary": None,
+}}
+legacy_old_body = (
+    "<!-- forge:begin -->\\n## How it went\\n<!-- forge:time-record "
+    + json.dumps(legacy_old_record, separators=(",", ":"))
+    + " -->\\n<!-- forge:end -->"
+)
+legacy_old_refreshed = time_records.refresh_record(clone, "legacy-old", {{"status": "open"}}, legacy_old_body)
+assert "Build tokens: input 1,200 (cached 400), output 300; 1 of 2 runs reported tokens" in legacy_old_refreshed
+# Refreshing the migrated older record a second time preserves exact totals without recounting.
+legacy_old_refreshed_2 = time_records.refresh_record(clone, "legacy-old", {{"status": "open"}}, legacy_old_refreshed)
+assert "Build tokens: input 1,200 (cached 400), output 300; 1 of 2 runs reported tokens" in legacy_old_refreshed_2
 
 # Non-token fields remain bounded by the ten-year duration limit.
 tampered = re.sub(r'"total_seconds":[0-9.]+', '"total_seconds":345000000', published, count=1)

@@ -93,7 +93,7 @@ def test_1_insights_limits_and_displays_reported_merge_tokens(client, gh):
     rows += [merge(11, report(tied, [run("work", "Zulu", 900, 100, cached_input_tokens=800)]),
                    at=NOW - timedelta(days=8))]
     lines = "\n".join(f"{stage} tokens: input 1,000 (cached 0), output 100{suffix}"
-                      for stage, suffix in (("Build", "; 1 of 2 runs reported tokens"), ("Review", ""), ("Plan read", "")))
+                      for stage, suffix in (("Build", "; 1 of 2 runs reported tokens; on plan"), ("Review", "; on plan"), ("Plan read", "")))
     rows.append(merge(12, report(lines, [run("work", "alpha", 1000, 100), run("work", "alpha"),
                                           run("review", "alpha", 1000, 100), run("read", "alpha", 1000, 100)]),
                       title="`forge next --json` shows work"))

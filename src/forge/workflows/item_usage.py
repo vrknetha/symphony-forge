@@ -36,7 +36,7 @@ def _price_date(receipt: dict[str, Any]) -> str | None:
 
 
 def _is_terminal(receipt: dict[str, Any]) -> bool:
-    return receipt.get("status") in run_usage.TERMINAL_STATUSES
+    return receipt.get("role") == "legacy" or receipt.get("status") in run_usage.TERMINAL_STATUSES
 
 
 def _is_settled(row: dict[str, Any], number: int | None, until: datetime | None) -> bool:
@@ -125,7 +125,10 @@ def all_receipts(events: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     rows = list(events)
     receipts = run_usage.attempts(rows)
     receipt_runs = {r["run_id"] for r in receipts if r.get("run_id")}
-    legacy = run_usage._legacy_attempts(rows, receipt_runs)
+    # Published PR time records normalize per-row item to ""; restore a sentinel so legacy
+    # run-end rows from older releases remain readable on refresh from a fresh clone.
+    legacy_rows = [{**row, "item": row.get("item") or "_"} if row.get("event") == "run end" else row for row in rows]
+    legacy = run_usage._legacy_attempts(legacy_rows, receipt_runs)
     return [*receipts, *legacy]
 
 
@@ -174,6 +177,10 @@ def validate_usage(usage: Any) -> None:
         if not isinstance(attempt, dict):
             raise ValueError("Invalid open attempt")
         validate_event_tokens(attempt)
+    if "settled_runs" in usage:
+        settled_runs = usage["settled_runs"]
+        if not isinstance(settled_runs, list) or not all(isinstance(r, str) and r for r in settled_runs):
+            raise ValueError("Invalid settled_runs")
 
 
 def check_non_token_bounds(value: Any, limit: int, *, _in_tokens: bool = False) -> None:
@@ -198,56 +205,6 @@ def validate_event_tokens(row: dict[str, Any]) -> None:
         raise ValueError("Invalid attempt duration")
 
 
-def summarize(
-    events: Iterable[dict[str, Any]],
-    *,
-    published_usage: dict[str, Any] | None = None,
-    settled_round: int | None = None,
-    settled_until: datetime | None = None,
-    has_legacy_summary: bool = False,
-) -> dict[str, Any]:
-    """Combine published grouped usage with unsettled local receipts without double-counting."""
-    receipts = all_receipts(events)
-    pub_groups = (published_usage or {}).get("groups") or []
-    pub_open_rows = (published_usage or {}).get("open_attempts") or []
-    pub_open_ids = {r.get("attempt_id") for r in pub_open_rows if isinstance(r, dict) and r.get("attempt_id")}
-
-    # Merge any published open attempt records with local updates of the same attempt_id.
-    local_by_id = {r["attempt_id"]: r for r in receipts if r.get("attempt_id")}
-    extra_receipts: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-
-    for pub_open in pub_open_rows:
-        aid = pub_open.get("attempt_id")
-        if not aid:
-            continue
-        seen_ids.add(aid)
-        if aid in local_by_id:
-            merged = run_usage._merge_receipt(pub_open, local_by_id[aid])
-            extra_receipts.append(merged)
-        else:
-            extra_receipts.append(pub_open)
-
-    for receipt in receipts:
-        aid = receipt.get("attempt_id")
-        if aid in seen_ids:
-            continue
-        if aid in pub_open_ids or not _is_settled(receipt, settled_round, settled_until):
-            extra_receipts.append(receipt)
-
-    # Only include open attempts that are still non-terminal; terminal ones are already in groups.
-    groups = merge_groups(pub_groups, from_receipts(extra_receipts))
-    open_attempts = [r for r in extra_receipts if not _is_terminal(r)]
-    incomplete_history = bool((published_usage or {}).get("incomplete_history")) or (
-        has_legacy_summary and published_usage is None
-    )
-    return {
-        "groups": groups,
-        "incomplete_history": incomplete_history,
-        "open_attempts": open_attempts,
-    }
-
-
 def compact_usage(
     all_events: Iterable[dict[str, Any]],
     *,
@@ -257,10 +214,12 @@ def compact_usage(
     has_legacy_summary: bool = False,
 ) -> dict[str, Any]:
     """Build the compact usage record stored in a pull request's time-record comment."""
-    receipts = all_receipts(all_events)
+    events_list = list(all_events)
+    receipts = all_receipts(events_list)
     pub_groups = (published_usage or {}).get("groups") or []
     pub_open_rows = (published_usage or {}).get("open_attempts") or []
     pub_open_ids = {r.get("attempt_id") for r in pub_open_rows if isinstance(r, dict) and r.get("attempt_id")}
+    pub_settled_runs = {r for r in ((published_usage or {}).get("settled_runs") or []) if isinstance(r, str) and r}
     local_by_id = {r["attempt_id"]: r for r in receipts if r.get("attempt_id")}
 
     settled_receipts: list[dict[str, Any]] = []
@@ -282,11 +241,16 @@ def compact_usage(
         aid = receipt.get("attempt_id")
         if aid in seen_ids:
             continue
-        if aid in pub_open_ids or not _is_settled(receipt, settled_round, settled_until):
-            if _is_terminal(receipt):
-                settled_receipts.append(receipt)
-            else:
-                open_receipts.append(receipt)
+        run_id = receipt.get("run_id")
+        if aid not in pub_open_ids:
+            if run_id and run_id in pub_settled_runs:
+                continue
+            if _is_settled(receipt, settled_round, settled_until):
+                continue
+        if _is_terminal(receipt):
+            settled_receipts.append(receipt)
+        else:
+            open_receipts.append(receipt)
 
     groups = merge_groups(pub_groups, from_receipts(settled_receipts))
     incomplete_history = bool((published_usage or {}).get("incomplete_history")) or (
@@ -303,14 +267,17 @@ def compact_usage(
         }
         for r in open_receipts
     ]
+    settled_runs = sorted(pub_settled_runs | {r["run_id"] for r in settled_receipts if isinstance(r.get("run_id"), str) and r["run_id"]})
     out: dict[str, Any] = {
         "groups": groups,
         "incomplete_history": incomplete_history,
         **({"open_attempts": compact_open} if compact_open else {}),
+        **({"settled_runs": settled_runs} if settled_runs else {}),
     }
     settled_times = [
         at for r in settled_receipts
-        if (at := when(r.get("started_at") or r.get("at"))) is not None
+        for field in ("started_at", "ended_at", "at")
+        if (at := when(r.get(field))) is not None
     ]
     prev_until = when((published_usage or {}).get("until"))
     if settled_times:
@@ -319,6 +286,17 @@ def compact_usage(
     elif prev_until:
         out["until"] = prev_until.isoformat()
     return out
+
+
+def prune_settled_runs(usage: dict[str, Any], kept_events: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Retain settled_runs only for run-end rows still present in the unfolded PR record."""
+    if not usage.get("settled_runs"):
+        return usage
+    live = {e.get("run_id") for e in kept_events if e.get("event") == "run end" and isinstance(e.get("run_id"), str)}
+    kept = [rid for rid in usage["settled_runs"] if rid in live]
+    if kept:
+        return {**usage, "settled_runs": kept}
+    return {k: v for k, v in usage.items() if k != "settled_runs"}
 
 
 def stage_totals(usage: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -379,7 +357,7 @@ def render_lines(
     ready: dict[str, Any] | None,
     shortened: bool,
     *,
-    usage: dict[str, Any] | None = None,
+    usage: dict[str, Any],
 ) -> list[str]:
     """Render the Build, token, Size and Cost lines inside PR 'How it went'."""
     starts = {e.get("id"): e for e in events if e.get("event") == "run start" and e.get("id")}
@@ -409,9 +387,6 @@ def render_lines(
             label += " requested"
         if label not in builds:
             builds.append(label)
-
-    if usage is None:
-        usage = summarize(events, has_legacy_summary=shortened)
 
     lines: list[str] = []
     if builds:
@@ -460,5 +435,5 @@ def render_lines(
     )
     lines.append(f"Cost: {estimate['display']}")
     if shortened:
-        lines.append("Earlier history was shortened; its models and tokens are not shown.")
+        lines.append("Earlier history was shortened; its earlier models are not shown.")
     return lines
