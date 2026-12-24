@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:20:13.307828+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/per-theme-non-color-tokens",
+  "done_when": "forge close compares per-theme light/dark shadow, radius, and spacing tokens from docs/design/tokens.json against :root and .dark without crashing with AttributeError",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:20:13.292060+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Handle per-theme light and dark token values for shadow, radius, and spacing in theme-drift checks"
+}
