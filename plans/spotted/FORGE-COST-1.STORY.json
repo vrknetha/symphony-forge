@@ -32,6 +32,17 @@
       "item": "FORGE-COST-1/STORY",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board_story_history.py\tGate: test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once",
+      "kind": "edge",
+      "path": "tests/test_board_story_history.py",
+      "line": 217,
+      "text": "Gate: test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once",
+      "from": "review",
+      "item": "FORGE-COST-1/STORY",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
