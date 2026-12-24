@@ -1,0 +1,95 @@
+{
+  "accounting_since": "2026-12-23T01:22:57.281313+00:00",
+  "branch": "task/FORGE-REBRAND-1-DOCS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_4_branding_assets() in tests/test_branding_assets.py",
+      "file": "tests/test_branding_assets.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 180,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Item 2 does not verify the new GitHub destination in public guides and coordinator commands",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2cdb073a9c41600f864f2079f0ec31dd734e361a06378742e0a0434729e7f5db",
+    "changed": "06f9513171610d4d2aea6f19f98c678d43f5737b251a335b491549b0881639e7",
+    "commit": "c3e67b57a5e937aa5025af9614cd7352b21425ca",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fa509d78-fc27-4f52-bcf4-40464c7057bf",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "8960e82f5d2bf01365486cd96d82bc2363a5d483fc98c872b5f8ff5cdfe127a1",
+      "proof": "9aa0c4b4604d877655c47b6db3cd5360361c369e6bd4bf1cee2a2efb464b92d1",
+      "requirements": "b3ad7ddc4d897ce69c2153392fccbc294d8f685092dd78e88ddaefa12d38b977",
+      "review_level": "P1",
+      "tests_workflows": "0c2a966784381489eb292f26bee163f3e7730ddd6b2e3f8e8c9055e7aa1b7cdc"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-22T11:18:06.183208+00:00",
+      "dependency": "FORGE-REBRAND-1/LOGO",
+      "ended_at": "2026-12-22T15:32:54Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "06836071-d824-4e98-af88-81a2097d4da1"
+    },
+    {
+      "at": "2026-12-22T15:41:50.346159+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "fdc62976-f9b4-48e8-9eb4-ee330d987317"
+    },
+    {
+      "at": "2026-12-23T01:22:57.267448+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-23T01:23:33.938553+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T01:31:13.551873+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T01:31:25.997055+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T01:34:47.938852+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "9574a264-73ec-4b28-8e4a-268d7f2890ab",
+    "head": "c225d1d0a4c9e7a6d769c67f5f76055ef978095d",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

@@ -357,7 +357,7 @@ def test_3_send_defaults_to_fyi_and_syncs_guides_for_new_and_upgraded_repos(repo
 
     posts = _read_posts(posts_log)
     assert len(posts) == 4
-    sig = "⚒️ Symphony Forge · Forge Test (main)"
+    sig = "⚒️ SymphonyForge · Forge Test (main)"
     assert posts[0]["text"] == "<@U2> ui:\nFrom U1 main\n[fyi] Ready for review."
     _assert_compact_blocks(posts[0], "<@U2> (ui) · *💬 Heads up*\nReady for review.", sig)
     assert posts[1]["text"] == "forge-all\nFrom U1 main\n[fyi] Main updated."

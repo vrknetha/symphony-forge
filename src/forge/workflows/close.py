@@ -251,6 +251,20 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                                   state, item, reviewer, skip, merge_reviewer, check_installed=False, reviewer_reason=reason)
     repairs = bool(stacked_on and (state.get("review") or {}).get("commit") and
                    merge_review.repairs(top, state["review"]["commit"]))
+    migration_warnings.fetch_default(top, default, refreshed=refreshed)
+    refreshed = True
+    if (task._merged(f"origin/{default}", item, top)
+            and repo.run("git", "merge-base", "--is-ancestor", f"origin/{default}", "HEAD", cwd=top).returncode != 0):
+        if adopting:
+            init.protect(top, default, cfg["checks"])
+        _attach(top, item, branch)
+        finish()
+        repo.record_event(top, item, "item finished")
+        if pr:
+            _refresh_record(top, item, state, pr)
+        if not retried_history and backfill.upgrade_fix(top, item, state):
+            backfill.run(top)
+        return _merged(top, item, default=default)
     try:
         _merge_default(top, item, branch, default, pr, cfg, refreshed=refreshed, publish=False)
     except repo.Refused as error:
@@ -742,6 +756,9 @@ def _merge_default(top: Path, item: str, branch: str, default: str,
                    *, publish: bool = True) -> None:
     migration_warnings.fetch_default(top, default, refreshed=refreshed)
     repo.command_fact(("fetch default", default), top, lambda: None)
+    if (task._merged(f"origin/{default}", item, top)
+            and repo.run("git", "merge-base", "--is-ancestor", f"origin/{default}", "HEAD", cwd=top).returncode != 0):
+        return
     state = repo.read_state(item, top) or {}
     base, parent = str(state.get("base", "")), str(state.get("stacked_on", ""))
     target, original = f"origin/{default}", repo.git("rev-parse", "HEAD", cwd=top)
@@ -1048,9 +1065,12 @@ def _attach(top: Path, item: str, branch: str) -> None:
               f"({(getattr(error, 'stderr', '') or str(error)).strip()}). The next forge close tries again.")
 
 
-def _merged(top: Path, item: str) -> int:
+def _merged(top: Path, item: str, *, default: str = "") -> int:
     """A merged task needs no outcome step when its merge already recorded completion."""
-    print(f"The pull request for {item} is merged.")
+    if default:
+        print(f"{item} is already merged on {default}.")
+    else:
+        print(f"The pull request for {item} is merged.")
     key, _, name = item.partition("/")
     if name:
         if story.completed(top, key, story.landed_ref(top)).get("status") == "done":

@@ -99,7 +99,7 @@ if record is None:
             log.write(json.dumps(args) + "\\n")
         sys.exit(78)
     env = {**os.environ, "HOME": os.environ["BENCH_GH_HOME"],
-           "GH_REPO": "vrknetha/symphony-forge", "GH_PROMPT_DISABLED": "1",
+           "GH_REPO": "knacklabs/symphonyforge", "GH_PROMPT_DISABLED": "1",
            "GH_PAGER": "cat", "NO_COLOR": "1"}
     got = subprocess.run([real, *args], env=env, capture_output=True, text=True, timeout=90)
     record = dict(args=args, status=got.returncode, stdout=got.stdout, stderr=got.stderr)
@@ -482,7 +482,7 @@ def measure(args, source, output, scratch):
         (normalized / path.name).write_bytes(data)
         checksums[path.name] = hashlib.sha256(data).hexdigest()
     report = {
-        "snapshot": SNAPSHOT, "clock": CLOCK, "github_repo": "vrknetha/symphony-forge",
+        "snapshot": SNAPSHOT, "clock": CLOCK, "github_repo": "knacklabs/symphonyforge",
         "versions": versions, "host": platform.platform(), "counts": counts,
         "refs": inventory, "worktrees": worktrees, "plans": plans, "checksums": checksums,
         "pypi_release": "1.2.58",

@@ -1,14 +1,14 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg">
-  <img alt="Symphony Forge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
+  <img alt="SymphonyForge — A software factory for your repository: Idea, Plan, Approve, Build and Review, Merge" src="docs/assets/hero-light.svg" width="100%">
 </picture>
 
 [![PyPI version](https://img.shields.io/pypi/v/symphony-forge?style=flat-square&color=1D4ED8)](https://pypi.org/project/symphony-forge/)
 [![Python 3.11+](https://img.shields.io/pypi/pyversions/symphony-forge?style=flat-square&color=0F766E)](https://pypi.org/project/symphony-forge/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-59636E?style=flat-square)](LICENSE)
 
-# Symphony Forge
+# SymphonyForge
 
 **A software factory for your repository.**
 
@@ -24,20 +24,20 @@ Open your agent in a GitHub repo and say:
 
 **“Set up Forge in this repo. My first idea is to let users export their search results as a CSV. Show me the plan.”**
 
-Symphony Forge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
+SymphonyForge is inspired by OpenAI’s [Symphony specification](https://github.com/openai/symphony/blob/main/SPEC.md). OpenAI does not publish or endorse Forge.
 
 ## Results so far
 
-Forge's own repository, 2026-12-12 to 2026-12-20 (UTC).
+Forge's own repository, 2026-12-14 to 2026-12-22 (UTC).
 The counts include fixes and story parts that merged in these nine days.
 
 | Work | Merged | Median start to merge | Merged in one round | Merged within two rounds |
 | --- | ---: | ---: | ---: | ---: |
-| Fixes | 104 | 43 min (104 of 104) | 47% (36 of 76) | 74% (56 of 76) |
-| Story parts | 156 | 552 min (154 of 156) | 10% (9 of 90) | 34% (31 of 90) |
-| Total | 260 | — | 27% (45 of 166) | 52% (87 of 166) |
+| Fixes | 101 | 41 min (101 of 101) | 43% (31 of 72) | 68% (49 of 72) |
+| Story parts | 109 | 793 min (109 of 109) | 2% (1 of 46) | 15% (7 of 46) |
+| Total | 210 | — | 27% (32 of 118) | 47% (56 of 118) |
 
-Median human touches per story: 1 (30 of 39 stories).
+Median human touches per story: 2 (19 of 24 stories).
 A story counts when its last approved part merges in these nine days.
 The median uses stories with complete touch counts.
 
@@ -65,7 +65,7 @@ After approval, a builder writes the code and an end-to-end test that runs a fil
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/factory-floor-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/factory-floor-light.svg">
-  <img alt="The Symphony Forge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
+  <img alt="The SymphonyForge factory floor: Idea, Plan, Cold Read, Approve, Build, Review and Test, and Merged, with the Background Runner managing free builder and test slots" src="docs/assets/factory-floor-light.svg" width="100%">
 </picture>
 
 Once you approve a story, Forge's background runner takes over. You can close the chat.
@@ -119,11 +119,11 @@ Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan r
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.67 release notes](src/forge/release-notes/v1.2.67.md) for the latest changes.
+See the [v1.2.68 release notes](src/forge/release-notes/v1.2.68.md) for the latest changes.
 
 ## Inspect a real change
 
-Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/vrknetha/symphony-forge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
+Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/knacklabs/symphonyforge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
 
 ### Learn more
 

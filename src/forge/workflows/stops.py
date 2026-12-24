@@ -275,13 +275,39 @@ def work_resumes(tree: Path, item: str) -> Iterator[None]:
             lift(tree, item, keep_stop=True, notice=notice)
 
 
+def _conflicted_worktree_stops(top: Path) -> list[tuple[str, str, str]]:
+    """Report worktrees whose .factory state record holds Git merge conflict markers."""
+    from forge.state import item_records
+    from forge.workflows import work_queue
+
+    found: list[tuple[str, str, str]] = []
+    for branch, tree in sorted(story.worktrees(top).items()):
+        for item in work_queue._branch_items(branch):
+            try:
+                repo.read_state(item, tree)
+            except repo.Refused as exc:
+                if not item_records.is_conflict_refusal(exc):
+                    raise
+                rel = repo.state_path(item)
+                found.append((
+                    item,
+                    f"{rel} in {tree} has merge conflict markers from an unfinished merge.",
+                    f"Next: git -C {repo.quote(str(tree))} merge --abort",
+                ))
+                break
+    return found
+
+
 def offline_report(top: Path) -> int:
     from forge.workflows import runner_env as runner
 
     live = runner.active()
     status = "paused" if "paused" in live else "running" if live else "stopped"
     lines = ["Offline status", f"Runner is {status}."]
-    if rows := open_list(top):
+    conflicts = _conflicted_worktree_stops(top)
+    conflicted_items = {item for item, _, _ in conflicts}
+    rows = [*conflicts, *(row for row in open_list(top) if row[0] not in conflicted_items)]
+    if rows:
         for item, reason, step in rows:
             lines.extend([f"{item} needs you:", reason, step])
     else:

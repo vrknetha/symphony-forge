@@ -120,7 +120,7 @@ Use Mainline Deploy only when the user explicitly requests deployment. Open the
 See [command recipes](settings-reference.md#choose-a-command-for-the-work).
 `forge ask` resumes the last chat in the same checkout and model family.
 Use `--new` or switch model families to start fresh. Each turn is read-only. It runs immediately on demand without joining the worker queue.
-[Read-only access](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
+[Read-only access](https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#what-a-read-only-turn-gets).
 [Fix branch and size rules](close-reference.md#preparing-work-and-proof).
 
 For a docs-only fix, use this form in the Proof list:
@@ -412,7 +412,7 @@ File a bug on Forge's GitHub only after they agree. No client code, names, paths
 Read the template text from GitHub and drop its front matter:
 
 ```
-gh api repos/vrknetha/symphony-forge/contents/.github/ISSUE_TEMPLATE/forge-bug.md -H "Accept: application/vnd.github.raw"
+gh api repos/knacklabs/symphonyforge/contents/.github/ISSUE_TEMPLATE/forge-bug.md -H "Accept: application/vnd.github.raw"
 ```
 
 Fill every section, then save the filled body with your own file-writing tool as UTF-8.
@@ -431,7 +431,7 @@ The template's sections, which the body file keeps exactly:
 After consent, use:
 
 ```
-gh issue create --repo vrknetha/symphony-forge --title "<short plain title>" --body-file <that file>
+gh issue create --repo knacklabs/symphonyforge --title "<short plain title>" --body-file <that file>
 ```
 
 ## Laptop setup and after cloning
@@ -470,8 +470,8 @@ Doctor's SDK, project trust and UI skill checks follow the selected tool.
 If you use Claude, open Claude Code in the repo once and accept the trust question before running headless Claude commands.
 
 Install Forge's tools with the
-[Mac](https://raw.githubusercontent.com/vrknetha/symphony-forge/main/scripts/install-mac.sh)
-or [Windows](https://raw.githubusercontent.com/vrknetha/symphony-forge/main/scripts/install-windows.ps1)
+[Mac](https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-mac.sh)
+or [Windows](https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/install-windows.ps1)
 installer. Follow its prompts to sign in to GitHub and your agent.
 
 After each clone, install the pinned `version` in `forge.toml` with
@@ -519,7 +519,7 @@ plan turn, run `forge read <story>`.
 
 ## The Forge pane
 
-`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphony-forge`, installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows. This guide remains a separate skill.
+`/forge` opens a live pane in Claude Code (terminal and desktop) from plugin `symphonyforge` (`symphonyforge@symphonyforge` from `knacklabs/symphonyforge`), installed by `forge sync` ([run reference](run-reference.md#installing-the-mod)). It shows active builds, tests and reviews with round and elapsed time, plus one top line if anything needs the person, falling back to text when needed. It reads `forge lanes --json` every 3 seconds while open, starts no turn and shows no next command (`forge next` does). In `/config` ("When the Forge pane opens"), `"typed"` (default) opens on `/forge` and `"always"` opens in wide windows (after the plugin rename, this setting resets to `"typed"` — set `"always"` again in `/config`). This guide remains a separate skill.
 
 ## Handoff
 
@@ -691,7 +691,7 @@ keeping ignored data and non-cache files; open or dirty checkouts stay and refus
 
 Close runs the time-story backfill as part of the upgrade, with nothing extra to type: it rebuilds open items and up to 20 recently merged items from the last six weeks from git and GitHub (marked "rebuilt from history", unknown spans left unknown). If GitHub is unreachable, the next close retries the same batch; the agent then opens the board and reports what is still missing. Start-time repairs and fresh checkouts share this bound, keeping unaffected items untouched and older text intact.
 
-If a repo pins a release missing from PyPI, install a published PyPI release with `uv tool install --force symphony-forge==X.Y.Z`, then run `forge upgrade vX.Y.Z`. If the default branch still installs from the retired GitHub repo, follow [upgrade recovery steps](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository). Until the upgrade merges, the default branch keeps working; afterward, older branches keep their pin until you merge `origin/<default>` into your branch (if close stops for an older pin, run `forge work <item>` then `forge close <item>`).
+If a repo pins a release missing from PyPI, install a published PyPI release with `uv tool install --force symphony-forge==X.Y.Z`, then run `forge upgrade vX.Y.Z`. If the default branch still installs from the retired GitHub repo, follow [upgrade recovery steps](https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#recovering-upgrades-from-the-retired-github-repository). Until the upgrade merges, the default branch keeps working; afterward, older branches keep their pin until you merge `origin/<default>` into your branch (if close stops for an older pin, run `forge work <item>` then `forge close <item>`).
 
 ## Refresh dependencies
 

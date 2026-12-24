@@ -108,7 +108,7 @@ STORY_STATES = ("done", "building", "approved, not started", "waiting for approv
 IN_PROGRESS_STATES = ("building", "in progress", "ready to merge")  # the board page's In progress group
 WORK_STATES = ("done", "ready to merge", "in progress", "to do")
 FIELDS = "headRefName,headRefOid,state,title,body,mergedAt,mergedBy,author,number,url,isDraft,updatedAt,files"
-QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft,isCrossRepository"
+QUEUE_OPEN = "headRefName,headRefOid,body,url,isDraft,isCrossRepository,author"
 NUMBERS_MERGED = "headRefName,number,state,mergedAt,files"
 
 

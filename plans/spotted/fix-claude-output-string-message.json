@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_claude_output_string_message.py\tNot done: prove the string-message stream finishes cleanly through forge work for both new and existing repos\tfix-claude-output-string-message",
+      "kind": "bug",
+      "path": "tests/test_claude_output_string_message.py",
+      "line": 11,
+      "text": "Not done: prove the string-message stream finishes cleanly through forge work for both new and existing repos",
+      "from": "blocking",
+      "item": "fix-claude-output-string-message",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_claude_output_string_message.py\tTest: exercise malformed response, usage, content and errors on the event paths that consume them\tfix-claude-output-string-message",
+      "kind": "bug",
+      "path": "tests/test_claude_output_string_message.py",
+      "line": 14,
+      "text": "Test: exercise malformed response, usage, content and errors on the event paths that consume them",
+      "from": "blocking",
+      "item": "fix-claude-output-string-message",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/sdk_read.py\tJoins event.get(\"errors\") or [] directly without guarding against a non-list errors field on the read path.",
+      "kind": "edge",
+      "path": "src/forge/workflows/sdk_read.py",
+      "line": 71,
+      "text": "Joins event.get(\"errors\") or [] directly without guarding against a non-list errors field on the read path.",
+      "from": "worker",
+      "item": "fix-claude-output-string-message",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "accounting_since": "2026-12-23T10:02:24.906006+00:00",
+  "allow_large": "Release v1.2.68 version bump touches 7 release pin and workflow files",
+  "base": "740b374dac6f700d9f219436efdb939fc393eb40",
+  "branch": "fix/release-v1-2-68",
+  "chat": {
+    "approval": null,
+    "claude": {
+      "id": "323a9750-52ec-45dd-85ef-dab5355312e0",
+      "rounds": 0,
+      "start": "d4cd001dfe523e1706a9ad476e2189f1c887d870"
+    },
+    "conversation": null,
+    "head": null,
+    "start": null
+  },
+  "done_when": "src/forge/__init__.py sets __version__ to 1.2.68, forge.toml and all release pins are refreshed via scripts/refresh-release-pins.py and forge sync, README results are refreshed via scripts/refresh_readme_results.py, src/forge/release-notes/v1.2.68.md covers all client-visible changes since v1.2.67 without internal work, tests, or client names, and .github/release-notes-check.py v1.2.68 HEAD passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 1,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/release-notes/v1.2.68.md",
+      "file": "src/forge/release-notes/v1.2.68.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 14,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Follow-up: Make the Slack upgrade command compatible with Windows PowerShell",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5d106353742c0d00395c62691e135c47b32ea19e87f238bd9d71d997784ddf70",
+    "changed": "34c5125a30dd551d70af573484fc274c6b48b53465175243b828e86fb09fbebc",
+    "commit": "14e934d9418080de86cc3690cec02841ea14f5a7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "22a95adf-7243-4604-adf3-4f8e006f3a2b",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e5165568e7da3caa567529abee5d7722d245465f5dddd0b3c3e5837d24737855",
+      "proof": "86959d301deb3eb6682e121fddacc9aceb92a1abdde8311021e21d39e6f0c911",
+      "requirements": "12874a9e99631768ddf09c5c267553e565f8da3ba366d07f7266b0f32f4e2b0a",
+      "review_level": "P1",
+      "tests_workflows": "508594831ba55e4e080eb66a8fa03af2d48fc4c41a9482c71860aaa9db3713ab"
+    },
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "working",
+  "steps": [
+    {
+      "at": "2026-12-23T10:02:24.892248+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-23T10:03:11.432874+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T11:48:40.589650+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T11:50:50.452978+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T12:30:29.572940+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T12:32:17.758526+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T12:37:52.709921+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-23T13:34:11.993131+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-23T14:49:04.295099+00:00",
+      "round": 5,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "625d0f06-5ef2-4268-ad9f-109ff40c84f3",
+    "head": "e46c6d2257f8a8576ea4950baf51a1234288b840",
+    "keys": {},
+    "round": 4
+  },
+  "tool": "claude",
+  "touch_ids": [
+    "d725a7a49269130d0ebdce51"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "why": "Cut SymphonyForge v1.2.68 with release notes covering all client-visible changes since v1.2.67",
+  "worker": "claude"
+}

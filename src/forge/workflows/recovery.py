@@ -126,10 +126,14 @@ def queue_rows(rows: list[dict[str, Any]], entries: dict[str, Entry]) -> list[di
             continue
         title = queue.get(item, {}).get("title") or entry.state.get("title") or entry.state.get("why") or item
         kind = "Fix" if repo.ITEM.fullmatch(item)["fix"] else "Story part" if "/" in item else "Story"
-        state, action = {"local": ("In progress", "Continue the work in its checkout."),
-                         "wait": ("Waiting", entry.reason),
-                         "pickup": ("Waiting", entry.reason or "Continue from a checkout of this work."),
-                         "cleanup": ("Merged", "Finish cleaning up the checkout.")}[entry.action]
+        if entry.action == "wait" and entry.path and "merge conflict markers" in entry.reason:
+            state, action = ("Needs you",
+                             f"Abort the unfinished merge in {entry.path}: git -C {repo.quote(str(entry.path))} merge --abort.")
+        else:
+            state, action = {"local": ("In progress", "Continue the work in its checkout."),
+                             "wait": ("Waiting", entry.reason),
+                             "pickup": ("Waiting", entry.reason or "Continue from a checkout of this work."),
+                             "cleanup": ("Merged", "Finish cleaning up the checkout.")}[entry.action]
         queue[item] = dict(key=item, title=" ".join(title.split()), kind=kind, state=state, action=action, group=None)
     return [{**row, "place": place} for place, row in enumerate(queue.values(), 1)]
 
@@ -138,6 +142,9 @@ def lines(top: Path, entry: Entry, prs: dict[str, Any], refusals: dict[Path, str
     label = entry.state.get("title") if entry.branch.startswith("story/") else None
     label = label or (f"The fix {entry.item}" if repo.ITEM.fullmatch(entry.item)["fix"] else entry.item)
     if entry.action == "wait":
+        if entry.path and "merge conflict markers" in entry.reason:
+            return [f"{label} must wait. {entry.reason}",
+                    f"Next: git -C {repo.quote(str(entry.path))} merge --abort"]
         return [f"{label} must wait. {entry.reason}"]
     if entry.action == "cleanup" and entry.reason:
         return [f"{label} is merged. {entry.reason}"]
@@ -241,10 +248,16 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
                 continue
             local = None
             unreadable = False
+            conflict_reason = ""
             if path:
+                from forge.state import item_records
                 try:
                     local = repo.read_state(item, path)
-                except (repo.Refused, OSError):
+                except repo.Refused as exc:
+                    unreadable = True
+                    if item_records.is_conflict_refusal(exc):
+                        conflict_reason = f"{rel} in {path} has merge conflict markers from an unfinished merge."
+                except OSError:
                     unreadable = True
             selected = newest[0] if newest else next(iter(sorted(heads)), "")
             state = story.json_of(blobs.get(f"{selected}:{rel}"))
@@ -299,8 +312,9 @@ def inventory(top: Path, opened: list[dict[str, Any]], merged: set[str],
             needs_history = not is_story and (not path or not checked_worktrees or recorded_finished)
             if remote and not finished and not pr and (branch in starts or needs_history):
                 check_history.add(branch)
-            reason = ("Check the saved branches and pull request." if conflict or unreadable else
-                      PAUSED if stops.stopped(top, item) else "")
+            reason = (conflict_reason or
+                      ("Check the saved branches and pull request." if conflict or unreadable else
+                       PAUSED if stops.stopped(top, item) else ""))
             action = "wait" if reason else "cleanup" if finished else "local" if path else "pickup"
             candidates[item].append(Entry(item, branch, selected, {**repo.without_size_stop(state), "branch": branch},
                                           plan, path, action, reason, pr))

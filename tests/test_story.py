@@ -66,10 +66,10 @@ if args == ["--version"]:
     sys.exit(0)
 if args[:1] == ["plugin"]:
     if args == ["plugin", "marketplace", "list", "--json"]:
-        print(json.dumps([{{"name": "symphony-forge", "source": "github",
-                            "repo": "vrknetha/symphony-forge"}}]))
+        print(json.dumps([{{"name": "symphonyforge", "source": "github",
+                            "repo": "knacklabs/symphonyforge"}}]))
     elif args == ["plugin", "list", "--json"]:
-        print(json.dumps([{{"id": "symphony-forge@symphony-forge", "scope": "user", "enabled": True,
+        print(json.dumps([{{"id": "symphonyforge@symphonyforge", "scope": "user", "enabled": True,
                            "version": "1.2.6"}}]))
     sys.exit(0)
 prompt = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8").read()  # UTF-8 whatever the code page

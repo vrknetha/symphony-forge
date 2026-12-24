@@ -36,7 +36,7 @@ ROUTES = {
     "decision open": "open_decisions", "decision answer": "open_decisions",
     "roadmap add": "records", "roadmap retire": "records",
     "hook context": "nextstep", "hook handoff": "nextstep", "hook approval": "approval",
-    "hook deny": "deny", "hook pre-commit": "githooks", "hook pre-push": "githooks",
+    "hook deny": "deny", "hook usage": "native_usage", "hook pre-commit": "githooks", "hook pre-push": "githooks",
     "hook merge-roadmap": "sync", "hook pr-check": "prcheck",
 }
 GROUP_OWNERS = {"story": "story", "task": "task", "fix": "task", "spec": "records",

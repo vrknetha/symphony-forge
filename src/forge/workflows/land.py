@@ -66,6 +66,8 @@ def _update_branch(tree: Path, item: str, branch: str, head: str) -> None:
     """Use close's clean update before selecting the release for this checkout."""
     default = repo.default_branch(tree)
     repo.git("fetch", "-q", "origin", default, cwd=tree)
+    if task._merged(f"origin/{default}", item, tree):
+        return
     pr = close._pull_request(tree, branch) or {}
     if repo.current_branch(tree) != branch or repo.git("rev-parse", "HEAD", cwd=tree) != head:
         raise repo.Refused("The work branch changed during recovery.", f"Run forge land {item}")
@@ -442,6 +444,13 @@ def _land_one(args: argparse.Namespace, item: str, top: Path, queued: bool) -> i
                     f"origin/{repo.default_branch(top)}", stacked_on, top):
                 return land_outcome.publish(item, "wait", "dependency", stacked_on)
             # Merged since close looked: close again, so its merged path reports and tidies.
+            default_ref = f"origin/{repo.default_branch(top)}"
+            if (not merged and task._merged(default_ref, item, top)
+                    and repo.run("git", "merge-base", "--is-ancestor", default_ref, "HEAD", cwd=top).returncode != 0):
+                if _merged(top, branch):
+                    merged = True
+                    continue
+                return land_outcome.publish(item, "cleanup", "already_merged")
             if not merged and _merged(top, branch):
                 merged = True
                 continue

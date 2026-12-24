@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from forge.workflows import repo_runtime as repo
+from forge.workflows import native_usage, repo_runtime as repo, run_usage
 from forge.workflows import ask_tool, codex, contextsize, lane_state as machine, round_notes
 
 UNKNOWN_USAGE = dict.fromkeys(codex.TOKENS)
@@ -234,7 +234,10 @@ def offer(top: Path, target: str, result: dict[str, Any], prompt: str, fresh_pro
                     process={key: owner["process"][key] for key in ("pid", "started")
                              if key in owner["process"]},
                 )
-            _start(top, lock, owner, entry, result=result, offer=shown, run_id=run_id)
+            _start(top, lock, owner, entry, result=result, offer=shown, run_id=run_id,
+                   attempt_id=run_usage.new_attempt_id(), expected_subagent=resume, is_resumed=bool(resume),
+                   previous_attempt_id=previous.get("last_attempt_id") if resume else None,
+                   host_session_id=native_usage.claude_host_session_id())
     print(json.dumps(shown))
     return 0
 
@@ -268,9 +271,14 @@ def hand_out(top: Path, item: str, owner: dict[str, Any], entry: dict[str, Any],
                                    process={key: owner["process"][key] for key in ("pid", "started")
                                             if key in owner["process"]},
                                    requested=True)
+        previous_native = (codex.record(top, item).get("native") or {}) if resume else {}
         _start(top, lock, owner, entry, result={"round": round_number}, role=role, incoming=incoming,
                head=head, started=time.time(), at=repo.now(),
-               model=chosen, run_id=run_id, merge_recovery=repo.__version__ if repo.merge_open(top) else None)
+               model=chosen, run_id=run_id, attempt_id=run_usage.new_attempt_id(),
+               expected_subagent=resume, is_resumed=bool(resume),
+               previous_attempt_id=previous_native.get("last_attempt_id") if resume else None,
+               host_session_id=native_usage.claude_host_session_id(),
+               merge_recovery=repo.__version__ if repo.merge_open(top) else None)
         notes = round_notes.drain(lock)
         report = ("\n\nWait for all background commands from this round to finish. "
                   "End your turn with the final report. Start that message with `Report:`.\n")
@@ -355,6 +363,9 @@ def cancel(entry: dict[str, Any]) -> None:
                 repo.record_event(top, entry["item"], "run end", kind=entry["kind"],
                                   round=entry["round"], run_id=pending["run_id"],
                                   outcome="interrupted", end_known=False, **UNKNOWN_USAGE)
+            native_usage.record_cancel_usage(
+                top, entry["item"], "read" if entry["kind"] == "read" else "build", pending, path=path,
+            )
             codex._record(path, pending=None)
             if round_notes.owned(lock, entry["process"]):
                 lock.unlink(missing_ok=True)

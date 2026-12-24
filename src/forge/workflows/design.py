@@ -196,7 +196,14 @@ def check(top: Path, text: str, ref: str | None = None, *, required: bool = True
 
 def waiting_digest(key: str, top: Path, *, include_dropped: bool = False) -> str | None:
     """The story doc's section hash when the story waits for a first or renewed approval."""
-    state, doc = repo.read_state(key, top), top / "plans" / f"{key}.md"
+    try:
+        state = repo.read_state(key, top)
+    except repo.Refused as exc:
+        from forge.state import item_records
+        if not item_records.is_conflict_refusal(exc):
+            raise
+        return None
+    doc = top / "plans" / f"{key}.md"
     if state is None or not doc.is_file():
         return None
     text = doc.read_text(encoding="utf-8")

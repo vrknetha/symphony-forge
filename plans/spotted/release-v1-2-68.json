@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_tidy_finished_folders.py\tThe older-pin case rejects the word \"Removed \" anywhere in the output, so any release note that uses it fails the test.",
+      "kind": "bug",
+      "path": "tests/test_tidy_finished_folders.py",
+      "line": 31,
+      "text": "The older-pin case rejects the word \"Removed \" anywhere in the output, so any release note that uses it fails the test.",
+      "from": "worker",
+      "item": "release-v1-2-68",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/release-notes/v1.2.68.md\tFollow-up: Make the Slack upgrade command compatible with Windows PowerShell",
+      "kind": "edge",
+      "path": "src/forge/release-notes/v1.2.68.md",
+      "line": 14,
+      "text": "Follow-up: Make the Slack upgrade command compatible with Windows PowerShell",
+      "from": "review",
+      "item": "release-v1-2-68",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

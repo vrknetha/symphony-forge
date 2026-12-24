@@ -279,9 +279,11 @@ def _start_background_listener(directory: Path, data: dict, *, out_stream=None) 
     if service.error:
         label = "Note: Registered fallback keep-alive service" if service.registered else "Warning: Could not register keep-alive service"
         print(f"{label} ({service.error}).", file=target_stream, flush=True)
+    supervised = False
     if service.started:
         proc, log_offset = None, _log_size(log_path)
     elif sys.platform == "win32":
+        supervised = True
         proc, log_offset = slack_service.spawn_supervised_listener(log_path)
     else:
         proc, log_offset = slack_platform.spawn_background_listener(log_path)
@@ -302,6 +304,18 @@ def _start_background_listener(directory: Path, data: dict, *, out_stream=None) 
                 print(f"Slack listener started in the background (pid {live_pid}).", file=target_stream, flush=True)
                 return 0
         rc = proc.poll() if proc is not None else None
+        if rc is None and supervised and not slack_inbox.is_lock_held(inbox_path) and live is None:
+            lines = _read_log_lines(log_path, log_offset, data)
+            if any(line.startswith("forge-slack supervisor: listener exited with code ") for line in lines):
+                proc.terminate()
+                try:
+                    proc.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=2)
+                non_supervisor = [line for line in lines if not line.startswith("forge-slack supervisor: ")]
+                detail = non_supervisor[-1] if non_supervisor else lines[-1]
+                raise ValueError(f"Slack listener failed to start ({detail}). Check {log_path} for details.")
         if rc is not None:
             if not slack_inbox.is_lock_held(inbox_path) and live is None:
                 detail = _read_startup_error(log_path, log_offset, data)

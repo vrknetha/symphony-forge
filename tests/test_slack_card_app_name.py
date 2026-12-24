@@ -67,7 +67,7 @@ def _footer_text(post: dict) -> str:
 
 @pytest.mark.platform
 def test_1_slack_card_footer_app_name_and_validation(repo, tmp_path):
-    """[slack] name validates loudly, private slack.toml overrides it, and footers fall back name -> alias -> Symphony Forge."""
+    """[slack] name validates loudly, private slack.toml overrides it, and footers fall back name -> alias -> SymphonyForge."""
     version = repo.forge("--version").stdout.split()[-1]
     proj = _init_git_repo(tmp_path / "app-repo")
     subprocess.run(
@@ -170,7 +170,7 @@ def test_1_slack_card_footer_app_name_and_validation(repo, tmp_path):
     res_alias = _run_slack(proj, env, "send", "From alias fallback.")
     assert res_alias.returncode == 0, res_alias.stderr
 
-    # 6. Without name or alias, card footer falls back to Symphony Forge.
+    # 6. Without name or alias, card footer falls back to SymphonyForge.
     (proj / "forge.toml").write_text(
         f'version = "{version}"\n\n[slack]\nchannel = "C100"\n',
         encoding="utf-8",
@@ -183,7 +183,7 @@ def test_1_slack_card_footer_app_name_and_validation(repo, tmp_path):
     assert _footer_text(posts[0]) == "⚒️ Ukti Studio · ravi (main) · dev-box"
     assert _footer_text(posts[1]) == "⚒️ Private Override · ravi (main) · dev-box"
     assert _footer_text(posts[2]) == "⚒️ ukti · ravi (main) · dev-box"
-    assert _footer_text(posts[3]) == "⚒️ Symphony Forge · ravi (main) · dev-box"
+    assert _footer_text(posts[3]) == "⚒️ SymphonyForge · ravi (main) · dev-box"
 
     # 7. Invalid project name in private slack.toml or repo forge.toml is refused loudly by forge-slack.
     for raw_val in ('""', '"   "', "42", '"Bad\\nName"'):

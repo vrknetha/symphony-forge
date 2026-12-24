@@ -918,9 +918,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("2.1.291 (Claude Code)")
 elif args == ["plugin", "marketplace", "list", "--json"]:
-    print('[{{"name":"symphony-forge","source":"github","repo":"vrknetha/symphony-forge"}}]')
+    print('[{{"name":"symphonyforge","source":"github","repo":"knacklabs/symphonyforge"}}]')
 elif args == ["plugin", "list", "--json"]:
-    print('[{{"id":"symphony-forge@symphony-forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
+    print('[{{"id":"symphonyforge@symphonyforge","scope":"user","enabled":true,"version":"1.2.6"}}]')
 ''')
     # forge upgrade updates the Codex CLI. Its stub sits in its own folder, outside any
     # installer's folder, so a test that drops "folders with a codex" from PATH keeps bin_dir.
