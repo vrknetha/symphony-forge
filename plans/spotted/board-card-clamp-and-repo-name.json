@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/board_item_time.py\tNot done: the board header shows the hosted origin repository name when available (falling back to the folder name)\tboard-card-clamp-and-repo-name",
+      "kind": "bug",
+      "path": "src/forge/workflows/board_item_time.py",
+      "line": 49,
+      "text": "Not done: the board header shows the hosted origin repository name when available (falling back to the folder name)",
+      "from": "blocking",
+      "item": "board-card-clamp-and-repo-name",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_card_clamp_and_header_repo.py\tTest: Long Needs-you details clamp to three lines and Most-rework titles clamp to two lines\tboard-card-clamp-and-repo-name",
+      "kind": "bug",
+      "path": "tests/test_board_card_clamp_and_header_repo.py",
+      "line": 62,
+      "text": "Test: Long Needs-you details clamp to three lines and Most-rework titles clamp to two lines",
+      "from": "blocking",
+      "item": "board-card-clamp-and-repo-name",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tStandard: Keep the full clamped Most-rework title accessible from the keyboard",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 288,
+      "text": "Standard: Keep the full clamped Most-rework title accessible from the keyboard",
+      "from": "review",
+      "item": "board-card-clamp-and-repo-name",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
