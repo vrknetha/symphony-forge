@@ -2,12 +2,29 @@
   "accounting_since": "2026-12-24T09:37:41.364510+00:00",
   "branch": "task/FORGE-BOARD-CTO-2-CTO-METRICS",
   "human_touches": 0,
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T09:37:41.351783+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T09:38:19.471815+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "745b2ee8fc7d16ad1c3a0fc327c81f0df38c85f0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
