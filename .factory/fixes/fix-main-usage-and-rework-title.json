@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T14:54:55.074535+00:00",
+  "base": "727dc1a882d0a3474a51b8fed281d7ac07872118",
+  "branch": "fix/fix-main-usage-and-rework-title",
+  "done_when": "Unknown input_tokens renders as 'input unknown' in PR usage lines (test_model_run_token_counts.py::test_8 passes) and Insights Most-rework summary elements keep the full title attribute alongside keyboard disclosure (test_board_card_clamp_and_header_repo.py::test_1 and test_board_cto_v2_ui.py pass)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T14:54:55.060818+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Preserve unknown input tokens in PR summaries and keep tooltip title on Insights rework summaries"
+}
