@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/insights.js\tDistinguish unavailable pricing from unavailable token usage on the executive card\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "src/forge/board_app/insights.js",
+      "line": 338,
+      "text": "Distinguish unavailable pricing from unavailable token usage on the executive card",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/board_app/insights.js\tQualify the executive rework tax with its round-tagged denominator and coverage\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "src/forge/board_app/insights.js",
+      "line": 337,
+      "text": "Qualify the executive rework tax with its round-tagged denominator and coverage",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_ui.py\tGate: functional check\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_ui.py",
+      "line": 215,
+      "text": "Gate: functional check",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_ui.py\tGate: the People region locator matches two regions and stops the browser test\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_ui.py",
+      "line": 224,
+      "text": "Gate: the People region locator matches two regions and stops the browser test",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_ui.py\tTest: 3. AI spend and efficiency breakdown by stage and model with completeness labels\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_ui.py",
+      "line": 265,
+      "text": "Test: 3. AI spend and efficiency breakdown by stage and model with completeness labels",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_ui.py\tTest: 3. Passing keyboard and phone-width checks for rework titles and People efficiency columns\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_ui.py",
+      "line": 331,
+      "text": "Test: 3. Passing keyboard and phone-width checks for rework titles and People efficiency columns",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_ui.py\tTest: 3. Updating cleanly on live snapshot refreshes\tFORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_ui.py",
+      "line": 345,
+      "text": "Test: 3. Updating cleanly on live snapshot refreshes",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
