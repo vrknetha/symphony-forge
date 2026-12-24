@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:10:52.845540+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/next-missing-other-story-plan",
+  "done_when": "forge next run from an older checkout without plans/OTHER.md reports the next step without FileNotFoundError when another active story's task has no local checkout",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:10:52.831990+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Stop forge next from crashing when the current checkout lacks another active story's plan"
+}
