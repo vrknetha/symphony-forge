@@ -1238,6 +1238,11 @@
       "key": "FORGE-REBRAND-1",
       "title": "Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge",
       "order": 152
+    },
+    {
+      "key": "FORGE-EVAL-1",
+      "title": "Add merged-PR failure-mode retrospective and Forge-internal eval rubrics",
+      "order": 153
     }
   ],
   "epics": [
