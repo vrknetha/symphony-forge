@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 49,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -40,7 +40,7 @@
       "gain": 3,
       "harm": 3,
       "line": 62,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -54,64 +54,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "cdde3bf966e210c7032a4e148e45ef6bb619f9abcc5719ce51771a86979fa843",
-    "changed": "92f063cea7d7f32aa10eb3c267faa4dae94e3e4184dd871bb7d8d90035125b91",
-    "commit": "c3b80b8ea516889e8b426367cf22ab7490bc28a3",
+    "branch_diff": "e6cd99711f339aa88d5d32f77993a56a83a8a2d967f72a220d76687a492c51f4",
+    "changed": "d7c70cbea01c18f91edeb85c111d148f01494ad418077b26269b85fd89250402",
+    "commit": "88b35d03815dad93185fa580b26bb5931377473c",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A self-hosted Git server exposes a repository as `git@code.example.org:billing-api.git` or `ssh://git@code.example.org/billing-api.git`.\nThe parser identifies the remote host and extracts `billing-api`, but then requires at least two path components. Both valid hosted origins therefore display the checkout folder instead of the repository name. Accept a nonempty repository basename after validating the host and add this case to the existing header test.",
-        "file": "src/forge/workflows/board_item_time.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 49,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: the board header shows the hosted origin repository name when available (falling back to the folder name)",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A keyboard-only user needs to distinguish long rework titles that begin with the same two lines.\nThe new clamp hides the remaining text, and the only way provided to reveal it is a native `title` tooltip on a non-focusable span. A sighted keyboard user cannot reveal that tooltip in Chromium. This breaks the requirement that \u201cevery path has keyboard access\u201d. Provide a keyboard-operable way to reveal the complete title and verify it in the browser test.\nAdds work: keyboard-accessible full-title disclosure; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/board_app/insights.js",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 288,
-        "priority": "P1",
-        "title": "Standard: Keep the full clamped Most-rework title accessible from the keyboard",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A card height constraint clips a long description or title to a single line.\nThe assertions at lines 61\u201363 and 93\u201395 check only an upper height bound, overflowing content and the configured WebKit clamp value. A one-line maximum height would satisfy all three checks while hiding more text than promised. The property assertions also tie the test to one CSS implementation. For both seeded long strings, assert that the rendered height actually spans the promised number of lines within a small rounding tolerance, and verify that excess text is clipped.",
-        "file": "tests/test_board_card_clamp_and_header_repo.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 62,
-        "priority": "P1",
-        "title": "Test: Long Needs-you details clamp to three lines and Most-rework titles clamp to two lines",
-        "work": 2
-      }
-    ],
-    "id": "3d472759-c24a-4a2f-95cd-ec36be9cf47c",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "38ef5585-d555-492b-b60a-bad3827a799c",
     "last_finding_number": 3,
     "review_inputs": {
-      "cited": "a013bfa23c0d2bb59b2d8b97652a3bfd94ed4031825aee17cb1dc643f95fa87d",
-      "product": "2e4ddff2b9bb9dcef3713f400853534721c8b51b69bb650bfa9330dc82dee6f3",
-      "proof": "1d2d538c0cf645976a9a3bd5ed7111ac6139df626d023cc090bcb3b4ba5d7fd5",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "bd52953b1c1e20bfac6a7afe786e118b618965357ecc8e5f55595ba1181a11ca",
+      "proof": "2ec615e67961a94b3659a195db76e9747a5d0dbb526f409da21aee8f326d54bb",
       "requirements": "1eddc7d3a87363536fb9c07486bf46d00d06b21bc45fccfdd12ce81233a2b295",
       "review_level": "P1",
-      "tests_workflows": "ebddfbfacd72acd926d3ae6b4669aaddff2cdd6cda9cdd8f6edd2ea21abc2373"
+      "tests_workflows": "a8b6260ef68982501c9c98d69dc5f542d7868e10c35e214c381998d7b8b58dc7"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T08:29:04.865128+00:00",
@@ -130,6 +93,10 @@
       "at": "2026-12-24T08:43:03.999856+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T08:48:36.564039+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
