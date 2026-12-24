@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:25:56.173962+00:00",
+  "base": "5e179599ac08db34505dbc72e0d7b54cc9b1f2de",
+  "branch": "fix/gitignore-layout-shift-outputs",
+  "done_when": "forge sync adds auth.json and out/layout-shift/ to .gitignore so client repos ignore fix-layout-shift session files and recordings",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:25:56.156384+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Ignore fix-layout-shift auth state and recordings in synced client .gitignore"
+}
