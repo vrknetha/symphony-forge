@@ -7,13 +7,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T02:14:40.639766+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T02:16:37.859694+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "8fe5aa7135d350c513ce9db3fe4ea5356da42910",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "The default branch fails these tests: tests/test_start_sorts_ideas.py::test_2_a_small_clear_idea_starts_a_fix_that_lands_as_the_merge_setting_allows[new]"
+  "why": "The default branch fails these tests: tests/test_start_sorts_ideas.py::test_2_a_small_clear_idea_starts_a_fix_that_lands_as_the_merge_setting_allows[new]",
+  "worker": "antigravity"
 }
