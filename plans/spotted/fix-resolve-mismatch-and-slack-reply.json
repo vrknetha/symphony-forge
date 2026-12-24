@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_resolve_mismatch_and_slack_thread_reply.py\tTest: 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification\tfix-resolve-mismatch-and-slack-reply",
+      "kind": "bug",
+      "path": "tests/test_resolve_mismatch_and_slack_thread_reply.py",
+      "line": 127,
+      "text": "Test: 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification",
+      "from": "blocking",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tPrevent plain Slack replies from approving the wrong item in a shared thread",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 316,
+      "text": "Prevent plain Slack replies from approving the wrong item in a shared thread",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tStandard: Joining lines or removing blank lines never counts as a reduction",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 299,
+      "text": "Standard: Joining lines or removing blank lines never counts as a reduction",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tGate: proof list",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 507,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
