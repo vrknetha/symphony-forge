@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/checks.py\tTest: detect an external PR merge by PR number when the branch lookup fails",
+      "kind": "edge",
+      "path": "src/forge/workflows/checks.py",
+      "line": 405,
+      "text": "Test: detect an external PR merge by PR number when the branch lookup fails",
+      "from": "review",
+      "item": "fix-merge-check-wait-pr-view",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/checks.py\tSimpler: cut the unreachable pr.state merged check \u2192 the by-number check",
+      "kind": "simplify",
+      "path": "src/forge/workflows/checks.py",
+      "line": 394,
+      "text": "Simpler: cut the unreachable pr.state merged check \u2192 the by-number check",
+      "from": "review",
+      "item": "fix-merge-check-wait-pr-view",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
