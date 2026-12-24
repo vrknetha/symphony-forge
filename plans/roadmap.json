@@ -1238,6 +1238,11 @@
       "key": "FORGE-REBRAND-1",
       "title": "Rebrand Symphony Forge to SymphonyForge under knacklabs/symphonyforge",
       "order": 152
+    },
+    {
+      "key": "FORGE-BOARD-CTO-1",
+      "title": "Add CTO executive metrics and retro quality card to SymphonyForge board with website demo capture",
+      "order": 153
     }
   ],
   "epics": [
