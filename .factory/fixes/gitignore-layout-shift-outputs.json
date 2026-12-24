@@ -7,9 +7,83 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "ships() in src/forge/workflows/sync_output.py",
+      "file": "src/forge/workflows/sync_output.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 225,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Upgrade is refused for web apps whose package.json is nested: sync's comparison copy omits it",
+      "work": 2
+    },
+    {
+      "area": "ships() in src/forge/workflows/sync_output.py",
+      "file": "src/forge/workflows/sync_output.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 224,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: recordings made from an app subfolder are not ignored",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "163f3306de751636fa0052f177122f4d495f7a2f700286ac55e4eac15c24d685",
+    "changed": "d49998edee8954c7f317002c7230022b3601e14b8a058508e8925cf71ab25da2",
+    "commit": "9cbe03e560dcbb37e143dc1a5b710127049c31d3",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional. Case: normal use - upgrading a client whose React or Expo dependencies are only in `frontend/package.json`, `web/package.json` or `apps/web/package.json`, with no `pnpm-lock.yaml` beside that file.\n\n`ships()` now picks the `.gitignore` lines from `design_skills.required(top)`. `synced()` calls it on a partial copy of the base commit. That copy holds nested `package.json` files only if a sibling `pnpm-lock.yaml` exists or design-skill files changed (sync_output.py:346-349). In the case above, `required()` finds no web app in the copy, so the expected `.gitignore` lacks `auth.json` and `out/layout-shift/`. The real `forge sync` in the upgrade folder adds them, so the hashes differ.\n\nEffects:\n- `proof._generated_only` returns False (proof.py:439), so the upgrade needs a named Done-when test.\n- The generated proof line, `- This repo pins and runs Forge X. Evidence: ...`, names none.\n- With local tests, `forge close` refuses (fullrun.py:562). With CI tests, `forge-pr-check` fails (prcheck.py:113).\n- The upgrade also loses its no-model-review skip (review_skip.py:165).\n\nFix: in `synced()`, also copy the stack inputs when `.gitignore` is compared: `if (ui_paths or \".gitignore\" in paths) and design_skills.stack_input(name)`. Extend an upgrade or sync-comparison test with a nested-only web `package.json`. The current tests use starters with React at the root, or no web app, so they miss this.",
+        "file": "src/forge/workflows/sync_output.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 225,
+        "priority": "P1",
+        "title": "Upgrade is refused for web apps whose package.json is nested: sync's comparison copy omits it",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\n`out/layout-shift/` has a slash in the middle, so git matches it only beside the root `.gitignore`. `shifts.cjs` writes to `process.cwd()/out/layout-shift` (line 46), and the skill says to copy the script next to the project. In a monorepo run from `apps/web` or `frontend`, the recordings of signed-in pages therefore still show as untracked files. `auth.json` has no slash and matches at any depth. Using `**/out/layout-shift/` would cover both layouts.",
+        "file": "src/forge/workflows/sync_output.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 224,
+        "priority": "P2",
+        "title": "Follow-up: recordings made from an app subfolder are not ignored",
+        "work": 1
+      }
+    ],
+    "id": "bfc0956c-d93c-4c5e-9a4a-b957ef78db70",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "6a90902d711fc68fabf5ff042a8a5abbc6713827d14760c19c5a57f8c73b14ae",
+      "product": "53e6e3d63e8155d5447281cb6432086d1c4010225d6e17a551053441404f6f16",
+      "proof": "eede2db399fef25f31a8046b112d9f629f1bd9f4a2b85f1bd3685adfb70b68ce",
+      "requirements": "e9aa0efd5b33a0e4c1d7c6b0912cb3843799803d4e5928696b3abfbf77da5820",
+      "review_level": "P1",
+      "tests_workflows": "f8b029023a8d6c104957ed027ad9b36e847c73885a5877fd40fc94e2b1e095ff"
+    },
+    "status": "clean"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T01:25:56.156384+00:00",
@@ -19,6 +93,10 @@
       "at": "2026-12-24T01:27:40.985254+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:30:50.101209+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
