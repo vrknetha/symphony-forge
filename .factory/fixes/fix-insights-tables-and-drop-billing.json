@@ -7,11 +7,89 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "known": [
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 367,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the rework percentage\u2019s denominator in the AI cost card",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/pages.css",
+      "file": "src/forge/board_app/pages.css",
+      "gain": 3,
+      "harm": 3,
+      "line": 325,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: People table uses aligned fixed column widths across rows",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4410055d8c5f53e4f6438cb7293e9541cc68d00027f9e9eb6eb1c6b37c05ed34",
+    "changed": "42ed14b54af2fcb5641c09790f14deb2ff04423ce872c96db7b6c95f81c242ab",
+    "commit": "c91172fd4df2214a353f8cf0eef917976a7c7072",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A manager reviews AI spending when only some tokens have round information.\nThe executive summary now places `22.5% rework` beside `180,000 tokens`, although the existing fixture establishes that only 64% of those tokens are round-tagged. The percentage applies to that subset. Removing the denominator and coverage makes the card misleading. Restore the existing `formatReworkTax(ai)` explanation and its browser assertion. The requested table changes do not require this regression.",
+        "file": "src/forge/board_app/insights.js",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 367,
+        "priority": "P1",
+        "title": "Preserve the rework percentage\u2019s denominator in the AI cost card",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - People rows contain names and weekly pace values of different lengths.\nThe new geometry assertion in test_board_heaviest_merges.py covers only Heaviest merges. The supplied People assertions check cell text, which remains unchanged if the People table reverts to automatic column sizing. Extend the existing People browser scenario to verify column positions and widths across headers and rows, including after the existing data refresh with differing content lengths.",
+        "file": "src/forge/board_app/pages.css",
+        "gain": 3,
+        "harm": 3,
+        "line": 325,
+        "priority": "P1",
+        "title": "Test: People table uses aligned fixed column widths across rows",
+        "work": 2
+      }
+    ],
+    "id": "0edbc04a-27c6-4e4d-a83d-c354b7419139",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "3a218667bd180dcf57caa7352a1237111236054a90b54001313751e3bdada24d",
+      "product": "095f0fcd400ec6b2b5c1305efe7f897ad4fa0a5ece25b14a5dbf985698988839",
+      "proof": "870dbc37ed85de79830246d1038f3390ff487535558a9cd73fea9b8ffeea2206",
+      "requirements": "4ace1ffb6837090aba07d9cdd9e41f4973a67043f453dc4bd7c07910b826e200",
+      "review_level": "P1",
+      "tests_workflows": "17d9efee538689a89be3795e41b2df3a63ba44db561922844b395c82873bb61a"
+    },
+    "status": "blocked"
+  },
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T16:59:19.786509+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T17:08:32.761313+00:00",
+      "step": "review"
     }
   ],
   "touch_tracking": true,
