@@ -2,12 +2,110 @@
   "accounting_since": "2026-12-24T12:46:49.429745+00:00",
   "branch": "task/FORGE-BOARD-CTO-2-CTO-COST-DATA",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_build_ai_cost() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 677,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: carrying pricing completeness status on every stage, model, and developer row",
+      "work": 2
+    },
+    {
+      "area": "test_2_cto_cost_prices_stages_models_story_reads_rework_tax_and_dev_usage() in tests/test_board_cto_v2_cost.py",
+      "file": "tests/test_board_cto_v2_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 319,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: never inventing dollar amounts for plan-billed or unpriced runs",
+      "work": 2
+    },
+    {
+      "area": "test_2_cto_cost_prices_stages_models_story_reads_rework_tax_and_dev_usage() in tests/test_board_cto_v2_cost.py",
+      "file": "tests/test_board_cto_v2_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 353,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: counting each parent story's cold reads once in team totals",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6b61e0c327b9ce13b6d94eca236af5808aeb2cacafe79606495ffaed58b94d2a",
+    "changed": "8393e4fbf262361145a5c6af678949cdf0c821c173829e5975ce9a0f3b831a60",
+    "commit": "b35c52a860486ceae769e819d3b128ddee799946",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A parent story has priced cold reads and incomplete earlier read history.\nThe story subtotal and team estimate receive `story_reads_incomplete` at lines 660\u2013666, but the activity estimate always receives `has_legacy_unknown=False`. Consequently, the Cold read row can report a complete estimate while its corresponding story-read subtotal is partial. Preserve the known read-history gap when estimating the read stage and verify both statuses with an incomplete snapshot.",
+        "file": "src/forge/workflows/board_cto.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 677,
+        "priority": "P1",
+        "title": "Not done: carrying pricing completeness status on every stage, model, and developer row",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Both selected parts are billed on a plan and their parent has API-priced reads.\nThe `last=2` assertions verify team and developer unit costs but never inspect the plan-only Build row. The full-sample checks at lines 378\u2013401 also omit Build cost and the mixed Sonnet model's cost. Returning $0 for a plan-only stage or charging plan tokens in those breakdowns would pass the test. Assert the plan-only Build status and null cost, and verify that the mixed model reports only the $0.45 of priced reads. Include a plan-only model row to prove its null cost as well.",
+        "file": "tests/test_board_cto_v2_cost.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 319,
+        "priority": "P1",
+        "title": "Test: never inventing dollar amounts for plan-billed or unpriced runs",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - The analyzed merges span multiple parent stories.\nEvery request in the test selects parts of the same sole story. An implementation that takes only the first parent, or includes every story regardless of selection, would satisfy all three sets of assertions. Add a second parent with distinct read usage and verify that expanding the sample to include its part adds its reads exactly once while the narrower sample excludes them.",
+        "file": "tests/test_board_cto_v2_cost.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 353,
+        "priority": "P1",
+        "title": "Test: counting each parent story's cold reads once in team totals",
+        "work": 2
+      }
+    ],
+    "id": "c1a12686-6706-4dc7-bc7d-6366d2f3ece1",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "ffc3591cdcbd688e2fd855b185691425f5145b0f4d885264aed2390256be967d",
+      "product": "fc6c8c7079c0b09fbaa59bbf9dd8987192062e0fd354b8dd55364f2c055bb586",
+      "proof": "4b93d083a31ab448f65fee382d25b2eaa54123f9c88ad9999e49d99435f42066",
+      "requirements": "ca33f13ffb8768717fc8ad301bd5d117c3308f4ecf8609d98f09f6b65ad6337f",
+      "review_level": "P1",
+      "tests_workflows": "cd1bb4f4b5d5cc9c20cc470b2b110b0c6fd65eb4dde8690425c9b86dc1f4222c"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T09:36:18.291938+00:00",
@@ -33,6 +131,10 @@
       "at": "2026-12-24T12:47:41.738772+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:53:56.283722+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
