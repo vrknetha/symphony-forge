@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-24T08:43:51.330906+00:00
-seconds: 147.385
-read_hash: 6677453895fcdbacc876e5a19797fa8962469562
-round: 2
+read_at: 2026-12-24T09:07:39.850608+00:00
+seconds: 150.855
+read_hash: cb34a02512eabc24ef59314b562cfb71d4a9ffcb
+round: 3
 passed: yes
-doc_seen: 6677453895fcdbacc876e5a19797fa8962469562
+doc_seen: cb34a02512eabc24ef59314b562cfb71d4a9ffcb
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: 53d47a9b98b3dc1fe5ad87bf39d8b15217c0518d
+notes_seen: 47f77a58608fecb1b01abd432e39ed648a3644dd
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-conversation: 01a2a736-5622-7c62-bfc0-4c616808be4c
+conversation:
 session:
 loop_choice: accept
 loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-24T08:41:23.771827+00:00
-run_ended_at: 2026-12-24T08:43:51.132637+00:00
+run_started_at: 2026-12-24T09:05:08.932838+00:00
+run_ended_at: 2026-12-24T09:07:33.715058+00:00
 ---
 # Cold read notes
 
@@ -160,3 +160,41 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Test
     `plans/FORGE-BOARD-CTO-2.md:88,93` still allows a `title` tooltip and tests keyboard interaction only for the People table. The existing title is a non-focusable span at `src/forge/board_app/insights.js:285–287`. Require keyboard-accessible disclosure and verify that a keyboard user can reveal the full truncated title at phone width.
     Gain 3, Work 2, Harm 3
+
+## Round 3
+
+20. Disputed keep 13: A later dismissal can still count as a blocking issue caught.
+   Raise: Functional
+   Case: normal use - A reviewer raises two blocking findings and the coordinator dismisses one before merge.
+   `plans/FORGE-BOARD-CTO-2.md:54,61` counts the original review result. `src/forge/state/score.py:344–354` records later decisions separately. `tests/test_simplicity_enforcement.py:360–394` demonstrates that the original result remains unchanged through two such updates. Apply the latest matching review disposition before counting findings and prove that the dismissed finding disappears from the count.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+21. Disputed keep 6: A story pull request can put completion in the wrong reporting week.
+   Raise: Functional
+   Case: normal use - A story pull request merged last week and its final part merged this week.
+   `plans/FORGE-BOARD-CTO-2.md:47,53` uses the story row’s `merged_at` for completed stories and their touch sample. `src/forge/workflows/board_item_time.py:346–355` prefers the branch’s pull request date over the recorded finish date. `src/forge/workflows/plan_records.py:593–599` derives completion from the final part. Use the recorded completion date for both measures and prove the two dates fall on opposite sides of the reporting boundary.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+22. Disputed keep 8: Repeated usage receipts can push rework coverage above 100%.
+   Raise: Functional
+   Case: normal use - A Codex helper reports usage while running and again when it finishes.
+   `plans/FORGE-BOARD-CTO-2.md:66,78,83` deduplicates team totals but leaves the round-tagged calculation on measured receipts. `src/forge/workflows/run_usage.py:540–581` writes both observations under the same attempt identity. Use `run_usage.attempts()` at lines 269–306 before splitting tokens by round. Verify that repeated observations contribute once to both the tax and its coverage.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+23. Advisory: Unproven: item 1: Flow coverage has no defined denominator when a merge has no timing record.
+   Raise: Plan gap
+   `plans/FORGE-BOARD-CTO-2.md:50,90` requires `total_flow_items` in the card but defines only fully and partially timed counts. `src/forge/workflows/time_records.py:511–516` can return missing durations. One fully timed merge and one merge without timing could therefore display `1/1 fully timed`. Use `items_analyzed` from `src/forge/workflows/board_cto.py:324` as the denominator and verify `1/2` for that sample.
+   Gain 3, Work 2, Harm 3
+
+24. Advisory: Unproven: item 2: The test never checks a positive per-merge cost against its priced-item denominator.
+   Raise: Test
+   `plans/FORGE-BOARD-CTO-2.md:68–75,82–84` tests a null unit cost and mixed pricing statuses. Neither proves the arithmetic when priced merges, plan-only merges and paid story reads coexist. `src/forge/workflows/board_cto.py:198–200,324` already supplies the full sample count, which would incorrectly dilute the estimate if used as the divisor. Assert the exact team and developer unit costs for a mixed sample with a known paid read.
+   Gain 3, Work 2, Harm 3
+
+25. Advisory: Split: CTO-INSIGHTS-UI → executive and quality panels, then AI spend and People tables.
+   Raise: Plan gap
+   `plans/FORGE-BOARD-CTO-2.md:86–99,112` combines independently demonstrable card and disclosure changes with two usage breakdowns and a horizontally scrollable developer table. `src/forge/board_app/insights.js:216–301,578–611` already separates the existing rendering functions. Give the first part the shared refresh wiring and the second the table rendering and keyboard checks, with an explicit dependency for the shared files.
+   Gain 3, Work 2, Harm 2
