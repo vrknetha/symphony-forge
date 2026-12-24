@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T10:49:14.869774+00:00",
+  "base": "5b36fb8f7724a87c6ac8c348bc2096eb770be7f5",
+  "branch": "fix/fix-main-insights-tests",
+  "done_when": "Update Insights heading expectations in tests/test_board_heaviest_merges.py and stale-banner layout check for the scrolling Insights page in tests/test_board_says_when_data_is_old.py so main's full test suite passes; new and existing clients get no behavior change",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T10:49:14.856458+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Main full test suite 51560835391 fails tests/test_board_heaviest_merges.py and tests/test_board_says_when_data_is_old.py after Executive summary and Quality and rework were added to Insights"
+}
