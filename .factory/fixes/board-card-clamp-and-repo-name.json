@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T08:29:04.879122+00:00",
+  "base": "1a895e32642faf4df3b9125eb2f4553002bff048",
+  "branch": "fix/board-card-clamp-and-repo-name",
+  "done_when": "Long Needs-you card details on Now clamp to three lines so the pipeline stays visible above the fold, long Most-rework titles on Insights clamp to two lines, and the board header shows the hosted origin repository name when available (falling back to the folder name); new and existing client repos get this automatically.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T08:29:04.865128+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Clamp long board card descriptions and show remote repo name in header"
+}
