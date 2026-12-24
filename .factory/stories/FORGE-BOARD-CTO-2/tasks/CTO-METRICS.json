@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 456,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -88,40 +88,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7aa83e5ed66f794a13d1be01c6ccf2afc8c7a21951e2f9d429c8b8445448ad13",
-    "changed": "ac880f7ad9852dbf9f0f0a0f8805da14d44307e5f90325bfc95aad2aecb1a8b9",
-    "commit": "5d03a809eb3c26b20d1ab63b07c029299368bf8b",
+    "branch_diff": "58241949765acfbc43853bc25c0a8b2093784e3cfc542a0ed345ad07df6d3e96",
+    "changed": "309bd3d37c793e2aaf8d610707465ec0b10fdc381b9d7175a848f461faa51413",
+    "commit": "bc558639dde7449283343679cd8936ef6f215a7d",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - Two stories cross opposite ends of the reporting window.\nThe boundary fixture gives STORY-BOUNDARY and STORY-ENTER two touches each. Filtering by planning PR date would select STORY-V2 and STORY-BOUNDARY instead of STORY-V2 and STORY-ENTER, yet still produce exactly two completed stories, two tracked stories and a median of three touches. All three assertions would pass with the wrong population. Check the two boundary cases independently or make their expected populations distinguishable so the test detects use of planning dates.",
-        "file": "tests/test_board_cto_v2_metrics.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 735,
-        "priority": "P1",
-        "title": "Test: bounded six-week per-story human touches and separate completed stories",
-        "work": 2
-      }
-    ],
-    "id": "792b286a-69ea-4c36-a306-2f479efde54e",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b286415b-e99b-4a5f-ba48-643e451dc804",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "3ade00b53142964c98ddcb0a81b06dc66f01c226763f8c63c65de3417eea5c04",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "c1c6c7cdf1c4ee86db0f22ddb8f494c732c00f6d0288e099f67a4044a310594b",
-      "proof": "0782958acdc1827bf31f732e0b56b9aab5801bf2c62fb083ddc889da4de5eb8d",
+      "proof": "0dc12f11648665fad961c6327f30a7feee8a1b0246c4bf7becc45a698987e9fb",
       "requirements": "ca33f13ffb8768717fc8ad301bd5d117c3308f4ecf8609d98f09f6b65ad6337f",
       "review_level": "P1",
-      "tests_workflows": "90203a6d691f62d1aea731e9aebdab91621febc8d22ffe033551527cf632bfdf"
+      "tests_workflows": "4b2f6c12876891a65d27eb11476b076e973673128964707929d447cbd94c5846"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T09:37:41.351783+00:00",
@@ -156,6 +143,10 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T10:11:45.222266+00:00",
+      "step": "review"
     }
   ],
   "stop": {
