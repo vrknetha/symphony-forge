@@ -1,0 +1,86 @@
+{
+  "accounting_since": "2026-12-17T16:10:04.547310+00:00",
+  "base": "ef740d0d62c0ddcadf2b427407fe915071de92b6",
+  "branch": "fix/the-scheduled-forge-next-forge-next-yml",
+  "done_when": "installed-forge (windows-latest) of the scheduled forge-next (forge-next.yml) workflow pass again on the next scheduled run on main",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_runner_exits_after_observer_close_and_tidy_cleanup() in tests/test_runner_exits_after_observer_and_tidy.py",
+      "file": "tests/test_runner_exits_after_observer_and_tidy.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 88,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "008ffbcf598871149a697b1c33a4a62a3e4b426adb549fa714da80e914f16c8f",
+    "changed": "cae398eed219dca05a8cb9cfbf1c59f147d06683ed8fc96264e8e6143ab629f9",
+    "commit": "d4442c2a246b607524689e3f844b94f4e2d2bd23",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - Windows denies a worktree move during cleanup.\nThe regression test replaces Forge's own `finish_pending` at line 88 and `_move_worktree` at line 99. Returning `False` directly supplies the pending-cleanup decision that the real recovery path must produce. The test can therefore pass even if a denied move no longer leaves cleanup pending for the runner to retry. Inject the failure at the Git command boundary and let Forge's real recovery functions handle both attempts, then verify cleanup and runner exit. This satisfies the rule \u201cFake only third-party services at their edge.\u201d",
+        "file": "tests/test_runner_exits_after_observer_and_tidy.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 88,
+        "priority": "P1",
+        "title": "Standard: Fake only third-party services at their edge",
+        "work": 2
+      }
+    ],
+    "id": "255a313f-9c85-431c-858f-9c00ee71806c",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "c2fa39ddc6b6872cefb3c4328ab37ac045edaa6e7f2d3e2ace153e37de2b61b2",
+      "product": "22b72dab3fe780823991148d43c1000ba054b7741100e7fa111961d8e210f3da",
+      "proof": "d67379ae12a9e0d678474ef6a2d4ffdcbe99f923d4b6636995a453c162d6b115",
+      "requirements": "1b9243b6b2cbfd2ddc1535a0172c9c7fc0c2a6829456aff4b9c84e6221b66a4e",
+      "review_level": "P1",
+      "tests_workflows": "21430db8617295d464839de7eb50fc1ca7daee8a31445b884a6cfd3245dabb7b"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T16:10:04.529250+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-17T16:11:12.428448+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-17T16:34:37.264843+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "67780cac4993c5bacef80b963d463dc3d6518a0c",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "The scheduled forge-next (forge-next.yml) run fails on main",
+  "worker": "antigravity"
+}

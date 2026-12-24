@@ -28,6 +28,11 @@ def test_3_new_chats_get_short_names(repo, monkeypatch, sdk_data, claude_session
     started = repo.forge("fix", "start", why, "--done", "The title is readable")
     assert started.returncode == 0, started.stderr
     fix = started.stdout.rsplit("forge land ", 1)[-1].strip()
+    fix_tree = repo.path.parent / f"repo-fix-{fix}"
+    state_file = fix_tree / f".factory/fixes/{fix}.json"
+    state = json.loads(state_file.read_text("utf-8"))
+    state["scope"] = ["login.py"]
+    state_file.write_text(json.dumps(state), encoding="utf-8")
     assert repo.forge("work", fix).returncode == 0
     assert _sent(calls, "thread/name/set")[-1]["name"] == (
         "Fix · Fix the login page title when customers enter their…")
@@ -79,6 +84,10 @@ def test_4_each_prompt_begins_with_its_round_summary(repo, monkeypatch, sdk_data
 
     why = "Fix the login typo"
     assert repo.forge("fix", "start", why, "--done", "The title is correct").returncode == 0
+    state_file = repo.path.parent / "repo-fix-fix-the-login-typo/.factory/fixes/fix-the-login-typo.json"
+    state = json.loads(state_file.read_text("utf-8"))
+    state["scope"] = ["login.py"]
+    state_file.write_text(json.dumps(state), encoding="utf-8")
     fixed = repo.forge("work", "fix-the-login-typo")
     assert fixed.returncode == 0, fixed.stdout + fixed.stderr
     assert _sent(calls, "turn/start")[-1]["input"][0]["text"].startswith(

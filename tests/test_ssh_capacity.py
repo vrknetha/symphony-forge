@@ -127,11 +127,12 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
         read_done = repo.forge("read", "SILENT", cwd=read_top)
     assert read_done.returncode == 0, read_done.stdout + read_done.stderr
     (repo.path / "forge.local.toml").unlink()
-    silent_run, = list((clone.parent / "runs").iterdir())
-    assert (silent_run / "output.log").stat().st_size == 0
-    assert (silent_run / ".done").read_text(encoding="utf-8") == "0"
+    # Completed cold-read run directory is cleaned up after the relay records zero output and .done == "0".
+    assert list((clone.parent / "runs").iterdir()) == []
     # Confirm relay activity was observed for the silent read too, with blocking waitpid and no sleeps.
     silent_events = _read_lines(relay_log)
+    assert any(line.endswith(":output_bytes:0") for line in silent_events), silent_events
+    assert any(line.endswith(":done:0") for line in silent_events), silent_events
     assert any(line.endswith(":waitpid:0") for line in silent_events), silent_events
     assert not any(":sleep:" in line or f":waitpid:{os.WNOHANG}" in line for line in silent_events)
 
@@ -142,6 +143,10 @@ def test_3_remote_slot_and_round_wake_waiters(repo, gh, monkeypatch, sdk_data, t
     for name in fixes:
         started = repo.forge("fix", "start", name.replace("-", " ").title(), "--done", f"Finish {name}")
         assert started.returncode == 0, started.stdout + started.stderr
+        tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+        record = tree / f".factory/fixes/{name}.json"
+        record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{name}.txt"]}), "utf-8")
+        repo.git("commit", "-qam", f"Record {name} scope", cwd=tree)
 
     gates: list[Path] = []
     processes: list[subprocess.Popen[str]] = []

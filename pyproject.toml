@@ -5,15 +5,15 @@ build-backend = "hatchling.build"
 [project]
 name = "symphony-forge"
 dynamic = ["version"]
-description = "Forge: one small tool that takes a story from approval to a merged pull request."
+description = "SymphonyForge: one small tool that takes a story from approval to a merged pull request."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["pillow>=12.3.0", "pyyaml>=6.0.2", "slack-sdk>=3.35.0", "watchdog>=7.1.1"]
 
 [project.urls]
-Repository = "https://github.com/vrknetha/symphony-forge"
-Documentation = "https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md"
-Issues = "https://github.com/vrknetha/symphony-forge/issues"
+Repository = "https://github.com/knacklabs/symphonyforge"
+Documentation = "https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md"
+Issues = "https://github.com/knacklabs/symphonyforge/issues"
 
 [dependency-groups]
 dev = ["pytest", "pytest-xdist", "pytest-split", "pytest-timeout"]
@@ -50,6 +50,7 @@ exclude = [
     "/src/forge/workflows/feature_tests.py",
     "/src/forge/workflows/feature_render.py",
     "/src/forge/design_payload.py",
+    "/src/forge/state/design_payload.py",
     "/src/forge/aws.py",
     "/src/forge/adapters/aws.py",
     "/src/forge/adapters/aws_install.py",

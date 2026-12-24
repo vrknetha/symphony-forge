@@ -136,6 +136,8 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     fixed = repo.forge("fix", "start", "Readme greets new readers", "--done", "Readers see a greeting",
                        "--slug", "readme-greets")
     assert fixed.returncode == 0, fixed.stderr
+    readme_record = worktree(repo, "fix/readme-greets") / ".factory/fixes/readme-greets.json"
+    readme_record.write_text(json.dumps({**json.loads(readme_record.read_text("utf-8")), "scope": ["readme-greets.txt"]}), "utf-8")
     records = []
     for item in ("SHOP/SHOW", "readme-greets"):
         for step, seconds, outcome in (("worker round", 120, "completed"),
@@ -172,8 +174,8 @@ def test_1_dependency_map_and_stage_timelines_use_the_command_data(
     assert "Next: forge task start SHOP/EXTRA" in next_steps.stdout
     assert "Next: forge task start PACK/SAVE" not in next_steps.stdout
     assert "Next: forge task start SHOP/BUSY" not in next_steps.stdout
-    # The local part is claimed, but has no reviewed published branch to build on.
-    assert "SHOP/BUSY waits for SHOP/SHOW to publish reviewed changes." in next_steps.stdout
+    # Overlap without an explicit After dependency now uses the file-queue wait wording.
+    assert "SHOP/BUSY is waiting for SHOP/SHOW on src/page.py." in next_steps.stdout
 
     # The merged part folds into the story's done count; the unfinished ones each get a column.
     assert maps["SHOP"]["done"] == 1

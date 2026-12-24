@@ -104,7 +104,8 @@ def fix(kind, status):
     # A fix record that a teammate lands: a merged one changes the Releases page, a working one the first screen.
     n = step + 1
     return {f'.factory/fixes/{kind}-{n}.json': json.dumps({'kind': 'fix', 'branch': f'fix/{kind}-{n}',
-            'why': f'Parts load faster {n}', 'done_when': 'Parts are fast', 'status': status})}
+            'why': f'Parts load faster {n}', 'done_when': 'Parts are fast', 'status': status,
+            'scope': [f'{kind}-{n}.txt']})}
 
 def git(cwd, *args):
     subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True, encoding='utf-8')

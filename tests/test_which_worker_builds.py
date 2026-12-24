@@ -70,11 +70,14 @@ def test_2_workers_split_builds_user_facing_on_claude_and_the_rest_on_codex(repo
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
     [call] = calls(claude_log)
-    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-5", "high")
+    assert (call["options"]["model"], call["options"]["effort"]) == ("claude-sonnet-5-6", "high")
     assert _sent(codex_log, "turn/start") == []
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because it is user-facing "
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-6, high) because it is user-facing "
             "(workers = split)") in page.stdout
 
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
     _help(repo, "split")
     monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.delenv("CODEX_THREAD_ID")
@@ -92,10 +95,13 @@ def test_3_workers_claude_builds_user_facing_and_plain_tasks_on_claude(repo, mon
     _workers(repo, folder, "claude", CLAUDE_BUILD)
     page = repo.forge("work", "BOARD/PAGE")
     assert page.returncode == 0, page.stdout + page.stderr
-    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "high")
-    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-5, high) because workers = claude, "
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-6", "high")
+    assert ("Building BOARD/PAGE with Claude (claude-sonnet-5-6, high) because workers = claude, "
             "with the design model as it is user-facing") in page.stdout
 
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
     _help(repo, "claude", CLAUDE_BUILD)
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
@@ -206,8 +212,8 @@ def test_7_the_launch_line_names_the_default_models_a_worker_runs_with(repo, mon
     monkeypatch.delenv("CLAUDECODE")
     plain = repo.forge("work", "BOARD/HELP")
     assert plain.returncode == 0, plain.stdout + plain.stderr
-    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-5", "low")
-    assert ("Building BOARD/HELP with Claude (claude-sonnet-5-5, low) because workers = claude"
+    assert (calls(claude_log)[-1]["options"]["model"], calls(claude_log)[-1]["options"]["effort"]) == ("claude-sonnet-5-6", "low")
+    assert ("Building BOARD/HELP with Claude (claude-sonnet-5-6, low) because workers = claude"
             in plain.stdout)
 
     # Codex with no models at all runs, and names, Forge's Codex default.
@@ -321,3 +327,44 @@ def test_9_forge_next_names_the_default_branch_s_worker_for_a_task_after_another
     assert repo.forge("task", "start", "SHOP/SAVE").returncode == 0
     started = worktree(repo, "task/SHOP-SAVE")
     assert 'workers = "claude"' not in (started / "forge.toml").read_text("utf-8")
+
+
+def test_11_forge_next_from_older_checkout_handles_other_story_missing_plan(repo):
+    from test_story import worktree
+
+    version = repo.forge("--version").stdout.strip().removeprefix("forge v")
+    repo.write("forge.toml", _toml(version, "codex", {}, "client"))
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Add forge.toml")
+    repo.git("push", "-q", "origin", "main")
+
+    # An older checkout branched from main before DEMO's plan existed.
+    older = repo.path.parent / "repo-story-OLDER"
+    repo.git("worktree", "add", "-q", "-b", "story/OLDER", str(older), "main")
+    assert not (older / "plans" / "DEMO.md").exists()
+
+    # Add and approve DEMO on main with a user-facing task, then push a conflicted
+    # task branch and remove its local worktree so DEMO/PAGE has no local checkout.
+    demo_doc = DOC.replace("BOARD", "DEMO")
+    story(repo, doc=demo_doc, approved=demo_doc, key="DEMO")
+    repo.git("merge", "-q", "--no-ff", "-m", "Land DEMO plan", "story/DEMO")
+    repo.git("push", "-q", "origin", "main")
+    started = repo.forge("task", "start", "DEMO/PAGE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    demo_tree = worktree(repo, "task/DEMO-PAGE")
+    state_file = demo_tree / ".factory" / "stories" / "DEMO" / "tasks" / "PAGE.json"
+    state = json.loads(state_file.read_text("utf-8"))
+    state["status"] = "conflict"
+    state_file.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    repo.git("commit", "-qam", "Record conflict on DEMO/PAGE", cwd=demo_tree)
+    repo.git("push", "-q", "origin", "task/DEMO-PAGE", cwd=demo_tree)
+    repo.git("worktree", "remove", "--force", str(demo_tree))
+    repo.git("branch", "-D", "task/DEMO-PAGE")
+
+    # Configure local workers in the repo root so _builder inspects DEMO's plan.
+    (repo.path / "forge.local.toml").write_text('workers = "split"\n', encoding="utf-8")
+
+    result = repo.forge("next", cwd=older)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "DEMO/PAGE has a merge conflict." in result.stdout, result.stdout
+    assert "Next: forge work DEMO/PAGE  # Claude builds it" in result.stdout, result.stdout

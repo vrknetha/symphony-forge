@@ -1,0 +1,45 @@
+{
+  "accounting_since": "2026-12-24T10:49:14.869774+00:00",
+  "base": "5b36fb8f7724a87c6ac8c348bc2096eb770be7f5",
+  "branch": "fix/fix-main-insights-tests",
+  "done_when": "Update Insights heading expectations in tests/test_board_heaviest_merges.py and stale-banner layout check for the scrolling Insights page in tests/test_board_says_when_data_is_old.py so main's full test suite passes; new and existing clients get no behavior change",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a533bdb08c6259c0f3f81cabf4e4e351af991629b6bc78755c68d676fcbb72f6",
+    "changed": "cba72bd807048822f952b7f8097d44210a9517c3b52e26ed0a931f27d8dfece7",
+    "commit": "7190647bded9e9e81cf59db9fbf530d1cef64cd0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2cac3280-b4bc-4d86-a163-a47c07bea3d7",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "bbfaefab02324302d72b34e7f1d6dfe4fb115b220f89963e3c48f23f5ffd58bb",
+      "requirements": "656e44ad79cb1aafd722f5fe17277dcd744d14d9bb35c5ba9e0762b643ebdb68",
+      "review_level": "P1",
+      "tests_workflows": "5b5a9c72985daa2054dd7c082d3bb6637de9bd1f85208bce704ac64f1ea4f8f4"
+    },
+    "status": "clean"
+  },
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T10:49:14.856458+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T10:51:03.187153+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Main full test suite 51560835391 fails tests/test_board_heaviest_merges.py and tests/test_board_says_when_data_is_old.py after Executive summary and Quality and rework were added to Insights"
+}

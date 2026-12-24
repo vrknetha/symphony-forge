@@ -47,7 +47,7 @@ def shares(records):
 def merged_pulls(*filters):
     limit = 1000
     result = subprocess.run(
-        ["gh", "pr", "list", "-R", "vrknetha/symphony-forge", "--base", "main", "--state", "merged",
+        ["gh", "pr", "list", "-R", "knacklabs/symphonyforge", "--base", "main", "--state", "merged",
          *filters, "--limit", str(limit), "--json", "body,headRefName,isCrossRepository,mergedAt"],
         check=True, stdout=subprocess.PIPE, encoding="utf-8",
     )

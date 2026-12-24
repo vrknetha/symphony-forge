@@ -4,6 +4,7 @@ Audit: the merge-base guard discards an unmerged parent's settings. Real work
 and handback commands own this boundary; the session shim only hosts them.
 Existing native-work cases cover default settings, not stacked fixes.
 """
+import json
 import re
 from pathlib import Path
 
@@ -47,6 +48,12 @@ def test_1_handback_keeps_inherited_and_incoming_settings(client, monkeypatch, t
                            "--kind", "mechanical", "--parent", "fix/parent-settings", cwd=parent)
     assert started.returncode == 0, started.stdout + started.stderr
     child = client.path.parent / f"{client.path.name}-fix-child-product"
+    # Declare child-product's intended file so file-queue ordering does not treat it as unknown scope.
+    child_record = child / ".factory/fixes/child-product.json"
+    child_state = json.loads(child_record.read_text("utf-8"))
+    child_state["scope"] = ["product.txt"]
+    child_record.write_text(json.dumps(child_state), "utf-8")
+    client.git("commit", "-qam", "Record child-product scope", cwd=child)
     # This contract needs native handback; installed SDK rounds use the driver instead.
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "without-claude-sdk"))
     host = Session(client, tmp_path / "host", "claude-session")

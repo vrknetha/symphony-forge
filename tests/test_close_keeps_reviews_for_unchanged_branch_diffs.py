@@ -26,8 +26,14 @@ def legacy_forge_source(tmp_path: Path) -> Path:
     shutil.copytree(ROOT / "src/forge", source / "forge",
                     ignore=shutil.ignore_patterns("__pycache__"))
     fixture = ROOT / "tests/fixtures/pr-check-before-branch-diff"
-    for name in ("close.py", "checks.py", "review.py", "prcheck.py", "templates/review.md"):
+    for name in ("close.py", "checks.py", "review.py", "prcheck.py"):
         shutil.copy(fixture / name, source / "forge" / name)
+        stem = name[:-3]
+        (source / "forge/workflows" / name).write_text(
+            f"import sys\nfrom forge import {stem}\nsys.modules[__name__] = {stem}\n",
+            encoding="utf-8",
+        )
+    shutil.copy(fixture / "templates/review.md", source / "forge/templates/review.md")
     # The fixture's older close parser has no --reviewer or --resolve. Keep the copied current
     # launcher compatible with that parser while retaining the actual older checker modules.
     cli = source / "forge/cli.py"

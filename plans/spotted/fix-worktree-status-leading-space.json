@@ -1,0 +1,257 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/work_queue.py\tExisting queue and board callers silently lose unresolved stops\tFORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "kind": "bug",
+      "path": "src/forge/workflows/work_queue.py",
+      "line": 521,
+      "text": "Existing queue and board callers silently lose unresolved stops",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/CYCLE-BOOTSTRAP",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_first_screen_reads_whole.py\tGate: tests/test_board_first_screen_reads_whole.py\ton-the-board-s-first-screen-card-titles",
+      "kind": "bug",
+      "path": "tests/test_board_first_screen_reads_whole.py",
+      "line": 88,
+      "text": "Gate: tests/test_board_first_screen_reads_whole.py",
+      "from": "blocking",
+      "item": "on-the-board-s-first-screen-card-titles",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_first_screen_reads_whole.py\tGate: tests/test_board_first_screen_reads_whole.py (card overlap)\ton-the-board-s-first-screen-card-titles",
+      "kind": "bug",
+      "path": "tests/test_board_first_screen_reads_whole.py",
+      "line": 77,
+      "text": "Gate: tests/test_board_first_screen_reads_whole.py (card overlap)",
+      "from": "blocking",
+      "item": "on-the-board-s-first-screen-card-titles",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_server.py\tBoth client cases omit beta from rebuilt rows on the first request.",
+      "kind": "bug",
+      "path": "tests/test_board_server.py",
+      "line": 229,
+      "text": "Both client cases omit beta from rebuilt rows on the first request.",
+      "from": "worker",
+      "item": "FORGE-DROP-1/BOARD",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_server.py\tBoth client cases report an update in progress on the first request.",
+      "kind": "bug",
+      "path": "tests/test_board_server.py",
+      "line": 264,
+      "text": "Both client cases report an update in progress on the first request.",
+      "from": "worker",
+      "item": "FORGE-DROP-1/BOARD",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_server.py\tBoth client cases report no rebuilt rows on the first request.",
+      "kind": "bug",
+      "path": "tests/test_board_server.py",
+      "line": 145,
+      "text": "Both client cases report no rebuilt rows on the first request.",
+      "from": "worker",
+      "item": "FORGE-DROP-1/BOARD",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_server.py\tGate: test_5_uncommitted_edits_in_a_worktree_show_on_the_next_request\tFORGE-BOARD-4/SERVER",
+      "kind": "bug",
+      "path": "tests/test_board_server.py",
+      "line": 235,
+      "text": "Gate: test_5_uncommitted_edits_in_a_worktree_show_on_the_next_request",
+      "from": "blocking",
+      "item": "FORGE-BOARD-4/SERVER",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_status_and_times.py\tNot done: required tests check\tboard-data-truth",
+      "kind": "bug",
+      "path": "tests/test_board_status_and_times.py",
+      "line": 143,
+      "text": "Not done: required tests check",
+      "from": "blocking",
+      "item": "board-data-truth",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_status_and_times.py\tNot done: test_3_idle_items_show_stall_duration_and_wait_but_done_items_do_not\tboard-data-truth",
+      "kind": "bug",
+      "path": "tests/test_board_status_and_times.py",
+      "line": 135,
+      "text": "Not done: test_3_idle_items_show_stall_duration_and_wait_but_done_items_do_not",
+      "from": "blocking",
+      "item": "board-data-truth",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_status_and_times.py\tNot done: test_3_story_idle_time_tracks_its_parts\tboard-data-truth",
+      "kind": "bug",
+      "path": "tests/test_board_status_and_times.py",
+      "line": 174,
+      "text": "Not done: test_3_story_idle_time_tracks_its_parts",
+      "from": "blocking",
+      "item": "board-data-truth",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_status_and_times.py\tThe browser command timed out in CI and left browser processes running.",
+      "kind": "bug",
+      "path": "tests/test_board_status_and_times.py",
+      "line": 112,
+      "text": "The browser command timed out in CI and left browser processes running.",
+      "from": "worker",
+      "item": "test-audit-followups",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_board_status_and_times.py\tUpdate the timing inventory for the renamed test\ton-the-board-fix-and-merged-list-titles",
+      "kind": "bug",
+      "path": "tests/test_board_status_and_times.py",
+      "line": 439,
+      "text": "Update the timing inventory for the renamed test",
+      "from": "blocking",
+      "item": "on-the-board-fix-and-merged-list-titles",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_busy_repo_views_finish_quickly.py\tNot done: On this repo, forge next and the board's JSON output each finish in under five seconds with unchanged output.\tthe-busy-repo-takes-about-8-seconds-for",
+      "kind": "bug",
+      "path": "tests/test_busy_repo_views_finish_quickly.py",
+      "line": 36,
+      "text": "Not done: On this repo, forge next and the board's JSON output each finish in under five seconds with unchanged output.",
+      "from": "blocking",
+      "item": "the-busy-repo-takes-about-8-seconds-for",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_busy_repo_views_finish_quickly.py\tThe cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "kind": "bug",
+      "path": "tests/test_busy_repo_views_finish_quickly.py",
+      "line": 183,
+      "text": "The cold next case exceeds five seconds on this part's base and passes on the current default branch after the queue performance fix.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_machine_views.py\tNot done: tests select gh calls through one shared helper by path or query instead of by position or count\ttest-findings-advise",
+      "kind": "bug",
+      "path": "tests/test_machine_views.py",
+      "line": 594,
+      "text": "Not done: tests select gh calls through one shared helper by path or query instead of by position or count",
+      "from": "blocking",
+      "item": "test-findings-advise",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_local_progress.py\tNumber all three new tests to satisfy the full-suite gate\tskipped-next",
+      "kind": "bug",
+      "path": "tests/test_next_local_progress.py",
+      "line": 55,
+      "text": "Number all three new tests to satisfy the full-suite gate",
+      "from": "blocking",
+      "item": "skipped-next",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tGate: test parser and time-record reuse\tcheaper-next",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 74,
+      "text": "Gate: test parser and time-record reuse",
+      "from": "blocking",
+      "item": "cheaper-next",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tGate: test_1_next_reuses_work_within_a_command\tFORGE-PANE-1/NEXTJSON",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 91,
+      "text": "Gate: test_1_next_reuses_work_within_a_command",
+      "from": "blocking",
+      "item": "FORGE-PANE-1/NEXTJSON",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tNot done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 372,
+      "text": "Not done: Plan check 5: A failed refresh after a successful scan must prevent automatic starts",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tTest: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 278,
+      "text": "Test: Read the Git records needed for eligibility in batches and reuse the results across unchanged scans",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "bug\ttests/test_next_reuses_command_work.py\tTest: Refresh eligibility independently when worktree records or holds change\tFORGE-DISPATCH-1/READS",
+      "kind": "bug",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 321,
+      "text": "Test: Refresh eligibility independently when worktree records or holds change",
+      "from": "blocking",
+      "item": "FORGE-DISPATCH-1/READS",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "edge\ttests/test_next_reuses_command_work.py\tGate: Unrelated runner test change falls outside command discovery scope",
+      "kind": "edge",
+      "path": "tests/test_next_reuses_command_work.py",
+      "line": 246,
+      "text": "Gate: Unrelated runner test change falls outside command discovery scope",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/COMMANDS",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/work_queue.py\tSimpler: Move the removed-part check to plan_records and reuse it",
+      "kind": "simplify",
+      "path": "src/forge/workflows/work_queue.py",
+      "line": 401,
+      "text": "Simpler: Move the removed-part check to plan_records and reuse it",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/CYCLE-REPOINT-LEAVES",
+      "status": "done",
+      "closed_by": "fix-worktree-status-leading-space"
+    }
+  ]
+}

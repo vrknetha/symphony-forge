@@ -49,13 +49,26 @@ def heads():
 merged = here / "github-merged"
 if args[:2] == ["pr", "list"] and "--head" in args and merged.exists():
     answer(json.dumps([{{"number": 7, "state": "MERGED", "body": "", "isDraft": False}}]))
+if args[:2] == ["pr", "create"] and "--head" in args:
+    (here / "pr-head").write_text(args[args.index("--head") + 1], "utf-8")
 if args[:2] == ["pr", "view"]:
+    all_heads = heads()
+    branch = args[2]
+    saved = here / "pr-head"
+    if branch.isdigit():
+        if saved.exists():
+            branch = saved.read_text("utf-8").strip()
+        else:
+            branch = next((ref.removeprefix("refs/heads/") for ref in all_heads
+                           if ref.startswith("refs/heads/") and ref != "refs/heads/main"), branch)
+    elif "refs/heads/" + branch in all_heads and not saved.exists():
+        saved.write_text(branch, "utf-8")
     state = "MERGED" if merged.exists() else "OPEN"
     oid = (merged.read_text() if merged.exists() else "0" * 40 if (here / "head-moved").exists()
-           else heads().get("refs/heads/" + args[2], ""))
+           else all_heads.get("refs/heads/" + branch, ""))
     if "--jq" in args:
         answer(state + "\\n")
-    answer(json.dumps({{"number": 7, "state": state, "baseRefName": "main", "headRefName": args[2],
+    answer(json.dumps({{"number": 7, "state": state, "baseRefName": "main", "headRefName": branch,
                        "headRefOid": oid, "title": "Tidy readme", "isDraft": False, "url": {url!r}}}))
 if args[:2] == ["pr", "merge"]:
     head = args[args.index("--match-head-commit") + 1]
@@ -265,11 +278,15 @@ def _already_merged(env):
 
 def _story_key_and_malformed_item_refused(env):
     head = env.repo.git("rev-parse", "HEAD")
-    for item in ("SHOP", "Not an item!"):
+    expected = {
+        "SHOP": ["There is no story SHOP here.", 'Next: forge story new SHOP "<title>"'],
+        "Not an item!": ["'Not an item!' is not a story key, a KEY/TASK task or a fix name.",
+                         "Next: forge next"],
+    }
+    for item, lines in expected.items():
         done = _land(env, item)
         assert done.returncode == 1
-        assert _refusal(done) == [f"{item!r} is not a story key, a KEY/TASK task or a fix name.",
-                                  "Next: forge next"]
+        assert _refusal(done) == lines
         assert not done.stdout
     assert env.repo.git("rev-parse", "HEAD") == head and not env.repo.git("status", "--porcelain")
 
@@ -283,11 +300,27 @@ def _merge_switch_refused(env):
     assert not env.gh.calls()
 
 
+def _binary_fixture_stops_land(env):
+    where = _fix(env, "working", worked=True)
+    # Generate invalid input from plain source; no binary fixture is stored here.
+    binary = where / "tests" / "invalid.dat"
+    binary.parent.mkdir(exist_ok=True)
+    binary.write_bytes(bytes([0]))
+    env.repo.git("add", "tests/invalid.dat", cwd=where)
+    env.repo.git("commit", "-q", "-m", "Add an invalid test input", cwd=where)
+    done = _land(env)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert _steps(done) == [f"Closing {ITEM}."]
+    assert "is binary; replace it with plain text files" in done.stderr
+    assert "is ready;" not in done.stdout
+    assert not env.gh_calls("pr", "merge")
+
+
 ONE = [_unbuilt_fix_built_once_then_merged, _working_fix_closes_without_a_worker,
        _failed_worker_stops_then_builds_again, _merged_while_close_looks,
        _merged_after_close_returned, _no_checks_named,
-       _unsynced_upgrade, _already_merged, _story_key_and_malformed_item_refused,
-       _merge_switch_refused, "story-done", "adopt"]
+       _unsynced_upgrade, _binary_fixture_stops_land, _already_merged,
+       _story_key_and_malformed_item_refused, _merge_switch_refused, "story-done", "adopt"]
 
 
 @pytest.mark.parametrize("case", ONE, ids=lambda case: case if isinstance(case, str) else case.__name__.strip("_"))

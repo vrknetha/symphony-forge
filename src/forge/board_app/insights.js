@@ -1,7 +1,8 @@
-// The Insights page: "Where time went" totals for a chosen UTC date range (using the shared
-// timeBreakdown bar and table from item.js), merged work per week stacked by person in
-// alphabetical order with the team's merges around Forge on top, a row per person with open
-// items, stories owned and their unranked share of the team's merged work, and heaviest merges.
+// The Insights page: Executive summary KPI strip and Quality and rework panel (from page=cto),
+// "Where time went" totals for a chosen UTC date range (using the shared timeBreakdown bar and
+// table from item.js), merged work per week stacked by person in alphabetical order with the team's
+// merges around Forge on top, a row per person with open items, stories owned and their unranked
+// share of the team's merged work, and heaviest merges.
 
 const TOKEN = location.search;
 const { h, day, load, plain, rows } = await import(`./releases.js${TOKEN}`);
@@ -15,6 +16,25 @@ const PRESETS = [
   ['this-release', 'This release'],
   ['custom', 'Custom'],
 ];
+const CTO_CATEGORIES = [
+  'Test / proof',
+  'Not done / scope',
+  'Simpler / over-engineering',
+  'Correctness / bug',
+  'Docs / sync',
+  'Other',
+];
+
+const cto = {
+  status: 'idle', // 'idle' | 'loading' | 'ready' | 'error'
+  data: null,
+  error: '',
+  refreshError: '',
+  asked: 0,
+  inFlight: null, // null | 'foreground' | 'background'
+  pendingRefresh: false,
+  snapshotVersion: null,
+};
 
 const range = {
   preset: 'last-7-days',
@@ -71,6 +91,217 @@ function itemMeta(item) {
   if (item.kind === 'story') return `Story · ${item.id} · ${when}`;
   if (item.kind === 'task') return `Part · ${item.id.split('/')[0]} · ${when}`;
   return `Fix · ${when}`;
+}
+
+function formatCycle(seconds) {
+  if (typeof seconds !== 'number' || Number.isNaN(seconds) || seconds < 0) return 'unknown';
+  const totalMinutes = Math.round(seconds / 60);
+  if (totalMinutes < 1) return 'under 1m';
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${minutes}m`;
+}
+
+function formatPct(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return 'unknown';
+  return Number.isInteger(value) ? `${value}%` : `${value.toFixed(1)}%`;
+}
+
+function formatTouches(value) {
+  if (typeof value !== 'number' || Number.isNaN(value)) return 'unknown';
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function updateCtoPanels(Board) {
+  const summaryLive = document.querySelector('.insights .executive-summary');
+  if (summaryLive) Board.patch(summaryLive, executiveSummary(Board));
+  const qualityLive = document.querySelector('.insights .quality-rework');
+  if (qualityLive) Board.patch(qualityLive, qualityAndRework(Board));
+}
+
+async function fetchCto(Board, { background = false } = {}) {
+  if (background && cto.inFlight) {
+    cto.pendingRefresh = true;
+    return;
+  }
+  const mine = ++cto.asked;
+  cto.inFlight = background ? 'background' : 'foreground';
+  cto.pendingRefresh = false;
+  if (!background) {
+    cto.status = 'loading';
+    cto.error = '';
+    cto.refreshError = '';
+    updateCtoPanels(Board);
+  }
+  try {
+    const answer = await Board.read('cto', `board.json${TOKEN}&page=cto`);
+    const text = await answer.text();
+    if (mine !== cto.asked) return;
+    if (!answer.ok) {
+      let reason = '';
+      try {
+        reason = JSON.parse(text).error || '';
+      } catch {}
+      if (background && cto.data) {
+        cto.status = 'ready';
+        cto.refreshError = 'Could not refresh this summary. Showing the last read totals.';
+      } else {
+        cto.status = 'error';
+        cto.error = reason || 'The board could not read the executive summary.';
+        cto.refreshError = '';
+        cto.data = null;
+      }
+      updateCtoPanels(Board);
+      return;
+    }
+    const data = JSON.parse(text);
+    if (mine !== cto.asked) return;
+    cto.data = data;
+    cto.status = 'ready';
+    cto.error = '';
+    cto.refreshError = '';
+    updateCtoPanels(Board);
+  } catch (error) {
+    if (mine !== cto.asked) return;
+    if (background && cto.data) {
+      cto.status = 'ready';
+      cto.refreshError = error instanceof TypeError
+        ? 'The board cannot reach its server. Showing the last read totals.'
+        : 'Could not refresh this summary. Showing the last read totals.';
+    } else {
+      cto.status = 'error';
+      cto.error = error instanceof TypeError
+        ? 'The board cannot reach its server. Start the board again from the terminal.'
+        : 'The board could not read the executive summary.';
+      cto.refreshError = '';
+      cto.data = null;
+    }
+    updateCtoPanels(Board);
+  } finally {
+    if (mine === cto.asked) {
+      cto.inFlight = null;
+      if (cto.pendingRefresh && Board.page === 'insights') {
+        cto.pendingRefresh = false;
+        fetchCto(Board, { background: true });
+      }
+    }
+  }
+}
+
+function ctoRefreshBanner(Board) {
+  if (!cto.refreshError) return null;
+  const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
+  retry.addEventListener('click', () => fetchCto(Board, { background: true }));
+  return h('div', { class: 'range-refresh-alert', role: 'alert' },
+    h('p', {}, cto.refreshError), retry);
+}
+
+function ctoErrorBox(Board, heading) {
+  const retry = h('button', { type: 'button', class: 'range-action' }, 'Try again');
+  retry.addEventListener('click', () => fetchCto(Board));
+  return h('div', { class: 'range-state', role: 'alert' },
+    h('p', { class: 'range-state-title' }, heading),
+    h('p', {}, plain(cto.error) || 'Check the GitHub connection or try again.'),
+    retry);
+}
+
+function kpiCard(label, value, sub, tone) {
+  return h('article', { class: `cto-card cto-tone-${tone}` },
+    h('p', { class: 'cto-label' }, label),
+    h('p', { class: 'cto-value' }, value),
+    h('p', { class: 'cto-sub' }, sub));
+}
+
+function executiveSummary(Board) {
+  const body = [];
+  if (cto.status === 'loading' || cto.status === 'idle') {
+    body.push(h('p', { class: 'range-note', 'aria-live': 'polite' }, 'Reading executive summary…'));
+  } else if (cto.status === 'error' && !cto.data) {
+    body.push(ctoErrorBox(Board, 'The board could not read the executive summary.'));
+  } else if (cto.data) {
+    const d = cto.data;
+    const shippedValue = d.shipped_total == null ? 'unknown' : String(d.shipped_total);
+    const shippedSub = d.gated_pct == null ? 'unknown' : `${formatPct(d.gated_pct)} through Forge`;
+    const cycleValue = formatCycle(d.median_cycle_seconds);
+    const cycleSub = d.median_cycle_seconds == null ? 'No cycle times yet' : 'Start to merge';
+    const touchValue = formatTouches(d.median_human_touches);
+    const cleanValue = formatPct(d.first_pass_clean_rate);
+    const cleanSub = typeof d.reviewed_items === 'number'
+      ? `${d.first_pass_clean ?? 0} of ${d.reviewed_items} reviewed`
+      : 'unknown';
+    body.push(ctoRefreshBanner(Board));
+    body.push(h('div', { class: 'cto-grid' },
+      kpiCard('Shipped', shippedValue, shippedSub, 'ready'),
+      kpiCard('Median cycle time', cycleValue, cycleSub, 'moving'),
+      kpiCard('Human touches / merge', touchValue, 'target ≤ 3', 'needs-you'),
+      kpiCard('First-pass clean rate', cleanValue, cleanSub, 'ready')));
+  }
+  return h('section', {
+    class: 'panel executive-summary',
+    'aria-labelledby': 'executive-summary',
+    'aria-busy': String(cto.status === 'loading'),
+  }, h('h2', { id: 'executive-summary' }, 'Executive summary'), ...body);
+}
+
+function reworkCounts(item) {
+  const parts = [];
+  if (item.extra_rounds > 0) parts.push(plural(item.extra_rounds, 'extra round', 'extra rounds'));
+  if (item.ci_failures > 0) parts.push(plural(item.ci_failures, 'CI failure', 'CI failures'));
+  return parts.join(' · ') || 'No rework recorded';
+}
+
+function qualityAndRework(Board) {
+  const body = [];
+  if (cto.status === 'loading' || cto.status === 'idle') {
+    body.push(h('p', { class: 'range-note', 'aria-live': 'polite' }, 'Reading quality and rework records…'));
+  } else if (cto.status === 'error' && !cto.data) {
+    body.push(ctoErrorBox(Board, 'The board could not read the quality summary.'));
+  } else if (cto.data) {
+    const d = cto.data;
+    const extraRounds = d.total_extra_rounds ?? 0;
+    const ciFailures = d.total_ci_failures ?? 0;
+    const analyzed = d.items_analyzed ?? 0;
+    const counts = d.categories || {};
+    const names = [...new Set([...CTO_CATEGORIES, ...Object.keys(counts)])];
+    const maxCount = Math.max(1, ...names.map((name) => counts[name] || 0));
+    body.push(ctoRefreshBanner(Board));
+    body.push(h('p', { class: 'cto-summary' },
+      `${plural(extraRounds, 'extra round', 'extra rounds')} · ${plural(ciFailures, 'CI failure', 'CI failures')} · ${plural(analyzed, 'merged item', 'merged items')} analyzed`));
+    if (d.partial_history) {
+      body.push(h('p', { class: 'range-note' },
+        'Some older rounds only record summary counts, so category totals may be partial.'));
+    }
+    const categoryRows = names.map((name) => {
+      const value = counts[name] || 0;
+      return h('li', {},
+        h('span', { class: 'cto-cat-name' }, name),
+        h('span', { class: 'meter cto-cat-meter', 'aria-hidden': 'true' },
+          h('span', { '--w': `${(value / maxCount) * 100}%` })),
+        h('span', { class: 'cto-cat-count' }, String(value)));
+    });
+    const reworkItems = Array.isArray(d.rework_items) ? d.rework_items : [];
+    const reworkContent = reworkItems.length
+      ? h('ul', { class: 'cto-rework-list' }, reworkItems.map((item) => {
+        const title = plain(item.title) || 'Merged change';
+        return h('li', {},
+          h('span', { class: 'cto-rework-title', title }, title),
+          h('span', { class: 'cto-rework-meta' }, reworkCounts(item)));
+      }))
+      : h('p', { class: 'range-note' }, 'No rework rounds or CI failures in the analyzed merges.');
+    body.push(h('div', { class: 'cto-quality-grid' },
+      h('div', { class: 'cto-quality-col' },
+        h('h3', { class: 'cto-subhead' }, 'Findings by category'),
+        h('ul', { class: 'cto-categories' }, categoryRows)),
+      h('div', { class: 'cto-quality-col' },
+        h('h3', { class: 'cto-subhead' }, 'Most rework'),
+        reworkContent)));
+  }
+  return h('section', {
+    class: 'panel quality-rework',
+    'aria-labelledby': 'quality-and-rework',
+    'aria-busy': String(cto.status === 'loading'),
+  }, h('h2', { id: 'quality-and-rework' }, 'Quality and rework'), ...body);
 }
 
 function rangeQueryUrl() {
@@ -411,6 +642,13 @@ function heaviestMerges(usage) {
 export function install(Board) {
   Board.screens.insights = (main) => load(Board, 'insights', main, (view) => {
     const version = Board.snapshot?.snapshot?.version ?? null;
+    if (cto.status === 'idle' || (cto.status === 'error' && !cto.inFlight)) {
+      cto.snapshotVersion = version;
+      fetchCto(Board, { background: Boolean(cto.data) });
+    } else if (version !== cto.snapshotVersion || cto.refreshError) {
+      cto.snapshotVersion = version;
+      fetchCto(Board, { background: true });
+    }
     if (range.status === 'idle' || (range.status === 'error' && !range.inFlight)) {
       range.snapshotVersion = version;
       fetchRange(Board, { background: Boolean(range.data) });
@@ -419,6 +657,7 @@ export function install(Board) {
       fetchRange(Board, { background: true });
     }
     return h('div', { class: 'insights' }, h('h1', { class: 'hidden' }, 'Insights'),
+      executiveSummary(Board), qualityAndRework(Board),
       whereTimeWent(Board), weekly(view.team.trends), people(view), heaviestMerges(view.team.heaviest_merges));
   });
 }

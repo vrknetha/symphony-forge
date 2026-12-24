@@ -31,8 +31,8 @@ import _pytest.tmpdir
 ROOT = Path(__file__).resolve().parents[1]
 REAL_UV = shutil.which("uv")  # Capture before any test adds a command stub to PATH.
 REAL_CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-CODEX_PIN = "0.177.1"
-CLAUDE_PIN = "0.2.187"
+CODEX_PIN = "0.179.0"
+CLAUDE_PIN = "0.2.201"
 CODEX_SDK = Path("forge/codex-sdk") / f"openai-codex-{CODEX_PIN}"
 CLAUDE_SDK = Path("forge/claude-sdk") / f"claude-agent-sdk-{CLAUDE_PIN}"
 
@@ -918,9 +918,9 @@ args = sys.argv[1:]
 if args == ["--version"]:
     print("2.1.291 (Claude Code)")
 elif args == ["plugin", "marketplace", "list", "--json"]:
-    print('[{{"name":"symphony-forge","source":"github","repo":"vrknetha/symphony-forge"}}]')
+    print('[{{"name":"symphonyforge","source":"github","repo":"knacklabs/symphonyforge"}}]')
 elif args == ["plugin", "list", "--json"]:
-    print('[{{"id":"symphony-forge@symphony-forge","scope":"user","enabled":true,"version":"1.2.6"}}]')
+    print('[{{"id":"symphonyforge@symphonyforge","scope":"user","enabled":true,"version":"1.2.6"}}]')
 ''')
     # forge upgrade updates the Codex CLI. Its stub sits in its own folder, outside any
     # installer's folder, so a test that drops "folders with a codex" from PATH keeps bin_dir.

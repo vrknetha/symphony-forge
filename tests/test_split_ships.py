@@ -8,7 +8,7 @@ from pathlib import Path
 import conftest
 import pytest
 from guide_text import client_guide
-from test_setup import PLAIN_ENGLISH, ROLE_FILES
+from test_setup import ROLE_FILES
 
 STORY = "FORGE-SPLIT-1"
 
@@ -33,8 +33,6 @@ SOURCES = {
         "skills/playwright-tests/SKILL.md": "src/forge/templates/skills/playwright-tests/SKILL.md",
         "skills/test-audit/NOTICE.md": ".codex/skills/test-audit/NOTICE.md",
         "skills/test-audit/SKILL.md": ".codex/skills/test-audit/SKILL.md",
-        **{f"skills/simplified-technical-english/{name}":
-           f"src/forge/templates/skills/simplified-technical-english/{name}" for name in PLAIN_ENGLISH},
     }.items()},
     ".claude/skills/remote-approval/SKILL.md": ".claude/skills/remote-approval/SKILL.md",
     ".forge/records-only/action.yml": "src/forge/templates/records-only-action.yml",

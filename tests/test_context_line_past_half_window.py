@@ -41,9 +41,9 @@ def test_1_context_line_past_half_window(repo, tmp_path, monkeypatch):
         }}})
 
     claude(0)
-    hook("claude")
+    hook("claude", "400K of 1M")
     claude(100_000)
-    hook("claude")
+    hook("claude", "500K of 1M")
     claude(200_000)
     hook("claude", "600K of 1M")
     hook("claude", cwd=worktree)
@@ -57,6 +57,8 @@ def test_1_context_line_past_half_window(repo, tmp_path, monkeypatch):
     claude(300_000)
     hook("claude", "700K of 1M")
     hook("claude-small-window", "700K of 800K", context_window=800_000)
+    claude(0, input_tokens=99_999)
+    hook("just-below-400k")
     claude(110_001)
     hook("just-over-half", "510,001 of 1M")
 

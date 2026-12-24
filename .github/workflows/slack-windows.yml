@@ -1,0 +1,49 @@
+name: slack-windows
+
+# Pull requests that change Slack files run native Windows Slack checks without triggering
+# plugin or dispatch jobs. Release tags, nightly schedules, and manual runs also check them.
+
+on:
+  pull_request:
+    paths:
+      - 'src/forge/slack*.py'
+      - 'src/forge/workflows/slack*.py'
+      - 'src/forge/state/slack*.py'
+      - 'tests/test_slack_windows.py'
+      - 'tests/test_upgrade_to_installed_release.py'
+      - '.github/workflows/slack-windows.yml'
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+# A newer pull request run cancels its predecessor; tags, nightly and manual runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  slack-windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v6
+      - name: Check native Windows forge-slack behavior and installed upgrade
+        run: >-
+          uv run --frozen --python 3.11 pytest -v
+          -o faulthandler_timeout=120 --timeout=150 --timeout-method=thread
+          --junitxml=slack-windows.xml
+          tests/test_slack_windows.py
+          tests/test_upgrade_to_installed_release.py::test_2_earlier_starter_repos_upgrade_and_sync_with_the_installed_ui_wheel
+      - name: Require all Slack Windows tests to pass with zero skips
+        run: >-
+          uv run --frozen --python 3.11 python -c
+          "from xml.etree import ElementTree as ET;
+          cases = ET.parse('slack-windows.xml').findall('.//testcase');
+          assert cases and all(not any(c.tag in ('failure', 'error', 'skipped') for c in case) for case in cases),
+          'All Slack Windows tests must pass with zero skips'"

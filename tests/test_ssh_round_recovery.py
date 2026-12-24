@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from test_codex_worker import _sent
-from test_ssh_build_round import _stub, _task, pytestmark
+from test_ssh_build_round import _receipts, _stub, _task, pytestmark
 
 STORY = "REMOTE-2"
 
@@ -22,6 +22,8 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
         repo, gh, monkeypatch, sdk_data, resume):
     host, clone, task, local_log = _task(repo, monkeypatch, sdk_data, codex_fast="off",
                                          test_place="ci" if resume == "work" else "local")
+    repo.git("config", "user.name", "Laptop Owner")
+    host.git("-C", str(clone), "config", "user.name", "Guest Runner")
     item = "BOARD/PAGE"
     if resume == "land":
         item = "return-work"
@@ -64,6 +66,24 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
         assert blocked.returncode == 1 and "still needs to be checked" in blocked.stderr
         assert f"forge work {item}" in blocked.stderr
 
+    # A mismatched returned commit must not import unrelated receipts.
+    if resume == "work":
+        result_file = remote.parent / "result.json"
+        saved_result = result_file.read_text(encoding="utf-8")
+        stale = json.loads(saved_result)
+        stale["head"] = "0" * 40
+        stale["usage"] = [{
+            "attempt_id": "stale-build",
+            "activity": "build",
+            "item": item,
+            "uncached_input_tokens": 999,
+        }]
+        result_file.write_text(json.dumps(stale), encoding="utf-8")
+        mismatched = repo.forge("work", item)
+        assert mismatched.returncode == 1 and "returned an unexpected commit" in mismatched.stderr
+        assert _receipts(repo.path, item)[0] == []
+        result_file.write_text(saved_result, encoding="utf-8")
+
     # A failed fast-forward must leave the host commit and the local file available.
     proof = task / "remote-proof.json"
     if resume == "work":
@@ -76,6 +96,9 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
     assert proof.read_text("utf-8") == "local work\n"
     assert repo.git("rev-parse", "HEAD", cwd=task) == before
     proof.unlink()
+    first_receipts, first_totals = _receipts(repo.path, item)
+    assert first_receipts and all(r["activity"] == "build" and r["starter"] == "Laptop Owner" for r in first_receipts)
+    first_ids = {r["attempt_id"] for r in first_receipts}
 
     monkeypatch.delenv("STUB_CODEX_TEST_COMMAND")
     monkeypatch.delenv("STUB_CODEX_COMMIT")
@@ -89,6 +112,16 @@ def test_3_disconnected_work_returns_before_a_retry_even_with_ssh_off(
     merges = repo.git("log", "--first-parent", "--merges", "--format=%P", cwd=task)
     assert f"{returned} {default}" in merges.splitlines()
     assert Path(json.loads(proof.read_text("utf-8"))["cwd"]) == remote
+    after_receipts, after_totals = _receipts(repo.path, item)
+    if resume == "land":
+        build_receipts = [r for r in after_receipts if r["activity"] == "build"]
+        assert {r["attempt_id"] for r in build_receipts} == first_ids
+        assert build_receipts == first_receipts
+        assert all(r["activity"] == "review" for r in after_receipts if r["attempt_id"] not in first_ids)
+    else:
+        assert first_ids <= {r["attempt_id"] for r in after_receipts}
+        recovered_by_id = {r["attempt_id"]: r for r in after_receipts if r["attempt_id"] in first_ids}
+        assert recovered_by_id == {r["attempt_id"]: r for r in first_receipts}
 
     if resume == "work":
         retried = repo.forge("work", item)

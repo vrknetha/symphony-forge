@@ -721,11 +721,17 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             _patch_multi_gh(land)
             _agent(land, 'merge = "human"\ntask_review_rounds = 1\n')
             notices = _install_notifier(land)
+            def _isolate_work_file(tree: Path, slug: str) -> None:
+                if (tree / "work-1.txt").is_file():
+                    land.repo.git("mv", "work-1.txt", f"work-{slug}.txt", cwd=tree)
+                    land.repo.git("commit", "-q", "--amend", "--no-edit", cwd=tree)
+
             # 1. Owner question with explicit recipient "Alice" (case-insensitive match with "alice").
             item_q, name_q = make_work(land.repo, "Owner question fix")
             branch_q = f"fix/{item_q}"
             tree_q = tmp_path / name_q
             assert land.repo.forge("work", item_q).returncode == 0
+            _isolate_work_file(tree_q, item_q)
             assert land.repo.forge("close", item_q).returncode == 0
             head_q = land.repo.git("rev-parse", f"origin/{branch_q}")
             q_text = "Should this keep the old format?"
@@ -740,6 +746,7 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             branch_u = f"fix/{item_u}"
             tree_u = tmp_path / name_u
             assert land.repo.forge("work", item_u).returncode == 0
+            _isolate_work_file(tree_u, item_u)
             assert land.repo.forge("close", item_u).returncode == 0
             head_u = land.repo.git("rev-parse", f"origin/{branch_u}")
             u_text = "Should the unknown-owner fix keep the fallback?"
@@ -789,6 +796,7 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             branch_r = f"fix/{item_r}"
             tree_r = tmp_path / name_r
             assert land.repo.forge("work", item_r).returncode == 0
+            _isolate_work_file(tree_r, item_r)
             assert land.repo.forge("close", item_r).returncode == 0
             land.commit(tree_r, "unreviewed.txt", "Needs fresh review\n", "Add unreviewed change")
             land.repo.git("push", "-q", "origin", branch_r, cwd=tree_r)
@@ -800,6 +808,7 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             branch_lu = f"fix/{item_lu}"
             tree_lu = tmp_path / name_lu
             assert land.repo.forge("work", item_lu).returncode == 0
+            _isolate_work_file(tree_lu, item_lu)
             assert land.repo.forge("close", item_lu).returncode == 0
             land.commit(tree_lu, "unreviewed-lu.txt", "Needs fresh review too\n", "Add unreviewed change")
             land.repo.git("push", "-q", "origin", branch_lu, cwd=tree_lu)
@@ -865,6 +874,8 @@ if _o.environ.get("FORGE_RECOVERY_CLAIM") and _s.argv[1:3] == ["land", {item!r}]
             assert next_a.returncode == 0, next_a.stdout + next_a.stderr
             assert f"forge close {item_r} --resolve" in next_a.stdout, next_a.stdout
             assert "Desktop notice pending." in next_a.stdout, next_a.stdout
+            from test_close import answer_stop
+            answer_stop(land.repo, item_r, "accept")
             resolved = _run_forge(
                 land.repo.bin, land.repo.path, env_a_ro,
                 "close", item_r, "--resolve", "accept", "--reason", "Owner accepts after review",

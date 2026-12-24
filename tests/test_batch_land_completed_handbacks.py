@@ -16,11 +16,11 @@ def test_1_batch_closes_both_claude_handbacks_and_reports_one_left_out(client, m
     data = tmp_path / "no-sdk"
     data.mkdir()
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
-    _fix(client, monkeypatch, "unfinished", 1, {}, status="started")
+    _fix(client, monkeypatch, "unfinished", 1, {}, status="started", scope=["unfinished.py"])
     host = Session(client.repo, tmp_path / "host", "claude-session")
     try:
         for day, item in enumerate(("first", "second"), 2):
-            where = _fix(client, monkeypatch, item, day, {}, status="started")
+            where = _fix(client, monkeypatch, item, day, {}, status="started", scope=[f"{item}.py"])
             started = host.forge("work", item)
             assert started.returncode == 0, started.stdout + started.stderr
             round_number = re.search(r"--round (\d+)", started.stdout)

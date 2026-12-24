@@ -1,0 +1,108 @@
+{
+  "accounting_since": "2026-12-24T04:24:47.585339+00:00",
+  "base": "2a7d31588b4e3eb970d60321545c1a9d891a57fc",
+  "branch": "fix/no-unknown-files-queue-block",
+  "done_when": "Open fixes without declared scope or changed files no longer block unrelated story tasks or other fixes across task start, fix start, forge next, or dispatch, and still block overlapping work as soon as they declare or edit a shared file",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 605,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_file_queue_order.py::test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item",
+      "work": 1
+    },
+    {
+      "area": "test_4_fix_without_known_scope_does_not_block_unrelated_work_until_it_edits_a_shared_file() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 248,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Open fixes without declared scope or changed files no longer block unrelated story tasks or other fixes\u2026",
+      "work": 1
+    },
+    {
+      "area": "_wait_against() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 909,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Remove what your own change left unused",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e9326417e00f9720f70f2293a58bcf7a0ea9ab7cbf588a8b9fbb92afcc2e849b",
+    "changed": "23711181f0b782423e7d166af4c779acdf3fac972580d71740092cc3254e0643",
+    "commit": "e993a36f358ea6d592bef62371a76b1423a93cef",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2e2dba58-cc77-45f8-8d34-e19276f9850f",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "9e4cc052e875d526283cff80adc9b1162f6948e75d75968916bf0ef5661e22a8",
+      "proof": "09b33fbf924e6958d0ead79fda7a203507041080d8f506dd6b7be977653d5a85",
+      "requirements": "6e9ffe72d9db335095b737e0aaccb7689d85ced058b8b4608663ea2543d02ff5",
+      "review_level": "P1",
+      "tests_workflows": "320c46f3bfb1ca239150561d0a3d24e47345d4dffe6a7b604389c220879591f4"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T04:24:47.566566+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T04:26:33.127513+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T04:32:25.182402+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T04:50:45.660126+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T06:51:25.739798+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "034271c9-22d8-4f4c-90a9-91330572db8e",
+    "head": "ab254876eb0269af5401cd4d92a25388f23aa90a",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Stop blocking queued work on unknown files when an open fix has no known overlapping paths",
+  "worker": "antigravity"
+}

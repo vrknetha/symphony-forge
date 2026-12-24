@@ -1,0 +1,213 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/native_usage.py\tA missing intermediate count is charged to the next resumed attempt\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/native_usage.py",
+      "line": 662,
+      "text": "A missing intermediate count is charged to the next resumed attempt",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native_usage.py\tClaude stops can lose their receipt while the billing probe runs\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/native_usage.py",
+      "line": 413,
+      "text": "Claude stops can lose their receipt while the billing probe runs",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native_usage.py\tCodex handback terminates the server before waiting for replayed usage\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/native_usage.py",
+      "line": 575,
+      "text": "Codex handback terminates the server before waiting for replayed usage",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native_usage.py\tNot done: Agents working inside a Claude Code or Codex session report their own usage.\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/native_usage.py",
+      "line": 334,
+      "text": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/native_usage.py\tUnrelated Claude stops accumulate indefinitely in the repository's local state\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/native_usage.py",
+      "line": 430,
+      "text": "Unrelated Claude stops accumulate indefinitely in the repository's local state",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tClaude stops can lose their receipt while the billing probe runs\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 543,
+      "text": "Claude stops can lose their receipt while the billing probe runs",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tClaude streaming placeholders are recorded as final output counts\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 195,
+      "text": "Claude streaming placeholders are recorded as final output counts",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tCodex accepts an earlier turn\u2019s replay as usage for the current attempt\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 743,
+      "text": "Codex accepts an earlier turn\u2019s replay as usage for the current attempt",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tNot done: A missing count shows as unknown, and the coordinator\u2019s session is left out.\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 174,
+      "text": "Not done: A missing count shows as unknown, and the coordinator\u2019s session is left out.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tNot done: Agents working inside a Claude Code or Codex session report their own usage.\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 660,
+      "text": "Not done: Agents working inside a Claude Code or Codex session report their own usage.",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/native_usage.py\tNot done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 473,
+      "text": "Not done: Agents working inside a Claude Code or Codex session report their own usage. (resumed Claude rounds)",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_setup.py\tNot done: Plan check 1: A failed background usage hook lets the subagent finish\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "tests/test_setup.py",
+      "line": 511,
+      "text": "Not done: Plan check 1: A failed background usage hook lets the subagent finish",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_setup.py\tTest: The same facts are available from the first run and after upgrade and sync\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "tests/test_setup.py",
+      "line": 452,
+      "text": "Test: The same facts are available from the first run and after upgrade and sync",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tStandard: Tests check behaviour at the boundary the user touches\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 346,
+      "text": "Standard: Tests check behaviour at the boundary the user touches",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "done",
+      "closed_by": "dismissed"
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tTest: Agents report their own usage, missing counts stay unknown and the coordinator is excluded\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 515,
+      "text": "Test: Agents report their own usage, missing counts stay unknown and the coordinator is excluded",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_tools_native_work.py\tTest: Forge uses dated model prices and shows plan billing without a dollar estimate\tFORGE-COST-1/NATIVE",
+      "kind": "bug",
+      "path": "tests/test_tools_native_work.py",
+      "line": 467,
+      "text": "Test: Forge uses dated model prices and shows plan billing without a dollar estimate",
+      "from": "blocking",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/native_usage.py\tNot done: Unconfirmed billing stays unknown.",
+      "kind": "edge",
+      "path": "src/forge/native_usage.py",
+      "line": 603,
+      "text": "Not done: Unconfirmed billing stays unknown.",
+      "from": "review",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/native_usage.py\tForeign Claude sessions can supply usage after handback or on resumed offers",
+      "kind": "edge",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 311,
+      "text": "Foreign Claude sessions can supply usage after handback or on resumed offers",
+      "from": "review",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/native_usage.py\tUpgrading during a resumed native run can charge its entire history to one attempt",
+      "kind": "edge",
+      "path": "src/forge/workflows/native_usage.py",
+      "line": 840,
+      "text": "Upgrading during a resumed native run can charge its entire history to one attempt",
+      "from": "review",
+      "item": "FORGE-COST-1/NATIVE",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

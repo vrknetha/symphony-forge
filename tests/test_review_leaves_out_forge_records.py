@@ -39,6 +39,8 @@ def test_2_the_review_reports_every_instance_of_a_defect_together(env):
               "same defect and report them all in one finding that names each place, not one "
               "place per round.")
     assert wanted in flat(env.prompt())
-    item, _ = env.start_approved_task(env.repo.path.joinpath("plans/SHOP.md").read_text("utf-8"))
+    # Disjoint from the unmerged fix's app.py so file-queue ordering allows starting T1.
+    item, _ = env.start_approved_task(
+        env.repo.path.joinpath("plans/SHOP.md").read_text("utf-8").replace("`app.py`", "`shop.py`"))
     assert env.close(item).returncode == 0, "task close"
     assert wanted in flat(env.prompt())

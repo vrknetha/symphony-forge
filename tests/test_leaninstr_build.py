@@ -39,7 +39,7 @@ def test_6_the_active_test_mode_agrees_with_builder_roles(env, sample):
         assert "Do not add or run automated tests or CI" in brief
         assert "runs CI on every platform" not in brief and "Add every test" not in brief
     else:
-        assert "forge test --round" in brief and "must fail on the code before the fix" in brief
+        assert "forge test --round" in brief and "must fail before the fix" in brief
         assert "end-to-end test through the real entry point" in brief
     synced = repo.forge("sync", cwd=where)
     assert synced.returncode == 0, synced.stdout + synced.stderr

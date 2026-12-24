@@ -39,15 +39,6 @@ def test_1_tools_choose_one_tool_without_changing_the_work_process(repo, monkeyp
     # The app-server accepts models on the conversation, rather than on turn/start.
     assert _sent(codex_log, "thread/resume")[-1]["config"]["model"] == "gpt-6-nova"
     assert calls(claude_log) == []
-    plain_folder = _help(repo, "claude")
-    plain_config = plain_folder / "forge.toml"
-    plain_config.write_text(plain_config.read_text("utf-8").replace(
-        'workers = "claude"', 'workers = "claude"\ntools = "codex"'), encoding="utf-8")
-    repo.git("commit", "--allow-empty", "-qam", "Choose Codex for plain work", cwd=plain_folder)
-    plain = repo.forge("work", "BOARD/HELP")
-    assert plain.returncode == 0, plain.stdout + plain.stderr
-    assert _sent(codex_log, "thread/start")[-1]["config"]["model"] == "gpt-6-sol"
-    assert calls(claude_log) == []
     # A source repo's unused workers value must not change its design model either.
     config.write_text(config.read_text("utf-8").replace('repo = "client"', 'repo = "forge-source"'),
                       encoding="utf-8")
@@ -66,7 +57,22 @@ def test_1_tools_choose_one_tool_without_changing_the_work_process(repo, monkeyp
     assert failed.returncode == 1, failed.stdout + failed.stderr
     assert "exit code 3" in failed.stderr
     assert len(calls(claude_log)) == 1
+    assert len(_sent(codex_log, "turn/start")) == 3
+
+    # Both BOARD/PAGE and BOARD/HELP commit forge.toml, so merge PAGE before working HELP.
+    monkeypatch.delenv("STUB_CLAUDE_EXIT")
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge BOARD/PAGE", "task/BOARD-PAGE")
+    repo.git("push", "-q", "origin", "main")
+    plain_folder = _help(repo, "claude")
+    plain_config = plain_folder / "forge.toml"
+    plain_config.write_text(original.replace(
+        'workers = "codex"', 'workers = "claude"\ntools = "codex"'), encoding="utf-8")
+    repo.git("commit", "--allow-empty", "-qam", "Choose Codex for plain work", cwd=plain_folder)
+    plain = repo.forge("work", "BOARD/HELP")
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert _sent(codex_log, "thread/start")[-1]["config"]["model"] == "gpt-6-sol"
     assert len(_sent(codex_log, "turn/start")) == 4
+    assert len(calls(claude_log)) == 1
 
 
 @pytest.mark.parametrize("tools,workers", [("claude", "codex"), ("codex", "claude")])

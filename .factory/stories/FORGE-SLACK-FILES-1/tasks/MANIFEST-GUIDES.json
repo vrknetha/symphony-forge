@@ -1,0 +1,121 @@
+{
+  "accounting_since": "2026-12-18T23:05:59.627832+00:00",
+  "branch": "task/FORGE-SLACK-FILES-1-MANIFEST-GUIDES",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "test_9_manifest_includes_files_read() in tests/test_slack_files.py",
+      "file": "tests/test_slack_files.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 1073,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: proof list",
+      "work": 1
+    },
+    {
+      "area": "src/forge/templates/run-reference.md",
+      "file": "src/forge/templates/run-reference.md",
+      "gain": 3,
+      "harm": 3,
+      "line": 92,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "495922a4e5745114476c8dbe7580392d1c262756bbb332056efc6b41ff550499",
+    "changed": "7f857c04edca67dedf5b754bce2dd3064e2f6271273f7e4b5f072ab4e855269c",
+    "commit": "d0cff3d37f51dfbd67356badee50ccbb6bda1692",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "96166fbb-3d3c-48a2-a7b7-86f81ee20453",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c14e696f95b4d27d087f8a1095bc43b68550842142bb4bf4d0b29d7996fb5ac6",
+      "proof": "e4a3c50504ebbb8304a504b9f8122f57ee45186d010670c86f0f9243c03a73d4",
+      "requirements": "353eb6792ec93f34e55fa1b729072673693350cd7e7ae6bf8c23e6f3fe8d3db9",
+      "review_level": "P1",
+      "tests_workflows": "4537e2b6c97a9341d2c6dd7e2404b1228fff8bb2bac36a87d86459123418a6ee"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-18T12:02:58.131824+00:00",
+      "dependency": "FORGE-SLACK-FILES-1/THREAD-SHARE",
+      "ended_at": "2026-12-18T13:30:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "2abd75a6-f56f-463a-bec4-5f28abcda494"
+    },
+    {
+      "at": "2026-12-18T13:14:43.582107+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4cb58da9-2e7e-45ed-99f1-58d18786a0db"
+    },
+    {
+      "at": "2026-12-18T22:35:05.322049+00:00",
+      "dependency": "FORGE-SLACK-DELIVERY-1/DELIVER-ALL",
+      "ended_at": "2026-12-18T23:05:03Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "f4aa8830-37f8-48e9-a9f0-5cad85a0f4fc"
+    },
+    {
+      "at": "2026-12-18T23:05:59.613237+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-18T23:06:23.921269+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T23:14:42.512713+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-18T23:14:49.757669+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-18T23:17:15.662845+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-19T00:04:25.179802+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-19T00:12:54.636837+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "a090c7d8-c0bc-405f-9a0f-c2eaa0a3bf05",
+    "head": "0e858686d285f67ff50efd84dabfb51d7f295f28",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

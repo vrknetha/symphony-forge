@@ -43,6 +43,7 @@ def _review_family(env, monkeypatch, tmp_path, case):
     env.open_pr("Change the greeting")
     if case == "missing":
         monkeypatch.setenv("CODEX_BIN", str(tmp_path / "uninstalled-codex"))
+        monkeypatch.setenv("AGY_BIN", str(tmp_path / "uninstalled-agy"))
     closed = env.close(item)
     if case in ("missing", "explicit"):
         assert closed.returncode == 1, closed.stdout + closed.stderr

@@ -435,3 +435,65 @@ def test_7_cold_read_keeps_chats_after_writing_notes_even_when_archive_would_fai
     assert not [call for call in wish_calls if call.get("method") == "thread/archive"]
     assert "could not archive" not in failed_archive.stdout
     assert "passed: yes" in (wish / "plans" / "WISH.read.md").read_text("utf-8")
+
+
+@pytest.mark.parametrize("path", ["check-clash", "behind-merge"])
+def test_8_merge_stops_when_retry_close_returns_failure(env, path):
+    item, where = _ready(env)
+    branch = f"fix/{item}"
+    # Generate invalid input from plain source; no binary fixture is stored here.
+    binary = where / "tests" / "invalid.dat"
+    binary.parent.mkdir(exist_ok=True)
+    binary.write_bytes(bytes([0]))
+    env.repo.git("add", "tests/invalid.dat", cwd=where)
+    env.repo.git("commit", "-q", "-m", "Add an invalid test input", cwd=where)
+    env.repo.git("push", "-q", "origin", branch, cwd=where)
+    head = env.repo.git("rev-parse", "HEAD", cwd=where)
+    ready = env.repo.path / ".git" / "forge" / "ready" / f"{item}.json"
+    receipt = json.loads(ready.read_text("utf-8"))
+    receipt["commit"] = head
+    ready.write_text(json.dumps(receipt), encoding="utf-8")
+    env.gh.respond("pr", "view", branch, stdout=json.dumps({
+        "number": 7, "state": "OPEN", "baseRefName": "main", "headRefOid": head,
+        "headRefName": branch, "title": "Tidy readme", "isDraft": False, "body": ""}))
+    if path == "check-clash":
+        env.checks([run("tests", "in_progress"), run("forge-pr-check")])
+        env.gh.respond("pr", "view", branch, "--json", "mergeable,headRefOid,number,headRefName",
+                       stdout=json.dumps({"mergeable": "CONFLICTING", "headRefOid": head,
+                                          "number": 7, "headRefName": branch}))
+    else:
+        env.checks(GREEN)
+        remote = env.repo.git("remote", "get-url", "origin")
+        stub = GH_STUB.format(python=sys.executable)
+        code = (
+            "import json, pathlib, subprocess, sys\n"
+            "here = pathlib.Path(__file__).resolve().parent\n"
+            "if sys.argv[1:3] == ['pr', 'merge']:\n"
+            "    with (here / 'gh-calls.jsonl').open('a', encoding='utf-8') as calls:\n"
+            "        calls.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "    checkout = here / 'other-merge'\n"
+            "    if not checkout.exists():\n"
+            f"        subprocess.run(['git', 'clone', '-q', {remote!r}, str(checkout)], check=True)\n"
+            "        subprocess.run(['git', 'commit', '--allow-empty', '-q', '-m', 'Main moved'], cwd=checkout, check=True)\n"
+            "        subprocess.run(['git', 'push', '-q', 'origin', 'main'], cwd=checkout, check=True)\n"
+            "    sys.stderr.write('Pull request branch is not up to date with the base branch.\\n')\n"
+            "    sys.exit(1)\n"
+        )
+        _install(env.repo.bin, "gh", "#!" + sys.executable + "\n" + code + stub.split("\n", 1)[1])
+        env.gh.respond("pr", "view", branch, "--json", "mergeable,headRefOid,number,headRefName",
+                       stdout=json.dumps({"mergeable": "MERGEABLE", "headRefOid": head,
+                                          "number": 7, "headRefName": branch}))
+        env.gh.respond("pr", "view", "7", "--json", "state", "--jq", ".state", stdout="OPEN\n")
+        env.gh.respond("pr", "view", "7", "--json", "mergeStateStatus,headRefOid",
+                       stdout=json.dumps({"mergeStateStatus": "BEHIND", "headRefOid": head}))
+
+    result = env.repo.forge("merge", item)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "is binary; replace it with plain text files" in result.stderr
+    if path == "check-clash":
+        assert result.stdout.count("GitHub reports a clash. Forge will run close again, then retry the merge.") == 1
+        assert "conflicts with the default branch" not in result.stderr
+    else:
+        assert len(env.gh_calls("pr", "merge")) == 1
+        assert "Forge will merge it into this branch" not in result.stdout

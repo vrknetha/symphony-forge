@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "edge\tsrc/forge/workflows/sync_output.py\tFollow-up: recordings made from an app subfolder are not ignored",
+      "kind": "edge",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 224,
+      "text": "Follow-up: recordings made from an app subfolder are not ignored",
+      "from": "review",
+      "item": "gitignore-layout-shift-outputs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/sync_output.py\tGate: upgrade test for a web app with only a nested package.json",
+      "kind": "edge",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 348,
+      "text": "Gate: upgrade test for a web app with only a nested package.json",
+      "from": "review",
+      "item": "gitignore-layout-shift-outputs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/sync_output.py\tUpgrade is refused for web apps whose package.json is nested: sync's comparison copy omits it",
+      "kind": "edge",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 225,
+      "text": "Upgrade is refused for web apps whose package.json is nested: sync's comparison copy omits it",
+      "from": "review",
+      "item": "gitignore-layout-shift-outputs",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

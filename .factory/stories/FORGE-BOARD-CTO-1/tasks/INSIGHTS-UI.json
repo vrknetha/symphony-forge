@@ -1,0 +1,139 @@
+{
+  "accounting_since": "2026-12-24T07:07:44.769301+00:00",
+  "branch": "task/FORGE-BOARD-CTO-1-INSIGHTS-UI",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the measured KPI values and quality breakdown in their own cards and rows",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 160,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify that live snapshot refreshes update the Quality and rework panel",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 197,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise keyboard access to the new Insights recovery controls in both themes",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 2,
+      "harm": 2,
+      "line": 184,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Resume a queued summary refresh when returning to Insights",
+      "work": 1
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 124,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Check the rendered Insights text for commit hashes",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "4fb9e4890e0949639e4fe3d2dc37d204b5eb19d4d9d260d2ad9f8f2444f4b3fa",
+    "changed": "4175e045ebf771c2e35639f0c3f550e14df67ac8eec17755b078ff309ff50e25",
+    "commit": "e2115daba095696e935ab6f0d8bd988bac821746",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0d12ab0f-f370-48ce-b52a-20b7583b2ad0",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c638e088500243b0b3d3a9a9a52f9bf5b28bda4700c35655d2ca5bad8db743d3",
+      "proof": "ef6dec1dd49631529b317b0f487408c5b8888482bb7c8a883609b466d2bc116e",
+      "requirements": "67d6a471519ee0c018e8076735dc5c0847ab01e5709619282d3ede57640d2b77",
+      "review_level": "P1",
+      "tests_workflows": "6871610b37fe40907bddd8f0cfb0cfc60cbca3b3548e212df05f354e7215a5c7"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T06:41:59.204420+00:00",
+      "dependency": "FORGE-BOARD-CTO-1/BRAND-METRICS",
+      "ended_at": "2026-12-24T07:01:35.071309+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5e08ee6b-f119-46f4-9665-73c58620a078"
+    },
+    {
+      "at": "2026-12-24T07:07:44.752000+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T07:08:23.026204+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T07:18:43.517420+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T07:18:57.767046+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T07:26:32.019744+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "399e2781-dca8-4817-9b5f-9ef2f202c1c2",
+    "head": "df7cf2b3dc9c94072e5ff9a3264cf44e6e19aca4",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

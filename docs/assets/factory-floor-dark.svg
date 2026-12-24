@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="floor-title floor-desc">
-  <title id="floor-title">The Symphony Forge factory floor</title>
+  <title id="floor-title">The SymphonyForge factory floor</title>
   <desc id="floor-desc">Six stations from Idea, Plan, Cold Read, Approve, Build, and Review and Test to a Merged badge, with the Background Runner bar spanning Plan through Review and Test.</desc>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -8,6 +8,12 @@
   </defs>
 
   <rect x="0.5" y="0.5" width="1199" height="419" rx="12" fill="#0D1117" stroke="#30363D" stroke-width="1"/>
+
+  <!-- Header: Forge Monolith mark (24x24) + brand eyebrow -->
+  <g transform="translate(24, 16)">
+    <g transform="scale(0.4444)"><path d="M12 0 L46 0 L54 8 L54 42 L42 54 L8 54 L0 46 L0 12 Z" fill="#1E293B" stroke="#475569" stroke-width="1.5"/><rect x="9.5" y="29" width="5" height="13" rx="1.2" fill="#FF5A14"/><rect x="17" y="21" width="5" height="21" rx="1.2" fill="#FF9A24"/><rect x="24.5" y="12" width="5" height="30" rx="1.2" fill="#F0F6FC"/><rect x="32" y="19" width="5" height="23" rx="1.2" fill="#60A5FA"/><rect x="39.5" y="25" width="5" height="17" rx="1.2" fill="#3B82F6"/></g>
+    <text x="34" y="17" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="0.04em" fill="#E3B341">SYMPHONYFORGE · FACTORY FLOOR</text>
+  </g>
 
   <!-- Station 1: Idea -->
   <g transform="translate(24, 56)">

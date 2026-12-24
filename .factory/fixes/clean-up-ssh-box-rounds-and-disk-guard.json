@@ -1,0 +1,301 @@
+{
+  "accounting_since": "2026-12-20T17:22:45.573231+00:00",
+  "base": "1418d02a04e6dc91aad8df9cff0d25f0ff6a5935",
+  "branch": "fix/clean-up-ssh-box-rounds-and-disk-guard",
+  "done_when": "Completed or discarded remote SSH box rounds remove their remote run directory, linked worktree, and temporary branch after verified collection (preserving builds that left uncommitted changes), failed remote preparation cleans partial directories, Antigravity reviews remove their temporary review copy after finishing, SSH readiness sweeps safe completed review/read/abandoned remote artifacts and orphaned Antigravity review copies before checking a 5 GiB free-disk floor that falls back locally with a clear reason, and all behavior is verified with real filesystem/git tests.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_finish_prepared() in src/forge/workflows/box_rounds.py",
+      "file": "src/forge/workflows/box_rounds.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 448,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Remove remote plan and review artifacts only after verified collection or discard",
+      "work": 2
+    },
+    {
+      "area": "_sweep_and_check_disk() in src/forge/workflows/box_ssh_rounds.py",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 374,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The disk guard silently permits remote dispatch when the sweep or disk check fails",
+      "work": 2
+    },
+    {
+      "area": "test_6_discarded_and_finished_read_plan_review_rounds_clean_up_remote_runs() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 453,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Completed or discarded remote SSH box rounds remove their remote artifacts",
+      "work": 3
+    },
+    {
+      "area": "test_2_dirty_build_preserves_remote_worktree_for_recovery() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 118,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Preserving builds that left uncommitted changes and cleaning failed preparation",
+      "work": 2
+    },
+    {
+      "area": "test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 375,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: SSH readiness sweeps safe artifacts before checking the 5 GiB floor and falling back locally",
+      "work": 2
+    },
+    {
+      "area": "test_1_build_tests_logs_and_commits_follow_the_selected_tool() in tests/test_ssh_build_round.py",
+      "file": "tests/test_ssh_build_round.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 286,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: Preserve SSH build commit and usage provenance assertions during cleanup",
+      "work": 2
+    },
+    {
+      "area": "test_7_failed_plan_and_review_collection_preserves_remote_artifacts() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 510,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Verify failed plan collection preserves a recoverable remote result",
+      "work": 2
+    },
+    {
+      "area": "test_2_dirty_build_preserves_remote_worktree_for_recovery() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 86,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Retain the dirty build's committed-change recovery assertion",
+      "work": 2
+    },
+    {
+      "area": "test_7_a_host_review_blocks_close_on_the_current_change() in tests/test_ssh_review_round.py",
+      "file": "tests/test_ssh_review_round.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 69,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: Check that close removes the entire remote review run",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/box_ssh_rounds.py",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 267,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Not done: SSH readiness can delete a review still awaiting verified collection or discard",
+      "work": 2
+    },
+    {
+      "area": "test_1_completed_clean_build_removes_remote_run_worktree_and_branch() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 78,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Clean build cleanup assertions can pass after local fallback",
+      "work": 1
+    },
+    {
+      "area": "test_5_readiness_sweep_reclaims_safe_artifacts_and_enforces_disk_floor() in tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "file": "tests/test_ssh_box_cleanup_and_disk_guard.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 374,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Test: Verify the 5 GiB threshold on the filesystem hosting the SSH clone",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": {
+      "at": "2026-12-20T18:18:39.497875+00:00",
+      "by": "owner",
+      "choice": "more",
+      "file": "src/forge/workflows/box_ssh_rounds.py",
+      "reason": "One more round: have readiness sweep remove only worktree/ and temp branch for stale completed reviews/reads so .done and result.json stay intact for later clear_prepared/collection even after >10 minutes.",
+      "wait_id": "38cb7686-9c8b-4013-b6de-30f7cbbeec96",
+      "worker_round": 4
+    }
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "230ebed37a7761608a11fd539b979688799138f106df5f533967067d5e66224e",
+    "changed": "8fecafef299099d8fe6422569ad3d6ff87005ee7becc9d7d2761b8b92169a54b",
+    "commit": "0cd7eb4f5bb3e7e0585d9c79968e90809e4ff881",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0f2b8809-7955-44b0-ade3-ef3b81568990",
+    "last_finding_number": 12,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "0e4bd306896af370cc296544011e3dc5144ef97cdb0a70ed407ac49647ecf09b",
+      "proof": "bcc493ccedc85bfca6b0698909aaf6cb5437c4a26a5273217aff3ac02af1c8b8",
+      "requirements": "c7580446b083f0d6fa0e35600b41ef2fdb1ef3d85f690a2ebdc07d21fb6ffbec",
+      "review_level": "P1",
+      "tests_workflows": "48a56b5cfdb405083a061c3b8cf78d3917801dd60986273d21d76d584daf51fc"
+    },
+    "status": "clean"
+  },
+  "round": 5,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-20T17:22:45.559689+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T17:27:44.445412+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T17:40:43.326842+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T17:40:50.906281+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T17:51:12.438062+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T17:58:08.158887+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:06:16.871995+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T18:06:16.890094+00:00",
+      "round": 3,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-20T18:10:41.061112+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 3,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-20T18:11:07.200562+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:18:39.475671+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T18:18:39.497875+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-20T18:25:39.757518+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-20T18:26:05.964512+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T18:35:36.733768+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-20T18:18:39.497875+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/box_ssh_rounds.py",
+    "reason": "One more round: have readiness sweep remove only worktree/ and temp branch for stale completed reviews/reads so .done and result.json stay intact for later clear_prepared/collection even after >10 minutes.",
+    "wait_id": "38cb7686-9c8b-4013-b6de-30f7cbbeec96",
+    "worker_round": 4
+  },
+  "stuck": {
+    "close": "7c1ada5b-c900-46ec-8a43-537cc41951fc",
+    "head": "abbc5e0b80537ce653ca40bf495a99074fe66520",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "316f037c333252a49f91b36e",
+    "f581201457d02d478f2ecef3"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Clean up remote SSH box checkouts, worktrees, temporary branches, and Antigravity review copies, sweep safe stale remote runs on readiness, and fall back locally when remote free disk is below 5 GiB",
+  "worker": "antigravity"
+}

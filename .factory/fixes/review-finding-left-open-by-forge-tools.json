@@ -1,0 +1,183 @@
+{
+  "base": "04f4136610ca1711a79680c03bb7d24ffa218340",
+  "branch": "fix/review-finding-left-open-by-forge-tools",
+  "done_when": "A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/skill.md",
+      "file": "src/forge/templates/skill.md",
+      "gain": 5,
+      "harm": 3,
+      "line": 406,
+      "outcome": "fixed in round 5",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
+      "work": 3
+    },
+    {
+      "area": "test_1_local_model_overrides_apply_to_native_roles_without_dirtying_role_files() in tests/test_native_local_model_overrides.py",
+      "file": "tests/test_native_local_model_overrides.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 138,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: A review no longer finds: Native rounds ignore local model overrides when selecting a subagent role",
+      "work": 3
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "552939086e6d90047cf4b327cfc1a6e8324518c9448e9522bc368d0257a8c087",
+    "changed": "91e1625cc2935d5bd0a40b931c4181cb8da558ee2e427899f4658687dc6c7e68",
+    "commit": "daed2285c6bf89d40034aace4dd818bb5da453f5",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "fe87c23c-a039-406d-a85e-c6b60aec43e8",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "55988b76fa379f276b47abb1859238cbe825df8ba80053ac5731e6adfbb0b4af",
+      "proof": "2f20ba224963f0ede99fafaafad77309b96fb3c106c627fb46a25b97f85068a2",
+      "requirements": "407749710093843f12808df2e8078e5ceb423ca5a6dfe9c6404194625f839e71",
+      "review_level": "P1",
+      "tests_workflows": "94391044f4a29f80d4811e666155854c411dc0de64378dee32c4d43cc9de88cd"
+    },
+    "status": "clean"
+  },
+  "round": 6,
+  "stacked_on": "FORGE-TOOLS-1/WORK",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-10-12T18:01:17.269820+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-20T19:12:58.434773+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:14:47.593936+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:28:17.345625+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:34:49.654263+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:34:57.260168+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T19:46:59.972181+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T19:46:59.991010+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T10:53:49.401078+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T10:55:46.304641+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T10:55:46.324382+00:00",
+      "round": 4,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T11:09:20.755589+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 4,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T11:09:35.664815+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T11:20:19.793937+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T11:20:19.814052+00:00",
+      "round": 5,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-21T11:26:07.086359+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 5,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-21T11:26:20.749210+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-21T11:40:50.196830+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-21T12:16:03.110618+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-21T11:20:19.814052+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/templates/skill.md",
+    "reason": "One more round",
+    "wait_id": "9d917fd2-cd85-457a-856e-cef4aecf7544",
+    "worker_round": 5
+  },
+  "stuck": {
+    "close": "b4a305de-1aef-4968-860f-2d1990e3722a",
+    "head": "7d94757395edf0d6f08f3c94110d221b1800e133",
+    "keys": {
+      "the open P0 not done: a review no longer finds: native rounds ignore local model overrides when selecting a subagent role in src/forge/templates/skill.md": 3
+    },
+    "round": 5
+  },
+  "touch_ids": [
+    "505ba631f2e2f3e10c9622d2",
+    "88f52e42986952aca7fc4f95",
+    "95f242b6326c8ede8f7780ce"
+  ],
+  "touches": 3,
+  "why": "Review finding left open by FORGE-TOOLS-1/WORK: Native rounds ignore local model overrides when selecting a subagent role (src/forge/worker.py:125): Raise: Functional. `forge work` uses the model from `repo.config(top)` and prints it for the native round, but the `worker`, `fixer`, and `frontend` role files are generated from shared `forge.toml` settings. `sync.files` at src/forge/sync.py:364 explicitly removes `forge.local.toml` overrides before generating those files. When a developer sets a documented local model override, Forge prints that model while the instructed subagent role runs on the shared model. The native work test never supplies a local override, so it misses this mismatch.",
+  "worker": "antigravity"
+}

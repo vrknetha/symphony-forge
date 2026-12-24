@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/ask.py\tGate: proof list\tFORGE-LAYERS-1/RUN-AGENTS",
+      "kind": "bug",
+      "path": "src/forge/workflows/ask.py",
+      "line": 12,
+      "text": "Gate: proof list",
+      "from": "blocking",
+      "item": "FORGE-LAYERS-1/RUN-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/deny.py\tFollow-up: Preserve direct execution of the original deny script",
+      "kind": "edge",
+      "path": "src/forge/deny.py",
+      "line": 4,
+      "text": "Follow-up: Preserve direct execution of the original deny script",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/RUN-AGENTS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/round_notes.py\tFollow-up: Remove the circular imports between the moved workflows",
+      "kind": "edge",
+      "path": "src/forge/workflows/round_notes.py",
+      "line": 11,
+      "text": "Follow-up: Remove the circular imports between the moved workflows",
+      "from": "review",
+      "item": "FORGE-LAYERS-1/RUN-AGENTS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -1,17 +1,17 @@
 {
-  "name": "symphony-forge",
+  "name": "symphonyforge",
   "owner": {"name": "Knack Labs"},
   "description": "Forge's board and machine views inside Claude Code.",
   "plugins": [
     {
-      "name": "symphony-forge",
-      "version": "1.2.65",
+      "name": "symphonyforge",
+      "version": "1.2.68",
       "description": "Forge's board and machine views inside Claude Code.",
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/vrknetha/symphony-forge.git",
+        "url": "https://github.com/knacklabs/symphonyforge.git",
         "path": "src/forge/mod",
-        "ref": "v1.2.65"
+        "ref": "v1.2.68"
       }
     }
   ]

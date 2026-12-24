@@ -135,6 +135,10 @@ def test_3_restart_picks_eligible_work_in_saved_order(land, tmp_path, monkeypatc
     repo.write(".git/forge/runner.json", json.dumps({"stopped": ["OTHER-1/REMOTE", "SHOP-1/HELD"], "told": {}}))
     started = repo.forge("fix", "start", "Check the basket", "--done", "The basket works", "--slug", fix)
     assert started.returncode == 0, started.stderr
+    # Declare a unique scope so file-queue ordering lets queue-fix run beside OTHER-1/REMOTE.
+    queue_fix_tree = repo.path.parent / f"{repo.path.name}-fix-{fix}"
+    queue_fix_record = queue_fix_tree / f".factory/fixes/{fix}.json"
+    queue_fix_record.write_text(json.dumps({**json.loads(queue_fix_record.read_text("utf-8")), "scope": [f"{fix}.txt"]}), "utf-8")
     with live(repo) as url:
         rows = snapshot(url)["queue"]
         keys = [row["key"] for row in rows]
@@ -233,6 +237,9 @@ def test_4_setup_ships_the_work_queue(repo, gh, tmp_path, monkeypatch, installed
             started = repo.forge("fix", "start", f"Set up {slug}", "--done", f"{slug} is set up",
                                  "--slug", slug, "--kind", "mechanical", cwd=root)
             assert started.returncode == 0, started.stdout + started.stderr
+            # Declare disjoint scopes so file-queue ordering lets SHOP parts start beside these fixes.
+            record = root.parent / f"{root.name}-fix-{slug}" / f".factory/fixes/{slug}.json"
+            record.write_text(json.dumps({**json.loads(record.read_text("utf-8")), "scope": [f"{slug}.txt"]}), "utf-8")
 
         shown = repo.forge("next", "--queue", cwd=root)
         assert shown.returncode == 0, shown.stdout + shown.stderr

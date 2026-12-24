@@ -54,7 +54,7 @@ def test_2_next_lists_only_parts_task_start_accepts(env, case, previous):
             problem = "STACK/W waits for STACK/A, STACK/E, so it starts once all but one of them merge."
     elif case == "overlap":
         part = "C"
-        problem = "STACK/C would change app.py, which STACK/A is changing and hasn't merged yet."
+        problem = "STACK/C is waiting for STACK/A on app.py."
     elif case == "behind":
         reviewed(env, "B")
         reviewed(env, "E")

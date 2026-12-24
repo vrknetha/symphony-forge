@@ -2,7 +2,7 @@
 # Forge writes this role with forge sync from forge.toml's [models]; change forge.toml, not this file.
 name: frontend
 description: "Builds frontend screens and interaction for a bounded task."
-model: "claude-sonnet-5-5"
+model: "claude-sonnet-5-6"
 effort: "high"
 ---
 

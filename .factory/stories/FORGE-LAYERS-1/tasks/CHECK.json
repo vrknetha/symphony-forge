@@ -1,0 +1,374 @@
+{
+  "accounting_since": "2026-12-19T18:47:25.329499+00:00",
+  "base": "dedb8310fd9be2c4de2acc638e93d6de037a0870",
+  "branch": "task/FORGE-LAYERS-1-CHECK",
+  "human_touches": 3,
+  "known": [
+    {
+      "area": "_check_tree.record_edge() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 384,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Include bootstrap and compatibility modules in cycle detection",
+      "work": 3
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 422,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Resolve fully qualified accesses through compatibility wrappers",
+      "work": 2
+    },
+    {
+      "area": "_collect_literal_dynamic_imports() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 222,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Detect aliased and relative literal runtime imports",
+      "work": 2
+    },
+    {
+      "area": "test_2_nested_upward_import_fails() in tests/test_forge_import_layers.py",
+      "file": "tests/test_forge_import_layers.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 63,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Make violation path assertions portable to Windows",
+      "work": 1
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 366,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Reject missing or empty package roots before reporting zero cycles",
+      "work": 1
+    },
+    {
+      "area": "test_1_legal_lower_layer_edge_passes() in tests/test_forge_import_layers.py",
+      "file": "tests/test_forge_import_layers.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 44,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Make the template exclusion fixture detect accidental scanning",
+      "work": 1
+    },
+    {
+      "area": "_layer_of() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 122,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Enforce the layer boundary for imports of forge.cli",
+      "work": null
+    },
+    {
+      "area": "_check_tree.record_edge() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 457,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Preserve cycles through a module's own forwarding shim",
+      "work": null
+    },
+    {
+      "area": "_collect_forwards() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 185,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Resolve module aliases re-exported by mixed compatibility wrappers",
+      "work": null
+    },
+    {
+      "area": "_literal_dict_assign() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 140,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Keep dispatch edges when literal tables have type annotations",
+      "work": null
+    },
+    {
+      "area": "_collect_literal_dynamic_imports() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 281,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Detect literal imports made with Python's built-in __import__",
+      "work": null
+    },
+    {
+      "area": "_collect_literal_dynamic_imports() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 311,
+      "outcome": "follow-up",
+      "reason": "Follow-up: new finding below P0 in a repair review",
+      "round": 2,
+      "security": false,
+      "title": "Resolve literal runpy paths relative to the Forge package",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 486,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Include package initializers when checking import cycles",
+      "work": null
+    },
+    {
+      "area": "_collect_table_edges() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 355,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Attribute provider dispatch to the module that loads providers",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 469,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Respect function scope when resolving compatibility-wrapper aliases",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 482,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Resolve exported owners for wildcard imports from mixed wrappers",
+      "work": null
+    },
+    {
+      "area": "_check_tree() in scripts/check_forge_imports.py",
+      "file": "scripts/check_forge_imports.py",
+      "gain": null,
+      "harm": null,
+      "line": 520,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 3,
+      "security": false,
+      "title": "Prevent new top-level packages from bypassing the layer order",
+      "work": null
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "b0575f08dfbb8960759cca810ea88ae96bb5e8d502dda0f1ec6d9220b776f0f5",
+    "changed": "42d907c37ad2619340e0c44d2e11696663961c857811a7a295a0a3c1549b3ab8",
+    "commit": "749554a6611d22051724080a16fab5c8e9b3dc15",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 13,
+      "2": 14,
+      "3": 15,
+      "4": 16,
+      "5": 17
+    },
+    "findings": [
+      {
+        "body": "chunk 3/3:\n\nThe checker records only the imported submodule when it finds a matching candidate. For example, if workflows/a.py imports forge.workflows.tools.b before defining VALUE, and workflows/tools/__init__.py imports VALUE from a, Python executes the initializer and encounters a circular import. The checker records a \u2192 tools.b and tools \u2192 a, reports zero cycles, and passes the broken tree. Include dependencies on package initializers executed when importing from outside their package.",
+        "file": "scripts/check_forge_imports.py",
+        "follow_up": "Named follow-up at the round limit",
+        "line": 486,
+        "priority": "P1",
+        "title": "Include package initializers when checking import cycles"
+      },
+      {
+        "body": "chunk 3/3:\n\nWhen both the mixed compatibility wrapper forge.box and forge.adapters.box exist, the checker always assigns provider dispatch to forge.box. That wrapper has no layer, so an adapter dispatching to a workflow escapes the upward-import check. It also misses a cycle when a provider imports forge.adapters.box back. Record the dispatch edge from the canonical loader and retain the wrapper's own forwarding edges.",
+        "file": "scripts/check_forge_imports.py",
+        "line": 355,
+        "priority": "P2",
+        "title": "Attribute provider dispatch to the module that loads providers"
+      },
+      {
+        "body": "chunk 3/3:\n\nThe checker builds one wrapper_aliases dictionary for the entire file before inspecting attribute accesses. If two functions import different wrappers under the same local alias, the later binding replaces the earlier one. For example, a state function importing repo as api and calling api.git() can escape detection when another function imports github as api. Resolve aliases in the scope containing each access so local imports cannot hide or misattribute another function's dependencies.",
+        "file": "scripts/check_forge_imports.py",
+        "line": 469,
+        "priority": "P2",
+        "title": "Respect function scope when resolving compatibility-wrapper aliases"
+      },
+      {
+        "body": "chunk 3/3:\n\nFor `from forge.repo import *`, the checker records only an edge to the unlayered wrapper and skips its exported owners. A state module can therefore import and call the Git transport's public git function through that wrapper without triggering an upward violation, even though the equivalent explicit import is rejected. Resolve the wrapper's public exports or reject wildcard imports whose ownership cannot be established.",
+        "file": "scripts/check_forge_imports.py",
+        "line": 482,
+        "priority": "P2",
+        "title": "Resolve exported owners for wildcard imports from mixed wrappers"
+      },
+      {
+        "body": "chunk 3/3:\n\nThe unexpected-implementation check examines only Python files directly under the package root. A new helpers/__init__.py and helpers/service.py are scanned but receive no layer, so a state module can import helpers.service, which imports workflows, and the check reports zero upward violations and zero unexpected implementations. Validate runtime packages outside the four agreed layers as well as standalone root files.",
+        "file": "scripts/check_forge_imports.py",
+        "line": 520,
+        "priority": "P2",
+        "title": "Prevent new top-level packages from bypassing the layer order"
+      }
+    ],
+    "id": "e59346a7-ebdb-4e3c-b93b-98561ddf97e7",
+    "last_finding_number": 17,
+    "review_inputs": {
+      "cited": "9e16632e36ed1da8b539e98a58fd79eb29f9c328c22fd98c7d3a2ae3abff4506",
+      "product": "25886bcb1982ebc36b1d5d1f0a706a0198554729209ab61929fddb873f6f71f7",
+      "proof": "b4c8985a6a5247d668895f07faa6454e4e8beb3bf7aeed9a3998ecca869afbb2",
+      "requirements": "0f7671e1291cadb00d4484928344642bfc39a07f2668f5e765b1bc702b55397c",
+      "review_level": "P1",
+      "tests_workflows": "07d2cbca3fcc11b69e173f1a1fed8db7d6b8b834bbb4e9eefe8cc82a149f88a3"
+    },
+    "status": "clean"
+  },
+  "round": 6,
+  "stacked_on": "FORGE-LAYERS-1/SLACK",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-BOARD",
+      "ended_at": "2026-12-19T17:17:52Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "237210f9-9438-4134-b548-0bf8affe34c8"
+    },
+    {
+      "at": "2026-12-07T16:50:31.289936+00:00",
+      "dependency": "FORGE-LAYERS-1/SLACK",
+      "ended_at": "2026-12-19T18:22:41.953325+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1cc01055-bc6a-4d56-bfcf-092452f96f7a"
+    },
+    {
+      "at": "2026-12-19T18:47:25.315021+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-19T18:47:50.211191+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T01:37:05.633128+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T01:46:49.768196+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T01:46:57.495007+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T02:41:17.437204+00:00",
+      "round": 4,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T02:50:51.564965+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-20T04:07:35.991453+00:00",
+      "round": 5,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T06:12:40.283234+00:00",
+      "round": 6,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-20T06:16:21.608198+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "1b05adce-f3d6-420d-9299-613da48f537a",
+    "head": "fd4a30c52ccd8a1e4620db4c1ff7e1eb5dbaa357",
+    "keys": {},
+    "round": 4
+  },
+  "touch_ids": [
+    "4042df77f0500db4f57a65a9",
+    "6086d8a38c6f7191f9ec7c82",
+    "cdf931abe30b4316c35bfe62"
+  ],
+  "touch_tracking": true,
+  "touches": 3,
+  "worker": "antigravity"
+}

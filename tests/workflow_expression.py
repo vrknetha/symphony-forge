@@ -15,6 +15,8 @@ def expression(text, **github):
     code = code.replace("needs.docs-check.result", repr(github.get("docs_result", "success")))
     code = code.replace("needs.docs-check.outputs.docs-only", repr(github.get("docs_only", "false")))
     code = code.replace("needs.docs-check.outputs.shared-inputs", repr(github.get("shared_inputs", "false")))
+    code = code.replace("needs.docs-check.outputs.reuse", repr(github.get("reuse", "false")))
+    code = code.replace("needs.docs-check.outputs.parent-conclusion", repr(github.get("parent_conclusion", "")))
     return eval(
         code.replace("&&", " and ").replace("||", " or "),
         {

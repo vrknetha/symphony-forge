@@ -181,7 +181,10 @@ Check:
    - Estimate distinct files people will edit. Use about 4–8 hand-edited production files
      and about 400 changed lines as sizing signals. Exclude generated migrations, snapshots and
      Forge records from the file estimate. Smaller parts are fine. For a part with one outcome,
-     weigh the work and give advice when size alone is the concern.
+     weigh the work and give advice when size alone is the concern. Do not suggest splitting small
+     edits that touch the same files or depend directly on each other into extra parts and pull requests.
+     When a new task or small fix overlaps an already-available unstarted task in the same story,
+     check whether clubbing them below `## For the builders` keeps the combined size within part limits.
    - A task that covers more than three story "Done when" items gets
      `Split: <task> → <two tasks>`.
    - Flag any one-way step (deleting data, a destructive migration, a new vendor) that isn't
@@ -197,6 +200,14 @@ Check:
    A case the doc says doesn't apply, with a reason, needs no test. Report a likely case no rule or
    test covers as `Unproven: item <n>: <case>`, naming the realistic scenario that hits it, which
    the current tests would pass while the code is broken. A rare case is not a finding.
+   Also flag a runtime story plan as `Plan gap` when its `Done-when details` omit concrete
+   real-world scenarios (primary end-to-end journey plus 1–2 realistic mid-flow transition or
+   failure cases), omit observable assertions (both persisted and visible state after reload or
+   re-query whenever a change touches visible and persisted data; refusal reason plus unchanged
+   state on failure), or bypass real entry points with internal service fakes or internal-module
+   monkeypatching instead of third-party edge-only fakes. Flag any story plan (including
+   packaging/build-only changes) as `Plan gap` when it omits a built-artifact smoke check on a
+   packaging, build, entry-point, or app-shell change (subject to `F x H >= 2 x C`).
 4. Does any item hit a known trap it is likely to meet? Report each as `Trap: <trap>: item <n>`.
    Raise a platform or shell trap only when that platform is likely for the change. Forge's
    general traps:
