@@ -68,7 +68,15 @@ def theme(top: Path, files: list[str]) -> list[str]:
                   for theme in ("light", "dark")]
         wanted += [(f"font-{key}", "", stack) for key, stack in tokens["type"]["families"].items()]
         wanted += [(s["name"], "", s["fontSize"]) for g in tokens["type"]["groups"] for s in g["styles"]]
-        wanted += [(t["name"], "", t["value"]) for kind in ("radius", "spacing", "shadow") for t in tokens[kind]["tokens"]]
+        for kind in ("radius", "spacing", "shadow"):
+            for t in tokens[kind]["tokens"]:
+                raw = t["value"]
+                if isinstance(raw, dict):
+                    wanted += [(t["name"], theme, raw[theme]) for theme in ("light", "dark")]
+                else:
+                    wanted.append((t["name"], "", raw))
+        if not all(isinstance(name, str) and isinstance(value, str) for name, _, value in wanted):
+            raise TypeError("token names and values must be strings")
     except (ValueError, KeyError, TypeError):
         return [f"{APPROVED_THEME}:1 theme-drift: the approved copy is not valid JSON or has no color section."]
     waived = {" ".join(m.split()) for m in re.findall(r"/\*\s*forge-ui-ignore\s+theme-drift\s+(.+?):\s*(?!\*/)\S[\s\S]*?\*/", text)}
