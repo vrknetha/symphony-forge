@@ -839,7 +839,7 @@ See [full batch and merge queue rules](slow-ci-reference.md#keep-ci-fast).
 
 See [worker and test queues, claims and assignments](run-reference.md#keep-ci-fast).
 The approver's runner starts unassigned parts. `forge task start` refuses a part assigned to another GitHub login or when your login is unavailable; the first confirmed remote branch creation claims the part and announces it in Slack when configured.
-Overlapping work waits at approval, fix/task start, `forge next`, and dispatch (`forge work`/`land`, runner) with `waiting for <item> on <file>` (or `unknown files`), using actual paths when present; same-story `After` stacking stays.
+Overlapping work waits at approval, fix/task start, `forge next`, and dispatch (`forge work`/`land`, runner) with `waiting for <item> on <file>`, using declared scopes or actual paths when present; same-story `After` stacking stays.
 
 ## Hotspots
 
