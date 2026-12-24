@@ -7,9 +7,58 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "check() in src/forge/workflows/app_baseline.py",
+      "file": "src/forge/workflows/app_baseline.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 58,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: the three approach-before-code lines are missing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e4b4ada3f3aec515d894dba3fbab1c5dc2ff29823c793227b16c9bcaa1d50747",
+    "changed": "08e7345e206357dc7bb91f6bc198dbaaf700bfa5f0733b6022316bbf8795b5e4",
+    "commit": "9c88af15e6d7e98a31011648ebf263450322d102",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe review brief's \"Approach before code\" section for this fix reads `missing`. The worker did not supply the three lines on need, simplest option and reuse that are meant to be recorded before code changes. I could not inspect the branch history myself to confirm this.\n\nThis is advice only. The code change at this line is a small filter that needs no new parts, so no change to the code is needed.",
+        "file": "src/forge/workflows/app_baseline.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 58,
+        "priority": "P2",
+        "title": "Simpler: the three approach-before-code lines are missing",
+        "work": 1
+      }
+    ],
+    "id": "2a577c7e-2882-4cb6-9ffb-2de22e975d40",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "3e6185cefe5947be3b68355deb2426942b94271d4f163d02330595fc47a1c7be",
+      "product": "f390a20929cceaeb0ec9822173f1ffe77b71af507a59ce8689193a11448572de",
+      "proof": "b6fb40f7c5d73661d6f7605afd57595bb0b2d2f401f481f59d4e4e610344ae41",
+      "requirements": "ffd34a640151b7f26938b80051fcfb38a986a90ff70dad3b602890352170675e",
+      "review_level": "P1",
+      "tests_workflows": "e55d6ec6ac1689950fa9223ca67aba8b8e5a82f5a0b612c31081c536013c2e0f"
+    },
+    "status": "clean"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T01:22:55.780654+00:00",
@@ -19,6 +68,10 @@
       "at": "2026-12-24T01:24:40.427644+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:27:10.231143+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
