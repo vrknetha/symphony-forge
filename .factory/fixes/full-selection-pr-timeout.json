@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:52:22.590774+00:00",
+  "base": "825b5e1ff0c53a3568815bd7d3d3bc2ec8e11762",
+  "branch": "fix/full-selection-pr-timeout",
+  "done_when": "Generated client forge.yml with docs-check gives the tests job GitHub Actions' 360-minute limit when running a full selection (shared inputs or push) while keeping 60 minutes for normal pull requests, and Forge's timeout-limit detection handles conditional timeout expressions",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:52:22.574588+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Allow full-selection client pull request tests to run past the sixty-minute timeout"
+}
