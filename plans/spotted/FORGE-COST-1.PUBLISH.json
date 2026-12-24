@@ -78,6 +78,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/item_usage.py\tThe new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 442,
+      "text": "The new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "simplify\tsrc/forge/workflows/item_usage.py\tSimpler: unused `summarize` duplicates `compact_usage` \u2192 cut",
       "kind": "simplify",
       "path": "src/forge/workflows/item_usage.py",
