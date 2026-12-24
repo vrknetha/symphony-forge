@@ -38,7 +38,7 @@ def assert_cards(summary, expected_cards):
         card = cards.nth(i)
         expect(card.locator('.cto-label')).to_have_text(label)
         expect(card.locator('.cto-value')).to_have_text(value)
-        expect(card.locator('.cto-sub')).to_have_text(sub)
+        expect(card.locator('.cto-sub').first).to_have_text(sub)
 
 def assert_categories(quality, expected_cats):
     rows = quality.locator('.cto-categories li')
@@ -80,14 +80,18 @@ with sync_playwright() as p:
         expect(page.locator('header svg.brand-mark')).to_be_visible()
 
         summary = page.get_by_role('region', name='Executive summary')
+        ai_spend = page.get_by_role('region', name='AI spend and efficiency')
         quality = page.get_by_role('region', name='Quality and rework')
         assert_cards(summary, [
-            ('Shipped', '0', 'unknown'),
-            ('Median cycle time', 'unknown', 'No cycle times yet'),
-            ('Human touches / merge', 'unknown', 'target ≤ 3'),
-            ('First-pass clean rate', 'unknown', '0 of 0 reviewed'),
+            ('Delivery pace', '0 shipped', '0/wk'),
+            ('Cycle and flow', 'unknown', 'No cycle times yet'),
+            ('Autonomy and risk', 'unknown', '0 blocking issues caught'),
+            ('AI unit cost', 'unavailable', 'usage unavailable'),
         ])
-        expect(quality.locator('.cto-summary')).to_have_text('0 extra rounds · 0 CI failures · 0 merged items analyzed')
+        expect(ai_spend).to_contain_text('No AI token usage reported in the analyzed merges.')
+        expect(quality.locator('.cto-summary')).to_have_text(
+            'unknown first-pass clean (0 of 0) · 0 blocking issues caught · 0 extra rounds · 0 CI failures'
+        )
         assert_categories(quality, [(cat, 0) for cat in CATEGORIES])
         expect(quality).to_contain_text('No rework rounds or CI failures in the analyzed merges.')
         expect(quality.get_by_role('heading', name='Most rework')).to_be_visible()
@@ -106,10 +110,10 @@ CTO_INSIGHTS_SCRIPT = CTO_HELPERS + r"""
 from pathlib import Path
 
 INITIAL_CARDS = [
-    ('Shipped', '6', '83.3% through Forge'),
-    ('Median cycle time', '25m', 'Start to merge'),
-    ('Human touches / merge', '1', 'target ≤ 3'),
-    ('First-pass clean rate', '66.7%', '2 of 3 reviewed'),
+    ('Delivery pace', '6 shipped', '1/wk · 83.3% through Forge · 0.5/eng/wk'),
+    ('Cycle and flow', '25m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
+    ('Autonomy and risk', '66.7% low-touch', '0+ confirmed blocking issues caught (incomplete)'),
+    ('AI unit cost', 'unavailable', 'usage unavailable'),
 ]
 INITIAL_CATS = [
     ('Test / proof', 1),
@@ -124,10 +128,10 @@ INITIAL_REWORK = [
 ]
 
 REFRESHED_CARDS = [
-    ('Shipped', '9', '100% through Forge'),
-    ('Median cycle time', '1h 5m', 'Start to merge'),
-    ('Human touches / merge', '2', 'target ≤ 3'),
-    ('First-pass clean rate', '100%', '4 of 4 reviewed'),
+    ('Delivery pace', '9 shipped', '1/wk · 100% through Forge · 0.5/eng/wk'),
+    ('Cycle and flow', '1h 5m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
+    ('Autonomy and risk', '66.7% low-touch', '0 blocking issues caught'),
+    ('AI unit cost', 'unavailable', 'usage unavailable'),
 ]
 REFRESHED_CATS = [
     ('Test / proof', 3),
@@ -143,10 +147,10 @@ REFRESHED_REWORK = [
 ]
 
 RECOVERED_BG_CARDS = [
-    ('Shipped', '7', '83.3% through Forge'),
-    ('Median cycle time', '25m', 'Start to merge'),
-    ('Human touches / merge', '1', 'target ≤ 3'),
-    ('First-pass clean rate', '66.7%', '2 of 3 reviewed'),
+    ('Delivery pace', '7 shipped', '1/wk · 83.3% through Forge · 0.5/eng/wk'),
+    ('Cycle and flow', '25m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
+    ('Autonomy and risk', '66.7% low-touch', '0+ confirmed blocking issues caught (incomplete)'),
+    ('AI unit cost', 'unavailable', 'usage unavailable'),
 ]
 RECOVERED_BG_REWORK = [
     ('Recovered cache fix', '3 extra rounds · 1 CI failure'),
@@ -167,6 +171,7 @@ with sync_playwright() as p:
             expect(page.locator('header svg.brand-mark')).to_be_visible()
 
             summary = page.get_by_role('region', name='Executive summary')
+            ai_spend = page.get_by_role('region', name='AI spend and efficiency')
             quality = page.get_by_role('region', name='Quality and rework')
             where = page.get_by_role('region', name='Where time went')
             weekly = page.get_by_role('region', name='Merged per week')
@@ -175,6 +180,7 @@ with sync_playwright() as p:
             assert_cards(summary, INITIAL_CARDS)
             assert (
                 summary.bounding_box()['y']
+                < ai_spend.bounding_box()['y']
                 < quality.bounding_box()['y']
                 < where.bounding_box()['y']
                 < weekly.bounding_box()['y']
@@ -182,7 +188,9 @@ with sync_playwright() as p:
             )
 
             # Quality and rework summary, per-category counts, and rework entry details.
-            expect(quality.locator('.cto-summary')).to_have_text('2 extra rounds · 1 CI failure · 5 merged items analyzed')
+            expect(quality.locator('.cto-summary')).to_have_text(
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
+            )
             expect(quality).to_contain_text('Some older rounds only record summary counts')
             assert_categories(quality, INITIAL_CATS)
             expect(quality.get_by_role('heading', name='Most rework')).to_be_visible()
@@ -238,6 +246,7 @@ with sync_playwright() as p:
         updated['total_ci_failures'] = 3
         updated['items_analyzed'] = 8
         updated['partial_history'] = False
+        updated['blocking_findings_incomplete'] = False
         updated['categories'] = dict(REFRESHED_CATS)
         updated['rework_items'] = [
             {'title': 'Refreshed cache retry fix', 'extra_rounds': 3, 'ci_failures': 2},
@@ -246,7 +255,9 @@ with sync_playwright() as p:
         with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
             first_bg.fulfill(response=resp, body=json.dumps(updated))
         assert_cards(summary, REFRESHED_CARDS)
-        expect(quality.locator('.cto-summary')).to_have_text('4 extra rounds · 3 CI failures · 8 merged items analyzed')
+        expect(quality.locator('.cto-summary')).to_have_text(
+            '100% first-pass clean (4 of 4) · 0 blocking issues caught · 4 extra rounds · 3 CI failures'
+        )
         expect(quality).not_to_contain_text('Some older rounds only record summary counts')
         assert_categories(quality, REFRESHED_CATS)
         assert_rework(quality, REFRESHED_REWORK)
@@ -319,7 +330,9 @@ with sync_playwright() as p:
             with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
                 page.keyboard.press(init_key)
             assert_cards(summary, INITIAL_CARDS)
-            expect(quality.locator('.cto-summary')).to_have_text('2 extra rounds · 1 CI failure · 5 merged items analyzed')
+            expect(quality.locator('.cto-summary')).to_have_text(
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
+            )
             assert_categories(quality, INITIAL_CATS)
             assert_rework(quality, INITIAL_REWORK)
             expect(summary.locator('.range-state')).to_have_count(0)
@@ -348,7 +361,9 @@ with sync_playwright() as p:
             with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
                 page.keyboard.press(bg_key)
             assert_cards(summary, RECOVERED_BG_CARDS)
-            expect(quality.locator('.cto-summary')).to_have_text('3 extra rounds · 1 CI failure · 5 merged items analyzed')
+            expect(quality.locator('.cto-summary')).to_have_text(
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 3 extra rounds · 1 CI failure'
+            )
             assert_rework(quality, RECOVERED_BG_REWORK)
             expect(summary.locator('.range-refresh-alert')).to_have_count(0)
             expect(quality.locator('.range-refresh-alert')).to_have_count(0)

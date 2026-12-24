@@ -207,6 +207,7 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
   .cto-tone-ready { border-top-color: var(--ready); }
   .cto-tone-moving { border-top-color: var(--moving); }
   .cto-tone-needs-you { border-top-color: var(--needs-you); }
+  .cto-tone-waiting { border-top-color: var(--waiting); }
   .panel .cto-label {
     font-size: var(--size-label);
     color: var(--ink-2);
@@ -223,9 +224,21 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
+  .panel .cto-mix {
+    color: var(--ink-3);
+  }
   .panel .cto-summary {
     font-size: var(--size-body);
     color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .panel .cto-rework-tax {
+    border-left: 3px solid var(--moving);
+    border-radius: var(--radius-tag);
+    padding: var(--space-2) var(--space-3);
+    background: var(--ground);
+    color: var(--ink);
+    font-size: var(--size-label);
     font-variant-numeric: tabular-nums;
   }
   .cto-quality-grid {
@@ -246,7 +259,7 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     font-weight: 600;
     color: var(--ink);
   }
-  .cto-categories, .cto-rework-list {
+  .cto-categories, .cto-stages, .cto-rework-list {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -259,6 +272,41 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     grid-template-columns: minmax(0, 180px) minmax(48px, 1fr) 36px;
     gap: var(--space-3);
     align-items: center;
+  }
+  .cto-stages li {
+    display: grid;
+    grid-template-columns: 84px minmax(48px, 1fr) minmax(0, auto);
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .cto-stage-meta {
+    font-size: var(--size-label);
+    color: var(--ink-2);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cto-model-name {
+    overflow-wrap: anywhere;
+  }
+  .cto-model-table .num, .people-table .num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border-radius: var(--radius-tag);
+  }
+  .table-scroll:focus-visible {
+    outline: 2px solid var(--moving);
+    outline-offset: 2px;
+  }
+  .people-table {
+    min-width: 780px;
+  }
+  .people-table .share {
+    min-width: 110px;
   }
   .cto-cat-name {
     font-size: var(--size-body);
@@ -290,11 +338,39 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     border-top: 0;
     padding-top: 0;
   }
+  .cto-rework-disclosure summary {
+    list-style: none;
+    cursor: pointer;
+    border-radius: var(--radius-tag);
+  }
+  .cto-rework-disclosure summary::-webkit-details-marker {
+    display: none;
+  }
+  .cto-rework-disclosure summary:focus-visible {
+    outline: 2px solid var(--moving);
+    outline-offset: 2px;
+  }
   .cto-rework-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     overflow: hidden;
+    color: var(--ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .cto-rework-disclosure[open] .cto-rework-title {
+    display: block;
+    -webkit-line-clamp: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-2);
+    font-size: var(--size-label);
+    font-weight: 400;
+  }
+  .panel .cto-rework-full {
+    margin-top: 2px;
     color: var(--ink);
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -536,5 +612,7 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
   @media (max-width: 600px) {
     .cto-grid { grid-template-columns: minmax(0, 1fr); }
     .cto-categories li { grid-template-columns: minmax(0, 1fr) 64px 32px; gap: var(--space-2); }
+    .cto-stages li { grid-template-columns: 72px minmax(0, 1fr); gap: var(--space-2); }
+    .cto-stage-meta { grid-column: 1 / -1; text-align: left; }
   }
 }

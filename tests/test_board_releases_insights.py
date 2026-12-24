@@ -84,8 +84,11 @@ with sync_playwright() as p:
             expect(cells).to_have_count(len(expected['people']))
             shown = [[' '.join(c.split()) for c in cells.nth(n).locator('th, td').all_inner_texts()]
                      for n in range(cells.count())]
-            assert shown == [[f"{p['name']} @{p['login']}", str(p['open']), str(p['owned']), p['share']]
-                             for p in expected['people']], shown
+            assert all(len(row) == 9 for row in shown), shown
+            assert [[row[0], row[1], row[2], row[4]] for row in shown] == [
+                [f"{p['name']} @{p['login']}", str(p['open']), str(p['owned']), p['share']]
+                for p in expected['people']
+            ], shown
             assert not re.search(r'\b(rank|ranked|top|best|worst)\b', page.locator('main').inner_text(), re.I)
         page.close()
     finally:

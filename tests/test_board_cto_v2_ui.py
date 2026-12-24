@@ -1,0 +1,392 @@
+"""`forge board`'s Insights page renders CTO executive v2 KPI cards, the AI spend and efficiency
+panel, keyboard-accessible Quality and rework disclosures, and the alphabetical People efficiency
+table in real Chrome, in light and dark themes at laptop (1440x900) and phone (375x812) widths.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from test_board_cto_metrics import _seed_mixed_history, team  # noqa: F401 -- pytest fixture imported for this test
+from test_board_releases_insights import PRELUDE, browse
+from test_board_server import live
+
+STORY = "FORGE-BOARD-CTO-2"
+
+LONG_REWORK_TITLE = (
+    "Retry queue backed up whenever a slow review webhook returned partial headers "
+    "during high-concurrency merges across multiple active story branches"
+)
+
+CTO_V2_PAYLOAD = {
+    "trends_incomplete": False,
+    "shipped_total": 12,
+    "weeks_counted": 6,
+    "merges_per_week": 2.0,
+    "gated_pct": 83.3,
+    "pace_delta_pct": 50.0,
+    "active_devs": 2,
+    "merges_per_active_dev_week": 1.0,
+    "merge_mix": {"parts": 5, "fixes": 3, "stories": 2, "outside_forge": 2},
+    "completed_stories_6w": 1,
+    "median_cycle_seconds": 2100.0,
+    "median_active_seconds": 1200.0,
+    "median_wait_seconds": 900.0,
+    "median_unknown_seconds": 3600.0,
+    "flow_efficiency_pct": 57.1,
+    "measured_flow_items": 1,
+    "partial_flow_items": 1,
+    "median_human_touches": 1.0,
+    "total_human_touches": 4,
+    "unknown_human_touches": 0,
+    "tracked_touch_items": 4,
+    "zero_touch_pct": 25.0,
+    "autonomous_merge_pct": 75.0,
+    "median_story_touches": 2.0,
+    "stories_with_touches": 1,
+    "items_analyzed": 5,
+    "reviewed_items": 4,
+    "first_pass_clean": 3,
+    "first_pass_clean_rate": 75.0,
+    "unknown_review_outcome": 0,
+    "total_extra_rounds": 2,
+    "total_ci_failures": 1,
+    "blocking_findings_caught": 3,
+    "unknown_blocking_dispositions": 1,
+    "blocking_findings_incomplete": True,
+    "partial_history": True,
+    "categories": {
+        "Test / proof": 2,
+        "Not done / scope": 1,
+        "Simpler / over-engineering": 0,
+        "Correctness / bug": 2,
+        "Docs / sync": 0,
+        "Other": 0,
+    },
+    "rework_items": [
+        {"title": LONG_REWORK_TITLE, "extra_rounds": 2, "ci_failures": 1},
+    ],
+    "ai_cost": {
+        "status": "partial",
+        "total_cost_usd": 12.5,
+        "cost_per_merge_usd": 1.42,
+        "priced_items": 3,
+        "plan_only_items": 1,
+        "measured_usage_items": 4,
+        "usage_coverage_pct": 80.0,
+        "story_reads_tokens": 22000,
+        "story_reads_cost_usd": 1.1,
+        "story_reads_cost_status": "complete",
+        "total_tokens": 180000,
+        "tokens_per_merge": 39500,
+        "by_activity": [
+            {
+                "activity": "build",
+                "tokens": 110000,
+                "cost_usd": 8.2,
+                "cost_status": "partial",
+                "attempts": 5,
+                "plan_attempts": 1,
+            },
+            {
+                "activity": "review",
+                "tokens": 48000,
+                "cost_usd": 3.2,
+                "cost_status": "complete",
+                "attempts": 4,
+                "plan_attempts": 0,
+            },
+            {
+                "activity": "read",
+                "tokens": 22000,
+                "cost_usd": 1.1,
+                "cost_status": "complete",
+                "attempts": 2,
+                "plan_attempts": 0,
+            },
+        ],
+        "by_model": [
+            {
+                "model": "claude-sonnet-5-6",
+                "tokens": 140000,
+                "cost_usd": 12.5,
+                "cost_status": "complete",
+                "attempts": 8,
+                "billing": "api_key",
+            },
+            {
+                "model": "custom-unpriced-model",
+                "tokens": 40000,
+                "cost_usd": None,
+                "cost_status": "unavailable",
+                "attempts": 3,
+                "billing": "unknown",
+            },
+        ],
+        "first_pass_tokens": 89280,
+        "rework_tokens": 25920,
+        "round_tagged_tokens": 115200,
+        "rework_tax_pct": 22.5,
+        "rework_tax_coverage_pct": 64.0,
+        "rework_tax_measured_items": 3,
+    },
+    "people": [
+        {
+            "name": "Ana Silva",
+            "login": "ana",
+            "open": 0,
+            "stories_owned": 0,
+            "shipped_6w": 5,
+            "merges_per_week": 0.8,
+            "share_pct": 83.3,
+            "median_cycle_seconds": 1500.0,
+            "reviewed_items": 3,
+            "first_pass_clean": 3,
+            "first_pass_clean_rate": 100.0,
+            "median_human_touches": 1.0,
+            "tokens_per_merge": 31000,
+            "cost_per_merge_usd": 1.12,
+            "cost_status": "complete",
+        },
+        {
+            "name": "ben Ode",
+            "login": "ben",
+            "open": 0,
+            "stories_owned": 0,
+            "shipped_6w": 1,
+            "merges_per_week": 0.2,
+            "share_pct": 16.7,
+            "median_cycle_seconds": 3600.0,
+            "reviewed_items": 1,
+            "first_pass_clean": 0,
+            "first_pass_clean_rate": 0.0,
+            "median_human_touches": 3.0,
+            "tokens_per_merge": 48000,
+            "cost_per_merge_usd": None,
+            "cost_status": "on_plan",
+        },
+    ],
+}
+
+CTO_V2_SCRIPT = PRELUDE + r"""
+import os
+from pathlib import Path
+from axe_playwright_python.sync_playwright import Axe
+
+def tab_to(page, target, limit=60):
+    for _ in range(limit):
+        page.keyboard.press('Tab')
+        if target.evaluate('el => el === document.activeElement'):
+            outline = target.evaluate('el => getComputedStyle(el).outlineStyle')
+            assert outline != 'none', target.inner_text()
+            return
+    raise AssertionError('Could not reach target element with Tab')
+
+payload = expected['payload']
+long_title = expected['long_title']
+probe = Path(expected['probe'])
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(
+        channel='chrome',
+        executable_path=os.environ.get('PLAYWRIGHT_CHROME_EXECUTABLE_PATH'),
+        headless=True,
+        args=['--no-sandbox'],
+    )
+    try:
+        for scheme in ('light', 'dark'):
+            state = {'payload': payload, 'fail': False}
+
+            def handle_cto(route):
+                if state['fail']:
+                    route.fulfill(
+                        status=500,
+                        content_type='application/json',
+                        body=json.dumps({'error': 'CTO summary unavailable'}),
+                    )
+                else:
+                    route.fulfill(
+                        status=200,
+                        content_type='application/json',
+                        body=json.dumps(state['payload']),
+                    )
+
+            page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme=scheme)
+            page.route('**/board.json?*page=cto*', handle_cto)
+            page.goto(url + '#insights')
+            expect(page.get_by_role('status')).to_have_text('Live', timeout=60000)
+            expect(page.locator('main')).to_have_attribute('aria-busy', 'false')
+
+            summary = page.get_by_role('region', name='Executive summary')
+            ai_spend = page.get_by_role('region', name='AI spend and efficiency')
+            quality = page.get_by_role('region', name='Quality and rework')
+            where = page.get_by_role('region', name='Where time went')
+            weekly = page.get_by_role('region', name='Merged per week')
+            people = page.get_by_role('region', name='People')
+
+            expect(summary.locator('.cto-card')).to_have_count(4, timeout=30000)
+            assert (
+                summary.bounding_box()['y']
+                < ai_spend.bounding_box()['y']
+                < quality.bounding_box()['y']
+                < where.bounding_box()['y']
+                < weekly.bounding_box()['y']
+                < people.bounding_box()['y']
+            )
+
+            cards = summary.locator('.cto-card')
+            expect(cards.nth(0).locator('.cto-label')).to_have_text('Delivery pace')
+            expect(cards.nth(0).locator('.cto-value')).to_have_text('12 shipped')
+            expect(cards.nth(0).locator('.cto-sub').nth(0)).to_have_text('2/wk · +50% vs prior 3w · 83.3% through Forge · 1/eng/wk')
+            expect(cards.nth(0).locator('.cto-mix')).to_have_text('5 parts · 3 fixes · 2 story PRs · 2 outside Forge · 1 story completed')
+
+            expect(cards.nth(1).locator('.cto-label')).to_have_text('Cycle and flow')
+            expect(cards.nth(1).locator('.cto-value')).to_have_text('35m')
+            expect(cards.nth(1).locator('.cto-sub').nth(0)).to_have_text(
+                'median active 20m · median wait 15m · 57.1% flow (1/2 fully timed) · 1h 0m median unmeasured'
+            )
+
+            expect(cards.nth(2).locator('.cto-label')).to_have_text('Autonomy and risk')
+            expect(cards.nth(2).locator('.cto-value')).to_have_text('75% low-touch')
+            expect(cards.nth(2).locator('.cto-sub').nth(0)).to_have_text(
+                '3+ confirmed blocking issues caught (incomplete) · 2 touches/story (target ≤ 3)'
+            )
+
+            expect(cards.nth(3).locator('.cto-label')).to_have_text('AI unit cost')
+            expect(cards.nth(3).locator('.cto-value')).to_have_text('$1.42 / merge')
+            expect(cards.nth(3).locator('.cto-sub').nth(0)).to_have_text(
+                '$12.50 total · 180,000 tokens · incl. $1.10 story reads · 22.5% rework tax · partial API estimate'
+            )
+
+            expect(ai_spend.locator('.cto-summary')).to_contain_text('180,000 reported tokens')
+            expect(ai_spend.locator('.cto-summary')).to_contain_text('shared story cold reads: 22,000 tokens ($1.10)')
+            expect(ai_spend.locator('.cto-rework-tax')).to_have_text(
+                '22.5% of round-tagged tokens went to rework after round 1 · 64% of total tokens round-tagged'
+            )
+            stage_items = ai_spend.locator('.cto-stages li')
+            expect(stage_items).to_have_count(3)
+            expect(stage_items.nth(0)).to_contain_text('Build')
+            expect(stage_items.nth(0)).to_contain_text('partial API estimate')
+            expect(stage_items.nth(1)).to_contain_text('Review')
+            expect(stage_items.nth(1)).to_contain_text('API estimate')
+            expect(stage_items.nth(2)).to_contain_text('Cold read')
+            expect(stage_items.nth(2)).to_contain_text('$1.10')
+
+            model_rows = ai_spend.locator('.cto-model-table tbody tr')
+            expect(model_rows).to_have_count(2)
+            expect(model_rows.nth(0)).to_contain_text('claude-sonnet-5-6')
+            expect(model_rows.nth(0)).to_contain_text('$12.50 (API estimate)')
+            expect(model_rows.nth(1)).to_contain_text('custom-unpriced-model')
+            expect(model_rows.nth(1)).to_contain_text('unavailable')
+
+            expect(quality.locator('.cto-summary')).to_have_text(
+                '75% first-pass clean (3 of 4) · 3+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
+            )
+
+            # Alphabetical People table with per-developer weekly pace and distinct efficiency cells.
+            people_rows = people.locator('tbody tr')
+            expect(people_rows).to_have_count(2)
+            row_ana = [' '.join(c.split()) for c in people_rows.nth(0).locator('th, td').all_inner_texts()]
+            row_ben = [' '.join(c.split()) for c in people_rows.nth(1).locator('th, td').all_inner_texts()]
+            assert row_ana[0] == 'Ana Silva @ana', row_ana
+            assert row_ana[3] == '5 (0.8/wk)', row_ana
+            assert row_ana[5] == '25m', row_ana
+            assert row_ana[6] == '100%', row_ana
+            assert row_ana[7] == '1', row_ana
+            assert row_ana[8] == '$1.12 (API estimate)', row_ana
+            assert row_ben[0] == 'ben Ode @ben', row_ben
+            assert row_ben[3] == '1 (0.2/wk)', row_ben
+            assert row_ben[5] == '1h 0m', row_ben
+            assert row_ben[6] == '0%', row_ben
+            assert row_ben[7] == '3', row_ben
+            assert row_ben[8] == '48,000 tokens (on plan)', row_ben
+
+            main_text = page.locator('main').inner_text()
+            assert not COMMANDS.search(main_text), main_text
+            assert not re.search(r'\b(rank|ranked|top|best|worst)\b', main_text, re.I), main_text
+
+            found = Axe().run(page).response['violations']
+            assert not found, (scheme, 'desktop', [(v['id'], v['nodes'][0]['target']) for v in found])
+
+            # Phone width 375x812: zero document-level overflow, keyboard rework disclosure, keyboard table scroll.
+            page.set_viewport_size({'width': 375, 'height': 812})
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), scheme
+
+            rework_summary = quality.locator('summary.cto-rework-title').first
+            rework_details = quality.locator('details.cto-rework-disclosure').first
+            rework_full = quality.locator('.cto-rework-full').first
+            page.evaluate('document.activeElement?.blur?.()')
+            tab_to(page, rework_summary, limit=80)
+            page.keyboard.press('Enter')
+            expect(rework_details).to_have_attribute('open', '')
+            expect(rework_full).to_be_visible()
+            expect(rework_full).to_have_text(long_title)
+            page.keyboard.press('Escape')
+            expect(rework_details).not_to_have_attribute('open', '')
+            assert rework_summary.evaluate('el => el === document.activeElement')
+
+            table_scroll = people.locator('.table-scroll')
+            assert table_scroll.evaluate('el => el.scrollWidth > el.clientWidth'), 'expected horizontal scroll on phone'
+            before_scroll = table_scroll.evaluate('el => el.scrollLeft')
+            table_scroll.focus()
+            outline = table_scroll.evaluate('el => getComputedStyle(el).outlineStyle')
+            assert outline != 'none', 'expected visible focus ring on .table-scroll'
+            for _ in range(10):
+                page.keyboard.press('ArrowRight')
+            after_scroll = table_scroll.evaluate('el => el.scrollLeft')
+            assert after_scroll > before_scroll, (before_scroll, after_scroll)
+
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), scheme
+            found = Axe().run(page).response['violations']
+            assert not found, (scheme, 'phone', [(v['id'], v['nodes'][0]['target']) for v in found])
+
+            if scheme == 'light':
+                # Live snapshot refresh updates CTO v2 figures.
+                refreshed = json.loads(json.dumps(payload))
+                refreshed['shipped_total'] = 15
+                refreshed['merges_per_week'] = 2.5
+                refreshed['ai_cost']['cost_per_merge_usd'] = 1.18
+                state['payload'] = refreshed
+                with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
+                    probe.write_text('cto-v2-refresh', encoding='utf-8')
+                expect(summary.locator('.cto-card').nth(0).locator('.cto-value')).to_have_text('15 shipped', timeout=15000)
+                expect(summary.locator('.cto-card').nth(3).locator('.cto-value')).to_have_text('$1.18 / merge')
+
+            page.unroute('**/board.json?*page=cto*', handle_cto)
+            page.close()
+
+        # Initial HTTP 500 on page=cto keeps Where time went, Merged per week, and People intact.
+        page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme='light')
+        page.route('**/board.json?*page=cto*', lambda route: route.fulfill(
+            status=500,
+            content_type='application/json',
+            body=json.dumps({'error': 'CTO summary unavailable'}),
+        ))
+        page.goto(url + '#insights')
+        expect(page.locator('main')).to_have_attribute('aria-busy', 'false', timeout=60000)
+        expect(page.get_by_role('region', name='Executive summary').get_by_role('alert')).to_contain_text('CTO summary unavailable', timeout=15000)
+        expect(page.get_by_role('region', name='AI spend and efficiency').get_by_role('alert')).to_contain_text('CTO summary unavailable')
+        expect(page.get_by_role('region', name='Where time went')).to_be_visible()
+        expect(page.get_by_role('region', name='Merged per week')).to_be_visible()
+        people = page.get_by_role('region', name='People')
+        expect(people).to_be_visible()
+        expect(people.locator('tbody tr').first.locator('td').nth(7)).to_have_text('unknown')
+        page.close()
+    finally:
+        browser.close()
+"""
+
+
+def test_3_insights_renders_cto_v2_panels_and_per_dev_efficiency_in_light_and_dark(team, tmp_path, monkeypatch):  # noqa: F811 -- pytest fixture parameter
+    _seed_mixed_history(team, tmp_path, monkeypatch)
+    with live(team) as url:
+        probe = team.path / ".git/forge/live-refresh-probe"
+        browse(
+            CTO_V2_SCRIPT,
+            url,
+            {
+                "payload": CTO_V2_PAYLOAD,
+                "long_title": LONG_REWORK_TITLE,
+                "probe": probe.as_posix(),
+            },
+        )
