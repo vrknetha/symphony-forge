@@ -602,7 +602,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
             shown.add(item)
         elif not entry and (tree := trees.get(f"task/{key}-{name}")) and (
                 history is None or repo.state_path(item) not in history["expired"]):
-            cleanup += _item(item, item, states[name], top, tree, prs, refusals)
+            cleanup += _item(item, item, states[name], top, tree, prs, refusals, plan_text=text)
     behind = story.plan_behind(top, key, story.landed_ref(top), history) if ref != story.landed_ref(top) else ""
     if states and len(merged) == len(states) and not behind:
         if f"fix/{key.lower()}-done" in trees:  # its outcome fix is open; the fix's lines say so
@@ -620,7 +620,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
                 lines += recovery.lines(top, entry, prs, refusals)
                 continue
             found = _item(item, item, state, top, trees.get(f"task/{key}-{task['id']}"), prs, refusals,
-                          part_statuses, resolved=entry is not None)
+                          part_statuses, resolved=entry is not None, plan_text=text)
             if (base := state.get("stacked_on")) and "/" in base:
                 base_key, base_name = base.split("/")
                 base_state = _task(top, base_key, base_name, trees, merged_prs, history, prs)
@@ -645,7 +645,7 @@ def _story(top: Path, key: str, path: Path | None, text: str,
                                                            else f"Building on {base_title}")
                     if built:
                         base_lines = (_item(base, base, base_state, top, trees.get(f"task/{base_key}-{base_name}"),
-                                            prs, refusals) if base_name in task_rows(sections(base_text)) else [])
+                                            prs, refusals, plan_text=base_text) if base_name in task_rows(sections(base_text)) else [])
                         found = [f"{item} is built and waits for {base} to merge.",
                                  *[line for line in base_lines if line.startswith("Next: ")]]
                     else:
