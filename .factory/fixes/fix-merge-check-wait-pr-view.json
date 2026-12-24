@@ -1,0 +1,98 @@
+{
+  "accounting_since": "2026-12-24T03:24:33.319219+00:00",
+  "base": "514b0b0926208bbd15c920454b8a9219f82f5b6e",
+  "branch": "fix/fix-merge-check-wait-pr-view",
+  "done_when": "forge merge keeps using branch-keyed watch.pull() while still detecting an external PR merge by PR number when checks are pending or the branch lookup fails, restoring all merge and land tests on main",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_wait() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 405,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Test: detect an external PR merge by PR number when the branch lookup fails",
+      "work": 2
+    },
+    {
+      "area": "_wait() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 394,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: cut the unreachable pr.state merged check \u2192 the by-number check",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "13d37d4beb36238f851a9a2f5890ea3df03ffae96b0d9f5174f2802dd7aa0a47",
+    "changed": "40e8f5a7fe4d8702217f7e5615be4f0a1be2972ed56ae350333620319fe2d479",
+    "commit": "8839ab23285c8414917ac1ce36402e273d023cde",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Test. No test exercises the \"or the branch lookup fails\" half of the Done-when, so it could break with the named tests still passing.\n\nThe fallback is at `src/forge/workflows/checks.py:405-408`: `watch.pull()` raises `ReadError` without `retry_at`, then `_pr_merged` checks the PR by number. The extended test, `test_3_merge_exits_and_cleans_up_when_pr_merged_outside_forge`, always answers the branch lookup successfully and reaches only the pending-check path at line 510. In the other listed merge test that fails a `pr view <branch>` call, `test_2_merge_finds_existing_pull_request_and_reports_its_blocker`, the later mergeability lookup succeeds. Deleting lines 405-408 would leave both assertions unchanged. I found no other test that combines a failed lookup with an external merge.\n\nAdd a command-level case where the branch-keyed lookup fails during the wait and `pr view 7 --json state` returns MERGED. Assert that merge succeeds without calling `gh pr merge`.\n\nCase: rare - GitHub fails the branch lookup during a merge wait after the owner has merged the pull request.",
+        "file": "src/forge/workflows/checks.py",
+        "follow_up": "Rare case outside normal use",
+        "gain": 3,
+        "harm": 2,
+        "line": 405,
+        "priority": "P1",
+        "title": "Test: detect an external PR merge by PR number when the branch lookup fails",
+        "work": 2
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe `pr.get(\"state\") == \"MERGED\"` block at `src/forge/workflows/checks.py:394-397` can no longer run.\n\n`wait` now subscribes without `number` or `include_state` (line 201). `watch.pull()` therefore requests only `_FIELDS = \"mergeable,headRefOid,number,headRefName\"` (`github_watch.py:17,373`), and batched answers for the `pull` entry are filtered to the same fields (`github_watch.py:317-319`). `state` is never present. The test change drops `state` from the fake's answer to match.\n\nDelete the four lines. `_pr_merged` already detects the merge on the pending, refusal and failed-lookup paths.",
+        "file": "src/forge/workflows/checks.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 394,
+        "priority": "P2",
+        "title": "Simpler: cut the unreachable pr.state merged check \u2192 the by-number check",
+        "work": 1
+      }
+    ],
+    "id": "d5e733cc-12bd-4704-a687-e8ea35d1bbdd",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "96a31cd0a1e3011beaab39834767a7f35933b6d4e6b91c423109d225428dab37",
+      "product": "99c63dc2bdbf9597b5beade39c7831e745abe7a52d7d0f1bae46f45e2f0edce2",
+      "proof": "c8f551c71bd937855517f10190da7af2215a78418b1eec2a96bb36cd93439936",
+      "requirements": "1b96795b021e1838f6dcccf02e23410ccd1df883c9e03bbcb37e5885ca5a1fe0",
+      "review_level": "P1",
+      "tests_workflows": "b2c051a77afdec1889c3799f57927610de2d9020c2c46b0e7d821d10cb1de37d"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T03:24:33.305441+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T03:31:22.536570+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Keep merge check-wait pull queries compatible with branch-keyed lookups"
+}

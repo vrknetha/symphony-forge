@@ -214,15 +214,17 @@ def merge_attributes(text: str) -> str:
     return text
 
 
-def ignore_local(text: str) -> str:
-    """Keep local settings, rendered screenshots and wait receipts out of git."""
-    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
+def ignore_local(text: str, extra: tuple[str, ...] = ()) -> str:
+    """Keep local settings, rendered screenshots, wait receipts and skill outputs out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/", *extra) if line not in text.splitlines()]
     return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
+    extra = (("auth.json", "**/out/layout-shift/")
+             if cfg.get("repo") == "client" and "fix-layout-shift" in design_skills.required(top) else ())
     return {".gitattributes": merge_attributes(read(top / ".gitattributes")), LAUNCHER: launcher(cfg),
-            ".gitignore": ignore_local(read(top / ".gitignore"))}
+            ".gitignore": ignore_local(read(top / ".gitignore"), extra)}
 
 
 def merge_roadmap(base: str, ours: str, theirs: str) -> int:
@@ -343,7 +345,7 @@ def synced(top: Path, cfg: dict[str, Any], base: str, head: str, paths: list[str
     ).stdout.decode("utf-8").split("\0"):
         if name.endswith("/pnpm-lock.yaml"):
             inputs.update((name, name.removesuffix("pnpm-lock.yaml") + "package.json"))
-        if ui_paths and design_skills.stack_input(name):
+        if (ui_paths or ".gitignore" in paths) and design_skills.stack_input(name):
             (swift_paths if name.endswith(".swift") else inputs).add(name)
     # Read the root tree and the renderer inputs through one Git process. A tree
     # entry is mode/name, NUL, then a binary object ID (20 or 32 bytes).

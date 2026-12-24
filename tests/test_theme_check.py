@@ -134,3 +134,54 @@ def test_3_close_reports_a_theme_that_differs_from_the_approved_copy(env, tmp_pa
     env.commit(where, CSS, STARTER + "/* The theme matches its approved copy. */\n")
     code, out = close(alone)
     assert code == 0, out
+
+
+def test_5_close_compares_per_theme_shadow_tokens(env, tmp_path, monkeypatch):
+    import json
+
+    setup_client(env, tmp_path, False)
+    monkeypatch.setenv("IMPECCABLE_HOME", str(tmp_path / "impeccable-home"))
+    monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
+    monkeypatch.setenv("IMPECCABLE_LAUNCHER_PROBE", "1")
+    repo = env.repo
+    parsed = json.loads(TOKENS)
+    for token in parsed["shadow"]["tokens"]:
+        if token["name"] == "shadow-xs":
+            token["value"] = {
+                "light": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+                "dark": "0 1px 2px 0 rgb(0 0 0 / 0.4)",
+            }
+    themed_tokens = json.dumps(parsed, indent=2) + "\n"
+    for rel, text in ((CSS, STARTER), (COPY, TOKENS)):
+        (repo.path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo.path / rel).write_text(text, encoding="utf-8")
+    _commit_main(repo, tmp_path, "Keep starter theme and tokens")
+
+    item, where = env.start(
+        "shadow-theme", "fix/shadow-theme", ".factory/fixes/shadow-theme.json",
+        {"kind": "fix", "why": "Use per-theme shadow tokens",
+         "done_when": "Close compares per-theme light and dark shadow tokens cleanly"},
+        {COPY: themed_tokens},
+    )
+
+    def close():
+        screen_checks(env, where)
+        env.reviews(CLEAN)
+        done = env.close(item)
+        return done.returncode, done.stdout + done.stderr
+
+    # Missing dark shadow token reports readable theme-drift instead of crashing.
+    code, out = close()
+    assert code == 1, out
+    assert "theme-drift: --shadow-xs (dark) is missing in the app; docs/design/tokens.json has 0 1px 2px 0 rgb(0 0 0 / 0.4)." in out, out
+
+    # Mismatched dark shadow value reports both values.
+    env.commit(where, CSS, STARTER.replace(".dark {\n", ".dark {\n  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.9);\n", 1))
+    code, out = close()
+    assert code == 1, out
+    assert "theme-drift: --shadow-xs (dark) is 0 1px 2px 0 rgb(0 0 0 / 0.9) in the app and 0 1px 2px 0 rgb(0 0 0 / 0.4) in docs/design/tokens.json." in out, out
+
+    # Matching light and dark shadow values pass cleanly.
+    env.commit(where, CSS, STARTER.replace(".dark {\n", ".dark {\n  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);\n", 1))
+    code, out = close()
+    assert code == 0, out

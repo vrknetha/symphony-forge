@@ -1,0 +1,86 @@
+{
+  "accounting_since": "2026-12-24T01:16:25.281886+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/foreign-work-missing-start-commit",
+  "done_when": "forge close and forge land do not crash with IndexError in check_foreign_work when another started task ref returns no commit from git log --diff-filter=A for its state file",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "check_foreign_work() in src/forge/workflows/task.py",
+      "file": "src/forge/workflows/task.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 524,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: merge-only start-commit fallback \u2192 cut",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c00a8217895eca1b2950ca5bf5d497e029f3bd15e48c1b0ede1f686f78108f33",
+    "changed": "6b8f0d41fd93c17549ed0825d2958f5026ce432a47464c08137283f8b8682d33",
+    "commit": "0ed4510eefa27d2527a3b9debaf5fbc6d14c9689",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe `-m --first-parent` retry adds a second history query that the fix does not need and no test proves.\n\nEvidence: the first query at task.py:522 already finds a state-file add made by any ordinary commit reachable from the ref. Forge's Start commit is an ordinary commit (`repo.commit_state`, task.py:218). The retry can only find something new when a merge commit itself introduces the file. In the new test, origin/task/STACK-A lacks the file, so the retry runs but returns nothing.\n\nReplacement: delete the `if not starts:` block and keep `*starts[:1]`. A ref with no add commit still does not crash, and all its commits outside base and main are still compared. The one difference is that a hand-made merge that introduced the state file would no longer narrow that comparison.\n\nThe approach-before-code lines for this fix are also recorded as missing.",
+        "file": "src/forge/workflows/task.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 524,
+        "priority": "P2",
+        "title": "Simpler: merge-only start-commit fallback \u2192 cut",
+        "work": 1
+      }
+    ],
+    "id": "259dd8b7-0277-4c41-9d2e-09569940971f",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "99354fecd07eaccb0f4712b9bc870903b6ab8cbbaad7fd8218a356326c6f2b60",
+      "product": "8b3d31364133f42e96e520f82cf66a2bc7d530dd4226def9322da648bc7323b4",
+      "proof": "8f7508d2469ccfa21989a33eb5739a7fc949ff87caf1a5d6b78947b83dc2d57c",
+      "requirements": "3331e62e061d4a3f2e5416f51498ede48dd902b388df3ee6ff649e0fd1ec2a0b",
+      "review_level": "P1",
+      "tests_workflows": "ad69af4fb65e94289cc3772abc359ae4238e695490b00e98e3230f2fa7ee02b7"
+    },
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T01:16:25.265531+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:18:00.499514+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:21:15.366847+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "3cfffaab73377a4737f99deb816d118f230da5f5",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Stop check_foreign_work from crashing when another open task branch has no add commit for its state file",
+  "worker": "antigravity"
+}

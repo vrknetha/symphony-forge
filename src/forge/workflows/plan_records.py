@@ -127,15 +127,62 @@ def approval_hash(text: str) -> str | None:
     return hashlib.sha256("\n".join(found[name].strip() for name in APPROVED).encode("utf-8")).hexdigest()
 
 
+def _split_top_level_commas(text: str) -> list[str]:
+    """Split on commas outside {...} brace groups and backticked spans."""
+    parts, start, depth, in_ticks = [], 0, 0, False
+    for idx, ch in enumerate(text):
+        if ch == "`":
+            in_ticks = not in_ticks
+        elif not in_ticks and ch == "{":
+            depth += 1
+        elif not in_ticks and ch == "}" and depth:
+            depth -= 1
+        elif not in_ticks and ch == "," and depth == 0:
+            parts.append(text[start:idx])
+            start = idx + 1
+    parts.append(text[start:])
+    return parts
+
+
+def _expand_braces(entry: str, *, limit: int = 64) -> list[str]:
+    """Expand simple {a,b,c} path brace lists with a cap against nested blow-ups."""
+    match = re.search(r"\{([^{}]+)\}", entry)
+    if not match or "," not in match[1]:
+        return [entry]
+    prefix, suffix = entry[:match.start()], entry[match.end():]
+    options = [opt.strip() for opt in match[1].split(",") if opt.strip()]
+    if not options:
+        return [entry]
+    expanded: list[str] = []
+    for opt in options:
+        for tail in _expand_braces(prefix + opt + suffix, limit=limit):
+            expanded.append(tail)
+            if len(expanded) > limit:
+                return [entry]
+    return expanded
+
+
+_BOLD_LABEL = re.compile(r"(?<![\w/*])\*\*(?![\s/])[^*`]+(?<![\s/])\*\*(?![\w/*])(?:\s*[.:–—-])?")
+
+
 def cell_list(cell: str) -> list[str]:
     """A comma-separated cell (Scope, Tests, After) as a list; "none" and "—" are empty."""
-    items = (part.strip().strip("`").strip() for part in cell.split(","))
-    return [item for item in items if item.lower() not in ("", "none", "—", "-")]
-
-
-def _cell_paths(cell: str) -> list[str]:
-    return [part for part in (piece.strip(" `") for piece in cell.split(","))
-            if part not in ("", "-", "\u2014", "none")]
+    out: list[str] = []
+    for raw in _split_top_level_commas(_BOLD_LABEL.sub("", cell)):
+        cleaned = raw.strip()
+        if not cleaned:
+            continue
+        if cleaned.startswith("`"):
+            candidates = [part for span in re.findall(r"`([^`]+)`", cleaned)
+                          for part in _split_top_level_commas(span)]
+        else:
+            candidates = [cleaned]
+        for candidate in candidates:
+            item = candidate.strip().strip("`").strip()
+            if item.lower() in ("", "none", "—", "-", "."):
+                continue
+            out.extend(_expand_braces(item))
+    return out
 
 
 def _overlap(a: str, b: str) -> bool:
@@ -510,7 +557,7 @@ def parse(text: str, top: Path | None = None, ref: str | None = None,
         wrong = [n for n in covers if n not in done]
         if wrong:
             raise ValueError(f"Tasks row {task}: Covers {wrong[0]} is not a Done-when item")
-        scope = _cell_paths(row["Scope"])
+        scope = cell_list(row["Scope"])
         if not scope:
             raise ValueError(f"Tasks row {task}: Scope is empty")
         tasks[task] = {**row, "id": task, "covers": covers, "scope": scope,

@@ -1,0 +1,108 @@
+{
+  "accounting_since": "2026-12-24T01:33:01.128533+00:00",
+  "base": "5e179599ac08db34505dbc72e0d7b54cc9b1f2de",
+  "branch": "fix/merge-exits-when-merged-outside-forge",
+  "done_when": "When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge, removes the worktree, and exits cleanly",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_merge_exits_and_cleans_up_when_pr_merged_outside_forge() in tests/test_merge_uses_ci_tests.py",
+      "file": "tests/test_merge_uses_ci_tests.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 210,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge",
+      "work": 1
+    },
+    {
+      "area": "merge() in src/forge/workflows/merge.py",
+      "file": "src/forge/workflows/merge.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 353,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: `not merged_externally` conditions inside the merge loop \u2192 cut",
+      "work": 1
+    },
+    {
+      "area": "_wait() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 385,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: approach-before-code lines are missing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6e4f461f9688bc0396d55ae185b19d903aed235ff958f733584e1f8ac492ad0d",
+    "changed": "d246c62d3f897449752a5a67e37aeb08c3b45edcb1e0385e942cd1cd1431e7eb",
+    "commit": "b85eb807b9f5c018e5540e905ca6cadad235c940",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ebda6369-d5e5-451d-a06e-4a0a21394b80",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d43a4d842235b839b3c3031bd293386bd4834c629539399ec8c9ac5ca3c23e4a",
+      "proof": "1628d670731f709258b76af27649041a7a21124e7dfd35370c3f8481fca429a4",
+      "requirements": "2268fe3bf123acec9c46b2b76a300d6ebaa42cd9b2500cbd5f897cd40b2caf1d",
+      "review_level": "P1",
+      "tests_workflows": "2c8f63536d391b4c3f1d98507326637172537d8ad67f04f78ea3a024ef9ccfef"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T01:33:01.113804+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:35:18.388340+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:41:10.398572+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:44:24.359247+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:46:19.027992+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "de90e46e-6d63-4a32-ad83-b6f5654db516",
+    "head": "c93a22fca13f3e47a192619966a85e06f7e5f510",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Stop forge merge check wait when the pull request is merged outside Forge",
+  "worker": "antigravity"
+}

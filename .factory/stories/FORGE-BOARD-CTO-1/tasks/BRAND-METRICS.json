@@ -1,0 +1,161 @@
+{
+  "accounting_since": "2026-12-24T06:43:01.927440+00:00",
+  "branch": "task/FORGE-BOARD-CTO-1-BRAND-METRICS",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "summary() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 250,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Human touches are unknown for normally merged items because the merge touch is read from the raw state file",
+      "work": 1
+    },
+    {
+      "area": "_cached_bodies() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 93,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Published pull request records disappear from the CTO metrics once the PR cache is a minute old",
+      "work": 2
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 27,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Finding categories miss Forge's own \"Simpler:\" titles and common word forms",
+      "work": 1
+    },
+    {
+      "area": "summary() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 260,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A review run that failed to finish counts as a rework round and spoils a clean first pass",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 34,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Title cleanup deletes the product name Forge and the word after it",
+      "work": 1
+    },
+    {
+      "area": "src/forge/board_app/shell.html",
+      "file": "src/forge/board_app/shell.html",
+      "gain": 4,
+      "harm": 3,
+      "line": 13,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 1,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unrecorded approach \u2192 record the need, choice and reuse",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "500826bcfad4a70864f4a3be212d4b8c631e5ef8f5e1994184e3e2c589e22038",
+    "changed": "f00c2e5881e71de237eee2839ac7d82671fb32ea4762377f81966136f3d143f3",
+    "commit": "c71a5a045ee190f324ab68a0b1095237f3114e97",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "c6c10750-4c6c-49ac-acce-a6d3217102f2",
+    "last_finding_number": 7,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "08a8c24b4803e966080d4a888e999a670e331750998f586d1a413bf8c0cd8508",
+      "proof": "cddbe3b3955e90f8aa5a2ba28094dbea1eae3c8c8de09d50a0a03eaf83067f15",
+      "requirements": "80c2a0e03215c566cb387c53626d7601f7045fa2e4226139dd0d5fe4ce6d0ac9",
+      "review_level": "P1",
+      "tests_workflows": "6b47f70e3ae611a5031a2edaf197f73429408d43996b12cfe3904e7e80487d7d"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T06:43:01.913728+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T06:43:39.320014+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T06:54:49.080161+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T06:56:27.268064+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T07:01:31.433822+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "13c31a93-9f9e-402d-ab22-1c8d79a74466",
+    "head": "83bfe9a5ebb73e9cc605c7f7da3e51c854600291",
+    "keys": {
+      "the open P0 human touches are unknown for normally merged items because the merge touch is read from the raw state file in src/forge/workflows/board_cto.py": 1,
+      "the open P0 published pull request records disappear from the cto metrics once the pr cache is a minute old in src/forge/workflows/board_cto.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

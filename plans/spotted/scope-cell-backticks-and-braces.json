@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/plan_records.py\tNot done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists\tscope-cell-backticks-and-braces",
+      "kind": "bug",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 169,
+      "text": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
+      "from": "blocking",
+      "item": "scope-cell-backticks-and-braces",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/plan_records.py\tA Scope or After cell with any backticks silently drops its unbackticked entries",
+      "kind": "edge",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 167,
+      "text": "A Scope or After cell with any backticks silently drops its unbackticked entries",
+      "from": "review",
+      "item": "scope-cell-backticks-and-braces",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/plan_records.py\tBold-label stripping deletes real paths between unbackticked `**` globs",
+      "kind": "edge",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 169,
+      "text": "Bold-label stripping deletes real paths between unbackticked `**` globs",
+      "from": "review",
+      "item": "scope-cell-backticks-and-braces",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/plan_records.py\tSimpler: remove the pass-through `_cell_paths` \u2192 call `cell_list` directly",
+      "kind": "simplify",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 180,
+      "text": "Simpler: remove the pass-through `_cell_paths` \u2192 call `cell_list` directly",
+      "from": "review",
+      "item": "scope-cell-backticks-and-braces",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/plan_records.py\tSimpler: the approach-before-code lines are missing",
+      "kind": "simplify",
+      "path": "src/forge/workflows/plan_records.py",
+      "line": 163,
+      "text": "Simpler: the approach-before-code lines are missing",
+      "from": "review",
+      "item": "scope-cell-backticks-and-braces",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

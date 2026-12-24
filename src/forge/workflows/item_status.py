@@ -11,7 +11,7 @@ from forge.workflows import (
     ask_tool, board_reads as board, codex_records as codex, event_log, journey,
     owner_choices, refusals, review_records, status_facts, task_records as task,
 )
-from forge.workflows.plan_records import unbuilt_fix
+from forge.workflows.plan_records import _plan, unbuilt_fix
 
 STATUS = {
     "started": ("{label} is started; its worker hasn't run yet.", "forge land {item}"),
@@ -28,7 +28,8 @@ STATUS = {
 
 def _item(item: str, label: str, state: dict[str, Any], top: Path,
           path: Path | None, prs: dict[str, dict[str, Any]] | None,
-          refusals_by_path: dict[Path, str], statuses: dict[str, str] | None = None, *, resolved: bool = False) -> list[str]:
+          refusals_by_path: dict[Path, str], statuses: dict[str, str] | None = None, *,
+          resolved: bool = False, plan_text: str | None = None) -> list[str]:
     if held := board._native_round(top, item, label, "Build"):
         wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
                                  {}, "unknown", "build")
@@ -121,7 +122,8 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
         return answered + [f"{label} is ready to merge: {url}", f"Next: {next_step}"]
     built = ""
     if step in ("forge work {item}", "forge land {item}"):
-        built = _builder(item, state, path or top, refusals_by_path)
+        built = _builder(item, state, path or top, refusals_by_path,
+                         plan_text=plan_text if path is None else None)
         if not built and state.get("tool"):
             built = f"  # {state['tool'].title()} builds it"
     wait = journey.wait_line(top, item, state, journey.started(top, item, state, "build"),
@@ -130,7 +132,8 @@ def _item(item: str, label: str, state: dict[str, Any], top: Path,
                        f"Next: {step.format(**values)}{built}"]
 
 
-def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str]) -> str:
+def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path, str], *,
+             plan_text: str | None = None) -> str:
     """Show the model source for an explicit Claude frontend choice or local settings."""
     cfg = board._report_config(folder, refusals)
     tool = state.get("tool")
@@ -138,9 +141,13 @@ def _builder(item: str, state: dict[str, Any], folder: Path, refusals: dict[Path
         return ""
     # Keep in step with forge work's choice of design and kind in worker.work.
     key, _, name = item.partition("/")
-    design = (repo.user_facing(cfg, task.rows(task.sections((folder / "plans" / f"{key}.md").read_text(
-        encoding="utf-8"))).get(name, {})) if name else
-        state.get("fix_kind") == "ui")
+    if name:
+        plan_file = folder / "plans" / f"{key}.md"
+        doc = (plan_text if plan_text is not None else
+               plan_file.read_text(encoding="utf-8") if plan_file.is_file() else _plan(folder, key))
+        design = repo.user_facing(cfg, task.rows(task.sections(doc)).get(name, {}))
+    else:
+        design = state.get("fix_kind") == "ui"
     claude_frontend = design and tool == "claude"
     if not claude_frontend and "local" not in cfg:
         return ""
