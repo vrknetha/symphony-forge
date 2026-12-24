@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T14:54:55.060818+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T14:56:14.450524+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "a1884619b4e6ae6247b32f839785a844b30fc7cb",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Preserve unknown input tokens in PR summaries and keep tooltip title on Insights rework summaries"
+  "why": "Preserve unknown input tokens in PR summaries and keep tooltip title on Insights rework summaries",
+  "worker": "antigravity"
 }
