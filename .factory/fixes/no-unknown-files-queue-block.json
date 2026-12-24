@@ -7,9 +7,107 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 605,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Gate: tests/test_file_queue_order.py::test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item",
+      "work": 1
+    },
+    {
+      "area": "test_4_fix_without_known_scope_does_not_block_unrelated_work_until_it_edits_a_shared_file() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 248,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Open fixes without declared scope or changed files no longer block unrelated story tasks or other fixes\u2026",
+      "work": 1
+    },
+    {
+      "area": "_wait_against() in src/forge/workflows/file_queue.py",
+      "file": "src/forge/workflows/file_queue.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 909,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Remove what your own change left unused",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8a007d8c87489d9b826dc68fae54d4177c0242e5dc89c7d59b339da75f4d7bf6",
+    "changed": "92022769158ac2bcd4b7d2eed2a69b684dc5a5157eacd934ebf33f33f39b2196",
+    "commit": "973aa8610bdc99b546fba04c416d72def65429cb",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate (a weakened test). This change leaves test_13 hollow: it now passes even if the main-branch repair exemption is deleted.\nEvidence: neither 'Earlier unknown fix' nor the repair fix declares a scope or edits a file (lines 615-629). With the unknown-scope block removed, `overlap_between` returns nothing for them. Removing `if _is_main_red_repair(target): return None` (src/forge/workflows/file_queue.py:967-968) would therefore still pass. I found no other test of that exemption; tests/test_land_main_red.py never dispatches a repair that overlaps earlier work.\nCase: normal use - the repair for a red default branch edits a file that a held branch also changed. If the exemption regressed, the repair would wait behind work that is itself waiting for the repair.\nFix: commit the same file (for example `shared.py`) in both the earlier fix and the repair fix before running `forge work` on the repair, so only the exemption lets it through. Rename the test to match.",
+        "file": "tests/test_file_queue_order.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 605,
+        "priority": "P1",
+        "title": "Gate: tests/test_file_queue_order.py::test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nRaise: Test. Some named Done-when clauses have assertions that cannot detect a failure.\nEvidence:\n(1) `forge next`: when it runs at line 248, STORA/A is merged and STORB/B has already started. No unstarted part remains, and `story_eligibility` only checks unstarted parts (workqueue.py:389-391). The `unknown files` assertion therefore cannot fail. Run `forge next` before `task start STORB/B`.\n(2) Other fixes: the second `fix start` (line 227) only checks exit code 0. A queued fix start also exits 0 and just prints the wait, so assert that its output has no `waiting for`.\n(3) 'Declare a shared file': the test only covers an edit. No assertion here shows a fix with a declared but unedited scope blocking later overlapping work.\nThe current code is correct on all three, because every path shares `_wait_against`.\nCase: normal use - a teammate starts a second fix or runs `forge next` while an unscoped fix is open.",
+        "file": "tests/test_file_queue_order.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 248,
+        "priority": "P1",
+        "title": "Test: Open fixes without declared scope or changed files no longer block unrelated story tasks or other fixes\u2026",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 1\nRaise: Gate (a broken Standard: \"Remove what your own change left unused.\").\nEvidence: the deleted block was the only place that built `QueueWait(unknown=True)`. The sole remaining constructor hard-codes `unknown=False` (file_queue.py:909). This leaves dead code in three places: the `QueueWait.unknown` field (line 68), the `unknown=wait.unknown` event value in `record_wait` (line 980), and the `if not wait.unknown else wait.message` branch in src/forge/workflows/dependency_time.py:57. I found no reader of the recorded event value in src. Delete all of them.\nCase: normal use - anyone reading the queue code is led to think unknown-scope waits still happen.",
+        "file": "src/forge/workflows/file_queue.py",
+        "gain": 2,
+        "harm": 1,
+        "line": 909,
+        "priority": "P1",
+        "title": "Standard: Remove what your own change left unused",
+        "work": 1
+      }
+    ],
+    "id": "f559fdea-9ec6-456f-9c71-706c539e1ba7",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "1727051e02be56e2b821ee4aafafccc3191f34cd3114eef2be21c37637388164",
+      "product": "5df92f362f240c414e2f2771035fa9602833ce797f70a333e4b6b7ad6dc07b5c",
+      "proof": "09b33fbf924e6958d0ead79fda7a203507041080d8f506dd6b7be977653d5a85",
+      "requirements": "6e9ffe72d9db335095b737e0aaccb7689d85ced058b8b4608663ea2543d02ff5",
+      "review_level": "P1",
+      "tests_workflows": "0468a8ba0b937b203dcd40dda9f5b2d76ef8ec646996815adb950ad87c18c2fe"
+    },
+    "status": "clean"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T04:24:47.566566+00:00",
@@ -19,6 +117,10 @@
       "at": "2026-12-24T04:26:33.127513+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T04:32:25.182402+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
