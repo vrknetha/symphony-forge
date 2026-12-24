@@ -98,12 +98,49 @@ def test_2_plain_choice_reply_in_slack_ask_thread_verifies_resolve(env, tmp_path
         monkeypatch.delenv(var, raising=False)
 
     now_epoch = int(datetime.now(timezone.utc).timestamp())
-    ask_thread_ts = f"{now_epoch - 5}.0"
     other_thread_ts = f"{now_epoch - 4}.0"
     tmp_dir = "/tmp" if os.path.isdir("/tmp") and os.access("/tmp", os.W_OK) else None
     with tempfile.TemporaryDirectory(prefix="sr-", dir=tmp_dir) as temporary:
         slack_root = Path(temporary)
         s_home, _unused_checkout, s_cfg, s_fake = _setup_workspace(slack_root)
+        posts_log = slack_root / "posts.log"
+        processed_log = slack_root / "processed.log"
+        sitecustomize = s_fake / "sitecustomize.py"
+        sitecustomize.write_text(
+            sitecustomize.read_text(encoding="utf-8")
+            + '''
+def _chat_postMessage(self, *, channel, text, thread_ts=None, blocks=None, **kwargs):
+    posts = Path(os.environ["FORGE_TEST_POSTS"])
+    seq = len(posts.read_text(encoding="utf-8").splitlines()) + 1 if posts.exists() else 1
+    ts = f"{int(os.environ['FORGE_TEST_POST_EPOCH'])}.{seq:06d}"
+    with posts.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"channel": channel, "text": text, "blocks": blocks, "ts": ts, "thread_ts": thread_ts}) + "\\n")
+    return {"ok": True, "channel": channel, "ts": ts}
+
+_StubWebClient.chat_postMessage = _chat_postMessage
+
+def _tracked_read_events(self):
+    for line in sys.stdin:
+        value = json.loads(line)
+        if value.get("type") == "disconnect":
+            print("RECONNECTED", flush=True)
+            continue
+        request = SimpleNamespace(
+            type="events_api",
+            envelope_id=value["envelope_id"],
+            payload=value["payload"],
+        )
+        self.socket_mode_request_listeners[0](self, request)
+        processed = os.environ.get("FORGE_TEST_PROCESSED")
+        if processed:
+            with Path(processed).open("a", encoding="utf-8") as handle:
+                handle.write(value["envelope_id"] + "\\n")
+
+FakeSocketModeClient.read_events = _tracked_read_events
+''',
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("FORGE_TEST_PROCESSED", str(processed_log))
         toml_path = s_cfg / "forge" / "slack.toml"
         toml_path.write_text(
             toml_path.read_text(encoding="utf-8").replace(
@@ -119,45 +156,53 @@ def test_2_plain_choice_reply_in_slack_ask_thread_verifies_resolve(env, tmp_path
             **os.environ,
             "HOME": str(s_home),
             "XDG_CONFIG_HOME": str(s_cfg),
-            "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), os.environ.get("PYTHONPATH", ""))),
+            "PYTHONPATH": os.pathsep.join((str(s_fake), str(ROOT / "src"), os.environ.get("PYTHONPATH", ""))),
+            "FORGE_TEST_POSTS": str(posts_log),
+            "FORGE_TEST_POST_EPOCH": str(now_epoch - 5),
         }
         proc, _out_q, _err, _lock, threads = _start_listener(slack_root, s_home, env.repo.path, s_cfg, s_fake)
         try:
             _open_channel(env.repo.path, ch_env, "main", ch_procs, ch_readers)
-            # Track the ask thread via the same notify_thread RPC that forge-slack send --kind ask --item uses.
-            tracked = subprocess.run(
-                [sys.executable, "-c", (
-                    "from pathlib import Path; from forge.state import slack_inbox; "
-                    f"p = slack_inbox.inbox(Path({json.dumps(str(s_cfg / 'forge'))}), 'U1'); "
-                    f"assert slack_inbox.notify_thread(p, 'track_thread', 'C1', {json.dumps(ask_thread_ts)}, "
-                    f"session='main', item={json.dumps(item)})"
-                )],
+            # Post the ask card through the real forge-slack CLI command (only Slack's Web API is faked).
+            sent = subprocess.run(
+                [sys.executable, "-m", "forge.slack", "send", "--kind", "ask", "--item", item,
+                 "--session", "main", "How should Forge handle Accept plain Slack thread reply?"],
+                cwd=env.repo.path,
                 env=ch_env,
                 capture_output=True,
                 text=True,
                 timeout=10,
                 check=False,
             )
-            assert tracked.returncode == 0, tracked.stdout + tracked.stderr
+            assert sent.returncode == 0, sent.stdout + sent.stderr
+            _wait_until(
+                lambda: posts_log.is_file() and bool(posts_log.read_text(encoding="utf-8").strip()),
+                timeout=5.0,
+                message="expected forge-slack send to post the ask card",
+            )
+            posted = json.loads(posts_log.read_text(encoding="utf-8").splitlines()[0])
+            ask_thread_ts = posted["ts"]
             # Plain choice from teammate -> ignored.
             _send_slack(proc, "301", text="Accept", ts=f"{now_epoch + 1}.000301", thread_ts=ask_thread_ts, user="U3")
             # Non-choice prose from local owner in ask thread -> ignored.
             _send_slack(proc, "302", text="Thanks, looking now", ts=f"{now_epoch + 2}.000302", thread_ts=ask_thread_ts, user="U1")
             # Plain choice from local owner in an untracked thread -> ignored.
             _send_slack(proc, "303", text="<@U1> Accept", ts=f"{now_epoch + 3}.000303", thread_ts=other_thread_ts, user="U1")
+            _wait_until(
+                lambda: processed_log.is_file() and all(f"env-{eid}" in processed_log.read_text(encoding="utf-8")
+                                                        for eid in ("301", "302", "303")),
+                timeout=5.0,
+                message="expected rejected Slack ask-thread events to finish processing",
+            )
+            rejected = env.close(item, "--resolve", "accept", "--reason", "Owner accepted in Slack", verify=False)
+            assert rejected.returncode == 1
+            assert "resolve <target> <choice>" in rejected.stderr
             # Plain choice from local owner in the tracked ask thread -> recorded.
             _send_slack(proc, "304", text="Accept", ts=f"{now_epoch + 4}.000304", thread_ts=ask_thread_ts, user="U1")
-            acks = slack_root / "acks.log"
             _wait_until(
-                lambda: acks.is_file() and all(f"env-{eid}" in acks.read_text(encoding="utf-8")
-                                               for eid in ("301", "302", "303", "304")),
+                lambda: processed_log.is_file() and "env-304" in processed_log.read_text(encoding="utf-8"),
                 timeout=5.0,
-                message="expected all Slack ask-thread events to be acked",
-            )
-            _wait_until(
-                lambda: bool(_store_files(env.repo.path)),
-                timeout=5.0,
-                message="expected plain Accept reply in ask thread to be recorded",
+                message="expected plain Accept reply in ask thread to finish processing",
             )
         finally:
             for ch_proc in ch_procs:
