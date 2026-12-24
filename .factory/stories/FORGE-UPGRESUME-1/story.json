@@ -24,7 +24,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-07T08:10:21.946594+00:00",
@@ -41,6 +41,10 @@
     {
       "at": "2026-12-10T10:37:33.840738+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:08:04.796792+00:00",
+      "step": "restore"
     }
   ],
   "title": "Keep open work moving after a Forge upgrade",
