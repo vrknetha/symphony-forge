@@ -65,7 +65,6 @@ class QueueWait:
     item: str
     blocker: str
     path: str
-    unknown: bool
     message: str
 
 
@@ -906,7 +905,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
                 item=target.item,
                 blocker=other.item,
                 path=path,
-                unknown=False,
                 message=format_wait(target.item, other.item, path),
             )
     return None
@@ -977,7 +975,7 @@ def check_item(
 def record_wait(top: Path, wait: QueueWait) -> str:
     return repo.record_event(
         top, wait.item, "queue wait",
-        blocker=wait.blocker, path=wait.path, unknown=wait.unknown,
+        blocker=wait.blocker, path=wait.path,
     )
 
 

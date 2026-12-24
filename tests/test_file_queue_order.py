@@ -226,35 +226,50 @@ def test_4_fix_without_known_scope_does_not_block_unrelated_work_until_it_edits_
 
     remote_fix = repo.forge("fix", "start", "Teammate split fix", "--done", "Split follow-up")
     assert remote_fix.returncode == 0, remote_fix.stdout + remote_fix.stderr
+    assert "waiting for" not in remote_fix.stdout + remote_fix.stderr
     remote_tree = Path(remote_fix.stdout.splitlines()[0].rsplit(" in ", 1)[1])
     subprocess.run(["git", "push", "-q", "origin", "fix/teammate-split-fix"], cwd=remote_tree, check=True)
     repo.git("worktree", "remove", "--force", str(remote_tree))
     repo.git("branch", "-D", "fix/teammate-split-fix")
 
     # After STORA/A merges, neither the stalled local fix nor the remote-only fix
-    # blocks starting or dispatching an unrelated approved story task with an explicit Scope.
+    # blocks reporting, starting, or dispatching an unrelated approved story task.
     repo.git("merge", "-q", "--no-ff", "-m", "Merge STORA/A", "task/STORA-A")
     repo.git("push", "-q", "origin", "main")
 
     doc_b = _single_task_doc("Task B", "B", "`other.py`")
     story(repo, doc=doc_b, approved=doc_b, key="STORB")
     _set_story_approval_time(repo, "STORB", "2099-01-01T12:00:00+00:00")
+
+    shown = repo.forge("next")
+    assert shown.returncode == 0, shown.stdout + shown.stderr
+    assert "unknown files" not in shown.stdout
+
     started_b = repo.forge("task", "start", "STORB/B")
     assert started_b.returncode == 0, started_b.stdout + started_b.stderr
     assert "unknown files" not in started_b.stdout + started_b.stderr
     assert repo.git("branch", "--list", "task/STORB-B")
     tree_b = Path(started_b.stdout.splitlines()[0].rsplit(" in ", 1)[1])
 
-    shown = repo.forge("next")
-    assert shown.returncode == 0, shown.stdout + shown.stderr
-    assert "unknown files" not in shown.stdout
-
     work_b = repo.forge("work", "STORB/B", cwd=tree_b)
     assert work_b.returncode == 0, work_b.stdout + work_b.stderr
     assert "unknown files" not in work_b.stdout + work_b.stderr
     assert any(Path(call["cwd"]).resolve() == tree_b.resolve() for call in calls(log))
 
-    # Once the local fix actually edits a file, it immediately blocks overlapping later work.
+    # A fix with a declared scope blocks overlapping later work even before code edits.
+    state_data["scope"] = ["declared_only.py"]
+    fix_state.write_text(json.dumps(state_data, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", ".factory/fixes/check-unknown-scope.json"], cwd=fix_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Declare scope on fix"], cwd=fix_tree, check=True)
+
+    doc_d = _single_task_doc("Task D", "D", "`declared_only.py`")
+    story(repo, doc=doc_d, approved=doc_d, key="STORD")
+    _set_story_approval_time(repo, "STORD", "2099-01-01T12:30:00+00:00")
+    started_d = repo.forge("task", "start", "STORD/D")
+    assert started_d.returncode == 1, started_d.stdout + started_d.stderr
+    assert "STORD/D is waiting for check-unknown-scope on declared_only.py." in started_d.stderr
+
+    # Once the local fix actually edits a file, actual paths block overlapping later work.
     (fix_tree / "shared.py").write_text("FIXED = True\n", encoding="utf-8")
     subprocess.run(["git", "add", "shared.py"], cwd=fix_tree, check=True)
     subprocess.run(["git", "commit", "-qm", "Edit shared.py"], cwd=fix_tree, check=True)
@@ -602,7 +617,7 @@ def test_12_removed_story_part_branch_does_not_block_queue(repo, gh):
     assert any(Path(call["cwd"]).resolve() == tree_c.resolve() for call in calls(log))
 
 
-def test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item(repo):
+def test_13_main_red_repair_fix_is_not_blocked_by_overlapping_item(repo):
     from test_worker import calls, install_claude
 
     log = install_claude(repo)
@@ -612,20 +627,28 @@ def test_13_main_red_repair_fix_is_not_blocked_by_unknown_scope_item(repo):
         'models.build = { model = "sonnet", effort = "medium" }\n'
         'models.lite = { model = "sonnet", effort = "medium" }\n',
     )
-    blocker = repo.forge("fix", "start", "Earlier unknown fix", "--done", "Fixed earlier")
+    blocker = repo.forge("fix", "start", "Earlier overlapping fix", "--done", "Fixed earlier")
     assert blocker.returncode == 0, blocker.stdout + blocker.stderr
+    blocker_line = next(line for line in blocker.stdout.splitlines() if line.startswith("Started fix "))
+    blocker_tree = Path(blocker_line.rsplit(" in ", 1)[1])
+    (blocker_tree / "shared.py").write_text("BLOCKER = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "shared.py"], cwd=blocker_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Edit shared.py in earlier fix"], cwd=blocker_tree, check=True)
 
     repair_why = "The default branch fails these tests: tests/test_broken.py::test_example"
     repair = repo.forge("fix", "start", repair_why, "--done", "These tests pass on the default branch")
     assert repair.returncode == 0, repair.stdout + repair.stderr
-    assert "waiting for earlier-unknown-fix" not in repair.stdout + repair.stderr
+    assert "waiting for earlier-overlapping-fix" not in repair.stdout + repair.stderr
     repair_line = next(line for line in repair.stdout.splitlines() if line.startswith("Started fix "))
     repair_slug = repair_line.split()[2]
     repair_tree = Path(repair_line.rsplit(" in ", 1)[1])
+    (repair_tree / "shared.py").write_text("REPAIR = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "shared.py"], cwd=repair_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Edit shared.py in main-red repair"], cwd=repair_tree, check=True)
 
     work_res = repo.forge("work", repair_slug, cwd=repair_tree)
     assert work_res.returncode == 0, work_res.stdout + work_res.stderr
-    assert "waiting for earlier-unknown-fix" not in work_res.stdout + work_res.stderr
+    assert "waiting for earlier-overlapping-fix" not in work_res.stdout + work_res.stderr
     assert any(Path(call["cwd"]).resolve() == repair_tree.resolve() for call in calls(log))
 
 
