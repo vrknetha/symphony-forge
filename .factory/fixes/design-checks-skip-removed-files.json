@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:22:55.780654+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:24:40.427644+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "ccbf5daceebdd6d69ed5b076d914bd61c575ab10",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Skip files removed from git when running design checks on handback and close"
+  "why": "Skip files removed from git when running design checks on handback and close",
+  "worker": "antigravity"
 }
