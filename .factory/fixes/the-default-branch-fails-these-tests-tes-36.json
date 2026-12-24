@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T02:14:40.653384+00:00",
+  "base": "7e608508db1319b117f0150720a6d959b1d36691",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-36",
+  "done_when": "These tests pass on the default branch: tests/test_start_sorts_ideas.py::test_2_a_small_clear_idea_starts_a_fix_that_lands_as_the_merge_setting_allows[new]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T02:14:40.639766+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_start_sorts_ideas.py::test_2_a_small_clear_idea_starts_a_fix_that_lands_as_the_merge_setting_allows[new]"
+}
