@@ -123,7 +123,7 @@
     "status": "blocked"
   },
   "reviewer": "claude",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -154,6 +154,11 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T01:39:53.752705+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stop": {
@@ -166,10 +171,10 @@
     "worker_round": 1
   },
   "stuck": {
-    "close": null,
-    "head": "c5ece98938401ba2a1920bd0e77783cfdfe91fbb",
+    "close": "172f07ec-4114-4535-b2c6-a29d3c787bba",
+    "head": "f7318e4731164af26d23d975c2fad4be1b17ef82",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_ids": [
     "079e6100ed97e9a4e7ad28ce"
