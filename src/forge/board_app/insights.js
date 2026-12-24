@@ -131,14 +131,15 @@ function formatUsd(amount) {
 function formatCompactScaled(value, divisor, suffix) {
   const abs = Math.abs(value) / divisor;
   const decimals = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
-  const scaled = (value / divisor).toFixed(decimals).replace(/\.?0+$/, '');
+  const fixed = (value / divisor).toFixed(decimals);
+  const scaled = decimals > 0 ? fixed.replace(/\.?0+$/, '') : fixed;
   return `${scaled}${suffix}`;
 }
 
 function formatTokens(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
   const abs = Math.abs(value);
-  if (abs >= 1_000_000_000) return formatCompactScaled(value, 1_000_000_000, 'B');
+  if (abs >= 999_500_000) return formatCompactScaled(value, 1_000_000_000, 'B');
   if (abs >= 1_000_000) return formatCompactScaled(value, 1_000_000, 'M');
   return value.toLocaleString('en-US');
 }
@@ -165,6 +166,10 @@ function equivCostStatusLabel(status) {
 
 function formatReworkTax(ai) {
   if (ai.rework_tax_pct == null) return null;
+  if (ai.merge_token_coverage_pct != null) {
+    return `${formatPct(ai.rework_tax_pct)} of round-tagged tokens went to rework after round 1 · `
+      + `${formatPct(ai.merge_token_coverage_pct)} of merge tokens round-tagged (excludes story reads)`;
+  }
   const coverage = ai.rework_tax_coverage_pct != null
     ? `${formatPct(ai.rework_tax_coverage_pct)} of total tokens round-tagged`
     : 'round-tag coverage unknown';
@@ -340,43 +345,51 @@ function executiveSummary(Board) {
     const autonomyParts = [
       blockingIssuesLabel(d),
       d.median_story_touches != null
-        ? `${formatTouches(d.median_story_touches)} touches/story (target ≤ 3)`
+        ? `${formatTouches(d.median_story_touches)} ${d.median_story_touches === 1 ? 'touch' : 'touches'}/story (target ≤ 3)`
         : null,
     ].filter(Boolean);
     const autonomySub = autonomyParts.join(' · ');
 
     const ai = d.ai_cost || {};
     const hasUsage = (ai.total_tokens ?? 0) > 0 || ai.tokens_per_merge != null;
+    const totalIsDirect = ai.total_cost_usd != null;
+    const mergeIsEquiv = ai.cost_per_merge_usd == null && ai.equivalent_cost_per_merge_usd != null;
     const costValue = ai.cost_per_merge_usd != null
       ? `${formatUsd(ai.cost_per_merge_usd)} / merge`
-      : ai.equivalent_cost_per_merge_usd != null
-        ? `${formatUsd(ai.equivalent_cost_per_merge_usd)} / merge`
+      : mergeIsEquiv
+        ? `${formatUsd(ai.equivalent_cost_per_merge_usd)}${totalIsDirect ? ' API equiv.' : ''} / merge`
         : ai.tokens_per_merge != null
           ? `${formatTokens(ai.tokens_per_merge)} tokens / merge`
           : 'unavailable';
     const costSubParts = [];
-    if (ai.total_cost_usd != null) {
+    if (totalIsDirect) {
       costSubParts.push(`${formatUsd(ai.total_cost_usd)} total`);
     } else if (ai.equivalent_cost_usd != null) {
       costSubParts.push(`${formatUsd(ai.equivalent_cost_usd)} API equiv.`);
     }
     if (ai.total_tokens > 0) costSubParts.push(`${formatTokens(ai.total_tokens)} tokens`);
-    if (ai.story_reads_cost_usd > 0) {
-      costSubParts.push(`incl. ${formatUsd(ai.story_reads_cost_usd)} story reads`);
-    } else if (ai.story_reads_equivalent_cost_usd > 0) {
+    if (totalIsDirect) {
+      if (ai.story_reads_cost_usd > 0) {
+        costSubParts.push(`incl. ${formatUsd(ai.story_reads_cost_usd)} story reads`);
+      } else if (ai.story_reads_equivalent_cost_usd > 0) {
+        costSubParts.push(`story reads ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv.`);
+      } else if (ai.story_reads_tokens > 0) {
+        costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
+      }
+    } else if (ai.equivalent_cost_usd != null && ai.story_reads_equivalent_cost_usd > 0) {
       costSubParts.push(`incl. ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv. story reads`);
     } else if (ai.story_reads_tokens > 0) {
       costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
     }
     const reworkTax = formatReworkTax(ai);
     if (reworkTax) costSubParts.push(reworkTax);
-    if (ai.total_cost_usd == null && ai.equivalent_cost_usd != null) {
+    if (!totalIsDirect && ai.equivalent_cost_usd != null) {
       const equivLabel = equivCostStatusLabel(ai.equivalent_cost_status);
       costSubParts.push(ai.status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel);
     } else {
       costSubParts.push(costStatusLabel(ai.status, { card: true, hasUsage }));
     }
-    const costTone = ai.total_cost_usd == null && ai.equivalent_cost_usd != null
+    const costTone = !totalIsDirect && ai.equivalent_cost_usd != null
       ? (ai.equivalent_cost_status === 'partial' ? 'needs-you' : 'ready')
       : ai.status === 'partial' ? 'needs-you' : ai.status === 'unavailable' ? 'waiting' : 'ready';
 
@@ -440,7 +453,7 @@ function aiSpendAndEfficiency(Board) {
     });
     const maxStageTokens = Math.max(1, ...stageRows.map((row) => row.tokens || 0));
     const stageList = h('ul', { class: 'cto-stages' }, stageRows.map((row) => {
-      const stageMetaParts = [`${formatTokens(row.tokens ?? 0)} tokens`];
+      const stageMetaParts = [row.reported_attempts === 0 ? 'unreported' : `${formatTokens(row.tokens ?? 0)} tokens`];
       if (row.cost_usd != null) {
         stageMetaParts.push(formatUsd(row.cost_usd), costStatusLabel(row.cost_status));
       } else if (row.equivalent_cost_usd != null) {
@@ -471,7 +484,11 @@ function aiSpendAndEfficiency(Board) {
             h('th', { scope: 'col' }, 'Billing'),
             h('th', { scope: 'col' }, 'Est. cost'))),
           h('tbody', {}, modelRows.map((row) => {
-            const tokenText = (row.tokens ?? 0) > 0 ? formatTokens(row.tokens) : 'unreported';
+            const hasReported = row.reported_attempts != null ? row.reported_attempts > 0 : (row.tokens ?? 0) > 0;
+            const tokenText = hasReported ? (formatTokens(row.tokens ?? 0) ?? '0') : 'unreported';
+            const tokenTitle = hasReported && (row.tokens ?? 0) >= 1_000_000
+              ? { title: `${row.tokens.toLocaleString('en-US')} tokens` }
+              : {};
             const costText = row.cost_usd != null
               ? `${formatUsd(row.cost_usd)} (${costStatusLabel(row.cost_status)})`
               : row.equivalent_cost_usd != null
@@ -480,7 +497,7 @@ function aiSpendAndEfficiency(Board) {
             return h('tr', {},
               h('th', { scope: 'row', class: 'cto-model-name' }, plain(row.model) || 'unknown'),
               h('td', { class: 'num' }, String(row.attempts ?? 0)),
-              h('td', { class: 'num' }, tokenText),
+              h('td', { class: 'num', ...tokenTitle }, tokenText),
               h('td', {}, billingLabel(row.billing)),
               h('td', {}, costText));
           }))))
@@ -524,9 +541,12 @@ function qualityAndRework(Board) {
     const counts = d.categories || {};
     const names = [...new Set([...CTO_CATEGORIES, ...Object.keys(counts)])];
     const maxCount = Math.max(1, ...names.map((name) => counts[name] || 0));
+    const ciSummary = d.ci_failed_items > 0
+      ? `${plural(ciFailures, 'failed CI wait', 'failed CI waits')} (${plural(d.ci_failed_items, 'merge', 'merges')})`
+      : plural(ciFailures, 'CI failure', 'CI failures');
     body.push(ctoRefreshBanner(Board));
     body.push(h('p', { class: 'cto-summary' },
-      `${cleanRate} first-pass clean (${cleanCount} of ${reviewed}) · ${blockingIssuesLabel(d)} · ${plural(extraRounds, 'extra round', 'extra rounds')} · ${plural(ciFailures, 'CI failure', 'CI failures')}`));
+      `${cleanRate} first-pass clean (${cleanCount} of ${reviewed}) · ${blockingIssuesLabel(d)} · ${plural(extraRounds, 'extra round', 'extra rounds')} · ${ciSummary}`));
     if (d.partial_history) {
       body.push(h('p', { class: 'range-note' },
         'Some older rounds only record summary counts, so category totals may be partial.'));

@@ -92,11 +92,20 @@ def _merged_rows(view: Item) -> list[Item]:
     )
 
 
+def _utc_day(label: Any) -> datetime | None:
+    if isinstance(label, str) and len(label) == 10:
+        try:
+            return datetime.fromisoformat(f"{label}T00:00:00+00:00")
+        except ValueError:
+            return None
+    return board_reads._when(label)
+
+
 def _window_bounds(week_labels: Any) -> tuple[datetime, datetime] | None:
     if not isinstance(week_labels, list) or not week_labels:
         return None
-    start = board_reads._when(week_labels[0])
-    last = board_reads._when(week_labels[-1])
+    start = _utc_day(week_labels[0])
+    last = _utc_day(week_labels[-1])
     if start is None or last is None:
         return None
     return start, last + timedelta(days=7)
@@ -179,7 +188,7 @@ def _throughput(view: Item, inventory: Item | None) -> Item:
             int(week.get("through") or 0) + int(week.get("around") or 0)
             for week in team_weeks[-3:]
         )
-        if prior_3 > 0:
+        if prior_3 > 0 and not _baseline_missing_pr_history(view, (week_labels or [])[-6:-3], team_weeks[-6:-3]):
             pace_delta_pct = round(100.0 * (recent_3 - prior_3) / prior_3, 1)
 
     active_devs = 0
@@ -216,6 +225,29 @@ def _throughput(view: Item, inventory: Item | None) -> Item:
         "merge_mix": _merge_mix(inventory, week_labels),
         "window_bounds": bounds,
     }
+
+
+def _baseline_missing_pr_history(view: Item, labels: list[str], weeks: list[Item]) -> bool:
+    """An empty GitHub week is suspect only if Git records a merge in it."""
+    empty = [
+        start for label, week in zip(labels, weeks)
+        if not (week.get("through") or week.get("around")) and (start := _utc_day(label))
+    ]
+    return bool(empty) and any(
+        start <= merged < start + timedelta(days=7)
+        for row in _merged_rows(view)
+        if (merged := board_reads._when(row.get("merged_at")))
+        for start in empty
+    )
+
+
+def _restore_folded(rows: list[Item], local: list[Item], summary: Item | None) -> list[Item]:
+    """combined() already merged both sources except for rows before the time summary's cut."""
+    if not summary:
+        return rows
+    until = time_records.when(summary["until"])
+    earlier = [row for row in local if time_records._settled(row, summary["round"], until)]
+    return [*earlier, *rows]
 
 
 def _cached_prs(top: Path, inventory: Item | None) -> dict[str, Item]:
@@ -547,10 +579,42 @@ def _has_measured_billable_tokens(mapping: Item) -> bool:
     return any(type(mapping.get(field)) is int and mapping[field] >= 0 for field in _BILLABLE_TOKEN_FIELDS)
 
 
+def _usage_groups(events: list[Item], published: Item) -> list[Item]:
+    # compact_usage handles settled runs and the time cutoff. Some snapshots also
+    # identify individual attempts, which may share a run with an unsettled retry.
+    settled = set(published.get("settled_attempts") or [])
+    if settled:
+        runs = {r["run_id"] for r in run_usage.attempts(events) if r["attempt_id"] in settled and r["run_id"]}
+        events = [e for e in events if not (
+            (e.get("event") == run_usage.EVENT and e.get("attempt_id") in settled)
+            or (e.get("event") == "run end" and e.get("run_id") in runs)
+        )]
+    groups = item_usage.all_groups(item_usage.board_item_usage(events, published))
+    if not (published.get("incomplete_history") and published.get("until")):
+        return groups
+    if settled or published.get("settled_runs") or published.get("open_attempts"):
+        return groups
+
+    # Old incomplete records can have a cutoff but no identities. Compare whole
+    # groups instead of adding overlapping receipts to the published totals.
+    def key(group: Item) -> tuple:
+        return tuple(group.get(field) for field in ("model", "activity", "billing", "price_date"))
+
+    best = {key(g): g for g in groups}
+    for group in item_usage.all_groups(item_usage.board_item_usage(events)):
+        prior = best.get(key(group))
+        if prior is None or (
+            group["attempts"] >= prior["attempts"]
+            and group["attempts"] - group["unknown_attempts"] >= prior["attempts"] - prior["unknown_attempts"]
+            and all((group["tokens"].get(f) or 0) >= (prior["tokens"].get(f) or 0) for f in _BILLABLE_TOKEN_FIELDS)
+        ):
+            best[key(group)] = group
+    return list(best.values())
+
+
 def _item_usage_summary(events: list[Item], published_usage: Item | None) -> Item:
-    raw = item_usage.board_item_usage(events, published_usage)
-    groups = item_usage.all_groups(raw)
-    incomplete = bool((raw or {}).get("incomplete_history"))
+    groups = _usage_groups(events, published_usage or {})
+    incomplete = bool((published_usage or {}).get("incomplete_history"))
     tokens = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
     measured = any(
         _has_measured_billable_tokens(g.get("tokens") or {})
@@ -706,6 +770,8 @@ def _build_ai_cost(
             "equivalent_cost_usd": equiv_est["usd"],
             "equivalent_cost_status": equiv_est["status"],
             "attempts": est["attempts"],
+            "reported_attempts": max(0, est["attempts"] - est["unknown_attempts"]),
+            "unknown_attempts": est["unknown_attempts"],
             "plan_attempts": est["plan_attempts"],
         })
 
@@ -727,6 +793,8 @@ def _build_ai_cost(
             "equivalent_cost_usd": equiv_est["usd"],
             "equivalent_cost_status": equiv_est["status"],
             "attempts": est["attempts"],
+            "reported_attempts": max(0, est["attempts"] - est["unknown_attempts"]),
+            "unknown_attempts": est["unknown_attempts"],
             "billing": _model_billing(groups),
         })
     model_rows.sort(key=lambda entry: (-entry["tokens"], entry["model"].casefold()))
@@ -789,6 +857,7 @@ def _build_ai_cost(
         "round_tagged_tokens": round_tagged_tokens,
         "rework_tax_pct": rework_tax_pct,
         "rework_tax_coverage_pct": rework_tax_coverage_pct,
+        "merge_token_coverage_pct": round(100.0 * round_tagged_tokens / merge_tokens, 1) if merge_tokens else None,
         "rework_tax_measured_items": rework_tax_measured_items,
     }
 
@@ -855,6 +924,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
     unknown_review_outcome = 0
     total_extra_rounds = 0
     total_ci_failures = 0
+    ci_failed_items = 0
     blocking_findings_caught = 0
     unknown_blocking_dispositions = 0
     partial_history = False
@@ -869,6 +939,11 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
         combined_state = data.get("state") or {}
         events = data.get("events") or []
         timings = data.get("timings") or []
+        full_events = [
+            {**event, "item": key} if event.get("event") == run_usage.EVENT and not event.get("item") else event
+            for event in _restore_folded(events, events_by_item.get(key, []), data.get("summary"))
+        ]
+        full_timings = _restore_folded(timings, timings_by_item.get(key, []), data.get("summary"))
         rounds = data.get("rounds") or []
 
         total_seconds = data.get("total_seconds")
@@ -920,7 +995,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
             reviewed_items += 1
             item_reviewed = True
         elif represented == 1:
-            outcome = _single_review_outcome(events, timings)
+            outcome = _single_review_outcome(full_events, full_timings)
             if outcome == "clean":
                 reviewed_items += 1
                 first_pass_clean += 1
@@ -932,15 +1007,17 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
             else:
                 unknown_review_outcome += 1
 
-        caught, unknown_disp = _blocking_findings(events, rounds)
+        caught, unknown_disp = _blocking_findings(full_events, rounds)
         blocking_findings_caught += caught
         unknown_blocking_dispositions += unknown_disp
 
         extra_rounds = max(0, represented - 1)
         total_extra_rounds += extra_rounds
 
-        ci_failures = _count_ci_failures(events, timings)
+        ci_failures = _count_ci_failures(full_events, full_timings)
         total_ci_failures += ci_failures
+        if ci_failures > 0:
+            ci_failed_items += 1
 
         for entry in rounds:
             findings = entry.get("findings")
@@ -960,14 +1037,9 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
                 {"title": title, "extra_rounds": extra_rounds, "ci_failures": ci_failures},
             ))
 
-        # time_records.combined() normalizes event "item" to "", which run_usage.attempts() skips.
-        item_events = [
-            {**e, "item": key} if e.get("event") == run_usage.EVENT and not e.get("item") else e
-            for e in events
-        ]
-        item_usage_info = _item_usage_summary(item_events, data.get("usage"))
+        item_usage_info = _item_usage_summary(full_events, data.get("usage"))
         item_usages.append(item_usage_info)
-        rework_receipts_by_item.append(run_usage.attempts(item_events))
+        rework_receipts_by_item.append(run_usage.attempts(full_events))
 
         people_items.append({
             "row": row,
@@ -1052,6 +1124,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
         "unknown_review_outcome": unknown_review_outcome,
         "total_extra_rounds": total_extra_rounds,
         "total_ci_failures": total_ci_failures,
+        "ci_failed_items": ci_failed_items,
         "blocking_findings_caught": blocking_findings_caught,
         "unknown_blocking_dispositions": unknown_blocking_dispositions,
         "blocking_findings_incomplete": unknown_blocking_dispositions > 0 or partial_history,

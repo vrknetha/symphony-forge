@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any
 
-from forge.workflows import time_records
+from forge.workflows import item_usage, time_records
 
 Item = dict[str, Any]
 STAGES = {"Build": "build", "Review": "review", "Plan read": "read"}
@@ -35,6 +35,22 @@ def _models(events: list[Item]) -> dict[str, set[str | None]]:
     return models
 
 
+def _structured_stages(record: Item) -> dict[str, Item]:
+    """Use the same grouped counts as the published Build, Review and Plan read lines."""
+    usage = record.get("usage") or (record.get("summary") or {}).get("usage")
+    if not usage:
+        return {}
+    stages = item_usage.stage_totals(usage)
+    for stage, total in stages.items():
+        models = {
+            (g.get("model") or "").strip() or None for g in usage.get("groups", [])
+            if g["activity"] == stage and g["attempts"] > g["unknown_attempts"]
+        }
+        total["model"] = next(iter(models)) if len(models) == 1 else None
+        total["input_tokens"] = item_usage._total_input(total)
+    return stages
+
+
 def _reports(body: str):
     normalized = body.replace("\r\n", "\n")
     managed = MANAGED.search(normalized)
@@ -48,7 +64,9 @@ def _reports(body: str):
             latest[match[1]] = (block_index, match)
     if not latest:
         return
-    events = time_records.view_body(body).get("events", [])
+    parsed = time_records.view_body(body)
+    events = parsed.get("events", [])
+    structured = _structured_stages(parsed)
     try:
         usage = time_records.token_usage(events)
         models = _models(events)
@@ -65,7 +83,13 @@ def _reports(body: str):
         model = None
         # The machine-readable record describes the last block. Retained text
         # may overlap it and never borrows its counts or model.
-        if (block_index == len(blocks) - 1 and total and total["reported"]
+        grouped = structured.get(stage)
+        if (block_index == len(blocks) - 1 and grouped and grouped["reported"]
+                and (inp, out) == (grouped["input_tokens"], grouped["output_tokens"])
+                and int(match[3].replace(",", "")) == grouped["cache_read_tokens"]
+                and (reported is None or (reported, runs) == (grouped["reported"], grouped["runs"]))):
+            model, reported, runs = grouped["model"], grouped["reported"], grouped["runs"]
+        elif (block_index == len(blocks) - 1 and total and total["reported"]
                 and (inp, out) == (total["input_tokens"], total["output_tokens"])
                 and (reported is None or (reported, runs) == (total["reported"], total["runs"]))):
             reported, runs = total["reported"], total["runs"]
