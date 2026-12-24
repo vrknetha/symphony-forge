@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 690,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -140,65 +140,28 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5013bb419c785a189cbee3d8c366f1dfa155d225861f50d9b778ae53b6b3b55e",
-    "changed": "466abad65525b112c910db0458bef9078d4335bae6ed52431da0e9484b478af6",
-    "commit": "74459ccff585528659e20b78f65323b2e59b9774",
+    "branch_diff": "acc72d8efb98e12c7abfb854409caf185d24253905cb8272cd90034bbcc754cd",
+    "changed": "0eb425fb85cf6d85150eaa3a5e80185ddc60441427206813ddcebc3f25c2b706",
+    "commit": "a8ed0bb9313034626ad77916d70834403ac239eb",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 9,
-      "2": 4,
-      "3": 10
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate. Case: normal use - CI runs this existing test on the pull request.\n\nThe repair changed the notice to \"Earlier history was shortened; its earlier models are not shown.\" (`item_usage.py:438`). It updated `test_pr_usage_summary.py`, but not `tests/test_pull_request_time_summaries.py:126-127`. That test removes the old sentence, \"\u2026its models and tokens are not shown.\", and then asserts that \"shortened\" appears nowhere else in the body.\n\nThe old string no longer matches. Any shape that folds history, such as `many-worker-rounds` with 200 seeded rounds, now keeps \"shortened\" in the body and fails the assertion. Update the expected sentence in that test.",
-        "file": "src/forge/workflows/item_usage.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 4,
-        "harm": 3,
-        "line": 438,
-        "priority": "P1",
-        "title": "Gate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Test. Case: normal use - a real run writes its `run end` after the usage receipt's end time, and a fresh clone then refreshes the pull request.\n\nStill open in part. `test_31` now seeds run starts and ends, but each `run end` has `at` equal to the receipt's `ended_at` (both are `end_at`, lines 689-693). `compact_usage` sets `until` to the latest `ended_at` plus 1\u00b5s, so the time boundary alone excludes every seeded run end. Removing the new `settled_runs` check would leave the test passing.\n\nIn real runs, `record_event` stamps `run end` with `now()` in microseconds (`event_log.py:399`), after the receipt has ended. That puts it past `until`, so only `settled_runs` stops the fresh clone counting it again. No test covers that protection. Give each seeded `run end` a time a few seconds after its receipt's `ended_at`, so the clone assertions depend on it.",
-        "file": "tests/test_item_time_history.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 689,
-        "priority": "P1",
-        "title": "Test: 3. A fresh clone of merged work shows the same recorded tokens, run counts and cost after history is shortened",
-        "work": 1
-      },
-      {
-        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate. Case: normal use - this user-facing part goes to merge.\n\nForge reports that the worker's last commit message has no `Functional check:` paragraph. Nothing records that anyone walked the covered items as a user would: a fresh clone's totals (item 3), the priced and \"on plan\" pull request lines (item 4), and older counts after upgrade (item 6).\n\nWalk those paths and end a commit message with what was exercised and what was seen.",
-        "file": "src/forge/workflows/item_usage.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 128,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 1
-      }
-    ],
-    "id": "6db2c24d-8bd8-4772-bd76-53af273ca276",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "42577d3c-0adc-415e-a7f8-7c754aaca41b",
     "last_finding_number": 10,
     "review_inputs": {
-      "cited": "a36db8422917495d979c43ddfa777726a0b4e81d8202abe28c267c3f21595837",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "eab93ec2c9dd1cdc43755f0dc0a92d3c7dd966cba9566039663dd3aa5b145ef7",
-      "proof": "4b4873842b2799cbf0cb1b0d5a616ab653b29468cded2388a96dcfa5feb70c22",
+      "proof": "cc43a4ee11a02cbcfa084cc3964a6255727fc32945cc64f4d438856d80d6ab04",
       "requirements": "db98b2473ed4238e7299524c95bdcd7ae6ebedb046a0d08afb5e0e29f5b73ac2",
       "review_level": "P1",
-      "tests_workflows": "d9e2bc8853b07fe1352b364ae599a9e680c36c6cad1389239bde29375a936a6c"
+      "tests_workflows": "1f6ce144330a43a9993c91f468169b9e0e8c08e8ca4885fd8d4146e65cb5c9f3"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -281,6 +244,10 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T09:43:50.595093+00:00",
+      "step": "review"
     }
   ],
   "stop": {
