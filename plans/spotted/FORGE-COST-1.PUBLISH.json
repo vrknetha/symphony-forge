@@ -67,6 +67,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/board_merge_usage.py\tHeaviest merges loses model and run coverage when a build used a helper agent",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_merge_usage.py",
+      "line": 69,
+      "text": "Heaviest merges loses model and run coverage when a build used a helper agent",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/item_usage.py\tFollow-up: the shortened-history note still says tokens are not shown although folded totals now are",
       "kind": "edge",
       "path": "src/forge/workflows/item_usage.py",
