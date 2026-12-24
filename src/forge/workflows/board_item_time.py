@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from forge import __version__
 from forge.workflows import repo_runtime as repo
 from forge.workflows import (
-    approval, board_facts, board_graph, board_reads, codex, item_time,
+    approval, board_facts, board_graph, board_reads, codex, item_time, item_usage,
     lane_state as machine, native, plan_scope, releases, review_cause,
     status_facts, story, task, time_records,
 )
@@ -599,6 +599,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         data = time_records.combined(top, item, state, (pr or {}).get("body") or "",
             events=activity, timings=item_timings, ended_at=finished_at if finished else None, snapshot=snapshot,
             dependency_phase=item_time.dependency_phase(item, readiness))
+        raw_usage = None if kind == "story" else item_usage.board_item_usage(activity, data.get("usage"))
+        summarized_usage = item_usage.summarize(raw_usage)
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
@@ -631,7 +633,10 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                                     if cache is not None and not finished else None,
                 **{k: v for k, v in data.items() if k in ("item_time", "accounted", "accounting_start") or
                    ((kind != "story" or data["source"] != "local")
-                    and k not in ("events", "timings", "state", "ended_at", "seen", "known", "summary"))},
+                    and k not in ("events", "timings", "state", "ended_at", "seen", "known", "summary", "usage"))},
+                "_usage_record": raw_usage,
+                "usage": summarized_usage,
+                "automation_seconds": summarized_usage["automation_seconds"],
                 "stages": stages, "occurrences": events, "next": board_facts.machine_next(lines),
                 "children": []}
 
@@ -688,16 +693,21 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 child.update(stage="unstarted", next=board_facts.machine_next(["Next: forge next"]))
                 item["children"].append(child)
     older_parts: dict[str, list[Item]] = {}
+    older_part_usages: dict[str, list[Item | None]] = {}
     older = [(rel, state, match["key"], match["task"], state.get("branch") or f"task/{match['key']}-{match['task']}")
              for rel, (state, _) in best.items() if rel in history["expired"]
              and (match := STATE.fullmatch(rel))["task"] and match["key"] in items]
     for rel, state, key, tid, branch in older:
         if rel in merged or branch in merged_prs or key in completed:
             state = {**state, "status": "merged"}
-        older_parts.setdefault(key, []).append(time_records.combined(
+        part_events = by_item.get(f"{key}/{tid}", [])
+        combined = time_records.combined(
             top, f"{key}/{tid}", state, by_branch.get(branch, {}).get("body") or "",
-            events=by_item.get(f"{key}/{tid}", []), timings=timings_by_item.get(f"{key}/{tid}", []),
-            ended_at=by_branch.get(branch, {}).get("mergedAt") or state.get("finished") or history["dates"].get(rel), snapshot=snapshot))
+            events=part_events, timings=timings_by_item.get(f"{key}/{tid}", []),
+            ended_at=by_branch.get(branch, {}).get("mergedAt") or state.get("finished") or history["dates"].get(rel), snapshot=snapshot)
+        older_parts.setdefault(key, []).append(combined)
+        older_part_usages.setdefault(key, []).append(
+            item_usage.board_item_usage(part_events, combined.get("usage")))
     notes_by_story = {key: _read(top, landed if key in completed else story.plan_ref(top, key, history),
                                  f"plans/{key}.read.md", history)
                       for key, current in items.items() if not summary and current["kind"] == "story"}
@@ -717,6 +727,17 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             [current, *current["children"], *older_parts.get(key, [])], read_rounds,
             end=_when(current["merged_at"]) if current["stage"] == "done" else snapshot,
             approval_pending=readiness.get(key, {}).get("stage") == "waiting for approval")
+        saved_read_usage = item_usage.parse_read_usage(story._record(notes)[0].get("usage"))
+        own_read_usage = item_usage.board_item_usage(
+            by_item.get(key, []), saved_read_usage, is_read_snapshot=True)
+        story_usage = item_usage.summarize(item_usage.combine_usages(
+            own_read_usage,
+            *(child.get("_usage_record") for child in current["children"]),
+            *older_part_usages.get(key, []),
+            incomplete_history=bool(read_rounds and own_read_usage is None),
+        ))
+        current["usage"] = story_usage
+        current["automation_seconds"] = story_usage["automation_seconds"]
     maps = []
     active_parts = {p["id"]: p for parts in children.values() for p in parts if p["stage"] != "unstarted"}
     for rel, (state, where) in best.items():
@@ -772,6 +793,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             item.pop("accounted", None)
             item.pop("accounting_start", None)
             item.pop("accounting_facts", None)
+            item.pop("_usage_record", None)
             if item["waits_on"]:
                 item["waits_on"] = re.sub(r"(?<![\w/-])[A-Z][A-Z0-9-]*/[A-Z0-9][A-Z0-9-]*(?![\w/-])",
                     lambda match: part_titles.get(match[0], "A part with no name yet"), item["waits_on"])

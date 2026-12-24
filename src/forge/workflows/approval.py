@@ -502,6 +502,15 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
     state.update(status="approved", approval=approval)
     owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)
+    from forge.workflows import read_notes
+    read_notes.wait_for_claude_read_usage(path, key)
+    notes_path = path / "plans" / f"{key}.read.md"
+    if notes_path.is_file():
+        old_notes = story._text(notes_path)  # pyright: ignore[reportPrivateUsage] -- shared read-notes helper
+        record, findings = story._record(old_notes)  # pyright: ignore[reportPrivateUsage] -- shared read-notes parser
+        updated_record = read_notes.refresh_read_usage(path, key, record, is_story=True)
+        if updated_record.get("usage") != record.get("usage"):
+            story._write(notes_path, story._notes(updated_record, findings))  # pyright: ignore[reportPrivateUsage] -- shared read-notes writer
     title = _title(doc, key)
     repo.commit_state(f"Approve the plan: {title}", f"plans/{key}.md", f"plans/{key}.read.md", rel,
                       *([folder] if folder else []), top=path)
