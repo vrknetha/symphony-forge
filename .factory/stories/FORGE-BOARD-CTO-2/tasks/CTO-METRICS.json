@@ -2,12 +2,182 @@
   "accounting_since": "2026-12-24T09:37:41.364510+00:00",
   "branch": "task/FORGE-BOARD-CTO-2-CTO-METRICS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "_blocking_findings() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 398,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: actual pre-merge blocking findings caught with incomplete-history flags",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 468,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: actual pre-merge blocking findings caught with incomplete-history flags",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 485,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: single-sample cycle and flow efficiency with measured sample coverage",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 456,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: bounded six-week per-story human touches and separate completed stories",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 521,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: author-credited alphabetical per-developer efficiency metrics",
+      "work": 2
+    },
+    {
+      "area": "_seed_v2_history() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 68,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: exercise merge-touch preservation beyond the weekly PR cache",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "039d07ce5936d86be331d09c725fbf88685d3780173cb27f2131350dca1688ec",
+    "changed": "7c4e239a68484afe1f2a11478455a83a19478891981b0325cca0579da06326c3",
+    "commit": "5f0c07bf3f130bb7964ff021df3604a95f182706",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - An upgraded repository has a settled review summary containing historical findings without dispositions and no corresponding review events.\nThe summary-round fallback counts confirmed `blocked` findings but silently drops findings lacking a disposition. Since their findings list exists, the separate partial-history check also stays false. The endpoint can therefore report zero catches with `blocking_findings_incomplete` false despite missing evidence. Count unknown dispositions in the summary fallback as well as the event path.",
+        "file": "src/forge/workflows/board_cto.py",
+        "follow_up": "Not done names no owner-approved Done-when item; builder details are guidance.",
+        "gain": 4,
+        "harm": 3,
+        "line": 398,
+        "priority": "P1",
+        "title": "Not done: actual pre-merge blocking findings caught with incomplete-history flags",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator dismisses a previously blocking finding, or an older review retains findings without dispositions.\nThe fixture supplies final dispositions directly on review results and never exercises a subsequent `review disposition` event. Counting the original result would still pass, despite the explicitly retained proof requirement in `plans/FORGE-BOARD-CTO-2.read.md:166\u2013171`. The legacy fixture also combines a missing disposition with missing findings, so the incomplete flag could ignore either cause. Exercise a later dismissal and independently verify incomplete history for a summary-only legacy finding and a shortened single review. The current shortened fixture sets `reviews: 1`, which already satisfied the previous folded-round predicate.",
+        "file": "tests/test_board_cto_v2_metrics.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 468,
+        "priority": "P1",
+        "title": "Test: actual pre-merge blocking findings caught with incomplete-history flags",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A manager narrows the report to the latest two merges while older merges have different cycle durations.\nThe narrowed requests assert coverage, efficiency and unknown time, but never assert `median_cycle_seconds`, `median_active_seconds` or `median_wait_seconds`. Restoring the previous all-history cycle median would pass these assertions. Check the exact independent medians for the narrowed sample, including the expected 19,800-second cycle median for the one-hour and ten-hour merges. Include measured waiting time so an efficiency calculation that always returns 100% for measured samples also fails.",
+        "file": "tests/test_board_cto_v2_metrics.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 485,
+        "priority": "P1",
+        "title": "Test: single-sample cycle and flow efficiency with measured sample coverage",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A repository contains completed stories outside the reporting period and stories whose planning PR and final part fall on opposite sides of the boundary.\nThe only completed story has both dates inside the window. Counting all completed stories or using the planning PR date therefore passes. The test also checks story touches only with both parts in the selected sample. Add a boundary-crossing story and assert the completion and touch figures again with `last=1`, when the existing story's parts must be recovered from cached evidence.",
+        "file": "tests/test_board_cto_v2_metrics.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 456,
+        "priority": "P1",
+        "title": "Test: bounded six-week per-story human touches and separate completed stories",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - Ana owns a part whose PR Ben authors.\nThe test verifies review attribution but never checks either developer's cycle median, weekly pace or team share. It checks only Ben's touch median, which stays zero even if his two-touch part is incorrectly credited to Ana. Assert both developers' cycle and touch medians and their expected weekly pace and share. This would catch attribution errors confined to those columns while the review and shipment assertions still pass.",
+        "file": "tests/test_board_cto_v2_metrics.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 521,
+        "priority": "P1",
+        "title": "Test: author-credited alphabetical per-developer efficiency metrics",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 2, Harm 2\nThe claimed older-merge regression case places P1 in the first of the six cached weeks. Its PR timestamp is already available to the board row, so reverting the explicit `mergedAt` fallback can leave the test green. Put a selected merge before the weekly window with distinct recorded and PR merge times, then verify that its published merge touch survives the older-branch lookup.",
+        "file": "tests/test_board_cto_v2_metrics.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 68,
+        "priority": "P2",
+        "title": "Follow-up: exercise merge-touch preservation beyond the weekly PR cache",
+        "work": 2
+      }
+    ],
+    "id": "79974f1f-37e4-4ce4-ae4b-f4275b78888d",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "6043c5c0d3fb30af34d9f7d95b6b8da4034296f504a320b8c949de0107fdb85f",
+      "product": "92ca4fac52cbee1e3f530eec56b7dd70796a370d82f15812d23a2751ac22892b",
+      "proof": "4a3517a3ae1e53fd62eb5f4896300babe955cd5bd8707386cde05c4e5e18d939",
+      "requirements": "ca33f13ffb8768717fc8ad301bd5d117c3308f4ecf8609d98f09f6b65ad6337f",
+      "review_level": "P1",
+      "tests_workflows": "5373f8f7f5a9bc36ac57b5fbedb04d5b6db8f60d15ee2e7d98a2fd5951cef4b3"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T09:37:41.351783+00:00",
@@ -17,6 +187,10 @@
       "at": "2026-12-24T09:38:19.471815+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T09:52:15.844513+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
