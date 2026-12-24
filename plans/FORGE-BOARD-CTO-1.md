@@ -1,34 +1,32 @@
-# Add CTO executive metrics and retro quality card to SymphonyForge board with website demo capture
+# Add CTO executive metrics and retro quality card to SymphonyForge board
 
-3 parts · Risks: none one-way · New moving parts: none
+2 parts · Risks: none one-way · New moving parts: none
 
 ## What changes for you
 
 - The live board header shows the **SymphonyForge** wordmark and official Monolith emblem (in light and dark mode) instead of the old "Forge" text. (Source: the owner's request, 24 Dec 2026)
 - The **Insights** page opens with an **Executive summary** strip designed for engineering leaders and CTOs: shipped items and share gated through SymphonyForge, median start-to-merge cycle time, median human touches per merged item, first-pass clean review rate, and reported AI spend per merged item (showing "unavailable" when pricing data is absent rather than guessing). (Source: the owner's request, 24 Dec 2026)
 - Directly below the executive strip, **Insights** adds a **Quality and rework** panel backed by a deterministic retrospective summary of merged work from Forge's existing records: first-pass clean count, total extra rework rounds, CI failures, categorized finding counts, and the items with the most rework in plain English without command text, commit hashes, or ranking words. (Source: the owner's request, 24 Dec 2026)
-- Inside Forge's own repository only, `tools/board_demo.py` serves the real board web app on localhost against a curated, realistic SaaS engineering demo dataset for clean website video recording (`serve`) and captures 2× retina PNG screenshots (1440×900 viewport, 2880×1800 PNGs) of Now, Insights, and an open item drawer in light and dark themes (`capture`). (Source: the owner's request, 24 Dec 2026)
-- New client repos get the updated SymphonyForge board branding, executive summary strip, and quality panel at setup; existing client repos get them on upgrade. The demo runner and screenshot capture tool stay internal to Forge's own repository. (Source: the owner's request, 24 Dec 2026)
+- New client repos get the updated SymphonyForge board branding, executive summary strip, and quality panel at setup; existing client repos get them on upgrade. (Source: the owner's request, 24 Dec 2026)
 
 Design: none (updates the existing board header mark and adds an executive KPI strip and quality panel to the existing Insights screen using the approved design tokens in `src/forge/board_app/tokens.css`; adds no new screen and changes no navigation flow)
 
 ## Why
 
-The SymphonyForge website and product demo videos need high-resolution screenshots and live footage of the real board answering the five metrics a CTO evaluates first: throughput through a gated pipeline, cycle time, human touches per merge, review quality / rework, and AI spend. Today the board header still says "Forge" without the Monolith emblem, human touches and review quality live only inside individual item records and event logs, and capturing clean public website visuals without exposing internal repository names or noisy dev state requires a repeatable demo harness against the real board frontend.
+Engineering leaders, CTOs, and website/demo recordings of a real client board need the real SymphonyForge board to answer the five metrics a CTO evaluates first: throughput through a gated pipeline, cycle time, human touches per merge, review quality and rework, and AI spend. Today the board header still says "Forge" without the Monolith emblem, and human touches and review quality live only inside individual item records and event logs rather than at the top of Insights.
 
 ## Done when
 
 1. **The live board header renders the SymphonyForge wordmark and official Monolith emblem in both light and dark themes, and the board backend exposes an executive summary and retrospective quality payload from Forge's existing records without exceeding module limits or adding a new root command.**
 2. **The Insights page displays the executive summary strip (throughput and gated share, median cycle time, median human touches per merge, first-pass clean rate, and AI spend per merge or "unavailable") and the quality and rework breakdown in plain English, passing keyboard and accessibility checks in light and dark mode.**
-3. **In Forge's own repository, the demo tool serves the real board web app against realistic demo data with live status and interactive Now, Insights, and item-drawer views, and captures crisp 2× retina PNG screenshots for light and dark themes.**
 
 ## Risks
 
-Risks: none one-way. Each part reverts with its pull request. Demo data lives strictly inside `tools/board_demo.py` in Forge's own repo and is never shipped to client repos or mixed with real repo data.
+Risks: none one-way. Each part reverts with its pull request.
 
 ## For the builders
 
-Each new test file starts with `STORY = "FORGE-BOARD-CTO-1"`. Tests invoke real commands (`repo.forge("board", ...)` or subprocess Python for `tools/board_demo.py`), never import `forge` (except `from forge.score import ...` if needed), and use unique `test_<n>_...` numbers across all `FORGE-BOARD-CTO-1` test files. Every round runs `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
+Each new test file starts with `STORY = "FORGE-BOARD-CTO-1"`. Tests invoke real commands (`repo.forge("board", ...)`), never import `forge` (except `from forge.score import ...` if needed), and use unique `test_<n>_...` numbers across all `FORGE-BOARD-CTO-1` test files. Every round runs `uv run --frozen --python 3.11 pytest -q tests/test_rules.py::test_4_one_test_per_rule tests/test_rules.py::test_5_forge_stays_small`.
 
 ### Done-when details
 
@@ -62,19 +60,10 @@ Each new test file starts with `STORY = "FORGE-BOARD-CTO-1"`. Tests invoke real 
    - Keep `tests/test_board_releases_insights.py` green (update only if an existing assertion conflicts with the new regions, preserving all existing assertions, keyboard checks, phone overflow checks, and axe checks).
    - Tests in `tests/test_board_cto_ui.py` (`STORY = "FORGE-BOARD-CTO-1"`):
      - `test_2_insights_renders_cto_kpis_and_quality_panel_accessible_in_light_and_dark`: opens the real `forge board` `#insights` page in headless Chromium via Playwright (same `uv run --no-project --python 3.11 --with playwright==1.55.0 --with axe-playwright-python==0.1.8` launcher as `tests/test_board_releases_insights.py`) in both `light` and `dark` color schemes at `1440×900` and phone width `375×812`. Verifies the SymphonyForge header mark, Executive summary KPI values (including `unavailable` for AI spend), Quality and rework categories and `Most rework` list, zero command text or commit hashes, zero `rank`/`ranked`/`top`/`best`/`worst` words, empty-history graceful fallback, simulated `/board.json?page=cto` HTTP 500 plain-English error state keeping other Insights panels intact, no horizontal overflow on phone, and zero axe violations.
-3. Website demo server and screenshot capture tool (part `DEMO-CAPTURE`, after `INSIGHTS-UI`):
-   - Create `tools/board_demo.py` (Forge-internal only; outside `src/forge/` so `pyproject.toml` wheel builds never package it into client repos):
-     - Holds a curated, realistic SaaS engineering demo dataset (`acme/billing-platform`, stories like "Usage-Based Billing", "SSO & SAML Audit Trail", "Checkout Webhook Reliability", realistic `Now` pipeline cards across Planned/Building/Review/Ready/Merged, `Insights` weekly velocity, `Where time went` breakdown, CTO KPIs including realistic cycle time, `1.3` human touches/merge, `78%` first-pass clean rate, `$2.45` AI spend/merge, `Quality and rework` findings, and rich clickable item drawers). Demo text avoids CLI commands, commit hashes, and ranking words.
-     - `python tools/board_demo.py serve [--host 127.0.0.1] [--port 0]`: serves the exact live `src/forge/board_app/` files (`shell.html`, `*.js`, `*.css`) with the same strict CSP header and token check as `board_server.py`, live `/board.json` (handling `now`, `insights`, `releases`, `item-time`, `cto`, `item`, `status`), `/plan/<KEY>`, and `/events` SSE (sending `retry: 10000` and periodic keepalive comments) so the status pill stays `Live` and the user can click cleanly through Now → Insights → Item Drawer while recording website videos.
-     - `python tools/board_demo.py capture --out <dir> [--views now,insights,drawer] [--themes light,dark]`: spins up the local demo server on an ephemeral port and uses Playwright Chromium at `1440×900` (`device_scale_factor=2` -> `2880×1800` PNGs) after waiting for `Live` status and `aria-busy="false"`, writing crisp PNGs (`board-now-light.png`, `board-now-dark.png`, `board-insights-light.png`, `board-insights-dark.png`, `board-drawer-light.png`, `board-drawer-dark.png`) and failing loudly with a clear message and non-zero exit if Playwright/Chromium is missing or any view shows an error or loading state.
-   - Tests in `tests/test_board_demo_capture.py` (`STORY = "FORGE-BOARD-CTO-1"`):
-     - `test_3_board_demo_serves_real_app_and_captures_retina_pngs`: runs `tools/board_demo.py capture --out <tmp_path> --views now,insights,drawer --themes light,dark` as a subprocess (via `uv run --no-project --python 3.11 --with playwright==1.55.0`), verifies all 6 PNG files exist and are valid `2880×1800` PNGs; also starts `tools/board_demo.py serve --port 0`, verifies HTTP 200 with CSP header on `/`, valid JSON on `/board.json?page=cto`, `/board.json?page=now`, and `/board.json?page=item&id=...`, and confirms git status is unchanged.
-
 ### New and existing repos
 
 - **New client repos** (`forge init`): receive the rebranded SymphonyForge board header, executive summary strip, and quality panel when running `forge board`.
 - **Existing client repos** (`forge upgrade`): receive the same updated board UI and `/board.json?page=cto` endpoint with no changes to `forge.toml` or `.factory/` records.
-- **Forge-internal only**: `tools/board_demo.py` lives only in Forge's own repository for website screenshots and demo video recording.
 
 ## Tasks
 
@@ -82,7 +71,6 @@ Each new test file starts with `STORY = "FORGE-BOARD-CTO-1"`. Tests invoke real 
 |---|---|---|---|---|---|---|---|---|
 | BRAND-METRICS | Rebrand board header and add CTO metrics endpoint | SymphonyForge header + Monolith SVG in `shell.html`/`tokens.css`, plus `board_cto.py` and `/board.json?page=cto` reading Forge's existing records. | 1 | `src/forge/board_app/shell.html`, `src/forge/board_app/tokens.css`, `src/forge/workflows/board_cto.py`, `src/forge/workflows/board_server.py`, `tests/test_board_cto_metrics.py` | `tests/test_board_cto_metrics.py`, `tests/test_board_server.py` | | yes | |
 | INSIGHTS-UI | Render CTO KPI strip and quality panel on Insights | Executive summary KPI cards and Quality & rework panel at the top of `insights.js`/`pages.css` in light and dark themes, accessible and jargon-free. | 2 | `src/forge/board_app/insights.js`, `src/forge/board_app/pages.css`, `tests/test_board_cto_ui.py`, `tests/test_board_releases_insights.py` | `tests/test_board_cto_ui.py`, `tests/test_board_releases_insights.py` | BRAND-METRICS | yes | |
-| DEMO-CAPTURE | Add website demo server and 2x retina PNG capture tool | Forge-internal `tools/board_demo.py` serving the real `board_app/` with curated SaaS demo data for video recording and capturing 2880×1800 Light/Dark PNGs. | 3 | `tools/board_demo.py`, `tests/test_board_demo_capture.py` | `tests/test_board_demo_capture.py` | INSIGHTS-UI | no | |
 
 New moving parts: none
 
