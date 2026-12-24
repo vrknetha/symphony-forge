@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-24T06:09:37.651545+00:00
-seconds: 144.007
-read_hash: f5c17f360e1e9191bf66d000cc78547ab478b1c3
-round: 1
-passed: no
-doc_seen: f5c17f360e1e9191bf66d000cc78547ab478b1c3
+read_at: 2026-12-24T06:14:33.712132+00:00
+seconds: 143.218
+read_hash: 6e1460ec3fd6877e0579b1ab2e14e081bc72aaa3
+round: 2
+passed: yes
+doc_seen: 6e1460ec3fd6877e0579b1ab2e14e081bc72aaa3
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: a267128959f56ad30fbade77672f1699ff811267
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2a6ad-b977-7ca3-bc19-4c3af074e11d
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-24T06:07:13.582291+00:00
-run_ended_at: 2026-12-24T06:09:32.218843+00:00
+run_started_at: 2026-12-24T06:12:10.207132+00:00
+run_ended_at: 2026-12-24T06:14:33.170059+00:00
 ---
 # Cold read notes
 
@@ -104,3 +104,56 @@ Only a genuine trade-off goes to the human, as a question with options.
    `plans/FORGE-BOARD-CTO-1.md:34,50,65–66` changes the app shell but specifies only checkout-based tests. `tests/conftest.py:207–218` loads the checkout directly, while `src/forge/workflows/board_server.py:44,333–338` reads assets from the installed package. Extend the existing built-wheel check at `tests/test_companion_release.py:72–86` to open the installed board and verify the branded shell and metrics response.
    Adds work: smoke-check the installed board using the existing wheel fixture; F 2 x H 2 = 4; 2 x C = 2
    Gain 3, Work 2, Harm 3
+
+## Round 2
+
+11. Disputed keep 3: A skipped review counts as a clean first pass.
+    Raise: Functional
+    Case: normal use - a person explicitly skips review for a fix, or a documentation change passes its mechanical check.
+    `src/forge/workflows/review_cause.py:296–307` records both as clean review results. `src/forge/workflows/time_records.py:503–504` counts them as reviewed. The rule at `plans/FORGE-BOARD-CTO-1.md:42–46` therefore credits work that received no model review. Exclude explicitly skipped and mechanical reviews from the clean-rate calculation and prove the exclusion using their actual records.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+12. Advisory: Live refresh can leave executive figures stale after GitHub recovers.
+    Raise: Functional
+    Case: normal use - Insights opens during a GitHub outage, then the next scheduled refresh succeeds without a Git branch changing.
+    `plans/FORGE-BOARD-CTO-1.md:54–55,68` relies on the untrimmed view. `src/forge/workflows/board_server.py:203–211,244–254,260–273` rebuilds the live snapshot on scheduled refreshes but caches the untrimmed view solely by Git references. The shipped count and gated share can remain unknown after recovery. Refresh the executive view when its underlying GitHub facts change and exercise this transition through the server.
+    Gain 4, Work 2, Harm 3
+
+13. Advisory: Older merged items can lose published review and touch evidence.
+    Raise: Functional
+    Case: normal use - a team merges fewer than 30 items in six weeks and opens the board from an upgraded checkout.
+    `plans/FORGE-BOARD-CTO-1.md:37–40` selects the latest 30 items but reads published bodies only from `cached_prs()`. `src/forge/workflows/board_facts.py:329–339,355–358` limits that inventory to six complete weeks and the current week. `src/forge/workflows/board_item_time.py:172–174,200` also uses older cached bodies from `backfill.people()`. Reuse that fallback so the summary agrees with item details.
+    Gain 3, Work 2, Harm 3
+
+14. Advisory: Folded histories can make incomplete finding and CI counts look complete.
+    Raise: Functional
+    Case: normal use - a merged item's published history folds earlier reviews containing findings and failed checks.
+    `src/forge/workflows/time_records.py:46–49,963–987,1062–1065` removes finding titles and replaces earlier events and timings with summaries. `plans/FORGE-BOARD-CTO-1.md:49–50,65` presents counts from the remaining details without indicating missing evidence. Mark these totals as partial when earlier details are unavailable and cover that state in the planned folded-history fixture.
+    Gain 3, Work 2, Harm 3
+
+15. Advisory: The human-touch card applies a story target to individual merges.
+    Raise: Functional
+    Case: normal use - a story has three parts requiring two human actions each.
+    `plans/FORGE-BOARD-CTO-1.md:39,63` shows a target of three per merge. `AGENTS.md:71,76` and `src/forge/workflows/board_reads.py:237–251` establish that target per story. The example meets the displayed target while exceeding the established one. Remove the target subtitle from the per-merge card.
+    Gain 3, Work 1, Harm 3
+
+16. Advisory: Unproven: item 1: selecting the newest merged items.
+    Raise: Test
+    Case: normal use - a repository has more merged items than the requested sample.
+    `plans/FORGE-BOARD-CTO-1.md:37–40,53,57` tests invalid limits and a sample smaller than the default. An endpoint that ignores valid limits or selects the oldest items would pass. `src/forge/workflows/board_item_time.py:124–125` orders completed work by parsed merge time. Request `last=1` against the existing mixed fixture and assert that only the newest item's quality and touch evidence contributes.
+    Gain 3, Work 2, Harm 3
+
+17. Not fixed 9: Split: BRAND-METRICS → board branding and executive metrics.
+    Raise: Plan gap
+    `plans/FORGE-BOARD-CTO-1.md:33–57,78` still combines independently demonstrable outcomes. The header changes at `src/forge/board_app/shell.html:6–13` and `src/forge/board_app/tokens.css:93–101` have no dependency on the metrics endpoint. Give branding its own part and let Insights wait on the metrics contract.
+    Gain 2, Work 2, Harm 1
+   Disposition: keep - must prove all: add a test that proves it
+
+18. Not fixed 10: Unproven: item 1: the installed package serves the updated board shell.
+    Raise: Plan gap
+    Case: normal use - a client installs or upgrades Forge and opens the board.
+    `plans/FORGE-BOARD-CTO-1.md:57,71–72,78` still specifies checkout-based tests only. `tests/conftest.py:207–218` loads source directly, while `src/forge/workflows/board_server.py:44,333–338` serves packaged assets. Extend the installed-wheel exercise at `tests/test_companion_release.py:72–86` to verify the branded shell and metrics response.
+    Adds work: smoke-check the installed board using the existing wheel fixture; F 2 x H 2 = 4; 2 x C = 2
+    Gain 3, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
