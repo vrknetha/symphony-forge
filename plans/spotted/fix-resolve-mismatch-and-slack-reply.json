@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tFollow-up: Refresh thread expiry when posting a new item ask",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 317,
+      "text": "Follow-up: Refresh thread expiry when posting a new item ask",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/state/slack_inbox.py\tPrevent plain Slack replies from approving the wrong item in a shared thread",
       "kind": "edge",
       "path": "src/forge/state/slack_inbox.py",
@@ -39,6 +50,17 @@
       "path": "src/forge/templates/skill.md",
       "line": 507,
       "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/ask_tool.py\tBind implicit Slack approvals to the stop that prompted the ask",
+      "kind": "edge",
+      "path": "src/forge/workflows/ask_tool.py",
+      "line": 666,
+      "text": "Bind implicit Slack approvals to the stop that prompted the ask",
       "from": "review",
       "item": "fix-resolve-mismatch-and-slack-reply",
       "status": "open",

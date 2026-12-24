@@ -72,6 +72,32 @@
       "security": false,
       "title": "Keep plain Slack approvals scoped to the receiving session",
       "work": 2
+    },
+    {
+      "area": "record_slack_message() in src/forge/workflows/ask_tool.py",
+      "file": "src/forge/workflows/ask_tool.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 666,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 4,
+      "security": false,
+      "title": "Bind implicit Slack approvals to the stop that prompted the ask",
+      "work": 2
+    },
+    {
+      "area": "LocalInbox.track_thread() in src/forge/state/slack_inbox.py",
+      "file": "src/forge/state/slack_inbox.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 317,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 4,
+      "security": false,
+      "title": "Follow-up: Refresh thread expiry when posting a new item ask",
+      "work": 1
     }
   ],
   "land": {
@@ -80,33 +106,44 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "749f6805e021f60a3fdde0ae958952fb24e388274d8b80c0d9e9208a01f417c4",
-    "changed": "f2ede39cb0a9971641f3cba458e11ceddbc322c43f477e14798b3b1bb659f62e",
-    "commit": "59436b164ebba25e82393f86a373789dc038e9bd",
+    "branch_diff": "4d1a664e4b2a45cb0b595702b0facb3a3c0c4f1c8ec1d7060245310c3af74287",
+    "changed": "59c98bf98d4db693a8f78b3253d527d54a0bf8005a0939299d53fbd3cb70c635",
+    "commit": "0c458b96e77dfd35b59973bfaffc5d1b799c89f4",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 5
+      "1": 6,
+      "2": 7
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An owner explicitly addresses session B with `<@U1> B: Accept` in an ask thread tracked for session A. The checkout comes from B, but `tracked_thread_item` checks only that some session owns the thread. The parser strips the address and records A's item against B's checkout before explicit tracking updates the binding. This can supply verification for an unintended decision. Unlike the settled shared-thread finding, this requires only one ask and crosses sessions. Require the tracked session to match `name` before supplying an implicit item, while preserving explicit resolve replies.\nAdds work: check the receiving session against the thread binding; F 2 x H 2 = 4; 2 x C 1 = 2",
-        "file": "src/forge/workflows/slack_transport.py",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An item goes through another review round while its earlier Slack ask remains tracked. An owner replying `Accept` to the earlier ask after the new stop opens supplies a fresh answer for the new stop. The new parser assigns only the item, and the exchange at lines 666\u2013669 uses the reply timestamp without retaining when the ask was posted. Verification therefore cannot distinguish approval of the earlier findings from approval of the current ones. Retain the ask timestamp and reject implicit answers for stops opened after that ask.\nAdds work: check the ask timestamp against the current stop; F 2 x H 2 = 4; 2 x C 2 = 4",
+        "file": "src/forge/workflows/ask_tool.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 858,
+        "line": 666,
         "priority": "P1",
-        "title": "Keep plain Slack approvals scoped to the receiving session",
+        "title": "Bind implicit Slack approvals to the stop that prompted the ask",
         "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - A coordinator posts a fresh ask in an existing discussion shortly before its original tracking lifetime expires. The same-session branch updates the item and moves the entry to the end of the map, but returns without updating its timestamp. A reply shortly after the new ask can consequently lose its item binding and be silently ignored. Refresh the tracking timestamp when registering a new item ask.\nAdds work: refresh the timestamp on ask registration; F 1 x H 2 = 2; 2 x C 1 = 2",
+        "file": "src/forge/state/slack_inbox.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 317,
+        "priority": "P2",
+        "title": "Follow-up: Refresh thread expiry when posting a new item ask",
+        "work": 1
       }
     ],
-    "id": "880e71ba-d3c2-4e4e-a307-72c2de0df4a7",
-    "last_finding_number": 5,
+    "id": "7466dffb-5a43-47b0-8227-a52431bbc9b5",
+    "last_finding_number": 7,
     "review_inputs": {
-      "cited": "e6fce40902dfad66ff7496ca71218204d6ea1f61da6de9b0cbb30c58ef57f804",
-      "product": "1443fbd2f8e9a1c926a3d4c1e3ee2922bad02276ded7fd56839b1e1aa8676bf0",
-      "proof": "a7212df4e9e641fd7cb1546e3cbdc9b69c12a554f3297a560f2e94fce9dfd64d",
+      "cited": "5994b39f4e187b77830c0d41e2314231ecce57e4607af19a3fba66a3a254e268",
+      "product": "bad4396e56cde10baafafbfe4df0cb355201dd9887d2faa751bd328b3f568298",
+      "proof": "4766b04ebf84c801522d3dfb9ee0ba0a3e5bb2e178ce8a49a17b136d269646f2",
       "requirements": "4bca1d68e983a602d168baead1ccbac24aa1801a387d127ec30da446e72d4df1",
       "review_level": "P1",
       "tests_workflows": "68e856727b6e4f7b7c2b1ac1a5b2f2d0557680c4869ae3559c37d844b92c3d8e"
@@ -140,6 +177,10 @@
     },
     {
       "at": "2026-12-24T12:59:34.455369+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T13:19:05.214752+00:00",
       "step": "review"
     }
   ],
