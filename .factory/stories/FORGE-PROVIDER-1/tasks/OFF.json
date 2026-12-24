@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-24T01:08:31.415585+00:00",
+  "branch": "task/FORGE-PROVIDER-1-OFF",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-18T02:20:01.847405+00:00",
+      "dependency": "FORGE-PROVIDER-1/FOUNDATION-FOLLOWUP-2",
+      "ended_at": "2026-12-18T05:05:25+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "30174675-50a0-4cf9-88e2-4e2da8c1c421"
+    },
+    {
+      "at": "2026-12-24T01:08:31.402094+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
