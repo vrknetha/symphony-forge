@@ -89,9 +89,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "780734a8c47188ff3ba46ef6b192221d0a11d4b88f667aedf711fb9f229e26e2",
-    "changed": "f0db14f3be56c649115119d5dc5ae6143f605606eb75ae7cc0fbe6da07d09d3d",
-    "commit": "898ec0b02275e34802c2ea4e4d40231bbee6d624",
+    "branch_diff": "ccb823e57371a12ba02256739c7a59c8c86c42a4a7e012372851b02088116780",
+    "changed": "4c43747bf05a82b44f7f64e47e7d665f78ee4ab14209614f1f7bdbc59d86cfa5",
+    "commit": "0e9783c49eaaef1161412e883e33c2d8613dc6f2",
     "dismissals": [],
     "family": "claude",
     "finding_numbers": {
@@ -99,32 +99,32 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done. Still open: \"...and no longer make a part overlap unrelated started parts\". One-word labels followed by `.` now work, but the repaired stripping (plan_records.py:165-179) loses or garbles real paths. I traced these by reading the code:\n1. `**/migrations/**` matches `_BOLD_LABEL` as a label, backticked or not, because the regex runs on each raw entry. A backticked one leaves an empty pair of backticks, so no span is found. The path disappears, and a cell holding only it gives \"Scope is empty\". The previous commit kept it.\n2. `**2 production files, 1 test**. `src/a.py`` is split at the label's comma before stripping. `**2 production files` survives as a path, and `_overlap` cuts it to an empty prefix, so it overlaps every started part.\n3. `**Backend**: `src/a.py`` (or `**Backend** - ...`) leaves `: `src/a.py``. It does not start with a backtick, so the path becomes \": `src/a.py\" and real overlaps are missed. The previous commit extracted `src/a.py`.\n\ntest_4 only uses labels with no comma, followed by `.`, and no `**/dir/**` glob, so it passes with all three broken.\n\nCase: normal use - a plan's Scope cell uses a recursive folder glob, or a bold label with a colon or comma.\n\nFix: strip real labels from the whole cell before splitting. Do not let a label match cross a backtick or `/`, or start before `/`. Consume the trailing `.`, `:` or dash. For example: `(?<![\\w/*`])\\*\\*(?![\\s/])[^*`/]+\\*\\*(?![\\w/*])\\s*[.:\u2014-]?`. Add these three cases to test_4.",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done. A bold label containing a comma still produces false paths, so the part overlaps unrelated started parts.\n\nAt plan_records.py:171-172 the cell is split on commas before `_BOLD_LABEL` removes labels. For ``**2 production files, 1 test**. `src/a.py` `` I traced this by reading the code:\n- The first piece is `**2 production files`. It has no closing `**`, so it is not stripped and is kept as a path. `_overlap` cuts it at the first `*`, leaving an empty prefix that matches any non-test path.\n- The second piece is ``1 test**. `src/a.py` ``. It does not start with a backtick, so the real path is lost in a garbled entry.\n\nThe colon/dash and `**/migrations/**` cases from the last round are fixed. This comma case from the same finding is not. The owner's extra-round note names only the other two and does not accept or dismiss this one. `test_4` uses no label with a comma, so it still passes.\n\nCase: normal use - a plan's Scope cell starts with a bold count label such as `**2 production files, 1 test**`.\n\nFix: remove labels from the whole cell before splitting, using `_split_top_level_commas(_BOLD_LABEL.sub(\"\", cell))`. Also stop the label body from crossing backticks (``[^*`]+``). Add this cell to `test_4`.",
         "file": "src/forge/workflows/plan_records.py",
         "gain": 4,
         "harm": 3,
-        "line": 165,
+        "line": 171,
         "priority": "P1",
         "required_done_when": true,
         "title": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
         "work": 1
       }
     ],
-    "id": "72a2e78b-c326-4abd-a2e1-e593aa4864f6",
+    "id": "9e16f06f-9ba5-47a2-ab5e-d3ac7977f7cc",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "6e2f58a26e2fc0eeb8b0ac8bd88b14914cb1714148bef03e42745240744853d8",
-      "product": "c9220c18462d2adca7f85b8c63526ae242d74a96a81fc97baea18071d7dcf969",
-      "proof": "6bfb3bff72b968f4f3c04238f0a5d053a03fb84e2167c8f8fbf07242444c6823",
+      "cited": "c44a956c391f416e4097691d11117a1516446eef0c143e7b060d0f8f29882377",
+      "product": "f47ab853d37836b6f099727366c0f2774180d6b4e474bbb45c624798efec6a70",
+      "proof": "d13bec8073b6520503da7ba7ee5bb1ec154cb33a9f26d479b240da1d7ab7951b",
       "requirements": "24d0004866233ac7f9330858a1119fce2fc66949b72f48b2963625125b206a35",
       "review_level": "P1",
-      "tests_workflows": "b09eb011d0c48ae4637d194375243978b69cb45ad814b696d8546ee474ffd66b"
+      "tests_workflows": "43ad8bfd7bf9c26e555a0835d1f184e5ef8e47874015ecf5d79f999360f5fe39"
     },
     "status": "blocked"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-24T01:29:25.947213+00:00",
@@ -159,16 +159,21 @@
       "at": "2026-12-24T01:39:53.752705+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:48:32.454084+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:48:32.473856+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-24T01:36:19.019995+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-24T01:48:32.473856+00:00",
     "file": "src/forge/workflows/plan_records.py",
-    "reason": "Fix **/folder/** glob and colon/dash bold-label punctuation in one more round",
-    "wait_id": "0d1b494d-3840-4a19-a060-8e947f48fa73",
-    "worker_round": 1
+    "wait_id": "6ef91646-a6c3-4257-8a85-c4985ad31f6c"
   },
   "stuck": {
     "close": "172f07ec-4114-4535-b2c6-a29d3c787bba",
