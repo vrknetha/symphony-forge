@@ -40,7 +40,7 @@
       "gain": 2,
       "harm": 2,
       "line": 169,
-      "outcome": "open",
+      "outcome": "fixed in round 4",
       "reason": "",
       "round": 1,
       "security": false,
@@ -89,42 +89,28 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ccb823e57371a12ba02256739c7a59c8c86c42a4a7e012372851b02088116780",
-    "changed": "4c43747bf05a82b44f7f64e47e7d665f78ee4ab14209614f1f7bdbc59d86cfa5",
-    "commit": "0e9783c49eaaef1161412e883e33c2d8613dc6f2",
+    "branch_diff": "71d3ac20ad1bf3b3c62ff367e4581643ec0865ea38275d053f7dbc77f3ba0f51",
+    "changed": "e1678c9a7891c0d0a2493da0059596b0150c8d2bfea7a5a42c038e1e25c35c73",
+    "commit": "8e61d4d2ab85ff27eabf8276354799d917768532",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 3
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Not done. A bold label containing a comma still produces false paths, so the part overlaps unrelated started parts.\n\nAt plan_records.py:171-172 the cell is split on commas before `_BOLD_LABEL` removes labels. For ``**2 production files, 1 test**. `src/a.py` `` I traced this by reading the code:\n- The first piece is `**2 production files`. It has no closing `**`, so it is not stripped and is kept as a path. `_overlap` cuts it at the first `*`, leaving an empty prefix that matches any non-test path.\n- The second piece is ``1 test**. `src/a.py` ``. It does not start with a backtick, so the real path is lost in a garbled entry.\n\nThe colon/dash and `**/migrations/**` cases from the last round are fixed. This comma case from the same finding is not. The owner's extra-round note names only the other two and does not accept or dismiss this one. `test_4` uses no label with a comma, so it still passes.\n\nCase: normal use - a plan's Scope cell starts with a bold count label such as `**2 production files, 1 test**`.\n\nFix: remove labels from the whole cell before splitting, using `_split_top_level_commas(_BOLD_LABEL.sub(\"\", cell))`. Also stop the label body from crossing backticks (``[^*`]+``). Add this cell to `test_4`.",
-        "file": "src/forge/workflows/plan_records.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 171,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
-        "work": 1
-      }
-    ],
-    "id": "9e16f06f-9ba5-47a2-ab5e-d3ac7977f7cc",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2d0b9b66-c39e-4c14-9477-5e665acd4b7d",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "c44a956c391f416e4097691d11117a1516446eef0c143e7b060d0f8f29882377",
-      "product": "f47ab853d37836b6f099727366c0f2774180d6b4e474bbb45c624798efec6a70",
-      "proof": "d13bec8073b6520503da7ba7ee5bb1ec154cb33a9f26d479b240da1d7ab7951b",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "58e53d38cf52dcdb63e3ea52c4e77e08b4b8bcf31dc1de7edaab9201acaf859c",
+      "proof": "d360433a4b3cb67293c66c74679ff19d37a467064f8cad4dd24fcaebd0935461",
       "requirements": "24d0004866233ac7f9330858a1119fce2fc66949b72f48b2963625125b206a35",
       "review_level": "P1",
-      "tests_workflows": "43ad8bfd7bf9c26e555a0835d1f184e5ef8e47874015ecf5d79f999360f5fe39"
+      "tests_workflows": "077d9136da2b3550a7e1f9290ade29f91582bd3f958e26bc16c0778a973f4498"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T01:29:25.947213+00:00",
@@ -175,6 +161,10 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T01:52:42.656052+00:00",
+      "step": "review"
     }
   ],
   "stop": {
