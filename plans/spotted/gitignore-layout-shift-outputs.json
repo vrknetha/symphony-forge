@@ -12,6 +12,17 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/sync_output.py\tGate: upgrade test for a web app with only a nested package.json",
+      "kind": "edge",
+      "path": "src/forge/workflows/sync_output.py",
+      "line": 348,
+      "text": "Gate: upgrade test for a web app with only a nested package.json",
+      "from": "review",
+      "item": "gitignore-layout-shift-outputs",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\tsrc/forge/workflows/sync_output.py\tUpgrade is refused for web apps whose package.json is nested: sync's comparison copy omits it",
       "kind": "edge",
       "path": "src/forge/workflows/sync_output.py",
