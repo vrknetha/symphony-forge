@@ -1,0 +1,311 @@
+{
+  "accounting_since": "2026-12-22T18:14:14.814301+00:00",
+  "branch": "task/FORGE-COST-1-PUBLISH",
+  "human_touches": 2,
+  "known": [
+    {
+      "area": "all_receipts() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 128,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: 3. A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate",
+      "work": 2
+    },
+    {
+      "area": "how_it_went() in src/forge/workflows/time_records.py",
+      "file": "src/forge/workflows/time_records.py",
+      "gain": 5,
+      "harm": 4,
+      "line": 644,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Folded records re-add already-counted receipts on every refresh, inflating tokens and cost",
+      "work": 2
+    },
+    {
+      "area": "render_lines() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 442,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "work": 1
+    },
+    {
+      "area": "test_31_large_folded_token_total_survives_fresh_clone_and_refresh() in tests/test_item_time_history.py",
+      "file": "tests/test_item_time_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 690,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. A fresh clone of merged work shows the same recorded tokens, run counts and cost after history is shortened",
+      "work": 2
+    },
+    {
+      "area": "_publish_receipts() in tests/test_pr_usage_summary.py",
+      "file": "tests/test_pr_usage_summary.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 398,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 4. Forge prices runs and shows \"on plan\", including native Claude Code runs",
+      "work": 2
+    },
+    {
+      "area": "test_31_large_folded_token_total_survives_fresh_clone_and_refresh() in tests/test_item_time_history.py",
+      "file": "tests/test_item_time_history.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 750,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 6. Older recorded counts still show, and missing older counts stay unknown",
+      "work": 2
+    },
+    {
+      "area": "render_lines() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 463,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: the shortened-history note still says tokens are not shown although folded totals now are",
+      "work": 1
+    },
+    {
+      "area": "summarize() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 2,
+      "harm": 1,
+      "line": 201,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unused `summarize` duplicates `compact_usage` \u2192 cut",
+      "work": 1
+    },
+    {
+      "area": "render_lines() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 438,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
+      "work": 1
+    },
+    {
+      "area": "all_receipts() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 128,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "_reports() in src/forge/workflows/board_merge_usage.py",
+      "file": "src/forge/workflows/board_merge_usage.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 69,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 5,
+      "security": false,
+      "title": "Heaviest merges loses model and run coverage when a build used a helper agent",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "21004654a2cfe9b7b1eafd89a3ef35e530a9f0e98aed450d0522817af2adad47",
+    "changed": "276255080def9c2043a4aaa0a674175acc3d6d01319cc708e2f9ffec028892af",
+    "commit": "0bce0f6dbe0c337fefb756c7c38693c6e7d747e0",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 11
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional. Case: normal use - a merged pull request whose Codex or Claude build started a helper agent.\n\nThe PR token lines now come from usage receipts, including each helper's separate receipt (`item_usage.py:321-339`). The board still checks those lines against totals from `run end` events (`time_records.token_usage`). It attaches the model, and coverage for a line with no `N of M` suffix, only when `(inp, out)` match exactly (`board_merge_usage.py:68-73`).\n\nRun-end totals leave helpers out. For Codex, only main-thread `usage` messages add to `ran` (`adapters/codex.py:436-451`). `helper_*` messages go only to the usage tracker (`adapters/codex.py:355-369`).\n\nSo one helper that reports tokens makes the totals differ. The merge moves to \"Model unavailable\" with \"Run coverage unavailable\", although the PR recorded both. Before this change, the line and the board used the same `token_usage` totals, so they matched.\n\nNative builds share the cause. Their run ends carry unknown usage (`native.py:268-269`), so their new token lines can never get a model.\n\nHave the board take totals and coverage from the record's saved `usage.groups` (top level or `summary.usage`) when present, and use run ends only for older records. Extend the board test with a published line that includes helper usage. The current fixtures hand-write run ends that equal the line, so they cannot catch this.",
+        "file": "src/forge/workflows/board_merge_usage.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 69,
+        "priority": "P1",
+        "title": "Heaviest merges loses model and run coverage when a build used a helper agent",
+        "work": 2
+      }
+    ],
+    "id": "5b958939-b4fa-4cbb-b790-f7372cf08be2",
+    "last_finding_number": 11,
+    "review_inputs": {
+      "cited": "e3911393377ec2798adce90b1f07e028ca13a62f78cdb1107cf8d21a2ffb53a2",
+      "product": "700cd5f391c7cc762491061908ebf50cbbb05965f7631963cebc9e3776048403",
+      "proof": "98bc734242974c144bddb60545700d23615d62b40313ca90e5c1d81b561b2471",
+      "requirements": "db98b2473ed4238e7299524c95bdcd7ae6ebedb046a0d08afb5e0e29f5b73ac2",
+      "review_level": "P1",
+      "tests_workflows": "0b192bd2ac8367d1dc2f97380fc32d04251b0bc32239e8f1398a6de29f0a7297"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 3,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/REVIEW",
+      "ended_at": "2026-12-19T14:32:42Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "43360aaa-8511-49f6-963b-d43c20d5f70d"
+    },
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T16:30:50.721777+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "a691c80d-b10f-4d65-90e3-12472b59a388"
+    },
+    {
+      "at": "2026-12-19T16:18:19.117142+00:00",
+      "dependency": "FORGE-LAYERS-1/STATUS-FACTS",
+      "ended_at": "2026-12-19T16:52:02Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "03567f39-75ab-41f0-b45f-509f01703acd"
+    },
+    {
+      "at": "2026-12-22T16:46:48.549777+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T17:17:50.946414+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d2f31bc8-b772-496f-822a-08cf16b5f41a"
+    },
+    {
+      "at": "2026-12-22T18:14:14.800639+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-22T18:14:50.867932+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:14:07.444313+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:14:17.279324+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T08:38:14.797436+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T08:38:14.803602+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T09:05:24.911433+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T09:08:41.134845+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T09:08:41.135999+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T09:42:38.270891+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T09:43:50.595093+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T10:03:09.146251+00:00",
+      "round": 3,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T10:07:07.058901+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-24T09:08:41.135999+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_item_time_history.py",
+    "reason": "One more round: test_31 run-end timestamp offset, test_pull_request_time_summaries wording, and functional check added",
+    "wait_id": "10989580-bb5a-42d5-aa99-15852f873515",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "677e4eff-2780-463f-bc76-9b6c64c12703",
+    "head": "aa3df2914b0e2f1667e1435f40d6b74cda23cf6c",
+    "keys": {},
+    "round": 2
+  },
+  "touch_ids": [
+    "73e85c1d17538950bd56fa83",
+    "fcf4464124306ced08b9383f"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "worker": "antigravity"
+}

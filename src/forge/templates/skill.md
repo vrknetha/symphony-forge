@@ -131,6 +131,8 @@ Merge and each item in land print the start time, merge time, elapsed hours and 
 and largest wait from How it went. The board shows the median start-to-merge time for
 items merged today in UTC.
 
+PR `How it went` keeps grouped tokens, run/unknown counts and dated API cost across refresh. Plan runs show `on plan` (no `$`); unknown billing/models stay unpriced; generic cache writes use 5m rates.
+
 New stories, parts and fixes record accepted owner actions from the time they start. After an
 upgrade, newly started work does the same. Earlier work keeps any measured owner-wait history and
 shows its human-touch count as unknown unless its history proves the count.

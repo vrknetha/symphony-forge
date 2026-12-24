@@ -1,0 +1,136 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/item_usage.py\tNot done: 3. A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 128,
+      "text": "Not done: 3. A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/item_usage.py\tThe new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 442,
+      "text": "The new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\tsrc/forge/workflows/time_records.py\tFolded records re-add already-counted receipts on every refresh, inflating tokens and cost\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "src/forge/workflows/time_records.py",
+      "line": 644,
+      "text": "Folded records re-add already-counted receipts on every refresh, inflating tokens and cost",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_item_time_history.py\tTest: 3. A fresh clone of merged work shows the same recorded tokens, run counts and cost after history is shortened\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "tests/test_item_time_history.py",
+      "line": 690,
+      "text": "Test: 3. A fresh clone of merged work shows the same recorded tokens, run counts and cost after history is shortened",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_item_time_history.py\tTest: 6. Older recorded counts still show, and missing older counts stay unknown\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "tests/test_item_time_history.py",
+      "line": 750,
+      "text": "Test: 6. Older recorded counts still show, and missing older counts stay unknown",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_pr_usage_summary.py\tTest: 4. Forge prices runs and shows \"on plan\", including native Claude Code runs\tFORGE-COST-1/PUBLISH",
+      "kind": "bug",
+      "path": "tests/test_pr_usage_summary.py",
+      "line": 398,
+      "text": "Test: 4. Forge prices runs and shows \"on plan\", including native Claude Code runs",
+      "from": "blocking",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_merge_usage.py\tHeaviest merges loses model and run coverage when a build used a helper agent",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_merge_usage.py",
+      "line": 69,
+      "text": "Heaviest merges loses model and run coverage when a build used a helper agent",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/item_usage.py\tFollow-up: the shortened-history note still says tokens are not shown although folded totals now are",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 463,
+      "text": "Follow-up: the shortened-history note still says tokens are not shown although folded totals now are",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/item_usage.py\tGate: functional check",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 128,
+      "text": "Gate: functional check",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/item_usage.py\tGate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 438,
+      "text": "Gate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/item_usage.py\tThe new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "kind": "edge",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 442,
+      "text": "The new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/item_usage.py\tSimpler: unused `summarize` duplicates `compact_usage` \u2192 cut",
+      "kind": "simplify",
+      "path": "src/forge/workflows/item_usage.py",
+      "line": 201,
+      "text": "Simpler: unused `summarize` duplicates `compact_usage` \u2192 cut",
+      "from": "review",
+      "item": "FORGE-COST-1/PUBLISH",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
