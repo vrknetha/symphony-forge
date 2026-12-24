@@ -49,7 +49,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -110,7 +110,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -125,13 +125,18 @@
     {
       "at": "2026-12-24T08:42:50.995877+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T08:43:03.999856+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "157e9d3329ebb92a54b3fdeb0403fd7e5386d21b",
+    "close": "7065113d-4c89-47f5-91f2-bca012859e7d",
+    "head": "8dbb9ea0207b77e100e9927028cf5a6693f06aa4",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Clamp long board card descriptions and show remote repo name in header",
