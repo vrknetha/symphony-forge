@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 4,
       "line": 128,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 5,
       "harm": 4,
       "line": 644,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -61,7 +61,7 @@
       "gain": 3,
       "harm": 3,
       "line": 398,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 3,
       "harm": 3,
       "line": 750,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -106,6 +106,32 @@
       "security": false,
       "title": "Simpler: unused `summarize` duplicates `compact_usage` \u2192 cut",
       "work": 1
+    },
+    {
+      "area": "render_lines() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 438,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
+      "work": 1
+    },
+    {
+      "area": "all_receipts() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 128,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
     }
   ],
   "land": {
@@ -114,97 +140,65 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a20070ef16d770fa42a9afc53cc82ddd8c61d3cdf18fdb7536dffd2825652ec4",
-    "changed": "b123609948d3918b2f5afc0c8ee9f4443d05f707b2908a8fa9d31f6377469596",
-    "commit": "75c69e51054aa01b225394bf6f098a4db54b838d",
+    "branch_diff": "5013bb419c785a189cbee3d8c366f1dfa155d225861f50d9b778ae53b6b3b55e",
+    "changed": "466abad65525b112c910db0458bef9078d4335bae6ed52431da0e9484b478af6",
+    "commit": "74459ccff585528659e20b78f65323b2e59b9774",
     "dismissals": [],
-    "family": "codex",
+    "family": "claude",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6
+      "1": 9,
+      "2": 4,
+      "3": 10
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Not done. Case: normal use - a fresh clone refreshes a published pull request.\n\n`all_receipts` still excludes legacy run ends using only locally available receipt IDs. The published history retains run ends but drops usage attempts, as documented in the previous review at item_time.py:326. The latest run end falls after `usage.until`, which is calculated from receipt start times. It consequently enters the saved groups again with unknown billing, inflating run counts and potentially tokens, missing coverage and cost. Recognize runs already represented in published groups without requiring local receipts.",
-        "file": "src/forge/workflows/item_usage.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 128,
-        "priority": "P1",
-        "title": "Not done: 3. A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate",
-        "work": 2
-      },
-      {
-        "body": "Gain 5, Work 2, Harm 4\nRaise: Functional. Case: normal use - the original checkout refreshes a long pull request after compaction.\n\n`settled_until` still prefers `incoming_summary.until` over the usage boundary. The history fold can retain the newest round while `compact_usage` already includes its terminal receipts in the published groups. Those local receipts survive the earlier history cutoff and are added again on every refresh. Use the boundary corresponding to the receipts included in the published usage groups.",
-        "file": "src/forge/workflows/time_records.py",
-        "gain": 5,
-        "harm": 4,
-        "line": 644,
-        "priority": "P1",
-        "title": "Folded records re-add already-counted receipts on every refresh, inflating tokens and cost",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. Case: normal use - a merged pull request contains stages billed through a sign-in plan.\n\nThe renderer still appends `; on plan` to token lines. The existing `REPORT` pattern documented in the previous review at board_merge_usage.py:16\u201318 requires the line to end after the counts or optional coverage suffix. The supplied change contains no corresponding parser update. Plan-billed stages therefore disappear from the board's heaviest merges. Accept the suffix in the parser and exercise the published line through the board.",
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate. Case: normal use - CI runs this existing test on the pull request.\n\nThe repair changed the notice to \"Earlier history was shortened; its earlier models are not shown.\" (`item_usage.py:438`). It updated `test_pr_usage_summary.py`, but not `tests/test_pull_request_time_summaries.py:126-127`. That test removes the old sentence, \"\u2026its models and tokens are not shown.\", and then asserts that \"shortened\" appears nowhere else in the body.\n\nThe old string no longer matches. Any shape that folds history, such as `many-worker-rounds` with 200 seeded rounds, now keeps \"shortened\" in the body and fails the assertion. Update the expected sentence in that test.",
         "file": "src/forge/workflows/item_usage.py",
         "follow_up": "Named follow-up at the round limit",
         "gain": 4,
         "harm": 3,
-        "line": 442,
+        "line": 438,
         "priority": "P1",
-        "title": "The new \"; on plan\" suffix drops plan-billed merges from the board's heaviest-merges view",
+        "title": "Gate: tests/test_pull_request_time_summaries.py still expects the old shortened-history sentence",
         "work": 1
       },
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test. Case: normal use - completed builds have run starts, run ends and usage receipts.\n\n`test_31` still creates only receipts, review results and timings. With no run starts, compaction can fold every row. With no run ends, a clone cannot recount them as legacy attempts. The 345-million-token assertions therefore pass despite both outstanding duplication defects. Exercise `forge work` and `forge close` with enough history to fold older rounds while retaining the latest round. Refresh twice locally and once from a clone, checking unchanged tokens, run counts, missing coverage, time and estimate.",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test. Case: normal use - a real run writes its `run end` after the usage receipt's end time, and a fresh clone then refreshes the pull request.\n\nStill open in part. `test_31` now seeds run starts and ends, but each `run end` has `at` equal to the receipt's `ended_at` (both are `end_at`, lines 689-693). `compact_usage` sets `until` to the latest `ended_at` plus 1\u00b5s, so the time boundary alone excludes every seeded run end. Removing the new `settled_runs` check would leave the test passing.\n\nIn real runs, `record_event` stamps `run end` with `now()` in microseconds (`event_log.py:399`), after the receipt has ended. That puts it past `until`, so only `settled_runs` stops the fresh clone counting it again. No test covers that protection. Give each seeded `run end` a time a few seconds after its receipt's `ended_at`, so the clone assertions depend on it.",
         "file": "tests/test_item_time_history.py",
-        "gain": 4,
+        "gain": 3,
         "harm": 3,
-        "line": 690,
+        "line": 689,
         "priority": "P1",
         "title": "Test: 3. A fresh clone of merged work shows the same recorded tokens, run counts and cost after history is shortened",
-        "work": 2
+        "work": 1
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. Case: normal use - a native Claude Code build publishes its billing and usage through close.\n\nThe proof for item 4 and plan check 2 still supplies `billing=\"plan\"` directly to a fabricated receipt, clears the event log and calls `how_it_went` from a Python script. It passes even if native billing classification or handback fails, and never exercises publication alongside real run rows. Drive the native hook or handback with stubbed authentication status, then run `forge close`. Verify the published tokens, `on plan` and absence of a dollar amount, along with uncertain billing remaining unpriced.",
-        "file": "tests/test_pr_usage_summary.py",
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Gate. Case: normal use - this user-facing part goes to merge.\n\nForge reports that the worker's last commit message has no `Functional check:` paragraph. Nothing records that anyone walked the covered items as a user would: a fresh clone's totals (item 3), the priced and \"on plan\" pull request lines (item 4), and older counts after upgrade (item 6).\n\nWalk those paths and end a commit message with what was exercised and what was seen.",
+        "file": "src/forge/workflows/item_usage.py",
+        "follow_up": "Named follow-up at the round limit",
         "gain": 3,
         "harm": 3,
-        "line": 398,
+        "line": 128,
         "priority": "P1",
-        "title": "Test: 4. Forge prices runs and shows \"on plan\", including native Claude Code runs",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test. Case: normal use - an existing repository upgrades with pull requests recorded by an earlier release.\n\nThe legacy fixture still removes `summary.usage` from a newly generated record and checks only incomplete history or unavailable cost. It contains no older run ends with recorded input and output counts. The reused item 6 proof also uses current records, so removing legacy token recovery would leave the named proofs passing. Extend the existing upgrade coverage with an older record containing both measured and unmeasured runs, then assert the exact published totals and coverage after refresh.",
-        "file": "tests/test_item_time_history.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 750,
-        "priority": "P1",
-        "title": "Test: 6. Older recorded counts still show, and missing older counts stay unknown",
-        "work": 2
+        "title": "Gate: functional check",
+        "work": 1
       }
     ],
-    "id": "e2760fe2-03a1-424c-acf0-9ba771aba84e",
-    "last_finding_number": 8,
+    "id": "6db2c24d-8bd8-4772-bd76-53af273ca276",
+    "last_finding_number": 10,
     "review_inputs": {
-      "cited": "4b14206e0ad362b31042cf2cb96bbc4d1d841ad8489de098b2a4180df772e6d5",
-      "product": "40e7f5874c021f5bf0840481df9a7412034c81c71c09d5fa10c04016a4a04877",
-      "proof": "9be4a6437f0c0bf802aab7753f0bf0373e10ccfdf14bfa838c66dc1c009c748c",
+      "cited": "a36db8422917495d979c43ddfa777726a0b4e81d8202abe28c267c3f21595837",
+      "product": "eab93ec2c9dd1cdc43755f0dc0a92d3c7dd966cba9566039663dd3aa5b145ef7",
+      "proof": "4b4873842b2799cbf0cb1b0d5a616ab653b29468cded2388a96dcfa5feb70c22",
       "requirements": "db98b2473ed4238e7299524c95bdcd7ae6ebedb046a0d08afb5e0e29f5b73ac2",
       "review_level": "P1",
-      "tests_workflows": "e454b16922d89b8406a2affa151ee5353947419b1084f0f8f35690cb691507e0"
+      "tests_workflows": "d9e2bc8853b07fe1352b364ae599a9e680c36c6cad1389239bde29375a936a6c"
     },
     "status": "blocked"
   },
   "reviewer": "claude",
   "round": 2,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -271,16 +265,21 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T09:08:41.134845+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T09:08:41.135999+00:00",
+      "round": 2,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-24T08:38:14.803602+00:00",
-    "by": "owner",
-    "choice": "more",
-    "file": "src/forge/workflows/item_usage.py",
-    "reason": "One more round: all 5 findings fixed and verified",
-    "wait_id": "1a1bab18-e4ee-4590-87ad-5fbd261a5369",
-    "worker_round": 2
+    "at": "2026-12-24T09:08:41.135999+00:00",
+    "file": "tests/test_item_time_history.py",
+    "wait_id": "10989580-bb5a-42d5-aa99-15852f873515"
   },
   "stuck": {
     "close": "b18d2f0f-884a-4779-8186-bdf211a9cd43",
