@@ -28,32 +28,19 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "c72dfd83e7950b728251bc5d9014ac408cc7dbe0c5ac4b8999a0b80bca26e180",
+    "branch_diff": "5f4c910dc94ae38092522d5a51fa86f998fc8a3a0d87034f4076a88327fc4d4e",
     "changed": "e7f22f8b6977c0916d407b00c318fba7446f426bdc4f79419b4e56ab07f85b15",
-    "commit": "8194ab66ae9bbfd414973be392e8748bbce5db0b",
+    "commit": "976b9f2ee7ba9483d6662230bf148e4db1068f2b",
     "dismissals": [],
     "family": "claude",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 1, Work 1, Harm 1\nThe supplied review contract marks \"Approach before code\" as `missing` and asks for this to be reported under the Simpler rule. This is advice only and does not hold the merge. The change itself is justified and minimal: it adds two ignore lines to each starter template, matching what `ships()` appends in `src/forge/workflows/sync_output.py:223-227`. I did not inspect git history to confirm the lines are absent.",
-        "file": "src/forge/templates/starter/.gitignore",
-        "gain": 1,
-        "harm": 1,
-        "line": 10,
-        "priority": "P2",
-        "title": "Simpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
-        "work": 1
-      }
-    ],
-    "id": "1bee2cb2-02e4-4e68-8c5b-68824fef5eb3",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bc53855a-11c3-4a8e-999c-0f13a18f19ac",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "d16c8ef23d8aa76b07f3258d48f1ee6efa0c3d9ff17a03269bfd35029e5010a4",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "59d2a109a480fef69d969c067e827e95184aea0ec1fd0e7a424baf8c8fbd3262",
-      "proof": "2b18618b5eef253f3fc855933e0767841f46455791a35572611bccfac05ff335",
+      "proof": "ffe95d05d540f06c2ab19ac482576fb06552bd616ec1f02bc27e6d4300846ff6",
       "requirements": "af97fcc9ddbca56267e588b0d03c1b7c6b877c08b282f8ee2a5ca76a2c70cfbb",
       "review_level": "P1",
       "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -62,7 +49,7 @@
   },
   "reviewer": "claude",
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T03:40:26.371541+00:00",
@@ -76,6 +63,10 @@
       "at": "2026-12-24T04:27:07.262913+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T04:31:34.492348+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
