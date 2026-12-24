@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:22:55.796846+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/design-checks-skip-removed-files",
+  "done_when": "forge test --handback and forge close skip files removed with git rm --cached (still present on disk) during design checks instead of flagging untracked files",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:22:55.780654+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Skip files removed from git when running design checks on handback and close"
+}
