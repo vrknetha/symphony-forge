@@ -9,7 +9,7 @@
   "human_touches": 0,
   "kind": "fix",
   "known": [],
-  "main_red_fix": "the-default-branch-fails-these-tests-tes-37",
+  "main_red_fix": "released",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "f93263b5fb768aa4f48ff623417424ed39413a8766de2bbbbeafcf20d63cd644",
@@ -55,6 +55,11 @@
     {
       "at": "2026-12-24T15:03:09.318844+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T15:03:20.561205+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-37",
+      "step": "default branch release"
     }
   ],
   "stuck": {
