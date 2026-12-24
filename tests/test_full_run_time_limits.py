@@ -31,4 +31,5 @@ def test_1_full_runs_have_no_sixty_minute_cap_and_pr_tests_keep_sixty(repo, gh, 
     jobs = _jobs((client / ".github/workflows/forge.yml").read_text(encoding="utf-8"))
     assert "group: [1, 2]" in jobs["full-suite"]
     assert "timeout-minutes:" not in jobs["full-suite"]
-    assert "    timeout-minutes: 60\n" in jobs["tests"]
+    assert ("    timeout-minutes: ${{ (github.event_name == 'push' "
+            "|| needs.docs-check.outputs.shared-inputs == 'true') && 360 || 60 }}\n") in jobs["tests"]

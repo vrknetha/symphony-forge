@@ -834,6 +834,12 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
         "        env:\n"
         "          FORGE_PR_SHARED_INPUTS: ${{ " + selector + ".outputs.shared-inputs }}\n"
         "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n")
+    tests_timeout = (
+        "    timeout-minutes: 45\n" if source else
+        "    timeout-minutes: ${{ <use-full-groups> && 360 || 60 }}\n"
+        if "  docs-check:\n" in template else
+        "    timeout-minutes: 60\n"
+    )
     workflow = (template.replace("<screens-upload>", """\
       - name: Upload render screenshots
         if: success() && github.event_name == 'pull_request' && steps.parent-tests.outputs.reuse != 'true' && hashFiles('.forge/screens/*.png') != ''
@@ -847,6 +853,7 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                 .replace("<full-triggers>", full_triggers)
                 .replace("<test-event>", "github.event_name == 'pull_request' || github.event_name == 'merge_group' || <batch>")
                 .replace("<batch>", "(github.event_name == 'push' && github.event.deleted == false)")
+                .replace("<tests-timeout>", tests_timeout)
                 .replace("<use-full-groups>", "(github.event_name == 'push' || needs.docs-check.outputs.shared-inputs == 'true')")
                 .replace("<full-suite-job>", full_suite)
                 .replace("<cpu-sample>", cpu_sample)
@@ -866,7 +873,6 @@ def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
                          "        with:\n          enable-cache: true\n")
                 .replace("<version>", cfg["version"])
                 .replace("<docs-excludes>", json.dumps(review.DOC_EXCLUDES))
-                .replace("<tests-timeout>", f"    timeout-minutes: {45 if source else 60}\n")
                 .replace("<containers>", ("      FORGE_CONTAINERS: '1'\n"
                                           "      # Measure every test on CI hardware before choosing a performance repair.\n"
                                           "      PYTEST_ADDOPTS: '--durations=0'\n") if source else "")
