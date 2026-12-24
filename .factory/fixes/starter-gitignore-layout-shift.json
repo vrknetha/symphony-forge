@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T03:40:26.387117+00:00",
+  "base": "2a7d31588b4e3eb970d60321545c1a9d891a57fc",
+  "branch": "fix/starter-gitignore-layout-shift",
+  "done_when": "Both starter .gitignore templates match forge sync output by including auth.json and **/out/layout-shift/ so starter init tests pass on main",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T03:40:26.371541+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Add auth.json and **/out/layout-shift/ to starter .gitignore templates"
+}
