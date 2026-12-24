@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T04:24:47.566566+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T04:26:33.127513+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "881460ec4e741d49978b98094b39d7ed2342b369",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Stop blocking queued work on unknown files when an open fix has no known overlapping paths"
+  "why": "Stop blocking queued work on unknown files when an open fix has no known overlapping paths",
+  "worker": "antigravity"
 }
