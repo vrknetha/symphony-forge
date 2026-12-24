@@ -25,8 +25,8 @@ from forge.git import github
 from forge.process_control import identity
 from forge.workflows import ci_pools, citime, merge_checks, pr_lookup
 from forge.workflows.merge_checks import (
-    _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending, required,
-    timeout_limit, write,
+    _action_job, _ask, _job_runtime_seconds, cancelled_at_limit, evidence_pending,
+    matched_timeout_limit, required, timeout_limit, write,
 )
 
 from forge.workflows.refusals import CHECKS as REFUSALS
@@ -697,7 +697,10 @@ def _tests_timeout(top: Path, item: str, sha: str, names: list[str],
             if job is None or not cancelled_at_limit(
                     {**run, **job, "status": run["status"], "conclusion": "cancelled"}, limit):
                 continue
-        minutes = limit if limit is not None else round(seconds / 60) if seconds is not None else None
+        matched = matched_timeout_limit(seconds, limit)
+        minutes = (matched if matched is not None else
+                   limit if isinstance(limit, int) else
+                   round(seconds / 60) if seconds is not None else None)
         timed_out[index] = f" after {minutes} minutes" if minutes is not None else ""
     if not timed_out:
         return

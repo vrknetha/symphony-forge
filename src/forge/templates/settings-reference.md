@@ -240,8 +240,10 @@ Close and land retry failed CI test jobs once after confirmed runner loss, cance
 They wait for that attempt. If it also ends in a confirmed interruption, the check stays pending
 until fresh checks arrive for the same revision. Assertion failures get no retry.
 For other test timeouts, rerun the tests job
-or split the suite. Generated pull request test jobs get 60 minutes,
-while the nightly full-suite job has no hardcoded Forge timeout. The nightly
+or split the suite. Generated pull request test jobs get 60 minutes for normal
+pull requests and 360 minutes when a workflow with `docs-check` runs the full
+selection (shared inputs or push), while the nightly full-suite job has no
+hardcoded Forge timeout. The nightly
 run uses the repo's groups and records one combined result for the default
 branch after all groups finish.
 
