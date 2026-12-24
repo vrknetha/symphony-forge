@@ -67,7 +67,8 @@ with sync_playwright() as p:
             sections = page.locator('main section')
             # FORGE-ITEMTIME-1 places "Where time went" at the top of Insights above the existing panels.
             assert sections.locator('h2').all_text_contents() == [
-                'Where time went', 'Merged per week', 'People', 'Heaviest merges']
+                'Executive summary', 'Quality and rework', 'Where time went',
+                'Merged per week', 'People', 'Heaviest merges']
             assert page.locator('.chart').bounding_box()['height'] == 180
             panel.get_by_role('link').last.scroll_into_view_if_needed()
             expect(panel.get_by_role('link').last).to_be_in_viewport()
