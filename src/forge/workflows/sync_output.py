@@ -214,15 +214,17 @@ def merge_attributes(text: str) -> str:
     return text
 
 
-def ignore_local(text: str) -> str:
-    """Keep local settings, rendered screenshots and wait receipts out of git."""
-    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/") if line not in text.splitlines()]
+def ignore_local(text: str, extra: tuple[str, ...] = ()) -> str:
+    """Keep local settings, rendered screenshots, wait receipts and skill outputs out of git."""
+    missing = [line for line in (repo.LOCAL, ".forge/screens/", ".forge/wait/", *extra) if line not in text.splitlines()]
     return "\n".join(filter(None, (text.rstrip(), *missing))) + "\n" if missing else text
 
 
 def ships(top: Path, cfg: dict[str, Any]) -> dict[str, str]:
+    extra = (("auth.json", "out/layout-shift/")
+             if cfg.get("repo") == "client" and "fix-layout-shift" in design_skills.required(top) else ())
     return {".gitattributes": merge_attributes(read(top / ".gitattributes")), LAUNCHER: launcher(cfg),
-            ".gitignore": ignore_local(read(top / ".gitignore"))}
+            ".gitignore": ignore_local(read(top / ".gitignore"), extra)}
 
 
 def merge_roadmap(base: str, ours: str, theirs: str) -> int:

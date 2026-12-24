@@ -57,3 +57,8 @@ def test_2_setup_installs_only_the_companion_skills_for_the_app(repo, gh, tmp_pa
             notice = repo.git("show", f"HEAD:{folder}/FORGE-NOTICE.md", cwd=client)
             assert f"skills/{name}" in notice and "f2a50de0df80919bea4a498af1c7d2b38bce5ebf" in notice
             assert "Permission is hereby granted" in repo.git("show", f"HEAD:{folder}/LICENSE.md", cwd=client)
+    ignored = set(repo.git("show", "HEAD:.gitignore", cwd=client).splitlines())
+    if "fix-layout-shift" in expected:
+        assert {"auth.json", "out/layout-shift/"} <= ignored
+    else:
+        assert not ({"auth.json", "out/layout-shift/"} & ignored)
