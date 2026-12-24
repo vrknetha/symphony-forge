@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-24T13:02:43.318056+00:00",
+  "branch": "task/FORGE-BOARD-CTO-2-CTO-INSIGHTS-UI",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "ended_at": "2026-12-24T12:58:06.307747+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1bfc986c-bc5f-4882-8596-ee64a5c99743"
+    },
+    {
+      "at": "2026-12-24T13:02:43.303046+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
