@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-24T12:47:06.834815+00:00",
+  "branch": "task/FORGE-COST-1-BOARD",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/STORY",
+      "ended_at": "2026-12-24T12:41:57.168798+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6967d3c1-1647-4da7-9db7-4bb0de45006d"
+    },
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/REMOTE",
+      "ended_at": "2026-12-19T14:26:14Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "cc7f3062-91b7-4bdb-8ac8-65e9498f3759"
+    },
+    {
+      "at": "2026-12-24T12:47:06.818590+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
