@@ -16,6 +16,14 @@
     "start": "2fac2ae2fa6259ac0fa354a0602d0563d86b7bae"
   },
   "doc": "plans/FORGE-PROVIDER-1.md",
+  "drop": {
+    "at": "2026-12-22T18:17:00.005228+00:00",
+    "because": "Hold AWS provider work until FORGE-REBRAND-1 ships",
+    "by": "vrknetha <vrknetha@gmail.com> 1797963420 +0530",
+    "later": true,
+    "pull_requests": [],
+    "status": "approved"
+  },
   "status": "approved",
   "steps": [
     {
@@ -73,6 +81,10 @@
     {
       "at": "2026-12-01T12:24:56.949898+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:07:36.615116+00:00",
+      "step": "restore"
     }
   ],
   "title": "Builds and tests run on separate cloud machines when the laptop is full",
