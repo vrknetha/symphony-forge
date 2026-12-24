@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tGate: test_2_a_failed_read_says_the_work_could_not_be_read_and_goes_away_with_new_data\tthe-board-looks-live-when-its-data-is-ol",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 37,
+      "text": "Gate: test_2_a_failed_read_says_the_work_could_not_be_read_and_goes_away_with_new_data",
+      "from": "blocking",
+      "item": "the-board-looks-live-when-its-data-is-ol",
+      "status": "done",
+      "closed_by": "fix-main-insights-tests"
+    },
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tGate: tests/test_board_old_data_line_gaps.py::test_2_an_items_first_failed_read_is_asked_again_at_once_and_only_once\tthe-old-data-line-is-missing-when-a-plan",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 252,
+      "text": "Gate: tests/test_board_old_data_line_gaps.py::test_2_an_items_first_failed_read_is_asked_again_at_once_and_only_once",
+      "from": "blocking",
+      "item": "the-old-data-line-is-missing-when-a-plan",
+      "status": "done",
+      "closed_by": "fix-main-insights-tests"
+    },
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tStandard: Fake only third-party services at their edge\tthe-old-data-line-is-missing-when-a-plan",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 228,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "blocking",
+      "item": "the-old-data-line-is-missing-when-a-plan",
+      "status": "done",
+      "closed_by": "fix-main-insights-tests"
+    },
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tStandard: Tests own and clean up every process they start\tthe-board-looks-live-when-its-data-is-ol",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 81,
+      "text": "Standard: Tests own and clean up every process they start",
+      "from": "blocking",
+      "item": "the-board-looks-live-when-its-data-is-ol",
+      "status": "done",
+      "closed_by": "fix-main-insights-tests"
+    },
+    {
+      "key": "bug\ttests/test_board_says_when_data_is_old.py\tThe board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "kind": "bug",
+      "path": "tests/test_board_says_when_data_is_old.py",
+      "line": 325,
+      "text": "The board stayed Offline while this test waited for Live on GitHub and the test never reached its layout checks.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "fix-main-insights-tests"
+    }
+  ]
+}
