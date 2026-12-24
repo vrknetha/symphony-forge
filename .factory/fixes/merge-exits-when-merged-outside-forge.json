@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:33:01.113804+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:35:18.388340+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "05e733e4d3502705c0048573897bf7433099c163",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Stop forge merge check wait when the pull request is merged outside Forge"
+  "why": "Stop forge merge check wait when the pull request is merged outside Forge",
+  "worker": "antigravity"
 }
