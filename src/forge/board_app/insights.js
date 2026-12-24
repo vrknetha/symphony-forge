@@ -364,7 +364,14 @@ function executiveSummary(Board) {
       costLine1.push(`${formatUsd(ai.equivalent_cost_usd)} total (API equiv.)`);
     }
     if (ai.total_tokens > 0) costLine1.push(`${formatTokens(ai.total_tokens)} tokens`);
-    if (ai.rework_tax_pct != null) costLine1.push(`${formatPct(ai.rework_tax_pct)} rework`);
+    if (ai.rework_tax_pct != null) {
+      const reworkCov = ai.merge_token_coverage_pct != null
+        ? `${formatPct(ai.merge_token_coverage_pct)} of merge tokens tagged`
+        : ai.rework_tax_coverage_pct != null
+          ? `${formatPct(ai.rework_tax_coverage_pct)} of tokens tagged`
+          : 'round-tagged subset';
+      costLine1.push(`${formatPct(ai.rework_tax_pct)} rework (${reworkCov})`);
+    }
 
     const costLine2 = [];
     if (totalIsDirect) {

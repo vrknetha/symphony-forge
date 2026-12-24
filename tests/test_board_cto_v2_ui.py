@@ -258,7 +258,7 @@ with sync_playwright() as p:
             expect(cards.nth(3).locator('.cto-label')).to_have_text('AI cost · last 5 PRs')
             expect(cards.nth(3).locator('.cto-value')).to_have_text('$1.42 / PR')
             expect(cards.nth(3).locator('.cto-sub').nth(0)).to_have_text(
-                '$12.50 total · 180,000 tokens · 22.5% rework'
+                '$12.50 total · 180,000 tokens · 22.5% rework (64% of tokens tagged)'
             )
             expect(cards.nth(3).locator('.cto-mix')).to_have_text(
                 'incl. $1.10 story plan reads · partial API estimate'
@@ -309,6 +309,20 @@ with sync_playwright() as p:
             assert row_ben[6] == '0%', row_ben
             assert row_ben[7] == '3', row_ben
             assert row_ben[8] == '48,000 tokens (on plan)', row_ben
+
+            # People table uses fixed aligned column widths across header and all body rows.
+            people_table = people.locator('.people-table')
+            assert people_table.evaluate('el => getComputedStyle(el).tableLayout') == 'fixed'
+            people_head_boxes = [
+                people_table.locator('thead th').nth(i).bounding_box()
+                for i in range(9)
+            ]
+            for r_idx in range(2):
+                cells = people_rows.nth(r_idx).locator('th, td')
+                for c_idx in range(9):
+                    box = cells.nth(c_idx).bounding_box()
+                    assert abs(box['x'] - people_head_boxes[c_idx]['x']) <= 1.5, (r_idx, c_idx, box, people_head_boxes[c_idx])
+                    assert abs(box['width'] - people_head_boxes[c_idx]['width']) <= 1.5, (r_idx, c_idx, box, people_head_boxes[c_idx])
 
             main_text = page.locator('main').inner_text()
             assert not COMMANDS.search(main_text), main_text
@@ -409,7 +423,7 @@ with sync_playwright() as p:
                 expect(summary.locator('.cto-card').nth(0).locator('.cto-value')).to_have_text('15 PRs merged', timeout=15000)
                 expect(summary.locator('.cto-card').nth(3).locator('.cto-value')).to_have_text('$1.18 / PR')
                 expect(summary.locator('.cto-card').nth(3).locator('.cto-sub').nth(0)).to_have_text(
-                    '$14.05 total · 205,000 tokens · 24% rework'
+                    '$14.05 total · 205,000 tokens · 24% rework (70% of tokens tagged)'
                 )
                 expect(ai_spend.locator('.cto-summary')).to_contain_text('205,000 reported tokens')
                 expect(ai_spend.locator('.cto-stages li').nth(0).locator('.cto-stage-meta')).to_have_text(
@@ -421,6 +435,12 @@ with sync_playwright() as p:
                 refreshed_ana = [' '.join(c.split()) for c in people.locator('tbody tr').nth(0).locator('th, td').all_inner_texts()]
                 assert refreshed_ana[3] == '8 (1.3/wk)', refreshed_ana
                 assert refreshed_ana[8] == '$0.98 (API estimate)', refreshed_ana
+                refreshed_head = [people_table.locator('thead th').nth(i).bounding_box() for i in range(9)]
+                refreshed_cells = people.locator('tbody tr').nth(0).locator('th, td')
+                for c_idx in range(9):
+                    rbox = refreshed_cells.nth(c_idx).bounding_box()
+                    assert abs(rbox['x'] - refreshed_head[c_idx]['x']) <= 1.5, (c_idx, rbox, refreshed_head[c_idx])
+                    assert abs(rbox['width'] - refreshed_head[c_idx]['width']) <= 1.5, (c_idx, rbox, refreshed_head[c_idx])
                 expect(rework_details).to_have_attribute('open', '')
                 expect(rework_full).to_be_visible()
                 assert table_scroll.evaluate('el => el === document.activeElement'), 'expected .table-scroll focus preserved across refresh'
