@@ -24,7 +24,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-07T08:15:25.763190+00:00",
@@ -41,6 +41,10 @@
     {
       "at": "2026-12-10T03:04:35.099105+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:07:55.356452+00:00",
+      "step": "restore"
     }
   ],
   "title": "Forge orders queued work that changes the same files",
