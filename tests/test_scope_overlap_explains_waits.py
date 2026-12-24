@@ -95,9 +95,25 @@ def test_4_bold_label_and_brace_lists_in_scope_extract_only_real_paths(repo):
     assert "**2 production files**" not in blocked_api.stderr, blocked_api.stderr
 
     # Brace expansion preserves the folder prefix on middle entries (y.ts -> pkg/a/schema/y.ts).
-    third_doc = DOC.replace("`web/help.py`", "`pkg/a/schema/y.ts`")
+    third_doc = (
+        DOC.replace("`web/help.py`", "`pkg/a/schema/y.ts`")
+        .replace("`web/board.py`, `web/templates/`", "**Backend**. pkg/other.ts")
+        .replace("`web/templates/board.html`", "**Web**. pkg/web/a.ts, **API**. src/api/b.ts")
+        .replace("`src/**/routes/*`", "src/other/**, src/api/**")
+        .replace("`src/api/**`", "`pkg/x.ts`, src/api/mixed.ts")
+    )
     story(repo, doc=third_doc, approved=third_doc, key="THIRD")
     blocked_brace = repo.forge("task", "start", "THIRD/HELP")
     assert blocked_brace.returncode == 1, blocked_brace.stdout + blocked_brace.stderr
     assert "OTHER/PAGE" in blocked_brace.stderr, blocked_brace.stderr
     assert "Scope overlap: pkg/a/schema/y.ts." in blocked_brace.stderr, blocked_brace.stderr
+
+    # One-word bold label on a plain path does not falsely overlap BOARD/API.
+    plain_bold = repo.forge("task", "start", "THIRD/PAGE")
+    assert plain_bold.returncode == 0, plain_bold.stdout + plain_bold.stderr
+
+    # Multiple one-word bold labels, unbackticked ** globs, and mixed backticked cells keep every real path.
+    for part, expected in (("THIRD/STYLE", "src/api/b.ts"), ("THIRD/ROUTES", "src/api/"), ("THIRD/API", "src/api/mixed.ts")):
+        blocked = repo.forge("task", "start", part)
+        assert blocked.returncode == 1, (part, blocked.stdout + blocked.stderr)
+        assert f"Scope overlap: {expected}" in blocked.stderr, (part, blocked.stderr)
