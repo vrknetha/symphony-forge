@@ -109,7 +109,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -223,7 +223,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -246,13 +246,20 @@
     {
       "at": "2026-12-24T13:13:58.754639+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T13:14:13.196168+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "3e650c7cef7ee2220ca0559b441ff9408aa7d95e",
-    "keys": {},
-    "round": null
+    "close": "6f3a252a-a4b8-4dd4-b1b3-2367f270569c",
+    "head": "aaa6c1b4e5c828c6e9874b95e063d5005f5c1204",
+    "keys": {
+      "the open P0 gate: the people region locator matches two regions and stops the browser test in tests/test_board_cto_v2_ui.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
