@@ -1,0 +1,193 @@
+{
+  "accounting_since": "2026-12-24T01:29:25.964916+00:00",
+  "base": "5e179599ac08db34505dbc72e0d7b54cc9b1f2de",
+  "branch": "fix/scope-cell-backticks-and-braces",
+  "done_when": "Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists, and no longer make a part overlap unrelated started parts",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 167,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A Scope or After cell with any backticks silently drops its unbackticked entries",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 169,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Bold-label stripping deletes real paths between unbackticked `**` globs",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 169,
+      "outcome": "fixed in round 4",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
+      "work": 1
+    },
+    {
+      "area": "_cell_paths() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 180,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Review and close still split Scope cells naively, so brace lists are not expanded there",
+      "work": 2
+    },
+    {
+      "area": "_cell_paths() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 180,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: remove the pass-through `_cell_paths` \u2192 call `cell_list` directly",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 163,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: the approach-before-code lines are missing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "71d3ac20ad1bf3b3c62ff367e4581643ec0865ea38275d053f7dbc77f3ba0f51",
+    "changed": "e1678c9a7891c0d0a2493da0059596b0150c8d2bfea7a5a42c038e1e25c35c73",
+    "commit": "8e61d4d2ab85ff27eabf8276354799d917768532",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "2d0b9b66-c39e-4c14-9477-5e665acd4b7d",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "58e53d38cf52dcdb63e3ea52c4e77e08b4b8bcf31dc1de7edaab9201acaf859c",
+      "proof": "d360433a4b3cb67293c66c74679ff19d37a467064f8cad4dd24fcaebd0935461",
+      "requirements": "24d0004866233ac7f9330858a1119fce2fc66949b72f48b2963625125b206a35",
+      "review_level": "P1",
+      "tests_workflows": "077d9136da2b3550a7e1f9290ade29f91582bd3f958e26bc16c0778a973f4498"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T01:29:25.947213+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:30:46.742191+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:33:19.535878+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:36:19.002027+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:36:19.019995+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T01:37:19.745426+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T01:39:53.752705+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:48:32.454084+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:48:32.473856+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T01:49:54.083631+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T01:52:42.656052+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-24T01:48:32.473856+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/plan_records.py",
+    "reason": "One more round: strip bold labels before splitting on commas and stop label body at backticks",
+    "wait_id": "6ef91646-a6c3-4257-8a85-c4985ad31f6c",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "172f07ec-4114-4535-b2c6-a29d3c787bba",
+    "head": "f7318e4731164af26d23d975c2fad4be1b17ef82",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "079e6100ed97e9a4e7ad28ce",
+    "d404c7c70d40505b94ea149a"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Extract backticked paths and expand brace lists when parsing plan Scope cells",
+  "worker": "antigravity"
+}
