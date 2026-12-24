@@ -83,14 +83,14 @@ with sync_playwright() as p:
         ai_spend = page.get_by_role('region', name='AI spend and efficiency')
         quality = page.get_by_role('region', name='Quality and rework')
         assert_cards(summary, [
-            ('Delivery pace', '0 shipped', '0/wk'),
-            ('Cycle and flow', 'unknown', 'No cycle times yet'),
-            ('Autonomy and risk', 'unknown', '0 blocking issues caught'),
-            ('AI unit cost', 'unavailable', 'usage unavailable'),
+            ('Delivery pace · last 6 weeks', '0 PRs merged', '0/wk'),
+            ('Start to merge', 'unknown', 'No cycle times yet'),
+            ('Autonomy & catches', 'unknown', '0 blocking issues caught before merge'),
+            ('AI cost', 'unavailable', 'usage unavailable'),
         ])
         expect(ai_spend).to_contain_text('No AI token usage reported in the analyzed merges.')
         expect(quality.locator('.cto-summary')).to_have_text(
-            'unknown first-pass clean (0 of 0) · 0 blocking issues caught · 0 extra rounds · 0 CI failures'
+            'unknown first-pass clean (0 of 0) · 0 blocking issues caught before merge · 0 extra rounds · 0 CI failures'
         )
         assert_categories(quality, [(cat, 0) for cat in CATEGORIES])
         expect(quality).to_contain_text('No rework rounds or CI failures in the analyzed merges.')
@@ -110,10 +110,10 @@ CTO_INSIGHTS_SCRIPT = CTO_HELPERS + r"""
 from pathlib import Path
 
 INITIAL_CARDS = [
-    ('Delivery pace', '6 shipped', '1/wk · 83.3% through Forge · 0.5/eng/wk'),
-    ('Cycle and flow', '25m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
-    ('Autonomy and risk', '66.7% low-touch', '0+ confirmed blocking issues caught (incomplete)'),
-    ('AI unit cost', 'unavailable', 'usage unavailable'),
+    ('Delivery pace · last 6 weeks', '6 PRs merged', '1/wk · 83.3% through Forge · 0.5/dev/wk'),
+    ('Start to merge · last 5 PRs', '25m median', 'under 1m active work · under 1m waiting · 25m unmeasured'),
+    ('Autonomy & catches · last 5 PRs', '66.7% low-touch', '≤1 human step per PR'),
+    ('AI cost · last 5 PRs', 'unavailable', 'usage unavailable'),
 ]
 INITIAL_CATS = [
     ('Test / proof', 1),
@@ -128,10 +128,10 @@ INITIAL_REWORK = [
 ]
 
 REFRESHED_CARDS = [
-    ('Delivery pace', '9 shipped', '1/wk · 100% through Forge · 0.5/eng/wk'),
-    ('Cycle and flow', '1h 5m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
-    ('Autonomy and risk', '66.7% low-touch', '0 blocking issues caught'),
-    ('AI unit cost', 'unavailable', 'usage unavailable'),
+    ('Delivery pace · last 6 weeks', '9 PRs merged', '1/wk · 100% through Forge · 0.5/dev/wk'),
+    ('Start to merge · last 8 PRs', '1h 5m median', 'under 1m active work · under 1m waiting · 25m unmeasured'),
+    ('Autonomy & catches · last 8 PRs', '66.7% low-touch', '≤1 human step per PR'),
+    ('AI cost · last 8 PRs', 'unavailable', 'usage unavailable'),
 ]
 REFRESHED_CATS = [
     ('Test / proof', 3),
@@ -147,10 +147,10 @@ REFRESHED_REWORK = [
 ]
 
 RECOVERED_BG_CARDS = [
-    ('Delivery pace', '7 shipped', '1/wk · 83.3% through Forge · 0.5/eng/wk'),
-    ('Cycle and flow', '25m', 'median active under 1m · median wait under 1m · 25m median unmeasured'),
-    ('Autonomy and risk', '66.7% low-touch', '0+ confirmed blocking issues caught (incomplete)'),
-    ('AI unit cost', 'unavailable', 'usage unavailable'),
+    ('Delivery pace · last 6 weeks', '7 PRs merged', '1/wk · 83.3% through Forge · 0.5/dev/wk'),
+    ('Start to merge · last 5 PRs', '25m median', 'under 1m active work · under 1m waiting · 25m unmeasured'),
+    ('Autonomy & catches · last 5 PRs', '66.7% low-touch', '≤1 human step per PR'),
+    ('AI cost · last 5 PRs', 'unavailable', 'usage unavailable'),
 ]
 RECOVERED_BG_REWORK = [
     ('Recovered cache fix', '3 extra rounds · 1 CI failure'),
@@ -189,7 +189,7 @@ with sync_playwright() as p:
 
             # Quality and rework summary, per-category counts, and rework entry details.
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
+                '66.7% first-pass clean (2 of 3) · 0+ blocking issues caught before merge (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
             )
             expect(quality).to_contain_text('Some older rounds only record summary counts')
             assert_categories(quality, INITIAL_CATS)
@@ -257,7 +257,7 @@ with sync_playwright() as p:
             first_bg.fulfill(response=resp, body=json.dumps(updated))
         assert_cards(summary, REFRESHED_CARDS)
         expect(quality.locator('.cto-summary')).to_have_text(
-            '100% first-pass clean (4 of 4) · 0 blocking issues caught · 4 extra rounds · 3 failed CI waits (2 merges)'
+            '100% first-pass clean (4 of 4) · 0 blocking issues caught before merge · 4 extra rounds · 3 failed CI waits (2 merges)'
         )
         expect(quality).not_to_contain_text('Some older rounds only record summary counts')
         assert_categories(quality, REFRESHED_CATS)
@@ -332,7 +332,7 @@ with sync_playwright() as p:
                 page.keyboard.press(init_key)
             assert_cards(summary, INITIAL_CARDS)
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
+                '66.7% first-pass clean (2 of 3) · 0+ blocking issues caught before merge (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
             )
             assert_categories(quality, INITIAL_CATS)
             assert_rework(quality, INITIAL_REWORK)
@@ -363,7 +363,7 @@ with sync_playwright() as p:
                 page.keyboard.press(bg_key)
             assert_cards(summary, RECOVERED_BG_CARDS)
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 3 extra rounds · 1 failed CI wait (1 merge)'
+                '66.7% first-pass clean (2 of 3) · 0+ blocking issues caught before merge (incomplete) · 3 extra rounds · 1 failed CI wait (1 merge)'
             )
             assert_rework(quality, RECOVERED_BG_REWORK)
             expect(summary.locator('.range-refresh-alert')).to_have_count(0)

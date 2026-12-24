@@ -60,6 +60,17 @@ with sync_playwright() as p:
                         'href', f'https://github.com/acme/shop/pull/{number}')
                     for value in (stage, tokens, coverage):
                         expect(row.get_by_text(value, exact=True)).to_be_visible()
+            if len(expected['groups']) > 1:
+                first_cols = [
+                    tables.nth(0).locator('thead th').nth(i).bounding_box()['x']
+                    for i in range(4)
+                ]
+                for idx in range(1, len(expected['groups'])):
+                    other_cols = [
+                        tables.nth(idx).locator('thead th').nth(i).bounding_box()['x']
+                        for i in range(4)
+                    ]
+                    assert all(abs(a - b) <= 1.5 for a, b in zip(first_cols, other_cols)), (first_cols, other_cols)
             assert panel.get_by_role('heading', level=3).all_text_contents() == [name for name, _ in expected['groups']]
             assert not COMMANDS.search(panel.inner_text())
             assert not re.search(r'\b(rank|ranked|top|best|worst)\b', panel.inner_text(), re.I)
