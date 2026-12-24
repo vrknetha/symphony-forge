@@ -7,3 +7,5 @@ playwright-report/
 forge.local.toml
 .forge/screens/
 .forge/wait/
+auth.json
+**/out/layout-shift/
