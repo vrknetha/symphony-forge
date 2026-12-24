@@ -128,8 +128,18 @@ function formatUsd(amount) {
   return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function formatCompactScaled(value, divisor, suffix) {
+  const abs = Math.abs(value) / divisor;
+  const decimals = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+  const scaled = (value / divisor).toFixed(decimals).replace(/\.?0+$/, '');
+  return `${scaled}${suffix}`;
+}
+
 function formatTokens(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return null;
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000) return formatCompactScaled(value, 1_000_000_000, 'B');
+  if (abs >= 1_000_000) return formatCompactScaled(value, 1_000_000, 'M');
   return value.toLocaleString('en-US');
 }
 
@@ -144,6 +154,12 @@ function costStatusLabel(status, { card = false, hasUsage = false } = {}) {
   if (status === 'partial') return 'partial API estimate';
   if (status === 'on_plan') return 'on plan';
   if (card) return hasUsage ? 'pricing unavailable' : 'usage unavailable';
+  return 'unavailable';
+}
+
+function equivCostStatusLabel(status) {
+  if (status === 'complete') return 'API equiv.';
+  if (status === 'partial') return 'partial API equiv.';
   return 'unavailable';
 }
 
@@ -333,21 +349,36 @@ function executiveSummary(Board) {
     const hasUsage = (ai.total_tokens ?? 0) > 0 || ai.tokens_per_merge != null;
     const costValue = ai.cost_per_merge_usd != null
       ? `${formatUsd(ai.cost_per_merge_usd)} / merge`
-      : ai.tokens_per_merge != null
-        ? `${formatTokens(ai.tokens_per_merge)} tokens / merge`
-        : 'unavailable';
+      : ai.equivalent_cost_per_merge_usd != null
+        ? `${formatUsd(ai.equivalent_cost_per_merge_usd)} / merge`
+        : ai.tokens_per_merge != null
+          ? `${formatTokens(ai.tokens_per_merge)} tokens / merge`
+          : 'unavailable';
     const costSubParts = [];
-    if (ai.total_cost_usd != null) costSubParts.push(`${formatUsd(ai.total_cost_usd)} total`);
+    if (ai.total_cost_usd != null) {
+      costSubParts.push(`${formatUsd(ai.total_cost_usd)} total`);
+    } else if (ai.equivalent_cost_usd != null) {
+      costSubParts.push(`${formatUsd(ai.equivalent_cost_usd)} API equiv.`);
+    }
     if (ai.total_tokens > 0) costSubParts.push(`${formatTokens(ai.total_tokens)} tokens`);
     if (ai.story_reads_cost_usd > 0) {
       costSubParts.push(`incl. ${formatUsd(ai.story_reads_cost_usd)} story reads`);
+    } else if (ai.story_reads_equivalent_cost_usd > 0) {
+      costSubParts.push(`incl. ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv. story reads`);
     } else if (ai.story_reads_tokens > 0) {
       costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
     }
     const reworkTax = formatReworkTax(ai);
     if (reworkTax) costSubParts.push(reworkTax);
-    costSubParts.push(costStatusLabel(ai.status, { card: true, hasUsage }));
-    const costTone = ai.status === 'partial' ? 'needs-you' : ai.status === 'unavailable' ? 'waiting' : 'ready';
+    if (ai.total_cost_usd == null && ai.equivalent_cost_usd != null) {
+      const equivLabel = equivCostStatusLabel(ai.equivalent_cost_status);
+      costSubParts.push(ai.status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel);
+    } else {
+      costSubParts.push(costStatusLabel(ai.status, { card: true, hasUsage }));
+    }
+    const costTone = ai.total_cost_usd == null && ai.equivalent_cost_usd != null
+      ? (ai.equivalent_cost_status === 'partial' ? 'needs-you' : 'ready')
+      : ai.status === 'partial' ? 'needs-you' : ai.status === 'unavailable' ? 'waiting' : 'ready';
 
     body.push(ctoRefreshBanner(Board));
     body.push(h('div', { class: 'cto-grid' },
@@ -374,12 +405,24 @@ function aiSpendAndEfficiency(Board) {
     body.push(ctoRefreshBanner(Board));
     const totalTokens = ai.total_tokens ?? 0;
     const summaryParts = [];
-    if (totalTokens > 0 || ai.total_cost_usd != null) {
+    if (totalTokens > 0 || ai.total_cost_usd != null || ai.equivalent_cost_usd != null) {
       summaryParts.push(`${formatTokens(totalTokens) ?? '0'} reported tokens`);
-      if (ai.total_cost_usd != null) summaryParts.push(`${formatUsd(ai.total_cost_usd)} total`);
-      summaryParts.push(costStatusLabel(ai.status));
-      if (ai.story_reads_tokens > 0 || ai.story_reads_cost_usd != null) {
-        const readCost = ai.story_reads_cost_usd != null ? ` (${formatUsd(ai.story_reads_cost_usd)})` : '';
+      if (ai.total_cost_usd != null) {
+        summaryParts.push(`${formatUsd(ai.total_cost_usd)} total`);
+        summaryParts.push(costStatusLabel(ai.status));
+      } else if (ai.equivalent_cost_usd != null) {
+        summaryParts.push(`${formatUsd(ai.equivalent_cost_usd)} API equiv.`);
+        const equivLabel = equivCostStatusLabel(ai.equivalent_cost_status);
+        summaryParts.push(ai.status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel);
+      } else {
+        summaryParts.push(costStatusLabel(ai.status));
+      }
+      if (ai.story_reads_tokens > 0 || ai.story_reads_cost_usd != null || ai.story_reads_equivalent_cost_usd != null) {
+        const readCost = ai.story_reads_cost_usd != null
+          ? ` (${formatUsd(ai.story_reads_cost_usd)})`
+          : ai.story_reads_equivalent_cost_usd != null
+            ? ` (${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv.)`
+            : '';
         summaryParts.push(`shared story cold reads: ${formatTokens(ai.story_reads_tokens ?? 0)} tokens${readCost}`);
       }
       body.push(h('p', { class: 'cto-summary' }, summaryParts.join(' · ')));
@@ -397,11 +440,19 @@ function aiSpendAndEfficiency(Board) {
     });
     const maxStageTokens = Math.max(1, ...stageRows.map((row) => row.tokens || 0));
     const stageList = h('ul', { class: 'cto-stages' }, stageRows.map((row) => {
-      const stageMeta = [
-        `${formatTokens(row.tokens ?? 0)} tokens`,
-        row.cost_usd != null ? formatUsd(row.cost_usd) : null,
-        costStatusLabel(row.cost_status),
-      ].filter(Boolean).join(' · ');
+      const stageMetaParts = [`${formatTokens(row.tokens ?? 0)} tokens`];
+      if (row.cost_usd != null) {
+        stageMetaParts.push(formatUsd(row.cost_usd), costStatusLabel(row.cost_status));
+      } else if (row.equivalent_cost_usd != null) {
+        const equivLabel = equivCostStatusLabel(row.equivalent_cost_status);
+        stageMetaParts.push(
+          formatUsd(row.equivalent_cost_usd),
+          row.cost_status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel,
+        );
+      } else {
+        stageMetaParts.push(costStatusLabel(row.cost_status));
+      }
+      const stageMeta = stageMetaParts.filter(Boolean).join(' · ');
       return h('li', {},
         h('span', { class: 'cto-cat-name' }, ACTIVITY_LABELS[row.activity] || row.activity),
         h('span', { class: 'meter cto-cat-meter', 'aria-hidden': 'true' },
@@ -420,13 +471,16 @@ function aiSpendAndEfficiency(Board) {
             h('th', { scope: 'col' }, 'Billing'),
             h('th', { scope: 'col' }, 'Est. cost'))),
           h('tbody', {}, modelRows.map((row) => {
+            const tokenText = (row.tokens ?? 0) > 0 ? formatTokens(row.tokens) : 'unreported';
             const costText = row.cost_usd != null
               ? `${formatUsd(row.cost_usd)} (${costStatusLabel(row.cost_status)})`
-              : costStatusLabel(row.cost_status);
+              : row.equivalent_cost_usd != null
+                ? `${formatUsd(row.equivalent_cost_usd)} (${equivCostStatusLabel(row.equivalent_cost_status)})`
+                : costStatusLabel(row.cost_status);
             return h('tr', {},
               h('th', { scope: 'row', class: 'cto-model-name' }, plain(row.model) || 'unknown'),
               h('td', { class: 'num' }, String(row.attempts ?? 0)),
-              h('td', { class: 'num' }, formatTokens(row.tokens ?? 0) ?? '0'),
+              h('td', { class: 'num' }, tokenText),
               h('td', {}, billingLabel(row.billing)),
               h('td', {}, costText));
           }))))
@@ -812,6 +866,9 @@ function formatAiUsagePerMerge(ctoPerson) {
   if (ctoPerson.cost_per_merge_usd != null) {
     return `${formatUsd(ctoPerson.cost_per_merge_usd)} (${costStatusLabel(ctoPerson.cost_status)})`;
   }
+  if (ctoPerson.equivalent_cost_per_merge_usd != null) {
+    return `${formatUsd(ctoPerson.equivalent_cost_per_merge_usd)} (${equivCostStatusLabel(ctoPerson.equivalent_cost_status)})`;
+  }
   if (ctoPerson.tokens_per_merge != null) {
     return `${formatTokens(ctoPerson.tokens_per_merge)} tokens (${costStatusLabel(ctoPerson.cost_status)})`;
   }
@@ -896,7 +953,7 @@ function heaviestMerges(usage) {
       const listed = group.rows.map((row) => h('tr', {},
         h('th', { scope: 'row' }, h('a', { href: row.url }, plain(row.title) || 'Open pull request')),
         h('td', {}, row.stage),
-        h('td', { class: 'num' }, row.tokens.toLocaleString('en-US')),
+        h('td', { class: 'num' }, formatTokens(row.tokens) ?? '0'),
         h('td', {}, row.runs == null ? 'Run coverage unavailable' : `${row.reported} of ${row.runs} runs reported`)));
       return h('div', {},
         h('h3', { id }, group.model ?? 'Model unavailable'),

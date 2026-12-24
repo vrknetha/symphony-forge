@@ -558,12 +558,16 @@ def _item_usage_summary(events: list[Item], published_usage: Item | None) -> Ite
         if isinstance(g.get("tokens"), dict)
     )
     estimate = usage_rates.estimate_cost(groups, has_legacy_unknown=incomplete)
+    equivalent_estimate = usage_rates.estimate_cost(
+        groups, has_legacy_unknown=incomplete, include_non_api=True,
+    )
     return {
         "groups": groups,
         "incomplete_history": incomplete,
         "tokens": tokens,
         "measured": measured,
         "estimate": estimate,
+        "equivalent_estimate": equivalent_estimate,
     }
 
 
@@ -609,12 +613,13 @@ def _story_read_usage(
             if snapshot.get("incomplete_history"):
                 any_incomplete = True
     merged_groups = item_usage.merge_groups(all_groups) if all_groups else []
+    read_groups = [g for g in merged_groups if g.get("activity") == "read"]
     tokens = sum(
         _billable_tokens(g.get("tokens") or {})
-        for g in merged_groups
+        for g in read_groups
         if isinstance(g.get("tokens"), dict)
     )
-    return merged_groups, any_incomplete, tokens
+    return read_groups, any_incomplete, tokens
 
 
 def _model_billing(groups: list[Item]) -> str:
@@ -642,6 +647,8 @@ def _build_ai_cost(
     priced_items = 0
     plan_only_items = 0
     merge_priced_usd = 0.0
+    equiv_priced_items = 0
+    merge_equiv_usd = 0.0
 
     for usage in item_usages:
         merge_groups_all.extend(usage["groups"])
@@ -656,14 +663,28 @@ def _build_ai_cost(
             merge_priced_usd += float(est["usd"])
         elif est["status"] == "on_plan":
             plan_only_items += 1
+        equiv_est = usage["equivalent_estimate"]
+        if equiv_est["usd"] is not None:
+            equiv_priced_items += 1
+            merge_equiv_usd += float(equiv_est["usd"])
 
     story_reads_est = usage_rates.estimate_cost(
         story_read_groups,
         has_legacy_unknown=story_reads_incomplete,
     )
+    story_reads_equiv = usage_rates.estimate_cost(
+        story_read_groups,
+        has_legacy_unknown=story_reads_incomplete,
+        include_non_api=True,
+    )
     team_groups = item_usage.merge_groups(merge_groups_all, story_read_groups)
     team_incomplete = merge_incomplete or story_reads_incomplete
     team_est = usage_rates.estimate_cost(team_groups, has_legacy_unknown=team_incomplete)
+    team_equiv = usage_rates.estimate_cost(
+        team_groups,
+        has_legacy_unknown=team_incomplete,
+        include_non_api=True,
+    )
     total_tokens = merge_tokens + story_reads_tokens
 
     act_buckets: dict[str, list[Item]] = {}
@@ -675,12 +696,15 @@ def _build_ai_cost(
     for act in sorted(act_buckets):
         groups = act_buckets[act]
         est = usage_rates.estimate_cost(groups, has_legacy_unknown=False)
+        equiv_est = usage_rates.estimate_cost(groups, has_legacy_unknown=False, include_non_api=True)
         tok = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
         by_activity.append({
             "activity": act,
             "tokens": tok,
             "cost_usd": est["usd"],
             "cost_status": est["status"],
+            "equivalent_cost_usd": equiv_est["usd"],
+            "equivalent_cost_status": equiv_est["status"],
             "attempts": est["attempts"],
             "plan_attempts": est["plan_attempts"],
         })
@@ -693,12 +717,15 @@ def _build_ai_cost(
     model_rows: list[Item] = []
     for model, groups in model_buckets.items():
         est = usage_rates.estimate_cost(groups, has_legacy_unknown=False)
+        equiv_est = usage_rates.estimate_cost(groups, has_legacy_unknown=False, include_non_api=True)
         tok = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
         model_rows.append({
             "model": model,
             "tokens": tok,
             "cost_usd": est["usd"],
             "cost_status": est["status"],
+            "equivalent_cost_usd": equiv_est["usd"],
+            "equivalent_cost_status": equiv_est["status"],
             "attempts": est["attempts"],
             "billing": _model_billing(groups),
         })
@@ -741,6 +768,9 @@ def _build_ai_cost(
         "status": team_est["status"],
         "total_cost_usd": team_est["usd"],
         "cost_per_merge_usd": round(merge_priced_usd / priced_items, 2) if priced_items > 0 else None,
+        "equivalent_cost_usd": team_equiv["usd"],
+        "equivalent_cost_status": team_equiv["status"],
+        "equivalent_cost_per_merge_usd": round(merge_equiv_usd / equiv_priced_items, 2) if equiv_priced_items > 0 else None,
         "priced_items": priced_items,
         "plan_only_items": plan_only_items,
         "measured_usage_items": measured_usage_items,
@@ -748,6 +778,8 @@ def _build_ai_cost(
         "story_reads_tokens": story_reads_tokens,
         "story_reads_cost_usd": story_reads_est["usd"],
         "story_reads_cost_status": story_reads_est["status"],
+        "story_reads_equivalent_cost_usd": story_reads_equiv["usd"],
+        "story_reads_equivalent_cost_status": story_reads_equiv["status"],
         "total_tokens": total_tokens,
         "tokens_per_merge": round(merge_tokens / measured_usage_items) if measured_usage_items > 0 else None,
         "by_activity": by_activity,

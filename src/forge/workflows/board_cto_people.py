@@ -45,6 +45,8 @@ def _person_entry(
             "measured_usage_items": 0,
             "priced_items": 0,
             "priced_cost_usd": 0.0,
+            "equiv_priced_items": 0,
+            "equiv_cost_usd": 0.0,
         }
         people[ident] = existing
     else:
@@ -191,6 +193,10 @@ def build_people(
             if est.get("usd") is not None:
                 person["priced_items"] += 1
                 person["priced_cost_usd"] += float(est["usd"])
+            equiv_est = usage.get("equivalent_estimate") or {}
+            if equiv_est.get("usd") is not None:
+                person["equiv_priced_items"] += 1
+                person["equiv_cost_usd"] += float(equiv_est["usd"])
 
     result: list[Item] = []
     for person in people.values():
@@ -217,8 +223,14 @@ def build_people(
             person["usage_groups"],
             has_legacy_unknown=person["usage_incomplete"],
         )
+        equiv_usage_est = usage_rates.estimate_cost(
+            person["usage_groups"],
+            has_legacy_unknown=person["usage_incomplete"],
+            include_non_api=True,
+        )
         measured_usage = person["measured_usage_items"]
         priced_items = person["priced_items"]
+        equiv_priced_items = person["equiv_priced_items"]
 
         result.append({
             "name": person["name"],
@@ -236,6 +248,8 @@ def build_people(
             "tokens_per_merge": round(person["usage_tokens"] / measured_usage) if measured_usage > 0 else None,
             "cost_per_merge_usd": round(person["priced_cost_usd"] / priced_items, 2) if priced_items > 0 else None,
             "cost_status": usage_est["status"],
+            "equivalent_cost_per_merge_usd": round(person["equiv_cost_usd"] / equiv_priced_items, 2) if equiv_priced_items > 0 else None,
+            "equivalent_cost_status": equiv_usage_est["status"],
         })
 
     result.sort(key=lambda entry: (str(entry["name"]).casefold(), str(entry["login"] or "").casefold()))
