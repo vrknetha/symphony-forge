@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/insights.js\tNot done: insights.js formats million/billion token counts cleanly as M/B\tfix-cto-insights-cost-and-numbers",
+      "kind": "bug",
+      "path": "src/forge/board_app/insights.js",
+      "line": 134,
+      "text": "Not done: insights.js formats million/billion token counts cleanly as M/B",
+      "from": "blocking",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_gemini_rates_and_equivalent_cto_costs.py\tTest: optional API-equivalent pricing across all billing modes\tfix-cto-insights-cost-and-numbers",
+      "kind": "bug",
+      "path": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "line": 216,
+      "text": "Test: optional API-equivalent pricing across all billing modes",
+      "from": "blocking",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tMixed billing can present API-equivalent merge costs as direct spend",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 352,
+      "text": "Mixed billing can present API-equivalent merge costs as direct spend",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_merge_usage.py\tGate: Unrelated Insights metric changes in the cost repair",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_merge_usage.py",
+      "line": 38,
+      "text": "Gate: Unrelated Insights metric changes in the cost repair",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_gemini_rates_and_equivalent_cto_costs.py\tStandard: Fake only third-party services at their edge",
+      "kind": "edge",
+      "path": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "line": 397,
+      "text": "Standard: Fake only third-party services at their edge",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_gemini_rates_and_equivalent_cto_costs.py\tTest: board_cto exposes equivalent_cost_usd/status",
+      "kind": "edge",
+      "path": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "line": 365,
+      "text": "Test: board_cto exposes equivalent_cost_usd/status",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

@@ -189,7 +189,7 @@ with sync_playwright() as p:
 
             # Quality and rework summary, per-category counts, and rework entry details.
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
             )
             expect(quality).to_contain_text('Some older rounds only record summary counts')
             assert_categories(quality, INITIAL_CATS)
@@ -244,6 +244,7 @@ with sync_playwright() as p:
         updated['first_pass_clean_rate'] = 100.0
         updated['total_extra_rounds'] = 4
         updated['total_ci_failures'] = 3
+        updated['ci_failed_items'] = 2
         updated['items_analyzed'] = 8
         updated['partial_history'] = False
         updated['blocking_findings_incomplete'] = False
@@ -256,7 +257,7 @@ with sync_playwright() as p:
             first_bg.fulfill(response=resp, body=json.dumps(updated))
         assert_cards(summary, REFRESHED_CARDS)
         expect(quality.locator('.cto-summary')).to_have_text(
-            '100% first-pass clean (4 of 4) · 0 blocking issues caught · 4 extra rounds · 3 CI failures'
+            '100% first-pass clean (4 of 4) · 0 blocking issues caught · 4 extra rounds · 3 failed CI waits (2 merges)'
         )
         expect(quality).not_to_contain_text('Some older rounds only record summary counts')
         assert_categories(quality, REFRESHED_CATS)
@@ -331,7 +332,7 @@ with sync_playwright() as p:
                 page.keyboard.press(init_key)
             assert_cards(summary, INITIAL_CARDS)
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 failed CI wait (1 merge)'
             )
             assert_categories(quality, INITIAL_CATS)
             assert_rework(quality, INITIAL_REWORK)
@@ -362,7 +363,7 @@ with sync_playwright() as p:
                 page.keyboard.press(bg_key)
             assert_cards(summary, RECOVERED_BG_CARDS)
             expect(quality.locator('.cto-summary')).to_have_text(
-                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 3 extra rounds · 1 CI failure'
+                '66.7% first-pass clean (2 of 3) · 0+ confirmed blocking issues caught (incomplete) · 3 extra rounds · 1 failed CI wait (1 merge)'
             )
             assert_rework(quality, RECOVERED_BG_REWORK)
             expect(summary.locator('.range-refresh-alert')).to_have_count(0)
