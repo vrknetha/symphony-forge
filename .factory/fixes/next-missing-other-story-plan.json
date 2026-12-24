@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:10:52.831990+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:12:18.382252+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d1327d7c939ace79356de22687b858f41033a230",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Stop forge next from crashing when the current checkout lacks another active story's plan"
+  "why": "Stop forge next from crashing when the current checkout lacks another active story's plan",
+  "worker": "antigravity"
 }
