@@ -106,8 +106,8 @@
     "status": "clean"
   },
   "reviewer": "claude",
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T04:24:47.566566+00:00",
@@ -121,13 +121,18 @@
     {
       "at": "2026-12-24T04:32:25.182402+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T04:50:45.660126+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "881460ec4e741d49978b98094b39d7ed2342b369",
+    "close": "034271c9-22d8-4f4c-90a9-91330572db8e",
+    "head": "ab254876eb0269af5401cd4d92a25388f23aa90a",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Stop blocking queued work on unknown files when an open fix has no known overlapping paths",
