@@ -9,7 +9,7 @@
       "gain": 5,
       "harm": 3,
       "line": 224,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -22,7 +22,7 @@
       "gain": 4,
       "harm": 3,
       "line": 337,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -35,7 +35,7 @@
       "gain": 3,
       "harm": 3,
       "line": 338,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -48,7 +48,7 @@
       "gain": 4,
       "harm": 3,
       "line": 215,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -74,7 +74,7 @@
       "gain": 3,
       "harm": 3,
       "line": 265,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -87,7 +87,7 @@
       "gain": 3,
       "harm": 3,
       "line": 345,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -100,7 +100,7 @@
       "gain": 3,
       "harm": 3,
       "line": 331,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -114,117 +114,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "7ccafe3f30eeb5c1ae01522f3ec7ea69526d4ac9aef8c0cd75368d2e99efd6e5",
-    "changed": "7f9ccbdb93380d80ede347d2898872e81a2d33225862cf9b1c4e8d6047e1d1bc",
-    "commit": "f157b6dbd457e02097468671407baec4077d3b29",
+    "branch_diff": "0bb45bd94482bec651a116411bb2544dc64645a2c3a259b0e72b6c49e675840e",
+    "changed": "3bde991661818a47e54ba525504a88486ce2261c6a45dd99b6fa988eb3df1374",
+    "commit": "385c8cab004751e18642b05b8c073b09175128e7",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3,
-      "4": 4,
-      "5": 5,
-      "6": 6,
-      "7": 7,
-      "8": 8
-    },
-    "findings": [
-      {
-        "body": "Gain 5, Work 1, Harm 3\nRaise: Gate\nCase: normal use - The new browser test opens Insights with populated People data.\nThe locator at line 224 uses substring matching. It matches both the outer People region and the new nested region labelled People efficiency table in insights.js:834. The bounding_box() call at line 233 requires a single element and will fail before the KPI, keyboard, refresh and accessibility assertions run. The failure-state check at lines 371\u2013372 has the same ambiguity. Use exact accessible-name matching for the outer region throughout the affected browser tests.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 5,
-        "harm": 3,
-        "line": 224,
-        "priority": "P1",
-        "title": "Gate: the People region locator matches two regions and stops the browser test",
-        "work": 1
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A repository combines older untagged usage with newer round-tagged receipts.\nThe AI unit cost card places an unqualified rework percentage alongside total tokens and spend. The new fixture demonstrates the difference. Its 25,920 rework tokens are 22.5% of tagged tokens but only 14.4% of the 180,000 reported tokens. The card presents 22.5% without the 64% coverage the owner requested on this card. Reuse the denominator and coverage already displayed in the AI panel and update the card assertion at test_board_cto_v2_ui.py:257.",
-        "file": "src/forge/board_app/insights.js",
-        "gain": 4,
-        "harm": 3,
-        "line": 337,
-        "priority": "P1",
-        "title": "Qualify the executive rework tax with its round-tagged denominator and coverage",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Functional\nCase: normal use - A team reports tokens from an unsupported model with no available API pricing.\nThe card falls back to tokens per merge and total tokens, then appends usage unavailable for an unavailable pricing status. This contradicts the reported usage on the same card. Qualify the unavailable price when tokens exist and reserve usage unavailable for the empty state. Exercise an all-unpriced sample alongside the existing empty and mixed-price cases.",
-        "file": "src/forge/board_app/insights.js",
-        "gain": 3,
-        "harm": 3,
-        "line": 338,
-        "priority": "P1",
-        "title": "Distinguish unavailable pricing from unavailable token usage on the executive card",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Gate\nCase: normal use - A user opens Insights, expands a rework title and navigates the People table on a phone-width window.\nThe recorded functional check explicitly says Chromium could not launch. Inspecting the wheel, checking JavaScript syntax and querying the JSON endpoint cannot exercise the rendered page, either theme, keyboard navigation or live DOM updates. The covered item is the UI journey itself. Run that journey in a browser-capable environment and record what was observed, including the failure and recovery path.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 215,
-        "priority": "P1",
-        "title": "Gate: functional check",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Gate\nCase: normal use - The board loads the new cost, flow and per-developer metrics from its own server.\nThe standard says \u201cFake only third-party services at their edge.\u201d The new test intercepts every successful page=cto request and supplies a hand-written response. The live server therefore never supplies the populated v2 metrics under test. A field-name mismatch or missing cost breakdown in the real response would pass these assertions. Seed the populated history through the existing repository fixtures and exercise the real endpoint for the primary journey.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 214,
-        "priority": "P1",
-        "title": "Standard: Fake only third-party services at their edge",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A manager compares token usage and estimated spend across stages and models.\nThe stage assertions check labels, selected statuses and one cold-read amount. The model assertions check names, one price and an unavailable label. Neither breakdown asserts any token count. Removing all stage and model token values, or putting the wrong stage's usage on each row, would still pass. Assert the visible token and cost values with their corresponding completeness labels on each seeded row, including the unpriced model.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 265,
-        "priority": "P1",
-        "title": "Test: 3. AI spend and efficiency breakdown by stage and model with completeness labels",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A new snapshot changes a developer's pace and the stage and model usage totals.\nThe refresh fixture changes only executive-card values and asserts only those cards. Removing both new updateCtoPanels calls for AI spend and People would leave the refresh proof green. Change and assert a visible AI breakdown value and a developer efficiency value on the same refresh. Keep an expanded disclosure or focused table through the update to verify that the refresh preserves the user's place.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 345,
-        "priority": "P1",
-        "title": "Test: 3. Updating cleanly on live snapshot refreshes",
-        "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A keyboard user reads a long rework title and navigates to AI usage per merge at 375 pixels.\nThe table test calls focus() directly and accepts any positive horizontal movement. A table removed from the Tab sequence or one that scrolls only far enough to reveal an intermediate column can satisfy those assertions. The disclosure check also compares DOM text without checking whether the expanded title remains visually clipped. Tab into the table, verify the rightmost column comes into view with arrow keys, and verify the expanded title fits its rendered container.",
-        "file": "tests/test_board_cto_v2_ui.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 331,
-        "priority": "P1",
-        "title": "Test: 3. Passing keyboard and phone-width checks for rework titles and People efficiency columns",
-        "work": 2
-      }
-    ],
-    "id": "a268cf9e-25e8-429d-b22f-55edd141ef97",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b0dc4965-f33c-4a5c-aa60-25d21237a230",
     "last_finding_number": 8,
     "review_inputs": {
-      "cited": "d9a27f1c68d1e97163a5a0fa90389f03b7bad1ba842627fde5cb0b628f40d8e2",
-      "product": "b6e8c85491df91e53aa2bcbffe0ff84e9da9e5d787239b51a3c94361bc774647",
-      "proof": "45664de07b2c0f073d9239d3fe1678e51b2fdf8c2f07f8a2948c0351d1d5c32f",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d62a457efaf2533d07041216ad4bc1e8de85e3f1311fa5b22f8d5fdb25d15d49",
+      "proof": "7756e27c7748fbf6f25109d078357eb8e2e0d43d553463c202b596e923a7bbdb",
       "requirements": "d369a6aee3924875870a88c43e7fcecf680c7ddfb735af4663435e64b3e8c5b2",
       "review_level": "P1",
-      "tests_workflows": "fed799421e7ef42a22b9c653d7e6e29a79a7aeb64e963e62aaa3fa3fe3109d4d"
+      "tests_workflows": "6ebe668a0bc10e47a89eb177d353adfbeb10afae7133e01a7b9e7a6e3824304b"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T09:36:18.291938+00:00",
@@ -251,6 +161,10 @@
       "at": "2026-12-24T13:14:13.196168+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T13:26:22.391535+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
