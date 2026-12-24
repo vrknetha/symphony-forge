@@ -261,6 +261,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         repo.refuse(REFUSALS["draft"], item=item)
     if pr.get("headRefOid") != head:
         repo.refuse(REFUSALS["changed"], item=item)
+    merged_externally = False
     if pr["state"] == "OPEN":
         base = repo.git("merge-base", head, f"origin/{default}", cwd=top)
         before = story.show(top, base, "forge.toml")
@@ -272,6 +273,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
         if repo.git("rev-parse", branch, cwd=top) != head:
             repo.refuse(REFUSALS["changed"], item=item)
         config = repo._sample_settings(worktree, repo._config_text(after or ""), head)
+        done = None
+        body = pr.get("body") or ""
         while True:
             checked_default = repo.git("rev-parse", f"origin/{default}", cwd=top)
             base = repo.git("merge-base", head, checked_default, cwd=top)
@@ -325,9 +328,12 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             try:
                 if (checks.required(worktree if worktree.exists() else top, default, head) is not None
                         or queued_pr or repo.test_place(config) == "ci"):
-                    checks.wait(top, item, head, config["checks"],
-                                branch=branch, progress=getattr(args, "wait_for_progress", False),
-                                slot=getattr(args, "check_slot", None), command="merge", home=worktree)
+                    waited = checks.wait(top, item, head, config["checks"],
+                                         branch=branch, progress=getattr(args, "wait_for_progress", False),
+                                         slot=getattr(args, "check_slot", None), command="merge",
+                                         home=worktree, pr_number=pr["number"])
+                    if isinstance(waited, dict) and waited.get("merged"):
+                        merged_externally = True
             except repo.Refused as error:
                 if error.entry is not checks.REFUSALS["conflict"] or refreshed or queued_pr:
                     raise
@@ -340,6 +346,8 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                             pin_before=["close", item] if not hasattr(args, "land_rounds") else None)):
                     return close_code
                 return merge(args, refreshed=True)
+            if merged_externally:
+                break
             item_state = story.json_of(story.show(top, head, repo.state_path(item)))
             body = close._refresh_record(top, item, item_state, pr)
             if queued_pr:
@@ -389,7 +397,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                                         "--subject", pr["title"], "--body-file", "-", "--match-head-commit", head,
                                         cwd=top, input=body, timeout=60)
                     break
-        if queued_pr:
+        if queued_pr and not merged_externally:
             body_path = repo.forge_dir(top) / f"pr-body-{item.replace('/', '-')}.md"
             body_path.write_bytes(body.encode("utf-8"))
             close._gh(top, "pr", "edit", str(pr["number"]), "--body-file", str(body_path))
@@ -414,7 +422,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
             repo.refuse(repo.REFUSALS["no_github"])
         merged = after.returncode == 0 and after.stdout.strip() == "MERGED"
         if not merged:
-            if done.returncode:
+            if done is not None and done.returncode:
                 shown = repo.run("gh", "pr", "view", str(pr["number"]), "--json",
                                  "mergeStateStatus,headRefOid", cwd=top)
                 try:
@@ -436,14 +444,18 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                                     pin_before=["close", item] if not hasattr(args, "land_rounds") else None)):
                             return close_code
                         return merge(args, refreshed=True)
-            reason = ((done.stderr or done.stdout).strip().splitlines() or ["GitHub gave no reason"])[-1]
-            repo.refuse(REFUSALS["merge_failed" if done.returncode else "pending"], item=item, reason=reason)
+            reason = (((done.stderr or done.stdout).strip().splitlines() or ["GitHub gave no reason"])[-1]
+                      if done is not None else "GitHub did not confirm the pull request is merged")
+            repo.refuse(REFUSALS["merge_failed" if done is not None and done.returncode else "pending"],
+                        item=item, reason=reason)
     local = (repo.read_state(item, worktree)
              or story.json_of(story.show(top, head, repo.state_path(item))))
     repo.record_event(top, item, "item finished", round=local.get("round"))
     if finished := close._pull_request(top, branch):
         if finished.get("state") == "MERGED" and finished.get("mergedAt"):
             close._refresh_record(top, item, local, finished)
+            if merged_externally and finished.get("body"):
+                body = finished["body"]
     if "/" in item:
         children = repo.run("gh", "pr", "list", "--base", branch, "--state", "open",
                             "--limit", "1000", "--json", "number,headRefName", cwd=top)

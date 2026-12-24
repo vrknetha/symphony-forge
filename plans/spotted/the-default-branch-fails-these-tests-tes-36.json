@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_start_sorts_ideas.py\tGate: test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list\tFORGE-INTAKE-1/MOVE",
+      "kind": "bug",
+      "path": "tests/test_start_sorts_ideas.py",
+      "line": 289,
+      "text": "Gate: test_4_unclear_ideas_start_discovery_and_only_ideas_put_off_go_to_the_list",
+      "from": "blocking",
+      "item": "FORGE-INTAKE-1/MOVE",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-36"
+    },
+    {
+      "key": "bug\ttests/test_start_sorts_ideas.py\tTest: The named proof does not cover the built-part drop outcome\tstory-drop-refuses-any-story-with-a-part",
+      "kind": "bug",
+      "path": "tests/test_start_sorts_ideas.py",
+      "line": 370,
+      "text": "Test: The named proof does not cover the built-part drop outcome",
+      "from": "blocking",
+      "item": "story-drop-refuses-any-story-with-a-part",
+      "status": "done",
+      "closed_by": "the-default-branch-fails-these-tests-tes-36"
+    }
+  ]
+}

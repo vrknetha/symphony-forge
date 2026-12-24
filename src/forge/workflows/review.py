@@ -80,9 +80,9 @@ REFUSALS = {
 rows = proof.rows
 
 
-def cells(value: str) -> list[str]:
-    """The paths in one table cell, such as "`a.py`, `b/`"; "—" is none."""
-    return [part.strip(" `") for part in value.split(",") if part.strip(" `—-")]
+from forge.workflows import plan_records
+
+cells = plan_records.cell_list
 
 
 task = proof.task

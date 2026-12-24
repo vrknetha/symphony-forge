@@ -181,7 +181,7 @@ def _notice(message: str) -> None:
 def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
          progress: bool = False, slot: Callable[[bool], None] | None = None,
          command: str = "close", home: Path | None = None,
-         tests_pr: int | None = None) -> dict[str, Any] | None:
+         tests_pr: int | None = None, pr_number: int | None = None) -> dict[str, Any] | None:
     """Wait for green checks on sha; land renews its deadline on observed check progress."""
     home = home or top  # where the item's own state file lives; top runs the gh and git calls
     worker_round = (repo.read_state(item, home) or {}).get("round", 0)
@@ -198,11 +198,12 @@ def wait(top: Path, item: str, sha: str, names: list[str], *, branch: str,
         result.update(outcome="unknown", state="unknown")
         try:
             with github.check_wait(top, slot, poll=POLL, item=item, write_ci_pool=ci_pools._write_ci_pool) as (admit, waiting, report_pools):
-                with github_watch.subscribe(top, branch, sha, POLL) as watch:
+                with github_watch.subscribe(top, branch, sha, POLL, number=pr_number,
+                                            include_state=command == "merge") as watch:
                     tests_run = _wait(top, item, sha, names, branch, progress, result, waiting, admit,
                                       watch, report_pools=report_pools, retry_review=command == "close",
-                                      tests_pr=tests_pr)
-            report_time = True
+                                      tests_pr=tests_pr, stop_on_merged=command == "merge")
+            report_time = not (isinstance(tests_run, dict) and tests_run.get("merged"))
         except repo.Refused as error:
             report_time = error.entry in (REFUSALS["red"], REFUSALS["timeout"])
             failed = report_time
@@ -351,7 +352,8 @@ def after_code_ci(top: Path, item: str, branch: str, cfg: dict[str, Any],
 def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progress: bool,
           result: dict[str, Any], waiting: Callable[[bool], None], admit: Callable[[], None],
           watch: github_watch.Subscription, *, report_pools: Callable[..., None] | None = None,
-          retry_review: bool = False, tests_pr: int | None = None) -> dict[str, Any] | None:
+          retry_review: bool = False, tests_pr: int | None = None,
+          stop_on_merged: bool = False) -> dict[str, Any] | None:
     # ponytail: an env override is the whole wait seam (tests set 0 to look once).
     timeout = float(os.environ.get("FORGE_CHECKS_WAIT", "1800" if progress else "600"))
     deadline = time.monotonic() + timeout
@@ -379,11 +381,15 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         retry_at = 0.0
         try:
             try:
+                pr = watch.pull()
+                if stop_on_merged and pr.get("state") == "MERGED":
+                    watch.revalidate()
+                    result["outcome"] = "merged"
+                    return {"merged": True}
                 tests_run = (_tests_workflow(top, item, sha, branch, tests_pr, watch)
                              if tests_pr is not None else None)
                 seen, snapshot, check_runs, statuses = _seen(
                     top, item, sha, names, tests_run=tests_run, watch=watch)
-                pr = watch.pull()
             except github_watch.ReadError as error:
                 if error.retry_at:
                     raise
