@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-24T03:32:29.660495+00:00
-seconds: 157.968
-read_hash: d1c1685939ff6b6a9850a99c11f3daa4f8a1fca4
-round: 1
-passed: no
-doc_seen: d1c1685939ff6b6a9850a99c11f3daa4f8a1fca4
+read_at: 2026-12-24T03:36:48.455413+00:00
+seconds: 158.942
+read_hash: 3c8c451cba7c12f33a774190185aaea4c9fa636a
+round: 2
+passed: yes
+doc_seen: 3c8c451cba7c12f33a774190185aaea4c9fa636a
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 5c963c540eec6cf1c26e1bd9ea59ed2c52775381
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2a61d-0f17-7e83-bdd9-a9b660a197b7
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-24T03:29:51.627698+00:00
-run_ended_at: 2026-12-24T03:32:24.000629+00:00
+run_started_at: 2026-12-24T03:34:09.401245+00:00
+run_ended_at: 2026-12-24T03:36:48.325525+00:00
 ---
 # Cold read notes
 
@@ -108,4 +108,40 @@ Only a genuine trade-off goes to the human, as a question with options.
 11. Advisory: Unproven: item 3: The malformed-scorecard test covers only an unknown rubric.
    Raise: Test
    `plans/FORGE-EVAL-1.md:65–69` requires both JSON and JSONL input and rejects missing rubrics, invalid verdicts and unreadable JSON. A comparator accepting incomplete scorecards or ignoring a malformed JSONL row would pass the proposed test. Exercise both input formats and the promised validation failures through the command.
+   Gain 3, Work 2, Harm 3
+
+## Round 2
+
+12. Disputed keep 2: The judge still creates conversation records and logs through the agent drivers.
+   Raise: Plan gap
+   Case: normal use - A developer runs the judge with Claude or Antigravity.
+   `plans/FORGE-EVAL-1.md:60,66,89` limits logging changes to `ask.py`. Claude independently writes a session record, turn log and SDK output at `src/forge/workflows/sdk_read.py:40–63,91–95`. Antigravity opens the work log at `src/forge/workflows/antigravity.py:514–524` and `src/forge/adapters/antigravity.py:104`. The new `log_turn=False` cannot prevent these writes. Include the affected drivers in scope or explicitly narrow the guarantee and test to distinguish permitted driver records from saved conversations and answer logs.
+   Gain 4, Work 4, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+13. Disputed keep 3: Folded review counts can differ from the numbered round range.
+   Raise: Plan gap
+   Case: normal use - Several earlier reviews are compressed into one summary entry.
+   `plans/FORGE-EVAL-1.md:42,53` relies on round numbers to deduplicate reviews. `src/forge/workflows/time_records.py:52–75` preserves a separate `reviews` count and permits entries with no review. One of the latest 30 merged records on `origin/main` has seven reviews in a summary labelled `Rounds 1–6`. Counting the range loses a review. Use the recorded review count for folded entries, exclude worker-only entries and prove both in the shortened-record test.
+   Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+14. Advisory: Unproven: item 1: A failed first review followed by a clean retry can inflate the first-pass clean rate.
+   Raise: Functional
+   `plans/FORGE-EVAL-1.md:44,53` specifies blocking outcomes and CI failures but omits failed review attempts. `src/forge/workflows/close.py:496–501` records `failed` separately from `blocked`. Two of the latest 30 merged records on `origin/main` have a failed first review followed by a clean second review and passing CI. Require a successful first review for first-pass credit and exercise this sequence.
+   Gain 3, Work 2, Harm 3
+
+15. Advisory: Unproven: item 1: Shortened records can conceal CI failures even when the review count is known.
+   Raise: Plan gap
+   `plans/FORGE-EVAL-1.md:39–44,53` provides an unavailable-detail count for findings but treats CI failure totals as complete. `src/forge/workflows/time_records.py:62–75,480–482` drops individual CI outcomes when folding rounds and hides intermediate outcomes after three retries. Four of the latest 30 merged records have folded ranges containing CI wait time. Report known CI failures as a lower bound when outcomes are unavailable and exercise a folded CI history.
+   Gain 3, Work 2, Harm 3
+
+16. Advisory: Unproven: item 1: The proposed offline test cannot detect a runner wake-up.
+   Raise: Test
+   `plans/FORGE-EVAL-1.md:53` checks GitHub calls and finished work folders. `tests/conftest.py:772` disables runner startup independently. `src/forge/workflows/runner_env.py:101–125` returns immediately under that setting, so restoring the unconditional wake call would still pass. Enable the runner in an isolated test environment and assert that the retrospective neither starts it nor signals an existing runner.
+   Gain 3, Work 2, Harm 3
+
+17. Advisory: Unproven: item 2: The judge tests do not exercise the missing-SDK refusal.
+   Raise: Test
+   `plans/FORGE-EVAL-1.md:60,66–67` promises no automatic installation but tests an available driver and a failed model turn. `src/forge/workflows/ask.py:44–56` defaults to installing a missing SDK before any turn starts. Omitting `install_missing=False` would pass both tests. Exercise a missing SDK and assert a clear refusal, the judge retry command and zero installation attempts.
    Gain 3, Work 2, Harm 3

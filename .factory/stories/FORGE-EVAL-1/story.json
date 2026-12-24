@@ -2,11 +2,19 @@
   "accounting_since": "2026-12-24T03:25:13.177426+00:00",
   "doc": "plans/FORGE-EVAL-1.md",
   "human_touches": 0,
-  "status": "planning",
+  "status": "read",
   "steps": [
     {
       "at": "2026-12-24T03:25:13.164252+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T03:32:29.676220+00:00",
+      "step": "read"
+    },
+    {
+      "at": "2026-12-24T03:36:48.473220+00:00",
+      "step": "read"
     }
   ],
   "title": "Add merged-PR failure-mode retrospective and Forge-internal eval rubrics",
