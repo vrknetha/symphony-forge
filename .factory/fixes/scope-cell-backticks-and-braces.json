@@ -7,9 +7,181 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 167,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A Scope or After cell with any backticks silently drops its unbackticked entries",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 169,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Bold-label stripping deletes real paths between unbackticked `**` globs",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 169,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
+      "work": 1
+    },
+    {
+      "area": "_cell_paths() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 180,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Review and close still split Scope cells naively, so brace lists are not expanded there",
+      "work": 2
+    },
+    {
+      "area": "_cell_paths() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 180,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: remove the pass-through `_cell_paths` \u2192 call `cell_list` directly",
+      "work": 1
+    },
+    {
+      "area": "cell_list() in src/forge/workflows/plan_records.py",
+      "file": "src/forge/workflows/plan_records.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 163,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: the approach-before-code lines are missing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "69b5eef5bbadbd1d92302c0ead41aed92f7854bcf522ff00b6865cb3222d6514",
+    "changed": "8effe64e70b268886af37fc50c306abc88a33d622cafeb53413109dd80980948",
+    "commit": "effcd35a971f57bd2186cf97c3a198f87f7bbc64",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. When the cell has any backtick span, `cell_list` keeps only the spans and discards everything else (plan_records.py:165-167).\n- Scope `` `src/a.py`, src/b.py `` returns only `src/a.py`.\n- Scope ``src/forge/task.py (`cell_list`)`` returns only `cell_list`, so the real path is gone.\n- After `` `API`, PAGE `` returns only `API`, so the PAGE dependency is lost.\n\nBefore this change both comma entries were kept, except where an annotation was glued to the path. Now a part can start without waiting for a real overlap or a listed dependency. The same function feeds `parse`, `after_parts`, the overlap checks and the file queue.\n\nCase: normal use - a hand- or agent-written plan backticks some entries in a cell but not all.\n\nFix: split on top-level commas first. Then, for each entry, take its backtick spans only if that entry has any, and keep the plain entry otherwise. Cover one mixed cell in test_4.",
+        "file": "src/forge/workflows/plan_records.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 167,
+        "priority": "P1",
+        "title": "A Scope or After cell with any backticks silently drops its unbackticked entries",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional. The regex `\\*\\*[^*]*\\s[^*]*\\*\\*\\.?` (plan_records.py:169) treats the `**` that ends one glob and the `**` of the next as a bold pair, because the `, ` between them supplies the required whitespace.\n- `src/api/**, web/**` becomes `[\"src/api/\"]`, so `web/**` disappears.\n- `a/**, b/**, c/**` loses `b/**`.\n\nThe old parser kept every entry. A dropped entry means no Scope overlap is found, so two parts can edit the same files at once. Plans here already use unbackticked globs in Scope cells, for example `docs/assets/**` in plans/FORGE-REBRAND-1.md.\n\nCase: normal use - a plain, unbackticked Scope cell lists two folder globs.\n\nFix: only strip `**` pairs that are not attached to a path and do not span a comma, for example `(?<![\\w/*])\\*\\*(?!\\s)[^*,]+\\*\\*(?![\\w/*])\\.?`.",
+        "file": "src/forge/workflows/plan_records.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 169,
+        "priority": "P1",
+        "title": "Bold-label stripping deletes real paths between unbackticked `**` globs",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe rest of the quoted line is: \"and no longer make a part overlap unrelated started parts\". In a cell without backticks, the regex at plan_records.py:169 requires whitespace inside the bold text, so one-word labels are not stripped.\n- `**Backend**. src/a.py` stays a single entry. `_overlap` cuts it at the first `*`, leaving an empty prefix, so it overlaps every started part.\n- `**Web**. web/a.py, **API**. src/b.py` is worse. The regex matches from the closing `**` of the first label to the opening `**` of the second, deleting `web/a.py`.\n\ntest_4 only uses multi-word labels next to backticked paths, so it passes while this is broken.\n\nCase: normal use - a Scope cell with a one-word bold label and plain paths.\n\nFix it together with the glob defect by matching a real bold pair, without requiring whitespace inside it.",
+        "file": "src/forge/workflows/plan_records.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 169,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 2\nRaise: Functional. The same cause remains in `review.cells` (src/forge/workflows/review.py:83-85), which splits on every comma and strips only spaces and backticks. review.py:289-295 uses it for the task's Scope and for the \"outside Scope\" list, and close.py:377 also uses it.\n\nFor `` `src/api/{routes,handlers}.ts` `` it yields `src/api/{routes` and `handlers}.ts`. Neither matches by prefix or `fnmatch`, so both in-Scope files are listed to the reviewer as outside Scope. A bold label is likewise glued onto the first path, so that file is listed as outside Scope too.\n\nCase: normal use - reviewing a task whose plan uses the brace or bold-label Scope form this fix now supports.\n\nFix: have `cells` reuse `plan_records.cell_list` instead of keeping a second parser.",
+        "file": "src/forge/workflows/plan_records.py",
+        "gain": 3,
+        "harm": 2,
+        "line": 180,
+        "priority": "P1",
+        "title": "Review and close still split Scope cells naively, so brace lists are not expanded there",
+        "work": 2
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\n`_cell_paths` (plan_records.py:180-181) now only returns `cell_list(cell)`. Its one caller is `parse` at line 556, and story.py:45 re-exports it. Call `cell_list` there and drop the wrapper and the re-export. Behaviour is unchanged.",
+        "file": "src/forge/workflows/plan_records.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 180,
+        "priority": "P2",
+        "title": "Simpler: remove the pass-through `_cell_paths` \u2192 call `cell_list` directly",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe review brief marks \"Approach before code\" as missing for this fix, so there is no recorded need, simplest option or reuse check to compare with the new parsing helpers. The reuse question matters here: `review.cells` is a second Scope-cell parser that the change did not take into account.",
+        "file": "src/forge/workflows/plan_records.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 163,
+        "priority": "P2",
+        "title": "Simpler: the approach-before-code lines are missing",
+        "work": 1
+      }
+    ],
+    "id": "1bb065ed-93c7-42d8-8c4e-6be0374ccad8",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "b10afd4fbd299f16dba56315316d81ef350174c8aa3f7f092eb7108676872d70",
+      "product": "7e2ffbafee6865131e4f0a5ee3c5c7e17e2c913b60d347c5688a884d1f988a25",
+      "proof": "d2bed8fd04d707abd99a9758adcb8a22f7c959035ed76336943d37eb1bc9a65e",
+      "requirements": "24d0004866233ac7f9330858a1119fce2fc66949b72f48b2963625125b206a35",
+      "review_level": "P1",
+      "tests_workflows": "906506b84dcc22e621d085d1eb61e53f434a662a5c7dde16386f37cbf394ac34"
+    },
+    "status": "blocked"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T01:29:25.947213+00:00",
@@ -19,6 +191,10 @@
       "at": "2026-12-24T01:30:46.742191+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:33:19.535878+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
