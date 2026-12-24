@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:29:25.964916+00:00",
+  "base": "5e179599ac08db34505dbc72e0d7b54cc9b1f2de",
+  "branch": "fix/scope-cell-backticks-and-braces",
+  "done_when": "Bold labels and brace lists in a plan's Scope cell extract only the real paths, expand {a,b} lists, and no longer make a part overlap unrelated started parts",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:29:25.947213+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Extract backticked paths and expand brace lists when parsing plan Scope cells"
+}
