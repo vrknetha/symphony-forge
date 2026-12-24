@@ -1,0 +1,59 @@
+{
+  "accounting_since": "2026-12-24T01:20:13.307828+00:00",
+  "base": "d2471104f26d06672d0fc2250f1c9e451dfa2a10",
+  "branch": "fix/per-theme-non-color-tokens",
+  "done_when": "forge close compares per-theme light/dark shadow, radius, and spacing tokens from docs/design/tokens.json against :root and .dark without crashing with AttributeError",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "eef58f072dd161a1794c86ed0373be3028b2f3be872c6bc386ea08e5fb7ddff9",
+    "changed": "feefb45102cf645fbb45b3d6611e94b4e1e4f175fe5fe7771024a359faa75d0d",
+    "commit": "b3f034be915a8caf1f152aa1584fb540ecb0f1d5",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "3501a273-b3fe-4f5d-86a9-9887894850c7",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "2d07184a9612bb260991508f92d1501d84a6f3a38cdde391d6d6d81b26e6e4a3",
+      "proof": "eea160943ab38901aaeb0ef8ca44e39b61378b9c0ffd60216b335ebafd13fe4a",
+      "requirements": "121236be655d2c80e145cb74e56288b4c989c594abf6be561b310174570f4586",
+      "review_level": "P1",
+      "tests_workflows": "7aa7d93c472ac6ec29f6498f9dd6a03a04ecaf5264e85c7c006434732ecaf73b"
+    },
+    "status": "clean"
+  },
+  "reviewer": "codex",
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T01:20:13.292060+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:21:56.188586+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:24:04.743356+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "47462b03b5dae90c8642f076c356945dbb9fc9c0",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Handle per-theme light and dark token values for shadow, radius, and spacing in theme-drift checks",
+  "worker": "antigravity"
+}
