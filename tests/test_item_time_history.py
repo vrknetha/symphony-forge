@@ -681,12 +681,14 @@ timings_rows = []
 for i in range(15):
     started = began + timedelta(seconds=i * 10)
     ended = started + timedelta(seconds=3)
+    run_ended = ended + timedelta(seconds=2)
     at = started.isoformat()
     end_at = ended.isoformat()
+    run_end_at = run_ended.isoformat()
     run_id = f"run-{{i}}"
     with events_path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps({{"id": run_id, "item": item, "round": i + 1, "event": "run start", "kind": "work", "at": at, "model": "claude-sonnet-5-6"}}) + "\\n")
-        handle.write(json.dumps({{"id": f"end-{{i}}", "run_id": run_id, "item": item, "round": i + 1, "event": "run end", "kind": "work", "at": end_at, "outcome": "ok", "model": "claude-sonnet-5-6", "input_tokens": 23_000_000, "cached_input_tokens": 23_000_000, "output_tokens": 0}}) + "\\n")
+        handle.write(json.dumps({{"id": f"end-{{i}}", "run_id": run_id, "item": item, "round": i + 1, "event": "run end", "kind": "work", "at": run_end_at, "outcome": "ok", "model": "claude-sonnet-5-6", "input_tokens": 23_000_000, "cached_input_tokens": 23_000_000, "output_tokens": 0}}) + "\\n")
     receipt = run_usage.build_receipt(
         item, "build", attempt_id=f"large-{{i}}", run_id=run_id,
         model="claude-sonnet-5-6", billing="api_key",
