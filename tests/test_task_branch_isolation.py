@@ -89,3 +89,35 @@ def test_3_start_names_every_overlapping_task(env):
     started = repo.forge("task", "start", "STACK/C")
     assert started.returncode == 0, started.stdout + started.stderr
     assert "on top of STACK/A" in started.stdout
+
+
+def test_5_close_survives_other_open_task_without_state_add_commit(env):
+    repo = configured(env)
+    started_a = repo.forge("task", "start", "STACK/A")
+    assert started_a.returncode == 0, started_a.stdout + started_a.stderr
+    story(repo, doc=DOC, approved=DOC, key="SECOND")
+    path_a = Path(started_a.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    # Give origin/task/STACK-A a commit off main without STACK/A's state-file add commit,
+    # while local task/STACK-A still marks STACK/A as started.
+    orphan_ref = repo.git("rev-parse", "main")
+    repo.git("checkout", "-q", "-B", "tmp-orphan", orphan_ref, cwd=path_a)
+    foreign = env.commit(path_a, "foreign.py", "FOREIGN_VALUE = 2\n")
+    repo.git("push", "-q", "--force", "origin", "tmp-orphan:refs/heads/task/STACK-A", cwd=path_a)
+    repo.git("checkout", "-q", "task/STACK-A", cwd=path_a)
+    repo.git("branch", "-q", "-D", "tmp-orphan", cwd=path_a)
+
+    started_e = repo.forge("task", "start", "SECOND/E")
+    assert started_e.returncode == 0, started_e.stdout + started_e.stderr
+    path_e = Path(started_e.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    env.commit(path_e, "other.py", "SECOND_VALUE = 2\n")
+
+    # Independent task closes cleanly instead of crashing with IndexError.
+    closed = env.close("SECOND/E")
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+    assert "Ready: SECOND/E" in closed.stdout
+
+    # If SECOND/E actually pulls in STACK/A's unmerged commit, close still refuses it.
+    repo.git("cherry-pick", foreign, cwd=path_e)
+    refused = env.close("SECOND/E")
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "SECOND/E includes unmerged commits from STACK/A." in refused.stderr
