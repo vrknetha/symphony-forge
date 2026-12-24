@@ -1,0 +1,85 @@
+{
+  "accounting_since": "2026-12-24T11:55:46.539969+00:00",
+  "branch": "task/FORGE-COST-1-STORY",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/PUBLISH",
+      "ended_at": "2026-12-24T10:07:07.058901+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4a5905ff-81bf-41f7-801e-68ea95f23921"
+    },
+    {
+      "at": "2026-12-18T13:14:43.497375+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c7bbe5d5-5c71-4ddd-8398-5fc140bf6ab1"
+    },
+    {
+      "at": "2026-12-18T23:07:04.505293+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:47:21+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9de85655-4f60-4562-9019-f647c3d09637"
+    },
+    {
+      "at": "2026-12-18T23:48:47.306820+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7f00a01b-f91b-4a8d-bf73-fb3a4ca13a2e"
+    },
+    {
+      "at": "2026-12-19T07:28:28.464640+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d3ddb9b7-3296-457b-8467-1525cb172457"
+    },
+    {
+      "at": "2026-12-19T12:04:35.530827+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-COMMANDS",
+      "ended_at": "2026-12-19T12:51:47+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0d39e824-ffe7-4776-88e9-83d3dab4bcd6"
+    },
+    {
+      "at": "2026-12-19T12:53:17.276293+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:44:51Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6b2f2590-5e5b-494f-8364-278682dd2dd3"
+    },
+    {
+      "at": "2026-12-21T07:56:57.918006+00:00",
+      "dependency": "FORGE-FILEQUEUE-1/ORDER",
+      "ended_at": "2026-12-22T08:58:22Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0cebb69e-9271-4746-87dd-2d3329e16940"
+    },
+    {
+      "at": "2026-12-22T15:41:49.965357+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "44f889de-7422-4282-a971-89f0ebded7eb"
+    },
+    {
+      "at": "2026-12-24T11:55:46.523977+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
