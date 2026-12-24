@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/templates/starter/.gitignore\tSimpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
+      "kind": "simplify",
+      "path": "src/forge/templates/starter/.gitignore",
+      "line": 10,
+      "text": "Simpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
+      "from": "review",
+      "item": "starter-gitignore-layout-shift",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
