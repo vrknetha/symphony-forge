@@ -1,0 +1,29 @@
+{
+  "accounting_since": "2026-12-24T12:46:49.429745+00:00",
+  "branch": "task/FORGE-BOARD-CTO-2-CTO-COST-DATA",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "ended_at": "2026-12-24T10:19:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "762f5022-ab36-4530-8b0a-c1a05e61b000"
+    },
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-COST-1/STORY",
+      "ended_at": "2026-12-24T12:45:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24eb4cac-2782-4da2-a4e5-f2d38446f3c7"
+    },
+    {
+      "at": "2026-12-24T12:46:49.408486+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
