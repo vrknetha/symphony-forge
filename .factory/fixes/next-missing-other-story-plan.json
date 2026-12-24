@@ -7,9 +7,58 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_builder() in src/forge/workflows/item_status.py",
+      "file": "src/forge/workflows/item_status.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 146,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unrecorded approach \u2192 add the Need, Simplest option and Existing code reused lines",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "fd073dcbf1d573e8113c897919a5479ed9d0bcf7f5c8be46aff8b2b8f35483af",
+    "changed": "db0c0755d50d783d4191bdb3cabf6f3162f0d2e7226f46972eb15cde4bbfa18e",
+    "commit": "1915111b0c49b3d91bd75cc6d33d6132820640ff",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe review bundle reports `Approach before code` as missing. The fix has no `Before coding:` record to compare the diff against. This is advice only and does not hold the merge. The code itself is small and reuses the existing `_plan` reader and the story text that `_story` already loads (`item_status.py:145-148`). I took the missing record from the bundle and could not inspect git history to confirm it.",
+        "file": "src/forge/workflows/item_status.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 146,
+        "priority": "P3",
+        "title": "Simpler: unrecorded approach \u2192 add the Need, Simplest option and Existing code reused lines",
+        "work": 1
+      }
+    ],
+    "id": "feaec4c8-c8df-4b5b-9c0a-ff5c4b6931d1",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "0fe3a5b2bfcc3790c9be0a2ca78bd47813342d4519985e19d46bcf86d664842a",
+      "product": "78e7b1db9f194935f37cc309adc0eda6fd03eb879240e1b02be433b433bd03ce",
+      "proof": "fe6bdea834598df8fb4157ddb06921d569eab3874a292283381fe11b3d5b8b16",
+      "requirements": "3e4d90df51cecb61f8c68c08091c03cd4b872bf366ed13935c410abda4e3a7e1",
+      "review_level": "P1",
+      "tests_workflows": "1f921967aaedf8f1c7dff61d071a5140931e02bc6271a43ff89fc4cd7bea555c"
+    },
+    "status": "clean"
+  },
   "reviewer": "codex",
   "round": 1,
-  "status": "working",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-24T01:10:52.831990+00:00",
@@ -19,6 +68,10 @@
       "at": "2026-12-24T01:12:18.382252+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:17:40.285116+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
