@@ -7,13 +7,30 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T15:51:15.604353+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T15:52:56.459272+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "2c11feec9e64bc1e530b847b4d6f54bd4d107996",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Add Gemini API rates, API-equivalent CTO cost estimates, compact M/B token formatting, and reconcile story cold-read totals"
+  "why": "Add Gemini API rates, API-equivalent CTO cost estimates, compact M/B token formatting, and reconcile story cold-read totals",
+  "worker": "antigravity"
 }
