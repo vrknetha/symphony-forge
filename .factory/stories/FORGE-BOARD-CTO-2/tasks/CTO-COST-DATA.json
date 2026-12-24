@@ -2,7 +2,12 @@
   "accounting_since": "2026-12-24T12:46:49.429745+00:00",
   "branch": "task/FORGE-BOARD-CTO-2-CTO-COST-DATA",
   "human_touches": 0,
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T09:36:18.291938+00:00",
@@ -23,7 +28,19 @@
     {
       "at": "2026-12-24T12:46:49.408486+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T12:47:41.738772+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
-  "touch_tracking": true
+  "stuck": {
+    "close": null,
+    "head": "5c25d75a83e574be1dd8b89a9296245937cfdb81",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
 }
