@@ -1,0 +1,70 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_cto_v2_metrics.py\tTest: actual pre-merge blocking findings caught with incomplete-history flags\tFORGE-BOARD-CTO-2/CTO-METRICS",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_metrics.py",
+      "line": 468,
+      "text": "Test: actual pre-merge blocking findings caught with incomplete-history flags",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_metrics.py\tTest: author-credited alphabetical per-developer efficiency metrics\tFORGE-BOARD-CTO-2/CTO-METRICS",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_metrics.py",
+      "line": 521,
+      "text": "Test: author-credited alphabetical per-developer efficiency metrics",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_metrics.py\tTest: bounded six-week per-story human touches and separate completed stories\tFORGE-BOARD-CTO-2/CTO-METRICS",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_metrics.py",
+      "line": 456,
+      "text": "Test: bounded six-week per-story human touches and separate completed stories",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_metrics.py\tTest: single-sample cycle and flow efficiency with measured sample coverage\tFORGE-BOARD-CTO-2/CTO-METRICS",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_metrics.py",
+      "line": 485,
+      "text": "Test: single-sample cycle and flow efficiency with measured sample coverage",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_cto.py\tNot done: actual pre-merge blocking findings caught with incomplete-history flags",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_cto.py",
+      "line": 398,
+      "text": "Not done: actual pre-merge blocking findings caught with incomplete-history flags",
+      "from": "review",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board_cto_v2_metrics.py\tFollow-up: exercise merge-touch preservation beyond the weekly PR cache",
+      "kind": "edge",
+      "path": "tests/test_board_cto_v2_metrics.py",
+      "line": 68,
+      "text": "Follow-up: exercise merge-touch preservation beyond the weekly PR cache",
+      "from": "review",
+      "item": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

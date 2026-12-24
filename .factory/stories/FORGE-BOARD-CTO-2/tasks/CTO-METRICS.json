@@ -1,0 +1,173 @@
+{
+  "accounting_since": "2026-12-24T09:37:41.364510+00:00",
+  "branch": "task/FORGE-BOARD-CTO-2-CTO-METRICS",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "_blocking_findings() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 398,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: actual pre-merge blocking findings caught with incomplete-history flags",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 468,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: actual pre-merge blocking findings caught with incomplete-history flags",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 485,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: single-sample cycle and flow efficiency with measured sample coverage",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 456,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: bounded six-week per-story human touches and separate completed stories",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_metrics_computes_pace_single_sample_flow_blocking_catches_and_author_efficiency() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 521,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: author-credited alphabetical per-developer efficiency metrics",
+      "work": 2
+    },
+    {
+      "area": "_seed_v2_history() in tests/test_board_cto_v2_metrics.py",
+      "file": "tests/test_board_cto_v2_metrics.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 68,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: exercise merge-touch preservation beyond the weekly PR cache",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "58241949765acfbc43853bc25c0a8b2093784e3cfc542a0ed345ad07df6d3e96",
+    "changed": "309bd3d37c793e2aaf8d610707465ec0b10fdc381b9d7175a848f461faa51413",
+    "commit": "bc558639dde7449283343679cd8936ef6f215a7d",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b286415b-e99b-4a5f-ba48-643e451dc804",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c1c6c7cdf1c4ee86db0f22ddb8f494c732c00f6d0288e099f67a4044a310594b",
+      "proof": "0dc12f11648665fad961c6327f30a7feee8a1b0246c4bf7becc45a698987e9fb",
+      "requirements": "ca33f13ffb8768717fc8ad301bd5d117c3308f4ecf8609d98f09f6b65ad6337f",
+      "review_level": "P1",
+      "tests_workflows": "4b2f6c12876891a65d27eb11476b076e973673128964707929d447cbd94c5846"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T09:37:41.351783+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T09:38:19.471815+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T09:52:15.844513+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T09:52:29.722655+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T10:01:38.896901+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T10:01:38.898255+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T10:11:02.782227+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T10:11:45.222266+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-24T10:01:38.898255+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "tests/test_board_cto_v2_metrics.py",
+    "reason": "One more round: distinct boundary story touch counts committed and verified green",
+    "wait_id": "0703d833-dea4-4066-8fbb-44d04ae248cd",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "7bcad62b-ed4e-4da3-9142-3b4d1539d9aa",
+    "head": "94f1337b77788d12f1f571afdd8e8da7905a073b",
+    "keys": {},
+    "round": 1
+  },
+  "touch_ids": [
+    "c19e5e5f5b2ec61d9425ca9e"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}
