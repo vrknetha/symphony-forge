@@ -1,5 +1,6 @@
 {
   "accounting_since": "2026-12-24T14:00:01.559286+00:00",
+  "allow_large": "Release v1.2.69 version bump touches 7 release pin and workflow files",
   "base": "727dc1a882d0a3474a51b8fed281d7ac07872118",
   "branch": "fix/release-v1-2-69",
   "done_when": "Version is bumped to 1.2.69, release notes cover all client-visible changes since v1.2.68, release pins and synced repo files are refreshed, README results are updated, and release-notes-check passes for v1.2.69",
