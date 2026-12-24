@@ -1,0 +1,21 @@
+{
+  "accounting_since": "2026-12-24T07:07:44.769301+00:00",
+  "branch": "task/FORGE-BOARD-CTO-1-INSIGHTS-UI",
+  "human_touches": 0,
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T06:41:59.204420+00:00",
+      "dependency": "FORGE-BOARD-CTO-1/BRAND-METRICS",
+      "ended_at": "2026-12-24T07:01:35.071309+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "5e08ee6b-f119-46f4-9665-73c58620a078"
+    },
+    {
+      "at": "2026-12-24T07:07:44.752000+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true
+}
