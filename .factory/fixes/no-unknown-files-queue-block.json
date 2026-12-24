@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T04:24:47.585339+00:00",
+  "base": "2a7d31588b4e3eb970d60321545c1a9d891a57fc",
+  "branch": "fix/no-unknown-files-queue-block",
+  "done_when": "Open fixes without declared scope or changed files no longer block unrelated story tasks or other fixes across task start, fix start, forge next, or dispatch, and still block overlapping work as soon as they declare or edit a shared file",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T04:24:47.566566+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Stop blocking queued work on unknown files when an open fix has no known overlapping paths"
+}
