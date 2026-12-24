@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-22T18:14:14.814301+00:00",
   "branch": "task/FORGE-COST-1-PUBLISH",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "all_receipts() in src/forge/workflows/item_usage.py",
@@ -203,7 +203,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -263,12 +263,23 @@
       "at": "2026-12-24T08:38:14.803602+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-24T09:05:24.911433+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-24T08:38:14.803602+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/workflows/item_usage.py",
-    "wait_id": "1a1bab18-e4ee-4590-87ad-5fbd261a5369"
+    "reason": "One more round: all 5 findings fixed and verified",
+    "wait_id": "1a1bab18-e4ee-4590-87ad-5fbd261a5369",
+    "worker_round": 2
   },
   "stuck": {
     "close": "b18d2f0f-884a-4779-8186-bdf211a9cd43",
@@ -279,6 +290,10 @@
     },
     "round": 1
   },
+  "touch_ids": [
+    "73e85c1d17538950bd56fa83"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
