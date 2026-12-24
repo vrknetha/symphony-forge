@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T14:54:41.802666+00:00",
+  "base": "727dc1a882d0a3474a51b8fed281d7ac07872118",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-37",
+  "done_when": "These tests pass on the default branch: tests/test_board_card_clamp_and_header_repo.py::test_1_board_clamps_long_now_details_and_insights_rework_titles, tests/test_model_run_token_counts.py::test_8_pull_request_shows_reported_output_with_unknown_input",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T14:54:41.788514+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_board_card_clamp_and_header_repo.py::test_1_board_clamps_long_now_details_and_insights_rework_titles, tests/test_model_run_token_counts.py::test_8_pull_request_shows_reported_output_with_unknown_input"
+}
