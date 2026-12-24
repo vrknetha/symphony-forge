@@ -2,13 +2,206 @@
   "accounting_since": "2026-12-24T06:43:01.927440+00:00",
   "branch": "task/FORGE-BOARD-CTO-1-BRAND-METRICS",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "summary() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 250,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Human touches are unknown for normally merged items because the merge touch is read from the raw state file",
+      "work": 1
+    },
+    {
+      "area": "_cached_bodies() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 93,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Published pull request records disappear from the CTO metrics once the PR cache is a minute old",
+      "work": 2
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 27,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Finding categories miss Forge's own \"Simpler:\" titles and common word forms",
+      "work": 1
+    },
+    {
+      "area": "summary() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 260,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "A review run that failed to finish counts as a rework round and spoils a clean first pass",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 34,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Title cleanup deletes the product name Forge and the word after it",
+      "work": 1
+    },
+    {
+      "area": "src/forge/board_app/shell.html",
+      "file": "src/forge/board_app/shell.html",
+      "gain": 4,
+      "harm": 3,
+      "line": 13,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 1
+    },
+    {
+      "area": "src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 1,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: unrecorded approach \u2192 record the need, choice and reuse",
+      "work": 1
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9e7f509fece43275df7e3a7ef988c48108cfda83d9ca8173ee1772e90e1bf824",
+    "changed": "d4f5a4efc9f8d1104f6b3dc7d1fcc5bcc3029dd7d9e8decab4c34925695628a7",
+    "commit": "78a7d338da1724c147e890d9df857165c39c1145",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6,
+      "7": 7
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a teammate merges through Forge and opens the CTO summary.\n\nMedian human touches comes back null, and every item counts as unknown.\n\n`summary()` passes the raw landed `state` to `_human_touch_count`. Forge computes `touch_merge` only after the merge (`owner_choices.py:137`) and writes it into the pull request's time record under `state` (`time_records.py:686-692`), not into the committed state file. So `tracked and merge` is false.\n\nThe fallback reads a top-level `human_touches` key from the published record. `how_it_went` never writes that key (`time_records.py:750`).\n\n`test_1` passes only because its fixtures put `touch_merge` in committed state files and a top-level `human_touches` in PR bodies.\n\nFix: pass `data[\"state\"]`, the combined state that `how_it_went` uses, and delete the dead fallback. Change the fixture so `touch_merge` exists only in the published record.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 250,
+        "priority": "P1",
+        "title": "Human touches are unknown for normally merged items because the merge touch is read from the raw state file",
+        "work": 1
+      },
+      {
+        "body": "Gain 5, Work 2, Harm 3\nRaise: Functional\nCase: normal use - Insights is opened or refreshed more than 60 seconds after the last GitHub read, on a machine that did not build the items.\n\nReviews, CI failures and touches from published records drop to zero or unknown, even though item pages still show them.\n\n`cached_prs()` calls `_cached` with the 60-second lifetime, a no-op fetch and no `stale=True` (`board_facts.py:329-331`), so it returns None once expired. `untrimmed()` can serve its cached view without refreshing that cache.\n\nThe other sources do not cover this:\n- `past-people` is written only by the upgrade backfill.\n- `board_facts.details()` requests no `body` (`board_facts.py:506-508`). The loop at lines 98-101 can never add one, yet it can make an extra `gh pr list` call while holding `snapshots.lock`.\n- Landed commit messages hold only outcome lines.\n\n`test_1` passes because the server has just written the cache.\n\nFix: read the same bodies the board rows use, allowing the stale cache (for example `board_facts.prs(top, people=True)`), and delete the `details()` loop. The weekly lists also cover only about six weeks, so older items in the sample need the existing `merged_before_weeks` lookup.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 93,
+        "priority": "P1",
+        "title": "Published pull request records disappear from the CTO metrics once the PR cache is a minute old",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a review raises a `Simpler:` finding, or a title says a command \"fails\".\n\nThe quality panel's category counts are wrong: the over-engineering bucket stays near zero and the findings land in Other or another bucket.\n\nEach pattern ends with `\\b` after a stem. `simpl` therefore does not match \"Simpler\", \"simplify\" or \"simplicity\". `duplicat` does not match \"duplicate\", `over-?engineer` does not match \"over-engineering\", and `flak` does not match \"flaky\". `fail`, `crash`, `leak` and `deadlock` also miss \"fails\", \"failed\", \"crashes\", \"leaks\" and \"deadlocks\".\n\nFor example, \"Simpler: remove the helper\" is counted as Other. The new test asserts nothing about this bucket.\n\nFix: let the stems take suffixes (such as `simpl\\w*` and `fail\\w*`), and add a `Simpler:` finding to the test fixture.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 27,
+        "priority": "P1",
+        "title": "Finding categories miss Forge's own \"Simpler:\" titles and common word forms",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Functional\nCase: normal use - the review tool errors or is interrupted, `forge close` is rerun, and the review passes.\n\nThe item is reported as not first-pass clean, gains an extra rework round and can appear under Most rework, although nothing was reworked.\n\nClose records a `review result` with `outcome=\"failed\"` and `findings=None` when a review does not complete (`close.py:498-500`). The retry is a known cause, \"retry after failed review\" (`review_cause.py:242-243`). Each such result becomes its own round in `time_records`, and `_reviews(entry)` counts it as one. Only mechanical and skipped results are subtracted here, so one failed attempt plus one clean review gives `represented == 2`. Its null findings also set `partial_history`.\n\nFix: exclude `review result` events with `outcome == \"failed\"` from the represented count, the same way mechanical ones are excluded.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 260,
+        "priority": "P1",
+        "title": "A review run that failed to finish counts as a rework round and spoils a clean first pass",
+        "work": 1
+      },
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Functional\nCase: normal use - a reworked fix has a title such as \"A Forge upgrade silently removed the client's check\".\n\nThe Most rework list shows broken English (\"A silently removed the client's check\").\n\n`_FORGE_CMD_RE` is case-insensitive and matches `Forge` followed by any word except \"was\". It therefore removes ordinary prose such as \"Forge upgrade\", \"Forge can\" or \"Forge suggests\", which appears in many of this repository's fix titles. The item asks for command text to be removed and the titles to stay plain English.\n\nFix: strip only real command invocations, for example lowercase `forge` followed by a known command word, and add a prose \"Forge\" title to the fixture.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 34,
+        "priority": "P1",
+        "title": "Title cleanup deletes the product name Forge and the word after it",
+        "work": 1
+      },
+      {
+        "body": "Gain 4, Work 1, Harm 3\nRaise: Gate\nCase: normal use - a person opens the board and sees the new header and relies on the new metrics.\n\nNo real walk of the user-facing Done-when item is recorded.\n\nForge found no `Functional check:` paragraph in the worker's last commit message. This part is user-facing: it changes the live header in light and dark themes and adds `/board.json?page=cto`.\n\nRun `forge board` on a repository with real merged work. Check the header in both themes, read the CTO payload again after more than a minute, compare it with the item pages, and record what was seen.",
+        "file": "src/forge/board_app/shell.html",
+        "gain": 4,
+        "harm": 3,
+        "line": 13,
+        "priority": "P1",
+        "title": "Gate: functional check",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\n\nThe approach-before-code lines are reported as missing for this branch, so there is no record of why `board_cto.py` re-derives each item's records instead of using what the board rows already carry.\n\nAdd the three lines in a later commit message, stating the need, the simplest option chosen and the existing code reused. This is advice and does not block.",
+        "file": "src/forge/workflows/board_cto.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 1,
+        "priority": "P2",
+        "title": "Simpler: unrecorded approach \u2192 record the need, choice and reuse",
+        "work": 1
+      }
+    ],
+    "id": "a49d13a6-913f-4161-927c-aea885af15ed",
+    "last_finding_number": 7,
+    "review_inputs": {
+      "cited": "02c8f9344f92c9b202ad762c8df9446d3316ef5b5a14edd309bae5aca292d0aa",
+      "product": "2410ebc7d246f2fd0bbcf08b2362d7baf38bcfd6a30f9a390991880ea9f810fb",
+      "proof": "300ccd0715300d1c9b2ae06956839c65d6ce797bbfc913045e58605e4e60f847",
+      "requirements": "80c2a0e03215c566cb387c53626d7601f7045fa2e4226139dd0d5fe4ce6d0ac9",
+      "review_level": "P1",
+      "tests_workflows": "a343c1ad4cca9c7c045bf873aebd8e9612a6d5bcce0dd155f6fbc053cea3dbe8"
+    },
+    "status": "blocked"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T06:43:01.913728+00:00",
@@ -18,6 +211,10 @@
       "at": "2026-12-24T06:43:39.320014+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T06:54:49.080161+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
