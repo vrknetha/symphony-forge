@@ -183,6 +183,9 @@ def validate_usage(usage: Any) -> None:
             values = usage[field]
             if not isinstance(values, list) or not all(isinstance(r, str) and r for r in values):
                 raise ValueError(f"Invalid {field}")
+    if "settled_before" in usage:
+        if not isinstance(usage["settled_before"], str) or when(usage["settled_before"]) is None:
+            raise ValueError("Invalid settled_before")
 
 
 def check_non_token_bounds(value: Any, limit: int, *, _in_tokens: bool = False) -> None:
@@ -499,11 +502,16 @@ def read_usage_snapshot(
     pub_settled_attempts = {a for a in (prev.get("settled_attempts") or []) if isinstance(a, str) and a}
     has_settled_attempts = "settled_attempts" in prev
     prev_until = when(prev.get("until"))
+    settled_before = when(prev.get("settled_before"))
+    if settled_before is None and not has_settled_attempts and pub_groups and prev_until is not None:
+        settled_before = prev_until
     local_by_id = {r["attempt_id"]: r for r in receipts if r.get("attempt_id")}
 
     settled_receipts: list[dict[str, Any]] = []
     open_receipts: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
+    skipped_attempts: set[str] = set()
+    skipped_runs: set[str] = set()
 
     for pub_open in pub_open_rows:
         aid = pub_open.get("attempt_id")
@@ -526,7 +534,11 @@ def read_usage_snapshot(
                 continue
             if receipt.get("role") == "legacy" and run_id and run_id in pub_settled_runs:
                 continue
-            if not has_settled_attempts and _is_settled(receipt, None, prev_until):
+            if settled_before is not None and _is_settled(receipt, None, settled_before):
+                if isinstance(aid, str) and aid:
+                    skipped_attempts.add(aid)
+                if isinstance(run_id, str) and run_id:
+                    skipped_runs.add(run_id)
                 continue
         if _is_terminal(receipt) and run_usage.has_usage(receipt):
             settled_receipts.append(receipt)
@@ -536,10 +548,12 @@ def read_usage_snapshot(
     groups = merge_groups(pub_groups, from_receipts(settled_receipts))
     compact_open = _compact_open(open_receipts)
     settled_runs = sorted(
-        pub_settled_runs | {r["run_id"] for r in settled_receipts if isinstance(r.get("run_id"), str) and r["run_id"]}
+        pub_settled_runs | skipped_runs
+        | {r["run_id"] for r in settled_receipts if isinstance(r.get("run_id"), str) and r["run_id"]}
     )
     settled_attempts = sorted(
-        pub_settled_attempts | {r["attempt_id"] for r in settled_receipts if isinstance(r.get("attempt_id"), str) and r["attempt_id"]}
+        pub_settled_attempts | skipped_attempts
+        | {r["attempt_id"] for r in settled_receipts if isinstance(r.get("attempt_id"), str) and r["attempt_id"]}
     )
     out: dict[str, Any] = {
         "groups": groups,
@@ -547,6 +561,7 @@ def read_usage_snapshot(
         **({"open_attempts": compact_open} if compact_open else {}),
         **({"settled_runs": settled_runs} if settled_runs else {}),
         **({"settled_attempts": settled_attempts} if settled_attempts else {}),
+        **({"settled_before": settled_before.isoformat()} if settled_before is not None else {}),
     }
     settled_times = [
         at for r in settled_receipts

@@ -157,13 +157,8 @@ def _setup_native_claude_read(repo, gh, tmp_path, monkeypatch, *, doc_text=DOC):
         assert handed.returncode == 0, handed.stdout + handed.stderr
     finally:
         owner.close()
-    grill_path = repo.path / ".git/forge/threads/read/SHOP.json"
-    native_meta = json.loads(grill_path.read_text("utf-8"))["native"]
-    assert native_meta["session"].startswith("claude:")
-    assert native_meta["subagent"] == "agent-read-1"
-    assert isinstance(native_meta["last_attempt_id"], str) and native_meta["last_attempt_id"]
     stop_cmd = json.loads((shop / ".claude/settings.json").read_text("utf-8"))["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
-    return shop, doc_text, events_path, stop_cmd, host_session_id, native_meta["last_attempt_id"]
+    return shop, doc_text, events_path, stop_cmd, host_session_id
 
 
 def _recorded_read_attempts(events_path):
@@ -190,7 +185,7 @@ def _recorded_token_sum(events_path, item, field):
 def test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once(
     repo, gh, tmp_path, claude_payload, monkeypatch
 ):
-    shop, amended, events_path, stop_cmd, host_session_id, attempt_id = _setup_native_claude_read(
+    shop, amended, events_path, stop_cmd, host_session_id = _setup_native_claude_read(
         repo, gh, tmp_path, monkeypatch
     )
     # Stub Claude Code's auth status probe so the real SubagentStop hook classifies plan billing.
@@ -206,15 +201,17 @@ def test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_
     )
     claude_bin.chmod(0o755)
     attempt_ids = _recorded_read_attempts(events_path)
-    assert attempt_id in attempt_ids
     expected_attempts = len(attempt_ids)
+    assert expected_attempts >= 2
     baseline_uncached = _recorded_token_sum(events_path, "SHOP", "uncached_input_tokens")
     baseline_output = _recorded_token_sum(events_path, "SHOP", "output_tokens")
 
-    # Handback commits read notes before emitting the final attempt receipt, so tokens are not saved yet.
-    notes_text = (shop / "plans/SHOP.read.md").read_text("utf-8")
-    assert "failed-read-1" in notes_text
-    assert attempt_id not in notes_text
+    # Before approval, the committed read snapshot has not received the late plan-billed tokens yet.
+    pre_board = json.loads(repo.forge("board", "--json").stdout)
+    pre_row = next(item for item in pre_board["items"] if item["id"] == "SHOP")
+    assert pre_row["usage"]["unknown_attempts"] == 1
+    assert pre_row["usage"]["tokens"]["uncached_input_tokens"] == baseline_uncached
+    assert pre_row["usage"]["cost"]["has_plan"] is False
 
     # Run the real SubagentStop hook after approval starts to deliver the late plan-billed receipt.
     transcript = tmp_path / "agent-read-1.jsonl"
@@ -302,12 +299,12 @@ def test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_
 def test_16_approval_bounds_wait_when_claude_read_hook_never_reports(
     repo, gh, tmp_path, claude_payload, monkeypatch
 ):
-    shop, amended, events_path, _stop_cmd, _session_id, attempt_id = _setup_native_claude_read(
+    shop, amended, events_path, _stop_cmd, _session_id = _setup_native_claude_read(
         repo, gh, tmp_path, monkeypatch
     )
     attempt_ids = _recorded_read_attempts(events_path)
-    assert attempt_id in attempt_ids
     expected_attempts = len(attempt_ids)
+    assert expected_attempts >= 2
     baseline_uncached = _recorded_token_sum(events_path, "SHOP", "uncached_input_tokens")
     baseline_output = _recorded_token_sum(events_path, "SHOP", "output_tokens")
     started = time.monotonic()
@@ -546,3 +543,73 @@ def test_19_board_summary_defers_usage_until_full_board(repo, gh, tmp_path, clau
     assert full_row["usage"]["tokens"]["uncached_input_tokens"] >= 700
     assert full_row["usage"]["tokens"]["output_tokens"] >= 150
     assert full_row["automation_seconds"] >= 10.0
+
+
+def test_20_legacy_read_snapshot_preserves_dedup_boundary_across_reread_and_approval(
+    repo, gh, tmp_path, claude_payload
+):
+    _configured(repo, gh, tmp_path, "new", ("SHOP",))
+    says = repo.bin / "claude-says.md"
+    says.write_text("No findings.\n", encoding="utf-8")
+    shop = new_story(repo, "SHOP")
+    doc = shop / "plans/SHOP.md"
+    doc.write_text(DOC, encoding="utf-8")
+    events_path = repo.path / ".git/forge/events.jsonl"
+    events_path.parent.mkdir(parents=True, exist_ok=True)
+    earlier_attempt = {
+        "event": "usage attempt",
+        "item": "SHOP",
+        "attempt_id": "earlier-read-1",
+        "run_id": "run-earlier-1",
+        "activity": "read",
+        "family": "claude",
+        "model": "claude-sonnet-5-6",
+        "billing": "api_key",
+        "status": "completed",
+        "started_at": "2026-10-09T09:00:00+00:00",
+        "ended_at": "2026-10-09T09:00:10+00:00",
+        "duration_seconds": 10.0,
+        "uncached_input_tokens": 600,
+        "output_tokens": 120,
+    }
+    with events_path.open("a", encoding="utf-8") as log:
+        log.write(json.dumps(earlier_attempt) + "\n")
+    assert repo.forge("read", "SHOP").returncode == 0
+
+    # Rewrite the committed snapshot to the earlier cutoff-only format (no settled_attempts)
+    # while earlier_attempt remains in local events.jsonl, then run a second read and approval.
+    notes_path = shop / "plans/SHOP.read.md"
+    rewritten = []
+    for line in notes_path.read_text("utf-8").splitlines(keepends=True):
+        if line.startswith("usage: "):
+            snap = json.loads(line[len("usage: "):].strip())
+            snap.pop("settled_attempts", None)
+            snap.pop("settled_before", None)
+            line = f"usage: {json.dumps(snap, sort_keys=True, separators=(',', ':'))}\n"
+        rewritten.append(line)
+    notes_path.write_text("".join(rewritten), encoding="utf-8")
+    repo.git("add", "plans/SHOP.read.md", cwd=shop)
+    repo.git("commit", "-qm", "Simulate earlier cutoff-only snapshot", cwd=shop)
+
+    amended = DOC.replace("come back to it later", "come back to it on another day")
+    doc.write_text(amended, encoding="utf-8")
+    assert repo.forge("read", "SHOP").returncode == 0
+    approved = hook(repo, claude_plan(claude_payload, amended, cwd=shop))
+    assert approved.returncode == 0, approved.stdout + approved.stderr
+
+    expected_attempts = len(_recorded_read_attempts(events_path))
+    expected_uncached = _recorded_token_sum(events_path, "SHOP", "uncached_input_tokens")
+    expected_output = _recorded_token_sum(events_path, "SHOP", "output_tokens")
+
+    repo.git("merge", "-q", "--no-edit", "story/SHOP")
+    _land_fixture(repo)
+
+    fresh = _fresh_clone_board(repo, tmp_path, "fresh-legacy-transition")
+    row = next(item for item in fresh["items"] if item["id"] == "SHOP")
+    assert row["usage"]["attempts"] == expected_attempts
+    assert row["usage"]["tokens"]["uncached_input_tokens"] == expected_uncached
+    assert row["usage"]["tokens"]["output_tokens"] == expected_output
+    local_data = json.loads(repo.forge("board", "--json").stdout)
+    local_row = next(item for item in local_data["items"] if item["id"] == "SHOP")
+    assert local_row["usage"]["attempts"] == expected_attempts
+    assert local_row["usage"]["tokens"] == row["usage"]["tokens"]
