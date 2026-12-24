@@ -506,7 +506,7 @@ Ask owner decisions via the host tool (`ask_question` Antigravity, `AskUserQuest
 `request_user_input` Codex Plan) or `resolve <target> <choice>` (Codex Default / `forge-slack`, or
 plain choice in a `--kind ask --item` thread); `--resolve` verifies it (or terminal).
 
-`forge board` opens a live page on 127.0.0.1 with a per-run token and auto-refreshes.
+`forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
 It adds `team` for the team's summary.
 
