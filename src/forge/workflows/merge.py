@@ -350,7 +350,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                 break
             item_state = story.json_of(story.show(top, head, repo.state_path(item)))
             body = close._refresh_record(top, item, item_state, pr)
-            if queued_pr and not merged_externally:
+            if queued_pr:
                 body = QUEUE_RECORD.sub("", body.rstrip())
             if "/" in item:
                 key, tid = item.split("/")
@@ -370,7 +370,7 @@ def merge(args: argparse.Namespace, *, refreshed: bool = False) -> int:
                         record["queued_default"] = True
                     body += "\n\nForge-story-done: " + json.dumps(record)
             suffix = f"\n\nForge-merged: {item}"
-            if queued_pr and not merged_externally:
+            if queued_pr:
                 # A removal event identifies the temporary queue commit, not the submitted PR head.
                 suffix += f"\n\n<!-- forge-queue-head: {head} {queued_pr['last_removal']} -->"
             body = close._bounded_body(body, suffix=suffix)

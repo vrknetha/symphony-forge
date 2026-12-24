@@ -196,7 +196,8 @@ if args[:2] == ["pr", "list"] and (here / "externally-merged").exists():
     print(json.dumps([{"number": 7, "title": "Tidy README", "state": "MERGED",
                        "mergedAt": "2026-12-24T00:00:00Z", "isDraft": False,
                        "headRefName": "fix/tidy-readme", "headRefOid": head,
-                       "baseRefName": "main", "body": "", "url": "https://github.com/acme/shop/pull/7"}]))
+                       "baseRefName": "main", "body": "<!-- forge:begin -->\\n<!-- forge:end -->",
+                       "url": "https://github.com/acme/shop/pull/7"}]))
     sys.exit(0)
 '''
     stub.write_text(stub.read_text("utf-8").replace(
@@ -204,10 +205,13 @@ if args[:2] == ["pr", "list"] and (here / "externally-merged").exists():
 
     monkeypatch.setenv("FORGE_CHECKS_WAIT", "2")
     monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    edits_before_merge = len(env.gh_calls("pr", "edit"))
     merged = env.repo.forge("merge", item)
 
     assert merged.returncode == 0, merged.stdout + merged.stderr
     assert f"Merged {item}" in merged.stdout, merged.stdout
     assert not env.gh_calls("pr", "merge"), "must not call gh pr merge after external merge"
+    edits_after_merge = env.gh_calls("pr", "edit")[edits_before_merge:]
+    assert edits_after_merge, "must update the pull request record after external merge"
     assert not where.exists(), "must remove the merged fix worktree"
     assert not env.repo.git("branch", "--list", "fix/tidy-readme")
