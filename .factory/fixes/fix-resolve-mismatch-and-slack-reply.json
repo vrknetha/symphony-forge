@@ -59,6 +59,19 @@
       "security": false,
       "title": "Standard: Joining lines or removing blank lines never counts as a reduction",
       "work": 2
+    },
+    {
+      "area": "listen._route_message() in src/forge/workflows/slack_transport.py",
+      "file": "src/forge/workflows/slack_transport.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 858,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 3,
+      "security": false,
+      "title": "Keep plain Slack approvals scoped to the receiving session",
+      "work": 2
     }
   ],
   "land": {
@@ -67,19 +80,33 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "003771b9c14a140d949591073a795c9365e722390897e67cf33e623338ad2895",
-    "changed": "840827de048fe31b84387b7cdf385463763bfb7aa78a4bab5263810663fc41be",
-    "commit": "d6c89f022fa2341d0a54f5e31d966780b5896c0c",
+    "branch_diff": "749f6805e021f60a3fdde0ae958952fb24e388274d8b80c0d9e9208a01f417c4",
+    "changed": "f2ede39cb0a9971641f3cba458e11ceddbc322c43f477e14798b3b1bb659f62e",
+    "commit": "59436b164ebba25e82393f86a373789dc038e9bd",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {},
-    "findings": [],
-    "id": "27a6d22c-3f36-4d69-83c4-8598b3d35cf9",
-    "last_finding_number": 4,
+    "finding_numbers": {
+      "1": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - An owner explicitly addresses session B with `<@U1> B: Accept` in an ask thread tracked for session A. The checkout comes from B, but `tracked_thread_item` checks only that some session owns the thread. The parser strips the address and records A's item against B's checkout before explicit tracking updates the binding. This can supply verification for an unintended decision. Unlike the settled shared-thread finding, this requires only one ask and crosses sessions. Require the tracked session to match `name` before supplying an implicit item, while preserving explicit resolve replies.\nAdds work: check the receiving session against the thread binding; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/workflows/slack_transport.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 858,
+        "priority": "P1",
+        "title": "Keep plain Slack approvals scoped to the receiving session",
+        "work": 2
+      }
+    ],
+    "id": "880e71ba-d3c2-4e4e-a307-72c2de0df4a7",
+    "last_finding_number": 5,
     "review_inputs": {
-      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "c02111a44b8d44a39981325f91807cd5eec5bc2a58d4f0d77bebd00ead0082d8",
-      "proof": "fab9c1758a8bdbc5829cc742b1465e8f32c4fc04158d4d293436eff6994d7a42",
+      "cited": "e6fce40902dfad66ff7496ca71218204d6ea1f61da6de9b0cbb30c58ef57f804",
+      "product": "1443fbd2f8e9a1c926a3d4c1e3ee2922bad02276ded7fd56839b1e1aa8676bf0",
+      "proof": "a7212df4e9e641fd7cb1546e3cbdc9b69c12a554f3297a560f2e94fce9dfd64d",
       "requirements": "4bca1d68e983a602d168baead1ccbac24aa1801a387d127ec30da446e72d4df1",
       "review_level": "P1",
       "tests_workflows": "68e856727b6e4f7b7c2b1ac1a5b2f2d0557680c4869ae3559c37d844b92c3d8e"
@@ -109,6 +136,10 @@
     },
     {
       "at": "2026-12-24T12:38:36.264620+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T12:59:34.455369+00:00",
       "step": "review"
     }
   ],

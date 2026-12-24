@@ -43,6 +43,17 @@
       "item": "fix-resolve-mismatch-and-slack-reply",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack_transport.py\tKeep plain Slack approvals scoped to the receiving session",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_transport.py",
+      "line": 858,
+      "text": "Keep plain Slack approvals scoped to the receiving session",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }
