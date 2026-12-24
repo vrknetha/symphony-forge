@@ -49,12 +49,20 @@ def heads():
 merged = here / "github-merged"
 if args[:2] == ["pr", "list"] and "--head" in args and merged.exists():
     answer(json.dumps([{{"number": 7, "state": "MERGED", "body": "", "isDraft": False}}]))
+if args[:2] == ["pr", "create"] and "--head" in args:
+    (here / "pr-head").write_text(args[args.index("--head") + 1], "utf-8")
 if args[:2] == ["pr", "view"]:
     all_heads = heads()
     branch = args[2]
+    saved = here / "pr-head"
     if branch.isdigit():
-        branch = next((ref.removeprefix("refs/heads/") for ref in all_heads
-                       if ref.startswith("refs/heads/") and ref != "refs/heads/main"), branch)
+        if saved.exists():
+            branch = saved.read_text("utf-8").strip()
+        else:
+            branch = next((ref.removeprefix("refs/heads/") for ref in all_heads
+                           if ref.startswith("refs/heads/") and ref != "refs/heads/main"), branch)
+    elif "refs/heads/" + branch in all_heads and not saved.exists():
+        saved.write_text(branch, "utf-8")
     state = "MERGED" if merged.exists() else "OPEN"
     oid = (merged.read_text() if merged.exists() else "0" * 40 if (here / "head-moved").exists()
            else all_heads.get("refs/heads/" + branch, ""))
