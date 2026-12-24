@@ -14,8 +14,8 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "b0a0cd3dd6b7db544884ce2ac1c7c34e30c2e9d92dc5131a1c0d79d195d22f7e",
-    "changed": "37a1522434438c7199adf0b9c2a7f94787bddaf4fa606d8b216a2dc04c8a3132",
+    "branch_diff": "ea27f829e6ea3f286d8d674e3618779ce3325c8b76cf5f613c2ca55a14110cbe",
+    "changed": "2ca6e4f8b01e69f995c84e9553e189edb1e3d94b25a4f9ed5a0d5dac3c7045ab",
     "commit": "96d6ebd9f66ee63a68ef874c38c374b3e0ed56e9",
     "dismissals": [],
     "family": "claude",
@@ -25,7 +25,7 @@
     "last_finding_number": 0,
     "review_inputs": {
       "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "product": "6bbd1839c0a74af595259e884ea0008f7bb4c4609017b307401ea6632f3b3918",
+      "product": "0f1659e728551a7576d529832dd7499bda87ff024d35f18a743d914dc9895f81",
       "proof": "8ad3012e284f4500e88f3ec1e72e8ff50141d68ac448256fa5079582e5714f0c",
       "requirements": "8cc74d313876c5984a9bbfad77ab3116e97de23afd5ca613af02d1802b2ec7fc",
       "review_level": "P1",
