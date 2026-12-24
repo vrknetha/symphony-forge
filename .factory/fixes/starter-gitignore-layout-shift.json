@@ -1,0 +1,81 @@
+{
+  "accounting_since": "2026-12-24T03:40:26.387117+00:00",
+  "base": "2a7d31588b4e3eb970d60321545c1a9d891a57fc",
+  "branch": "fix/starter-gitignore-layout-shift",
+  "done_when": "Both starter .gitignore templates match forge sync output by including auth.json and **/out/layout-shift/ so starter init tests pass on main",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/templates/starter/.gitignore",
+      "file": "src/forge/templates/starter/.gitignore",
+      "gain": 1,
+      "harm": 1,
+      "line": 10,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
+      "work": 1
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "5f4c910dc94ae38092522d5a51fa86f998fc8a3a0d87034f4076a88327fc4d4e",
+    "changed": "e7f22f8b6977c0916d407b00c318fba7446f426bdc4f79419b4e56ab07f85b15",
+    "commit": "976b9f2ee7ba9483d6662230bf148e4db1068f2b",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "bc53855a-11c3-4a8e-999c-0f13a18f19ac",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "59d2a109a480fef69d969c067e827e95184aea0ec1fd0e7a424baf8c8fbd3262",
+      "proof": "ffe95d05d540f06c2ab19ac482576fb06552bd616ec1f02bc27e6d4300846ff6",
+      "requirements": "af97fcc9ddbca56267e588b0d03c1b7c6b877c08b282f8ee2a5ca76a2c70cfbb",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "reviewer": "claude",
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T03:40:26.371541+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T03:42:31.800231+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T04:27:07.262913+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T04:31:34.492348+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "734de927-2098-486c-ba30-fc7b0c219f21",
+    "head": "e2f3776d0219ba3bd8ea8462607ee760e38290c7",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Add auth.json and **/out/layout-shift/ to starter .gitignore templates",
+  "worker": "antigravity"
+}
