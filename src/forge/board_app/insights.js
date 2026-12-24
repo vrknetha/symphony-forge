@@ -491,7 +491,7 @@ function qualityAndRework(Board) {
         const title = plain(item.title) || 'Merged change';
         return h('li', {},
           h('details', { class: 'cto-rework-disclosure' },
-            h('summary', { class: 'cto-rework-title' }, title),
+            h('summary', { class: 'cto-rework-title', title }, title),
             h('p', { class: 'cto-rework-full' }, title)),
           h('span', { class: 'cto-rework-meta' }, reworkCounts(item)));
       }))
