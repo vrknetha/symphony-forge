@@ -291,6 +291,10 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     padding-top: 0;
   }
   .cto-rework-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     color: var(--ink);
     font-weight: 600;
     overflow-wrap: anywhere;
