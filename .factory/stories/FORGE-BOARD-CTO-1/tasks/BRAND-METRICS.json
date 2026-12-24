@@ -6,6 +6,7 @@
     "rounds": 0,
     "stop": null
   },
+  "reviewer": "claude",
   "round": 1,
   "status": "working",
   "steps": [
