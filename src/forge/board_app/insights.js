@@ -176,19 +176,12 @@ function formatReworkTax(ai) {
   return `${formatPct(ai.rework_tax_pct)} of round-tagged tokens went to rework after round 1 · ${coverage}`;
 }
 
-function billingLabel(billing) {
-  if (billing === 'api_key') return 'API key';
-  if (billing === 'plan') return 'On plan';
-  if (billing === 'mixed') return 'Mixed';
-  return 'Unavailable';
-}
-
 function blockingIssuesLabel(d) {
   const caught = d.blocking_findings_caught ?? 0;
   if (d.blocking_findings_incomplete) {
-    return `${caught}+ confirmed blocking issues caught (incomplete)`;
+    return `${caught}+ blocking issues caught before merge (incomplete)`;
   }
-  return plural(caught, 'blocking issue caught', 'blocking issues caught');
+  return `${plural(caught, 'blocking issue', 'blocking issues')} caught before merge`;
 }
 
 function updateCtoPanels(Board) {
@@ -304,37 +297,39 @@ function executiveSummary(Board) {
     body.push(ctoErrorBox(Board, 'The board could not read the executive summary.'));
   } else if (cto.data) {
     const d = cto.data;
-    const shippedValue = d.shipped_total == null ? 'unknown' : `${d.shipped_total} shipped`;
+    const sampleWindow = d.items_analyzed > 0 ? ` · last ${plural(d.items_analyzed, 'PR', 'PRs')}` : '';
+    const paceLabel = d.weeks_counted > 0 ? `Delivery pace · last ${plural(d.weeks_counted, 'week', 'weeks')}` : 'Delivery pace';
+    const shippedValue = d.shipped_total == null ? 'unknown' : plural(d.shipped_total, 'PR merged', 'PRs merged');
     const paceParts = [
       d.merges_per_week != null ? `${d.merges_per_week}/wk` : null,
       formatDelta(d.pace_delta_pct),
       d.gated_pct != null ? `${formatPct(d.gated_pct)} through Forge` : null,
-      d.merges_per_active_dev_week != null ? `${d.merges_per_active_dev_week}/eng/wk` : null,
+      d.merges_per_active_dev_week != null ? `${d.merges_per_active_dev_week}/dev/wk` : null,
     ].filter(Boolean);
     const shippedSub = paceParts.length ? paceParts.join(' · ') : 'unknown';
 
     const mix = d.merge_mix;
     const mixParts = [
-      mix?.parts > 0 ? plural(mix.parts, 'part', 'parts') : null,
+      mix?.parts > 0 ? plural(mix.parts, 'story part', 'story parts') : null,
       mix?.fixes > 0 ? plural(mix.fixes, 'fix', 'fixes') : null,
       mix?.stories > 0 ? plural(mix.stories, 'story PR', 'story PRs') : null,
       mix?.outside_forge > 0 ? `${mix.outside_forge} outside Forge` : null,
-      d.completed_stories_6w > 0 ? `${plural(d.completed_stories_6w, 'story', 'stories')} completed` : null,
+      d.completed_stories_6w > 0 ? `${plural(d.completed_stories_6w, 'story', 'stories')} finished` : null,
     ].filter(Boolean);
     const shippedMix = mixParts.length ? mixParts.join(' · ') : null;
 
-    const cycleValue = formatCycle(d.median_cycle_seconds);
+    const cycleValue = d.median_cycle_seconds == null ? 'unknown' : `${formatCycle(d.median_cycle_seconds)} median`;
     const measuredFlow = d.measured_flow_items ?? 0;
     const partialFlow = d.partial_flow_items ?? 0;
     const totalFlow = measuredFlow + partialFlow;
     const cycleParts = [
-      d.median_active_seconds != null ? `median active ${formatCycle(d.median_active_seconds)}` : null,
-      d.median_wait_seconds != null ? `median wait ${formatCycle(d.median_wait_seconds)}` : null,
+      d.median_active_seconds != null ? `${formatCycle(d.median_active_seconds)} active work` : null,
+      d.median_wait_seconds != null ? `${formatCycle(d.median_wait_seconds)} waiting` : null,
       measuredFlow > 0 && d.flow_efficiency_pct != null
         ? `${formatPct(d.flow_efficiency_pct)} flow (${measuredFlow}/${totalFlow} fully timed)`
         : null,
       partialFlow > 0 && d.median_unknown_seconds != null
-        ? `${formatCycle(d.median_unknown_seconds)} median unmeasured`
+        ? `${formatCycle(d.median_unknown_seconds)} unmeasured`
         : null,
     ].filter(Boolean);
     const cycleSub = cycleParts.length ? cycleParts.join(' · ') : 'No cycle times yet';
@@ -342,63 +337,67 @@ function executiveSummary(Board) {
     const autonomyValue = d.autonomous_merge_pct != null
       ? `${formatPct(d.autonomous_merge_pct)} low-touch`
       : 'unknown';
-    const autonomyParts = [
-      blockingIssuesLabel(d),
+    const autonomyTop = [
+      d.autonomous_merge_pct != null ? '≤1 human step per PR' : null,
       d.median_story_touches != null
-        ? `${formatTouches(d.median_story_touches)} ${d.median_story_touches === 1 ? 'touch' : 'touches'}/story (target ≤ 3)`
+        ? `${formatTouches(d.median_story_touches)} human ${d.median_story_touches === 1 ? 'step' : 'steps'}/story (target ≤ 3)`
         : null,
     ].filter(Boolean);
-    const autonomySub = autonomyParts.join(' · ');
+    const autonomySub = autonomyTop.length ? autonomyTop.join(' · ') : blockingIssuesLabel(d);
+    const autonomyExtra = autonomyTop.length ? blockingIssuesLabel(d) : null;
 
     const ai = d.ai_cost || {};
     const hasUsage = (ai.total_tokens ?? 0) > 0 || ai.tokens_per_merge != null;
     const totalIsDirect = ai.total_cost_usd != null;
     const mergeIsEquiv = ai.cost_per_merge_usd == null && ai.equivalent_cost_per_merge_usd != null;
     const costValue = ai.cost_per_merge_usd != null
-      ? `${formatUsd(ai.cost_per_merge_usd)} / merge`
+      ? `${formatUsd(ai.cost_per_merge_usd)} / PR`
       : mergeIsEquiv
-        ? `${formatUsd(ai.equivalent_cost_per_merge_usd)}${totalIsDirect ? ' API equiv.' : ''} / merge`
+        ? `${formatUsd(ai.equivalent_cost_per_merge_usd)}${totalIsDirect ? ' API equiv.' : ''} / PR`
         : ai.tokens_per_merge != null
-          ? `${formatTokens(ai.tokens_per_merge)} tokens / merge`
+          ? `${formatTokens(ai.tokens_per_merge)} tokens / PR`
           : 'unavailable';
-    const costSubParts = [];
+    const costLine1 = [];
     if (totalIsDirect) {
-      costSubParts.push(`${formatUsd(ai.total_cost_usd)} total`);
+      costLine1.push(`${formatUsd(ai.total_cost_usd)} total`);
     } else if (ai.equivalent_cost_usd != null) {
-      costSubParts.push(`${formatUsd(ai.equivalent_cost_usd)} API equiv.`);
+      costLine1.push(`${formatUsd(ai.equivalent_cost_usd)} total (API equiv.)`);
     }
-    if (ai.total_tokens > 0) costSubParts.push(`${formatTokens(ai.total_tokens)} tokens`);
+    if (ai.total_tokens > 0) costLine1.push(`${formatTokens(ai.total_tokens)} tokens`);
+    if (ai.rework_tax_pct != null) costLine1.push(`${formatPct(ai.rework_tax_pct)} rework`);
+
+    const costLine2 = [];
     if (totalIsDirect) {
       if (ai.story_reads_cost_usd > 0) {
-        costSubParts.push(`incl. ${formatUsd(ai.story_reads_cost_usd)} story reads`);
+        costLine2.push(`incl. ${formatUsd(ai.story_reads_cost_usd)} story plan reads`);
       } else if (ai.story_reads_equivalent_cost_usd > 0) {
-        costSubParts.push(`story reads ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv.`);
+        costLine2.push(`story plan reads ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv.`);
       } else if (ai.story_reads_tokens > 0) {
-        costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
+        costLine2.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
       }
     } else if (ai.equivalent_cost_usd != null && ai.story_reads_equivalent_cost_usd > 0) {
-      costSubParts.push(`incl. ${formatUsd(ai.story_reads_equivalent_cost_usd)} API equiv. story reads`);
+      costLine2.push(`incl. ${formatUsd(ai.story_reads_equivalent_cost_usd)} story plan reads`);
     } else if (ai.story_reads_tokens > 0) {
-      costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
+      costLine2.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
     }
-    const reworkTax = formatReworkTax(ai);
-    if (reworkTax) costSubParts.push(reworkTax);
     if (!totalIsDirect && ai.equivalent_cost_usd != null) {
       const equivLabel = equivCostStatusLabel(ai.equivalent_cost_status);
-      costSubParts.push(ai.status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel);
+      costLine2.push(ai.status === 'on_plan' ? `on plan · ${equivLabel}` : equivLabel);
     } else {
-      costSubParts.push(costStatusLabel(ai.status, { card: true, hasUsage }));
+      costLine2.push(costStatusLabel(ai.status, { card: true, hasUsage }));
     }
+    const costSub = costLine1.length ? costLine1.join(' · ') : costLine2.join(' · ');
+    const costExtra = costLine1.length ? costLine2.join(' · ') : null;
     const costTone = !totalIsDirect && ai.equivalent_cost_usd != null
       ? (ai.equivalent_cost_status === 'partial' ? 'needs-you' : 'ready')
       : ai.status === 'partial' ? 'needs-you' : ai.status === 'unavailable' ? 'waiting' : 'ready';
 
     body.push(ctoRefreshBanner(Board));
     body.push(h('div', { class: 'cto-grid' },
-      kpiCard('Delivery pace', shippedValue, shippedSub, 'ready', shippedMix),
-      kpiCard('Cycle and flow', cycleValue, cycleSub, 'moving'),
-      kpiCard('Autonomy and risk', autonomyValue, autonomySub, 'needs-you'),
-      kpiCard('AI unit cost', costValue, costSubParts.join(' · '), costTone)));
+      kpiCard(paceLabel, shippedValue, shippedSub, 'ready', shippedMix),
+      kpiCard(`Start to merge${sampleWindow}`, cycleValue, cycleSub, 'moving'),
+      kpiCard(`Autonomy & catches${sampleWindow}`, autonomyValue, autonomySub, 'needs-you', autonomyExtra),
+      kpiCard(`AI cost${sampleWindow}`, costValue, costSub, costTone, costExtra)));
   }
   return h('section', {
     class: 'panel executive-summary',
@@ -481,7 +480,6 @@ function aiSpendAndEfficiency(Board) {
             h('th', { scope: 'col' }, 'Model'),
             h('th', { scope: 'col', class: 'num' }, 'Runs'),
             h('th', { scope: 'col', class: 'num' }, 'Tokens'),
-            h('th', { scope: 'col' }, 'Billing'),
             h('th', { scope: 'col' }, 'Est. cost'))),
           h('tbody', {}, modelRows.map((row) => {
             const hasReported = row.reported_attempts != null ? row.reported_attempts > 0 : (row.tokens ?? 0) > 0;
@@ -498,7 +496,6 @@ function aiSpendAndEfficiency(Board) {
               h('th', { scope: 'row', class: 'cto-model-name' }, plain(row.model) || 'unknown'),
               h('td', { class: 'num' }, String(row.attempts ?? 0)),
               h('td', { class: 'num', ...tokenTitle }, tokenText),
-              h('td', {}, billingLabel(row.billing)),
               h('td', {}, costText));
           }))))
       : h('p', { class: 'range-note' }, 'No model usage reported yet.');
@@ -977,10 +974,11 @@ function heaviestMerges(usage) {
         h('td', {}, row.runs == null ? 'Run coverage unavailable' : `${row.reported} of ${row.runs} runs reported`)));
       return h('div', {},
         h('h3', { id }, group.model ?? 'Model unavailable'),
-        h('table', { 'aria-labelledby': id },
-          h('thead', {}, h('tr', {}, columns.map((label) =>
-            h('th', { scope: 'col', class: label === 'Tokens' ? 'num' : '' }, label)))),
-          h('tbody', {}, listed)));
+        h('div', { class: 'table-scroll' },
+          h('table', { class: 'merge-usage-table', 'aria-labelledby': id },
+            h('thead', {}, h('tr', {}, columns.map((label) =>
+              h('th', { scope: 'col', class: label === 'Tokens' ? 'num' : '' }, label)))),
+            h('tbody', {}, listed))));
     }));
 }
 
