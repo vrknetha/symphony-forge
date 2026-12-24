@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T16:59:19.799376+00:00",
+  "base": "2442a212a19658d6bc0af68f0fec010a03655c8f",
+  "branch": "fix/fix-insights-tables-and-drop-billing",
+  "done_when": "Usage by model removes the Billing column (4 columns: Model, Runs, Tokens, Est. cost); People and Heaviest merges tables use aligned fixed column widths across rows and model sections; board Playwright tests and Forge rules tests pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T16:59:19.786509+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Align People and Heaviest merges tables and remove Billing column from CTO Insights"
+}
