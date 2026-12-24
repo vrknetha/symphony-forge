@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/workflows/item_status.py\tSimpler: unrecorded approach \u2192 add the Need, Simplest option and Existing code reused lines",
+      "kind": "simplify",
+      "path": "src/forge/workflows/item_status.py",
+      "line": 146,
+      "text": "Simpler: unrecorded approach \u2192 add the Need, Simplest option and Existing code reused lines",
+      "from": "review",
+      "item": "next-missing-other-story-plan",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
