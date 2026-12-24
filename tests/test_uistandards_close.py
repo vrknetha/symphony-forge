@@ -260,3 +260,49 @@ sys.exit(2 if findings else 0)
     assert skipped.returncode == 1, output
     assert "The design checker did not run. The other design checks still ran." in output
     assert f"{offline}:1 spacing-scale" in output
+
+
+def test_5_handback_and_close_skip_files_removed_from_git(env, tmp_path, monkeypatch):
+    setup_client(env, tmp_path, False)
+    monkeypatch.setenv("IMPECCABLE_HOME", str(tmp_path / "impeccable-home"))
+    monkeypatch.delenv("IMPECCABLE_BIN", raising=False)
+    monkeypatch.setenv("IMPECCABLE_LAUNCHER_PROBE", "1")
+    repo = env.repo
+    legacy = "legacy/setup.tsx"
+    (repo.path / legacy).parent.mkdir(parents=True, exist_ok=True)
+    (repo.path / legacy).write_text('<div className="p-[13px]">Old</div>\n', encoding="utf-8")
+    (repo.path / "tests").mkdir(parents=True, exist_ok=True)
+    (repo.path / "tests/test_smoke.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    _commit_main(repo, tmp_path, "Track legacy folder")
+
+    item, where = env.start(
+        "drop-legacy",
+        "fix/drop-legacy",
+        ".factory/fixes/drop-legacy.json",
+        {"kind": "fix", "why": "Stop tracking legacy folder",
+         "done_when": "legacy/ is ignored and removed from git"},
+        {},
+    )
+    gitignore = where / ".gitignore"
+    existing = gitignore.read_text(encoding="utf-8") if gitignore.exists() else ""
+    gitignore.write_text(existing.rstrip("\n") + "\nlegacy/\n", encoding="utf-8")
+    repo.git("rm", "-r", "--cached", "legacy", cwd=where)
+    assert (where / legacy).is_file(), "file stays on disk after git rm --cached"
+    repo.git("add", ".gitignore", cwd=where)
+    repo.git("commit", "-q", "-m",
+             "Stop tracking legacy folder\n\nProof list:\n- Done when: `tests/test_smoke.py`",
+             cwd=where)
+
+    handback = repo.forge("test", "--handback", cwd=where)
+    assert handback.returncode == 0, handback.stdout + handback.stderr
+    assert "spacing-scale" not in (handback.stdout + handback.stderr)
+
+    env.reviews(CLEAN)
+    closed = env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    # A genuinely tracked UI violation in the same fix is still caught on handback.
+    env.commit(where, "apps/web/src/new.tsx", '<div className="p-[13px]">New</div>\n')
+    refused = repo.forge("test", "--handback", cwd=where)
+    assert refused.returncode == 1, refused.stdout + refused.stderr
+    assert "apps/web/src/new.tsx:1 spacing-scale" in (refused.stdout + refused.stderr)
