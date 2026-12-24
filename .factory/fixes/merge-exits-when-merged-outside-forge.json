@@ -7,9 +7,106 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_3_merge_exits_and_cleans_up_when_pr_merged_outside_forge() in tests/test_merge_uses_ci_tests.py",
+      "file": "tests/test_merge_uses_ci_tests.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 210,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge",
+      "work": 1
+    },
+    {
+      "area": "merge() in src/forge/workflows/merge.py",
+      "file": "src/forge/workflows/merge.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 353,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: `not merged_externally` conditions inside the merge loop \u2192 cut",
+      "work": 1
+    },
+    {
+      "area": "_wait() in src/forge/workflows/checks.py",
+      "file": "src/forge/workflows/checks.py",
+      "gain": 1,
+      "harm": 1,
+      "line": 385,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Simpler: approach-before-code lines are missing",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "32f86504e8c13c4a9d35e3db3cba29a2eb0d586f49993802aa184d9a9a430ae5",
+    "changed": "3542b9a291fb1b38803e748d4cf64e1a97dd03a01daf429815a59aea0894f382",
+    "commit": "d3afb1f3a3705426c7fc2f2cd892bac91e44fb5a",
+    "dismissals": [],
+    "family": "claude",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 1, Harm 3\nRaise: Test. The only proof never checks the \"records the merge\" part of the Done-when line, so it would still pass if the merge were not recorded.\n\nLines 209-213 check the exit code, \"Merged <item>\" in the output, that `gh pr merge` was not called, and that the worktree and branch are gone. The record is written at `src/forge/workflows/merge.py:453` (the \"item finished\" event) and lines 454-456 (`_refresh_record` updates the pull request). With those lines removed, every assertion still passes, because `_tidy_worktree` prints \"Merged <item> and removed its worktree and local branch.\" either way.\n\nAdd an assertion on the user-visible record. For example, check that `forge merge` made a new `gh pr edit` call, after those from close, whose body carries the merge record.\n\nCase: normal use - the owner merges on GitHub during the wait, a later change stops updating the pull request's record on this path, and the test stays green.",
+        "file": "tests/test_merge_uses_ci_tests.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 210,
+        "priority": "P1",
+        "title": "Test: When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\n`merge.py:349-350` breaks out of the loop as soon as `merged_externally` is true. The added `and not merged_externally` checks at line 353 and line 373 are therefore always true when reached. They suggest that an externally merged pull request can still get to the body-building code. Restore both to `if queued_pr:`. The check at line 400 is outside the loop and is still needed.",
+        "file": "src/forge/workflows/merge.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 353,
+        "priority": "P2",
+        "title": "Simpler: `not merged_externally` conditions inside the merge loop \u2192 cut",
+        "work": 1
+      },
+      {
+        "body": "Gain 1, Work 1, Harm 1\nThe review evidence marks \"Approach before code\" as missing, so the three lines on need, simplest option and reuse are not there to compare with the diff. I could not inspect the commit history myself. The diff does reuse the existing `checks.wait` loop and shared pull request reader, so I found no unjustified complexity from their absence.",
+        "file": "src/forge/workflows/checks.py",
+        "gain": 1,
+        "harm": 1,
+        "line": 385,
+        "priority": "P2",
+        "title": "Simpler: approach-before-code lines are missing",
+        "work": 1
+      }
+    ],
+    "id": "69918176-0329-48e6-83f1-97bffe5ea2a6",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e394ad272810a7dc88fb9fce0187c5185a7818c870ce76d324f698e094dd223e",
+      "product": "4722319111d8ff39fd39fe76047ef6f1c60056d4d30db8cac379766afc898360",
+      "proof": "4f60e30c95f498833f54c9dd3f3ed7d518542fdb49acfd5eeeadf5be3f2d1f61",
+      "requirements": "2268fe3bf123acec9c46b2b76a300d6ebaa42cd9b2500cbd5f897cd40b2caf1d",
+      "review_level": "P1",
+      "tests_workflows": "94dcf3ba00808396bb4480be52b9d28e1bb861b574afae89b37dfe60a9bbd9d3"
+    },
+    "status": "blocked"
+  },
   "reviewer": "claude",
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T01:33:01.113804+00:00",
@@ -19,6 +116,10 @@
       "at": "2026-12-24T01:35:18.388340+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T01:41:10.398572+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
