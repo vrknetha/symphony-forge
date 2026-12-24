@@ -1,0 +1,15 @@
+{
+  "accounting_since": "2026-12-24T08:31:59.357140+00:00",
+  "doc": "plans/FORGE-BOARD-CTO-2.md",
+  "human_touches": 0,
+  "status": "planning",
+  "steps": [
+    {
+      "at": "2026-12-24T08:31:59.343493+00:00",
+      "step": "start"
+    }
+  ],
+  "title": "CTO executive insights for productivity, AI unit economics, rework tax, and per-developer efficiency",
+  "touch_tracking": true,
+  "touches": 0
+}
