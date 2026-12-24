@@ -56,10 +56,6 @@ class QueueItem:
         return bool(self.actual_paths)
 
     @property
-    def unknown_scope(self) -> bool:
-        return self.kind == "fix" and not self.declared_scope and not self.has_changes
-
-    @property
     def effective_scope(self) -> tuple[str, ...]:
         return self.actual_paths if self.has_changes else self.declared_scope
 
@@ -69,7 +65,6 @@ class QueueWait:
     item: str
     blocker: str
     path: str
-    unknown: bool
     message: str
 
 
@@ -903,14 +898,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
     for other in earlier:
         if other.item == target.item or (stacked_parent and other.item == stacked_parent):
             continue
-        if other.unknown_scope or target.unknown_scope:
-            return QueueWait(
-                item=target.item,
-                blocker=other.item,
-                path="unknown files",
-                unknown=True,
-                message=format_wait(target.item, other.item, "unknown files"),
-            )
         shared = overlap_between(target, other)
         if shared:
             path = shared[0]
@@ -918,7 +905,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
                 item=target.item,
                 blocker=other.item,
                 path=path,
-                unknown=False,
                 message=format_wait(target.item, other.item, path),
             )
     return None
@@ -989,7 +975,7 @@ def check_item(
 def record_wait(top: Path, wait: QueueWait) -> str:
     return repo.record_event(
         top, wait.item, "queue wait",
-        blocker=wait.blocker, path=wait.path, unknown=wait.unknown,
+        blocker=wait.blocker, path=wait.path,
     )
 
 

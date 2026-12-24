@@ -333,7 +333,13 @@ with sync_playwright() as p:
                     page.emulate_media(color_scheme=scheme)
                     where = f'{name} {scheme}'
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), where + ' scrolls sideways'
-                    assert page.evaluate('document.documentElement.scrollHeight <= innerHeight'), where + ' scrolls down'
+                    if name == 'insights':
+                        assert page.evaluate(
+                            "document.querySelector('.stale').getBoundingClientRect().bottom"
+                            " <= document.querySelector('main').getBoundingClientRect().top + 0.5"
+                        ), where + ' stale line overlaps main'
+                    else:
+                        assert page.evaluate('document.documentElement.scrollHeight <= innerHeight'), where + ' scrolls down'
                     assert not Axe().run(page, options={'runOnly': ['wcag2aa']}).response['violations'], where + ' contrast'
             page = pages['now']
             page.set_viewport_size({'width': 768, 'height': 900})

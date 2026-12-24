@@ -92,7 +92,15 @@ body {
 
 .brand {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-weight: 600;
+}
+
+.brand-mark {
+  flex: none;
+  display: block;
 }
 
 .repo {
