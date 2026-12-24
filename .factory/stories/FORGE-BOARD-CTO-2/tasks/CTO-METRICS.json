@@ -1,7 +1,7 @@
 {
   "accounting_since": "2026-12-24T09:37:41.364510+00:00",
   "branch": "task/FORGE-BOARD-CTO-2-CTO-METRICS",
-  "human_touches": 0,
+  "human_touches": 1,
   "known": [
     {
       "area": "_blocking_findings() in src/forge/workflows/board_cto.py",
@@ -121,7 +121,7 @@
     "status": "blocked"
   },
   "round": 2,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T09:37:41.351783+00:00",
@@ -149,12 +149,23 @@
       "at": "2026-12-24T10:01:38.898255+00:00",
       "round": 2,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-24T10:11:02.782227+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-24T10:01:38.898255+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_board_cto_v2_metrics.py",
-    "wait_id": "0703d833-dea4-4066-8fbb-44d04ae248cd"
+    "reason": "One more round: distinct boundary story touch counts committed and verified green",
+    "wait_id": "0703d833-dea4-4066-8fbb-44d04ae248cd",
+    "worker_round": 2
   },
   "stuck": {
     "close": "7bcad62b-ed4e-4da3-9142-3b4d1539d9aa",
@@ -162,6 +173,10 @@
     "keys": {},
     "round": 1
   },
+  "touch_ids": [
+    "c19e5e5f5b2ec61d9425ca9e"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "worker": "antigravity"
 }
