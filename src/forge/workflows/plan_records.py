@@ -162,14 +162,14 @@ def _expand_braces(entry: str, *, limit: int = 64) -> list[str]:
     return expanded
 
 
-_BOLD_LABEL = re.compile(r"(?<![\w/*])\*\*(?![\s/])[^*]+(?<![\s/])\*\*(?![\w/*])(?:\s*[.:–—-])?")
+_BOLD_LABEL = re.compile(r"(?<![\w/*])\*\*(?![\s/])[^*`]+(?<![\s/])\*\*(?![\w/*])(?:\s*[.:–—-])?")
 
 
 def cell_list(cell: str) -> list[str]:
     """A comma-separated cell (Scope, Tests, After) as a list; "none" and "—" are empty."""
     out: list[str] = []
-    for raw in _split_top_level_commas(cell):
-        cleaned = _BOLD_LABEL.sub("", raw).strip()
+    for raw in _split_top_level_commas(_BOLD_LABEL.sub("", cell)):
+        cleaned = raw.strip()
         if not cleaned:
             continue
         if cleaned.startswith("`"):

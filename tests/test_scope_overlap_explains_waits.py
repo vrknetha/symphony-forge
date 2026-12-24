@@ -118,14 +118,19 @@ def test_4_bold_label_and_brace_lists_in_scope_extract_only_real_paths(repo):
         assert blocked.returncode == 1, (part, blocked.stdout + blocked.stderr)
         assert f"Scope overlap: {expected}" in blocked.stderr, (part, blocked.stderr)
 
-    # Colon/dash punctuation after bold labels and backticked **/folder/** globs preserve real paths.
+    # Colon/dash punctuation, commas inside bold labels, and backticked **/folder/** globs preserve real paths.
     zeta_doc = (
         DOC.replace("`web/help.py`", "**Backend**: `src/api/colon.ts`")
         .replace("`web/board.py`, `web/templates/`", "**Frontend** - `pkg/a/schema/x.ts`")
         .replace("`web/templates/board.html`", "`**/migrations/**`")
+        .replace("`src/**/routes/*`", "**2 production files, 1 test**. `pkg/comma/clean.ts`")
+        .replace("`src/api/**`", "**2 production files, 1 test**. `src/api/comma.ts`")
     )
     story(repo, doc=zeta_doc, approved=zeta_doc, key="ZETA")
-    for part, expected in (("ZETA/HELP", "src/api/colon.ts"), ("ZETA/PAGE", "pkg/a/schema/x.ts")):
+    # Bold label with a comma must not leak a leading-wildcard fragment or lose the real path.
+    comma_ok = repo.forge("task", "start", "ZETA/ROUTES")
+    assert comma_ok.returncode == 0, comma_ok.stdout + comma_ok.stderr
+    for part, expected in (("ZETA/HELP", "src/api/colon.ts"), ("ZETA/PAGE", "pkg/a/schema/x.ts"), ("ZETA/API", "src/api/comma.ts")):
         blocked = repo.forge("task", "start", part)
         assert blocked.returncode == 1, (part, blocked.stdout + blocked.stderr)
         assert f"Scope overlap: {expected}" in blocked.stderr, (part, blocked.stderr)
