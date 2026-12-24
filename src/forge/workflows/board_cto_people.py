@@ -5,6 +5,8 @@ from __future__ import annotations
 import statistics
 from typing import Any
 
+from forge.workflows import usage_rates
+
 Item = dict[str, Any]
 
 
@@ -37,6 +39,12 @@ def _person_entry(
             "reviewed_items": 0,
             "first_pass_clean": 0,
             "touch_values": [],
+            "usage_groups": [],
+            "usage_incomplete": False,
+            "usage_tokens": 0,
+            "measured_usage_items": 0,
+            "priced_items": 0,
+            "priced_cost_usd": 0.0,
         }
         people[ident] = existing
     else:
@@ -171,6 +179,18 @@ def build_people(
         touches = metric.get("touches")
         if isinstance(touches, int) and not isinstance(touches, bool) and touches >= 0:
             person["touch_values"].append(touches)
+        usage = metric.get("usage")
+        if isinstance(usage, dict):
+            person["usage_groups"].extend(usage.get("groups") or [])
+            if usage.get("incomplete_history"):
+                person["usage_incomplete"] = True
+            person["usage_tokens"] += int(usage.get("tokens") or 0)
+            if usage.get("measured"):
+                person["measured_usage_items"] += 1
+            est = usage.get("estimate") or {}
+            if est.get("usd") is not None:
+                person["priced_items"] += 1
+                person["priced_cost_usd"] += float(est["usd"])
 
     result: list[Item] = []
     for person in people.values():
@@ -193,6 +213,12 @@ def build_people(
         clean = person["first_pass_clean"]
         cycle_values = person["cycle_values"]
         touch_values = person["touch_values"]
+        usage_est = usage_rates.estimate_cost(
+            person["usage_groups"],
+            has_legacy_unknown=person["usage_incomplete"],
+        )
+        measured_usage = person["measured_usage_items"]
+        priced_items = person["priced_items"]
 
         result.append({
             "name": person["name"],
@@ -207,9 +233,9 @@ def build_people(
             "first_pass_clean": clean,
             "first_pass_clean_rate": round(100.0 * clean / reviewed, 1) if reviewed > 0 else None,
             "median_human_touches": round(statistics.median(touch_values), 1) if touch_values else None,
-            "tokens_per_merge": None,
-            "cost_per_merge_usd": None,
-            "cost_status": "unavailable",
+            "tokens_per_merge": round(person["usage_tokens"] / measured_usage) if measured_usage > 0 else None,
+            "cost_per_merge_usd": round(person["priced_cost_usd"] / priced_items, 2) if priced_items > 0 else None,
+            "cost_status": usage_est["status"],
         })
 
     result.sort(key=lambda entry: (str(entry["name"]).casefold(), str(entry["login"] or "").casefold()))

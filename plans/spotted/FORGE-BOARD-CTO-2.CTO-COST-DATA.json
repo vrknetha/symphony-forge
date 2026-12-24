@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_cto_v2_cost.py\tTest: counting each parent story's cold reads once in team totals\tFORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_cost.py",
+      "line": 353,
+      "text": "Test: counting each parent story's cold reads once in team totals",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_v2_cost.py\tTest: never inventing dollar amounts for plan-billed or unpriced runs\tFORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "kind": "bug",
+      "path": "tests/test_board_cto_v2_cost.py",
+      "line": 319,
+      "text": "Test: never inventing dollar amounts for plan-billed or unpriced runs",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/board_cto.py\tNot done: carrying pricing completeness status on every stage, model, and developer row",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_cto.py",
+      "line": 677,
+      "text": "Not done: carrying pricing completeness status on every stage, model, and developer row",
+      "from": "review",
+      "item": "FORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
