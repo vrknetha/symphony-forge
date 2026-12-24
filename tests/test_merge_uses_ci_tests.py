@@ -185,9 +185,8 @@ if args[:2] == ["pr", "view"]:
             merged_flag.touch()
             head = subprocess.run(["git", "rev-parse", "origin/fix/tidy-readme"],
                                   capture_output=True, text=True).stdout.strip()
-            print(json.dumps({"number": 7, "state": "MERGED", "mergedAt": "2026-12-24T00:00:00Z",
-                              "headRefName": "fix/tidy-readme", "headRefOid": head,
-                              "baseRefName": "main", "mergeable": "UNKNOWN"}))
+            print(json.dumps({"number": 7, "headRefName": "fix/tidy-readme",
+                              "headRefOid": head, "mergeable": "UNKNOWN"}))
             sys.exit(0)
         checks_seen.touch()
 if args[:2] == ["pr", "list"] and (here / "externally-merged").exists():
