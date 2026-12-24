@@ -32,7 +32,7 @@ import statistics
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from forge import __version__
-from forge.workflows import approval, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, task
+from forge.workflows import approval, board_cto, board_facts, board_graph, codex, item_time, lane_state as machine, native, plan_scope, review_cause, status_facts, task
 from forge.workflows import plan_records as story
 from forge.workflows.board_reads import (
     STATE, STATUS, _checks, _day, _display_names, _event_history, _machine_history, _machine_prs,
@@ -242,14 +242,14 @@ class Snapshots:
             os.replace(spare, self.saved)
 
     def untrimmed(self, *, summary: bool = False) -> dict[str, Any]:
-        """Every item, finished ones included, cached until a ref changes."""
-        refs = self.watched()[0]
+        """Every item, finished ones included, cached until a ref or snapshot changes."""
+        key = self.watched()[0], self.version
         with self.lock:
             current = self.pages.get(summary)
-            if current is None or current[0] != refs:
+            if current is None or current[0] != key:
                 with repo.command_cache():
-                    current = refs, machine_board(self.top, trim=False, summary=summary,
-                                                        cache=None if summary else self.cache)
+                    current = key, machine_board(self.top, trim=False, summary=summary,
+                                                 cache=None if summary else self.cache)
                     self.pages[summary] = current
             return current[1]
 
@@ -357,6 +357,19 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
                 with snapshots.lock, repo.command_cache():
                     report = board_item_time.report(snapshots.top, query)
                 self.send(400 if "error" in report else 200, "application/json", json.dumps(report).encode("utf-8"))
+            elif page == "cto":
+                raw_last = query.get("last", ["30"])[0]
+                try:
+                    last = int(raw_last)
+                except ValueError:
+                    last = 0
+                if not 1 <= last <= 200:
+                    self.say(400, "Choose a sample size between 1 and 200.")
+                    return
+                view = snapshots.untrimmed()
+                with snapshots.lock, repo.command_cache():
+                    report = board_cto.summary(snapshots.top, view, last=last)
+                self.send(200, "application/json", json.dumps(report).encode("utf-8"))
             elif page in ("releases", "insights"):
                 self.send(200, "application/json", json.dumps(snapshots.untrimmed(summary=True)).encode("utf-8"))
             elif page == "status":  # small: what a page whose events stream is down asks, not the whole board
