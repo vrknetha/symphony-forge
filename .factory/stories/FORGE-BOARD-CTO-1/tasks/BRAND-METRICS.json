@@ -200,7 +200,7 @@
     "status": "blocked"
   },
   "reviewer": "claude",
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -215,13 +215,21 @@
     {
       "at": "2026-12-24T06:54:49.080161+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T06:56:27.268064+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "acfb386b86d714c90b2f17ab2b4576ef22ac80c0",
-    "keys": {},
-    "round": null
+    "close": "13c31a93-9f9e-402d-ab22-1c8d79a74466",
+    "head": "83bfe9a5ebb73e9cc605c7f7da3e51c854600291",
+    "keys": {
+      "the open P0 human touches are unknown for normally merged items because the merge touch is read from the raw state file in src/forge/workflows/board_cto.py": 1,
+      "the open P0 published pull request records disappear from the cto metrics once the pr cache is a minute old in src/forge/workflows/board_cto.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
