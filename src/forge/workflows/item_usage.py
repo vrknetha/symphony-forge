@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime, timedelta
+import json
 from typing import Any
 
 from forge.workflows import run_usage, usage_rates
@@ -177,10 +178,14 @@ def validate_usage(usage: Any) -> None:
         if not isinstance(attempt, dict):
             raise ValueError("Invalid open attempt")
         validate_event_tokens(attempt)
-    if "settled_runs" in usage:
-        settled_runs = usage["settled_runs"]
-        if not isinstance(settled_runs, list) or not all(isinstance(r, str) and r for r in settled_runs):
-            raise ValueError("Invalid settled_runs")
+    for field in ("settled_runs", "settled_attempts"):
+        if field in usage:
+            values = usage[field]
+            if not isinstance(values, list) or not all(isinstance(r, str) and r for r in values):
+                raise ValueError(f"Invalid {field}")
+    if "settled_before" in usage:
+        if not isinstance(usage["settled_before"], str) or when(usage["settled_before"]) is None:
+            raise ValueError("Invalid settled_before")
 
 
 def check_non_token_bounds(value: Any, limit: int, *, _in_tokens: bool = False) -> None:
@@ -437,3 +442,236 @@ def render_lines(
     if shortened:
         lines.append("Earlier history was shortened; its earlier models are not shown.")
     return lines
+
+
+def _compact_open(receipts: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    keys = (
+        "attempt_id", "run_id", "activity", "model", "billing",
+        "started_at", "ended_at", "duration_seconds", "status", "round", *TOKEN_FIELDS,
+    )
+    return [{key: r.get(key) for key in keys if r.get(key) is not None} for r in receipts]
+
+
+def parse_read_usage(raw: str | None) -> dict[str, Any] | None:
+    """Parse and validate a compact usage snapshot stored in read-notes frontmatter."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        data = json.loads(raw)
+        validate_usage(data)
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def format_read_usage(usage: dict[str, Any] | None) -> str:
+    """Serialize a compact usage snapshot as single-line JSON for read-notes frontmatter."""
+    if not usage:
+        return ""
+    if not usage.get("groups") and not usage.get("open_attempts") and not usage.get("incomplete_history"):
+        return ""
+    return json.dumps(usage, sort_keys=True, separators=(",", ":"))
+
+
+def all_groups(usage: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """Return merged usage groups covering both settled groups and still-open attempts."""
+    if not isinstance(usage, dict):
+        return []
+    open_rows = [r for r in (usage.get("open_attempts") or []) if isinstance(r, dict) and r.get("activity") in run_usage.ACTIVITIES]
+    return merge_groups(usage.get("groups") or [], from_receipts(open_rows))
+
+
+def read_usage_snapshot(
+    events: Iterable[dict[str, Any]],
+    previous: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Update a story read-notes usage snapshot from local events.
+
+    Terminal attempts with measured usage are folded into `groups`. Still-open attempts and
+    terminal attempts whose usage has not arrived yet stay in `open_attempts` so a late hook
+    receipt matches by attempt_id and completes the attempt once.
+    """
+    receipts = all_receipts(events)
+    if not previous and not receipts:
+        return None
+    prev = previous or {}
+    pub_groups = prev.get("groups") or []
+    pub_open_rows = [r for r in (prev.get("open_attempts") or []) if isinstance(r, dict)]
+    pub_open_ids = {r.get("attempt_id") for r in pub_open_rows if r.get("attempt_id")}
+    pub_settled_runs = {r for r in (prev.get("settled_runs") or []) if isinstance(r, str) and r}
+    pub_settled_attempts = {a for a in (prev.get("settled_attempts") or []) if isinstance(a, str) and a}
+    has_settled_attempts = "settled_attempts" in prev
+    prev_until = when(prev.get("until"))
+    settled_before = when(prev.get("settled_before"))
+    if settled_before is None and not has_settled_attempts and pub_groups and prev_until is not None:
+        settled_before = prev_until
+    local_by_id = {r["attempt_id"]: r for r in receipts if r.get("attempt_id")}
+
+    settled_receipts: list[dict[str, Any]] = []
+    open_receipts: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    skipped_attempts: set[str] = set()
+    skipped_runs: set[str] = set()
+
+    for pub_open in pub_open_rows:
+        aid = pub_open.get("attempt_id")
+        if not aid:
+            continue
+        seen_ids.add(aid)
+        merged = run_usage._merge_receipt(pub_open, local_by_id[aid]) if aid in local_by_id else pub_open
+        if _is_terminal(merged) and run_usage.has_usage(merged):
+            settled_receipts.append(merged)
+        else:
+            open_receipts.append(merged)
+
+    for receipt in receipts:
+        aid = receipt.get("attempt_id")
+        if aid in seen_ids:
+            continue
+        run_id = receipt.get("run_id")
+        if aid not in pub_open_ids:
+            if aid and aid in pub_settled_attempts:
+                continue
+            if receipt.get("role") == "legacy" and run_id and run_id in pub_settled_runs:
+                continue
+            if settled_before is not None and _is_settled(receipt, None, settled_before):
+                if isinstance(aid, str) and aid:
+                    skipped_attempts.add(aid)
+                if isinstance(run_id, str) and run_id:
+                    skipped_runs.add(run_id)
+                continue
+        if _is_terminal(receipt) and run_usage.has_usage(receipt):
+            settled_receipts.append(receipt)
+        else:
+            open_receipts.append(receipt)
+
+    groups = merge_groups(pub_groups, from_receipts(settled_receipts))
+    compact_open = _compact_open(open_receipts)
+    settled_runs = sorted(
+        pub_settled_runs | skipped_runs
+        | {r["run_id"] for r in settled_receipts if isinstance(r.get("run_id"), str) and r["run_id"]}
+    )
+    settled_attempts = sorted(
+        pub_settled_attempts | skipped_attempts
+        | {r["attempt_id"] for r in settled_receipts if isinstance(r.get("attempt_id"), str) and r["attempt_id"]}
+    )
+    out: dict[str, Any] = {
+        "groups": groups,
+        "incomplete_history": bool(prev.get("incomplete_history")),
+        **({"open_attempts": compact_open} if compact_open else {}),
+        **({"settled_runs": settled_runs} if settled_runs else {}),
+        **({"settled_attempts": settled_attempts} if settled_attempts else {}),
+        **({"settled_before": settled_before.isoformat()} if settled_before is not None else {}),
+    }
+    settled_times = [
+        at for r in settled_receipts
+        for field in ("started_at", "ended_at", "at")
+        if (at := when(r.get(field))) is not None
+    ]
+    if settled_times:
+        candidate = max(settled_times) + timedelta(microseconds=1)
+        out["until"] = (max(prev_until, candidate) if prev_until else candidate).isoformat()
+    elif prev_until:
+        out["until"] = prev_until.isoformat()
+    if not groups and not compact_open and not out["incomplete_history"]:
+        return None
+    return out
+
+
+def board_item_usage(
+    events: Iterable[dict[str, Any]],
+    published_usage: dict[str, Any] | None = None,
+    *,
+    is_read_snapshot: bool = False,
+) -> dict[str, Any] | None:
+    """Combine published/saved usage with local events for one item without double-counting."""
+    if is_read_snapshot:
+        return read_usage_snapshot(events, previous=published_usage)
+    rows = list(events)
+    if not published_usage and not all_receipts(rows):
+        return None
+    prev_until = when((published_usage or {}).get("until"))
+    return compact_usage(rows, published_usage=published_usage, settled_until=prev_until)
+
+
+def combine_usages(
+    *usages: dict[str, Any] | None,
+    incomplete_history: bool = False,
+) -> dict[str, Any]:
+    """Merge usage records (e.g. a story's reads, visible parts, and older parts) once."""
+    groups = merge_groups(*(all_groups(u) for u in usages if isinstance(u, dict)))
+    incomplete = incomplete_history or any(bool(u.get("incomplete_history")) for u in usages if isinstance(u, dict))
+    return {"groups": groups, "incomplete_history": incomplete}
+
+
+def _coverage_display(attempts: int, unknown: int, incomplete_history: bool) -> str:
+    if attempts == 0:
+        return "earlier history is incomplete" if incomplete_history else "no runs recorded"
+    run_word = "run" if attempts == 1 else "runs"
+    if unknown == 0:
+        base = f"all {attempts} {run_word} reported tokens"
+    else:
+        base = f"{unknown} of {attempts} {run_word} missing tokens"
+    return f"{base}; earlier history is incomplete" if incomplete_history else base
+
+
+def _rollup_by(groups: list[dict[str, Any]], field: str) -> list[dict[str, Any]]:
+    buckets: dict[str, dict[str, Any]] = {}
+    for group in groups:
+        key = group.get(field) or "unknown"
+        entry = buckets.get(key)
+        if entry is None:
+            entry = {
+                field: None if key == "unknown" and field == "model" else key,
+                "attempts": 0,
+                "reported_attempts": 0,
+                "unknown_attempts": 0,
+                "duration_seconds": None,
+                "tokens": run_usage.empty_tokens(),
+            }
+            buckets[key] = entry
+        attempts = group.get("attempts") or 0
+        unknown = group.get("unknown_attempts") or 0
+        entry["attempts"] += attempts
+        entry["unknown_attempts"] += unknown
+        entry["reported_attempts"] += max(0, attempts - unknown)
+        if (dur := run_usage.valid_duration(group.get("duration_seconds"))) is not None:
+            entry["duration_seconds"] = round((entry["duration_seconds"] or 0.0) + dur, 3)
+        if isinstance(group.get("tokens"), dict):
+            _merge_token_maps(entry["tokens"], group["tokens"])
+    return sorted(buckets.values(), key=lambda item: item.get(field) or "")
+
+
+def summarize(usage: dict[str, Any] | None, *, incomplete_history: bool = False) -> dict[str, Any]:
+    """Build the structured usage, coverage, automation time and cost dict for the board."""
+    groups = all_groups(usage)
+    incomplete = incomplete_history or bool((usage or {}).get("incomplete_history"))
+    total_attempts = 0
+    unknown_attempts = 0
+    automation_seconds: float | None = None
+    tokens: dict[str, int | None] = run_usage.empty_tokens()
+    for group in groups:
+        attempts = group.get("attempts") or 0
+        unknown = group.get("unknown_attempts") or 0
+        total_attempts += attempts
+        unknown_attempts += unknown
+        if (dur := run_usage.valid_duration(group.get("duration_seconds"))) is not None:
+            automation_seconds = round((automation_seconds or 0.0) + dur, 3)
+        if isinstance(group.get("tokens"), dict):
+            _merge_token_maps(tokens, group["tokens"])
+    reported = max(0, total_attempts - unknown_attempts)
+    cost = usage_rates.estimate_cost(groups, has_legacy_unknown=incomplete)
+    return {
+        "groups": groups,
+        "by_model": _rollup_by(groups, "model"),
+        "by_activity": _rollup_by(groups, "activity"),
+        "tokens": tokens,
+        "attempts": total_attempts,
+        "reported_attempts": reported,
+        "unknown_attempts": unknown_attempts,
+        "missing_share": round(unknown_attempts / total_attempts, 4) if total_attempts > 0 else None,
+        "incomplete_history": incomplete,
+        "coverage_display": _coverage_display(total_attempts, unknown_attempts, incomplete),
+        "automation_seconds": automation_seconds,
+        "cost": cost,
+    }

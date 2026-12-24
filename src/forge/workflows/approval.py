@@ -502,6 +502,15 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
     state.update(status="approved", approval=approval)
     owner_touches.capture(path, key, state, f"approval:{marker}")
     rel = repo.write_state(key, repo.add_step(state, "approved"), path)
+    from forge.workflows import read_notes
+    _wait_for_claude_read_usage(path, key, read_notes)
+    notes_path = path / "plans" / f"{key}.read.md"
+    if notes_path.is_file():
+        old_notes = story._text(notes_path)  # pyright: ignore[reportPrivateUsage] -- shared read-notes helper
+        record, findings = story._record(old_notes)  # pyright: ignore[reportPrivateUsage] -- shared read-notes parser
+        updated_record = read_notes.refresh_read_usage(path, key, record, is_story=True)
+        if updated_record.get("usage") != record.get("usage"):
+            story._write(notes_path, story._notes(updated_record, findings))  # pyright: ignore[reportPrivateUsage] -- shared read-notes writer
     title = _title(doc, key)
     repo.commit_state(f"Approve the plan: {title}", f"plans/{key}.md", f"plans/{key}.read.md", rel,
                       *([folder] if folder else []), top=path)
@@ -529,6 +538,42 @@ def _save_approval(key: str, path: Path, doc: str, digest: str, state: dict[str,
     for wait in file_queue.check_story_approval(path, key, doc):
         print(wait.message)
     _to_promoted(key, path)
+
+
+def _wait_for_claude_read_usage(top: Path, key: str, read_notes_mod: Any) -> None:
+    """Wait up to six seconds if the final Claude Code native read's usage receipt has not arrived."""
+    import time
+    from forge.workflows import run_usage
+    grill_path = repo._item_file(top, key, ".json", "Grill", create=False)  # pyright: ignore[reportPrivateUsage] -- shared run-record path helper
+    if not grill_path.is_file():
+        return
+    try:
+        native = json.loads(grill_path.read_text(encoding="utf-8")).get("native")
+    except (OSError, ValueError, AttributeError):
+        return
+    if not isinstance(native, dict):
+        return
+    session = native.get("session")
+    if not isinstance(session, str) or not session.startswith("claude:"):
+        return
+    attempt_id = native.get("last_attempt_id")
+    if not isinstance(attempt_id, str) or not attempt_id.strip():
+        return
+
+    def _has_usage() -> bool:
+        receipts = run_usage.attempts(read_notes_mod._raw_item_events(top, key), item=key)
+        return any(r.get("attempt_id") == attempt_id and run_usage.has_usage(r) for r in receipts)
+
+    if _has_usage():
+        return
+    deadline = time.monotonic() + read_notes_mod.READ_HOOK_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(read_notes_mod.READ_HOOK_POLL_SECONDS, remaining))
+        if _has_usage():
+            return
 
 
 def _to_promoted(key: str, path: Path) -> None:

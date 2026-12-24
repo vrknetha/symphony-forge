@@ -1,4 +1,5 @@
 """Read dispositions and carry the checks a plan assigns to its builders."""
+import json
 import re
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -99,7 +100,7 @@ ASSIGNED = re.compile(r"^must prove(?: (after merge))? ([\w-]+)(?: \(owner ([^)]
 PLAN_CHECK = re.compile(r"^Not done\s*:\s*Plan check (\d+)\b", re.I)
 RECORD = ("reader", "read_at", "seconds", "read_hash", "round", "passed", "doc_seen", "spec_seen", "notes_seen",
           "answers_seen", "conversation", "session", "loop_choice", "loop_reason", "read_bar",
-          "run_started_at", "run_ended_at")
+          "run_started_at", "run_ended_at", "usage")
 FRONTMATTER = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
 FINDING = re.compile(r"^(\d+)\.[ \t]", re.M)
 ROUND = re.compile(r"^## Round (\d+)[ \t]*$", re.M)
@@ -330,8 +331,40 @@ def record_run(top: Path, target: str, kind: str, result: dict[str, Any] | None,
 def _notes(record: dict[str, str], findings: str) -> str:
     # Leave newer fields out of older records until a read saves them.
     head = "".join(f"{key}: {record.get(key) or ''}".rstrip() + "\n" for key in RECORD
-                   if key not in ("answers_seen", "read_bar", "run_started_at", "run_ended_at") or record.get(key))
+                   if key not in ("answers_seen", "read_bar", "run_started_at", "run_ended_at", "usage") or record.get(key))
     return f"---\n{head}---\n{findings}"
+
+
+READ_HOOK_WAIT_SECONDS = 6.0
+READ_HOOK_POLL_SECONDS = 0.05
+
+
+def _raw_item_events(top: Path, item: str) -> list[dict[str, Any]]:
+    path = repo.forge_dir(top) / "events.jsonl"
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("item") == item:
+            rows.append(row)
+    return rows
+
+
+def refresh_read_usage(top: Path, target: str, record: dict[str, str], *, is_story: bool = True) -> dict[str, str]:
+    """Attach or update a story read-notes usage snapshot from local events."""
+    if not is_story:
+        return record
+    from forge.workflows import item_usage
+    previous = item_usage.parse_read_usage(record.get("usage"))
+    snapshot = item_usage.read_usage_snapshot(_raw_item_events(top, target), previous=previous)
+    text = item_usage.format_read_usage(snapshot)
+    if text:
+        return {**record, "usage": text}
+    return record
 
 
 def read_question(doc: str, notes: str, *, target: str = "") -> str:

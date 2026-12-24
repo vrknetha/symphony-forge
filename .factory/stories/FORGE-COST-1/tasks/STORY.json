@@ -1,0 +1,247 @@
+{
+  "accounting_since": "2026-12-24T11:55:46.539969+00:00",
+  "branch": "task/FORGE-COST-1-STORY",
+  "human_touches": 1,
+  "known": [
+    {
+      "area": "read_usage_snapshot() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 521,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026",
+      "work": 3
+    },
+    {
+      "area": "machine_board() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 713,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Story summaries omit committed plan-read usage",
+      "work": 2
+    },
+    {
+      "area": "_setup_native_claude_read() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 6: Prove the final native Claude Code read is captured at approval",
+      "work": 3
+    },
+    {
+      "area": "test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 230,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Fresh-clone totals, coverage and estimated cost after old history is shortened",
+      "work": 3
+    },
+    {
+      "area": "test_17_board_combines_parallel_parts_older_part_reads_and_fix_usage() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 345,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Board and JSON story totals, overlapping time, rounds, grouped tokens, cost and missing counts",
+      "work": 3
+    },
+    {
+      "area": "test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 217,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 2,
+      "security": false,
+      "title": "Gate: test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "c76e255b62b3c3102a5ec6a72ff431cbda754a0c5e444ac44b472a6a2a5e3f5e",
+    "changed": "3b86f8011afa53458cdabfb4d903ad3ef4c12ab3b3c335b09f4d9e5dea6301e6",
+    "commit": "e728629514823728428c33239575c54957e5dfbd",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e1429352-b79a-45d8-a770-cc332b025ba7",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "1697521474ed2321b6285b745eeeaf6a4e4199874b684f6b2c8c43f97da3cd2c",
+      "proof": "6362d7d981130091808fd3a09bdc21c1f03adb779df2b05bf8b5a7d9c9da9663",
+      "requirements": "a868d6e4c831f4820057a70078497fff8f552cc48493c80ceca644bd392aa5bd",
+      "review_level": "P1",
+      "tests_workflows": "aee8967c2266e936174695b5c4381938bbad15165efc2397eac1422392ca6c53"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-17T12:52:25.118911+00:00",
+      "dependency": "FORGE-COST-1/PUBLISH",
+      "ended_at": "2026-12-24T10:07:07.058901+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "4a5905ff-81bf-41f7-801e-68ea95f23921"
+    },
+    {
+      "at": "2026-12-18T13:14:43.497375+00:00",
+      "dependency": "FORGE-ASKTOOL-1/PROMPTS",
+      "ended_at": "2026-12-18T22:33:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "c7bbe5d5-5c71-4ddd-8398-5fc140bf6ab1"
+    },
+    {
+      "at": "2026-12-18T23:07:04.505293+00:00",
+      "dependency": "FORGE-ASKTOOL-1/CAPTURE",
+      "ended_at": "2026-12-18T23:47:21+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "9de85655-4f60-4562-9019-f647c3d09637"
+    },
+    {
+      "at": "2026-12-18T23:48:47.306820+00:00",
+      "dependency": "FORGE-ASKTOOL-1/ENFORCE",
+      "ended_at": "2026-12-19T02:18:57Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "7f00a01b-f91b-4a8d-bf73-fb3a4ca13a2e"
+    },
+    {
+      "at": "2026-12-19T07:28:28.464640+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-RECORDS",
+      "ended_at": "2026-12-19T07:39:50Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "d3ddb9b7-3296-457b-8467-1525cb172457"
+    },
+    {
+      "at": "2026-12-19T12:04:35.530827+00:00",
+      "dependency": "FORGE-LAYERS-1/PLAN-COMMANDS",
+      "ended_at": "2026-12-19T12:51:47+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0d39e824-ffe7-4776-88e9-83d3dab4bcd6"
+    },
+    {
+      "at": "2026-12-19T12:53:17.276293+00:00",
+      "dependency": "FORGE-COST-1/HEADLESS",
+      "ended_at": "2026-12-19T13:44:51Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "6b2f2590-5e5b-494f-8364-278682dd2dd3"
+    },
+    {
+      "at": "2026-12-21T07:56:57.918006+00:00",
+      "dependency": "FORGE-FILEQUEUE-1/ORDER",
+      "ended_at": "2026-12-22T08:58:22Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "0cebb69e-9271-4746-87dd-2d3329e16940"
+    },
+    {
+      "at": "2026-12-22T15:41:49.965357+00:00",
+      "dependency": "FORGE-COST-1/NATIVE",
+      "ended_at": "2026-12-22T18:12:49Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "44f889de-7422-4282-a971-89f0ebded7eb"
+    },
+    {
+      "at": "2026-12-24T11:55:46.523977+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T11:56:28.782671+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:08:36.110720+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T12:08:48.634244+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:19:01.277601+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T12:19:01.278692+00:00",
+      "round": 2,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-24T12:40:58.286382+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 2,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T12:41:53.210598+00:00",
+      "step": "review"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-24T12:19:01.278692+00:00",
+    "by": "owner",
+    "choice": "more",
+    "file": "src/forge/workflows/item_usage.py",
+    "reason": "One more round: preserved settled_before across cutoff-to-attempt-ID snapshot transitions and added test_20",
+    "wait_id": "8035a62c-e8e9-4a7d-b151-fade11297834",
+    "worker_round": 2
+  },
+  "stuck": {
+    "close": "eacbd3b7-0dd2-403c-809c-d79deb013043",
+    "head": "01bccee3d128770f8f235cf23ebc4ccef77e7879",
+    "keys": {
+      "the open P0 not done: a fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026 in src/forge/workflows/item_usage.py": 1
+    },
+    "round": 1
+  },
+  "touch_ids": [
+    "e31cbf5ec22d3e42cd0e569b"
+  ],
+  "touch_tracking": true,
+  "touches": 1,
+  "worker": "antigravity"
+}

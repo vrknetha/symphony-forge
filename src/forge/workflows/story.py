@@ -280,6 +280,7 @@ def _read(args: Any, top: Path, doc: Path, notes: Path, is_story: bool, config: 
         changed = [rel, _rel(top, notes), *([folder] if folder else [])]
         if isolated:
             antigravity.require_unfiltered(top, changed)
+        record = read_notes.refresh_read_usage(top, target, record, is_story=is_story)
         _write(notes, _notes(record, findings))
         if is_story and (state := repo.read_state(target, top)) is not None:
             from forge import owner_touches
@@ -487,6 +488,7 @@ def _accept_read_limit(top: Path, doc: Path, notes: Path, record: dict[str, str]
     if isolated:
         from forge.antigravity import require_unfiltered
         require_unfiltered(top, changed)
+    record = read_notes.refresh_read_usage(top, notes.stem.removesuffix(".read"), record, is_story=is_story)
     _write(notes, _notes(record, findings))
     repo.commit_state("Keep open notes at the cold-read limit", *changed, top=top)
     print("The cold read reached its round limit.\nNext: forge next")
@@ -555,6 +557,7 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
         said = score.notes(FINDING.sub(lambda match: f"{next(numbers)}.{match[0][-1]}",
                                        said if FINDING.search(said) else f"1. {said}"))
         clean = passed({"round": str(round_number)}, f"## Round {round_number}\n\n{said}")
+    previous_usage = record.get("usage", "")
     model = result["model"]
     record = {"reader": f"{reader} ({model})" + (
                   f", a subagent of this {NAMES[reader]} session because {result['reason']}"
@@ -575,6 +578,9 @@ def read_result(top: Path, target: str, result: dict[str, Any], said: str,
     if limited:
         combined, record = read_notes.accept_limit(record, combined, is_story)
         clean = True
+    if is_story and previous_usage:
+        record["usage"] = previous_usage
+    record = read_notes.refresh_read_usage(top, target, record, is_story=is_story)
     _write(notes, _notes(record, combined))
     if problem := read_notes.invalid(combined, text.decode("utf-8")):
         repo.refuse(REFUSALS["bad_must_prove"], number=problem[0], notes=_rel(top, notes), reason=problem[1])

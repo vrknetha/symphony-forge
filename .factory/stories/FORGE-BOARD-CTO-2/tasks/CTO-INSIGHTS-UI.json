@@ -1,0 +1,180 @@
+{
+  "accounting_since": "2026-12-24T13:02:43.318056+00:00",
+  "branch": "task/FORGE-BOARD-CTO-2-CTO-INSIGHTS-UI",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 224,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: the People region locator matches two regions and stops the browser test",
+      "work": 1
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 337,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Qualify the executive rework tax with its round-tagged denominator and coverage",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 3,
+      "harm": 3,
+      "line": 338,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Distinguish unavailable pricing from unavailable token usage on the executive card",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 215,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Gate: functional check",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 214,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 3
+    },
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 265,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. AI spend and efficiency breakdown by stage and model with completeness labels",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 345,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. Updating cleanly on live snapshot refreshes",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_v2_ui.py",
+      "file": "tests/test_board_cto_v2_ui.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 331,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: 3. Passing keyboard and phone-width checks for rework titles and People efficiency columns",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "0bb45bd94482bec651a116411bb2544dc64645a2c3a259b0e72b6c49e675840e",
+    "changed": "3bde991661818a47e54ba525504a88486ce2261c6a45dd99b6fa988eb3df1374",
+    "commit": "385c8cab004751e18642b05b8c073b09175128e7",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "b0dc4965-f33c-4a5c-aa60-25d21237a230",
+    "last_finding_number": 8,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d62a457efaf2533d07041216ad4bc1e8de85e3f1311fa5b22f8d5fdb25d15d49",
+      "proof": "7756e27c7748fbf6f25109d078357eb8e2e0d43d553463c202b596e923a7bbdb",
+      "requirements": "d369a6aee3924875870a88c43e7fcecf680c7ddfb735af4663435e64b3e8c5b2",
+      "review_level": "P1",
+      "tests_workflows": "6ebe668a0bc10e47a89eb177d353adfbeb10afae7133e01a7b9e7a6e3824304b"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-BOARD-CTO-2/CTO-COST-DATA",
+      "ended_at": "2026-12-24T12:58:06.307747+00:00",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "1bfc986c-bc5f-4882-8596-ee64a5c99743"
+    },
+    {
+      "at": "2026-12-24T13:02:43.303046+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T13:04:06.505581+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T13:13:58.754639+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T13:14:13.196168+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T13:26:22.391535+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6f3a252a-a4b8-4dd4-b1b3-2367f270569c",
+    "head": "aaa6c1b4e5c828c6e9874b95e063d5005f5c1204",
+    "keys": {
+      "the open P0 gate: the people region locator matches two regions and stops the browser test in tests/test_board_cto_v2_ui.py": 1
+    },
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}

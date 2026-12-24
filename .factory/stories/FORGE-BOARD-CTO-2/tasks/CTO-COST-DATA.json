@@ -1,0 +1,121 @@
+{
+  "accounting_since": "2026-12-24T12:46:49.429745+00:00",
+  "branch": "task/FORGE-BOARD-CTO-2-CTO-COST-DATA",
+  "human_touches": 0,
+  "known": [
+    {
+      "area": "_build_ai_cost() in src/forge/workflows/board_cto.py",
+      "file": "src/forge/workflows/board_cto.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 677,
+      "outcome": "follow-up",
+      "reason": "Not done names no owner-approved Done-when item; builder details are guidance.",
+      "round": 1,
+      "security": false,
+      "title": "Not done: carrying pricing completeness status on every stage, model, and developer row",
+      "work": 2
+    },
+    {
+      "area": "test_2_cto_cost_prices_stages_models_story_reads_rework_tax_and_dev_usage() in tests/test_board_cto_v2_cost.py",
+      "file": "tests/test_board_cto_v2_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 319,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: never inventing dollar amounts for plan-billed or unpriced runs",
+      "work": 2
+    },
+    {
+      "area": "test_2_cto_cost_prices_stages_models_story_reads_rework_tax_and_dev_usage() in tests/test_board_cto_v2_cost.py",
+      "file": "tests/test_board_cto_v2_cost.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 353,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: counting each parent story's cold reads once in team totals",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6946989da5dd3a800772484a8bfba1629e7215fedd8b9a173ea13ba7257f5c45",
+    "changed": "ca05af6a548c9def9bbc92c481073e02f1ad36f6c59b3326b540fdd7fe1bd900",
+    "commit": "a0df46baffa9b5625cab844aa7f62e3a0ad7fb6e",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "ca4271ef-653e-4b54-ae62-f202734f4751",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "fc6c8c7079c0b09fbaa59bbf9dd8987192062e0fd354b8dd55364f2c055bb586",
+      "proof": "de3db01af3541fb0ffddc8aae090ee31863f8dcba7f82040f2adc45b424a7b97",
+      "requirements": "ca33f13ffb8768717fc8ad301bd5d117c3308f4ecf8609d98f09f6b65ad6337f",
+      "review_level": "P1",
+      "tests_workflows": "a089c5d942f012949428271c093cf87dec2db3b84e53a51002c023511bab714d"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-BOARD-CTO-2/CTO-METRICS",
+      "ended_at": "2026-12-24T10:19:37Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "762f5022-ab36-4530-8b0a-c1a05e61b000"
+    },
+    {
+      "at": "2026-12-24T09:36:18.291938+00:00",
+      "dependency": "FORGE-COST-1/STORY",
+      "ended_at": "2026-12-24T12:45:44Z",
+      "phase": "pre_start",
+      "step": "dependency wait",
+      "wait_id": "24eb4cac-2782-4da2-a4e5-f2d38446f3c7"
+    },
+    {
+      "at": "2026-12-24T12:46:49.408486+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T12:47:41.738772+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:53:56.283722+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T12:54:09.819878+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:58:02.385344+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "6b8cff49-ecaa-4e39-9565-85e31e1d4b0c",
+    "head": "1ca6d1e428c401a459f61560ab09bc971f1d0185",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "worker": "antigravity"
+}
