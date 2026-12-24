@@ -24,7 +24,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-07T08:08:51.350040+00:00",
@@ -41,6 +41,10 @@
     {
       "at": "2026-12-10T02:13:35.358811+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:07:45.843735+00:00",
+      "step": "restore"
     }
   ],
   "title": "Keep ready work moving through merge and cleanup",
