@@ -2,12 +2,158 @@
   "accounting_since": "2026-12-24T11:55:46.539969+00:00",
   "branch": "task/FORGE-COST-1-STORY",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "read_usage_snapshot() in src/forge/workflows/item_usage.py",
+      "file": "src/forge/workflows/item_usage.py",
+      "gain": 4,
+      "harm": 4,
+      "line": 521,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026",
+      "work": 3
+    },
+    {
+      "area": "machine_board() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 713,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Story summaries omit committed plan-read usage",
+      "work": 2
+    },
+    {
+      "area": "_setup_native_claude_read() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 143,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Plan check 6: Prove the final native Claude Code read is captured at approval",
+      "work": 3
+    },
+    {
+      "area": "test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 230,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Fresh-clone totals, coverage and estimated cost after old history is shortened",
+      "work": 3
+    },
+    {
+      "area": "test_17_board_combines_parallel_parts_older_part_reads_and_fix_usage() in tests/test_board_story_history.py",
+      "file": "tests/test_board_story_history.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 345,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Board and JSON story totals, overlapping time, rounds, grouped tokens, cost and missing counts",
+      "work": 3
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "00228389c3bcc7ccf529255e8db754213a3515d0eda5f4158f55d9da8ae5607e",
+    "changed": "a25431706e0bd6f9775db9d5483d07b6d2d5fbc1afb415537503e7ebfff9cd52",
+    "commit": "e9a571ecb0bdc96c50e1454a4f339c718ec98389",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a late receipt introduces another attempt belonging to a run already saved in the read notes.\nThe snapshot skips every new receipt whose run_id appears in settled_runs, even when its attempt_id differs from every saved attempt. If one attempt was measured at read commit and another attempt from that run first appears before approval, the latter is discarded. Its tokens and run count never reach the approval commit and cannot be recovered from a fresh clone. Deduplicate settled attempts at the attempt boundary so a distinct late attempt survives while replay of the original remains harmless.",
+        "file": "src/forge/workflows/item_usage.py",
+        "gain": 4,
+        "harm": 4,
+        "line": 521,
+        "priority": "P1",
+        "title": "Not done: A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a board summary is built in a fresh clone with deferred details.\nThe notes_by_story comprehension excludes every story when summary is true. The new aggregation at lines 730\u2013740 obtains saved read usage exclusively from those notes, while the initial story row deliberately discards data.get('usage'). Without local events the summary therefore computes story usage from parts alone and supplies an understated total. Load the saved usage for summary rows or defer the usage fields until the complete data is available.",
+        "file": "src/forge/workflows/board_item_time.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 713,
+        "priority": "P1",
+        "title": "Story summaries omit committed plan-read usage",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - Claude Code hands back a final native read before its background hook finishes.\nThe shared setup for tests 15 and 16 runs an ordinary read and then writes Forge's native session and last_attempt_id directly into the Grill file. Both tests would pass if the actual native handback failed to persist the metadata that approval needs. Test 15 also checks has_plan even though the earlier failed attempt already has plan billing, so it cannot detect loss of the final receipt's billing. Exercise the native handback through its real entry point, fake the external Claude result, and distinguish the final attempt's billing from the earlier one.",
+        "file": "tests/test_board_story_history.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 143,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Plan check 6: Prove the final native Claude Code read is captured at approval",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - a later read or approval refreshes saved usage after earlier local events have disappeared.\nTests 15 and 16 retain all earlier events through approval and clone only after that save. Neither exercises shortening history followed by another save, so rebuilding the snapshot solely from remaining local events would pass. They also never compare an API cost estimate or missing_share before and after cloning. Add a command-level case that preserves measured and missing attempts across shortening, another save and a fresh clone, with exact token, run, coverage and cost assertions.",
+        "file": "tests/test_board_story_history.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 230,
+        "priority": "P1",
+        "title": "Test: Fresh-clone totals, coverage and estimated cost after old history is shortened",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - a story has parallel parts and an older merged part, and a user opens its board details.\nTest 17 creates two newly started parts and checks only the JSON output. It never creates an expired part or asserts elapsed time, waiting time, rounds, missing share, an API estimate, or the token amounts in each model and activity group. The automation lower bound also permits double-counting. The test would pass if older parts disappeared, overlapping intervals were summed, or the board details omitted usage entirely. Extend the required dependency-timeline and story-rounds coverage and exercise the existing detail boundary with exact expected values for the story, task and fix.",
+        "file": "tests/test_board_story_history.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 345,
+        "priority": "P1",
+        "title": "Test: Board and JSON story totals, overlapping time, rounds, grouped tokens, cost and missing counts",
+        "work": 3
+      }
+    ],
+    "id": "28b018fe-a4bb-43a5-9bc8-b07d13d95c1b",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "3d3dc826708717cd2294132590b051c97f63e471fa2055ba1a748d6c0c57513b",
+      "product": "3906951f3531c1062daf35e145cf1851a949ab6441355c73c7e5c6d44e2b3fa8",
+      "proof": "dfa088fbbdc7480d488f9d49332d6d7045ae2360f5125b6a75d229450f84476f",
+      "requirements": "a868d6e4c831f4820057a70078497fff8f552cc48493c80ceca644bd392aa5bd",
+      "review_level": "P1",
+      "tests_workflows": "7c14a77eca56cf60e42d818907c79ebad68209cc08108b7340cda501d180d440"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -89,6 +235,10 @@
       "at": "2026-12-24T11:56:28.782671+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T12:08:36.110720+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
