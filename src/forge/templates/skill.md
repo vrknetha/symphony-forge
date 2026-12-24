@@ -504,7 +504,7 @@ workers never run `forge stop`.
 
 Ask owner decisions with the host question tool (`ask_question` in Antigravity, `AskUserQuestion`
 in Claude Code, `request_user_input` in Codex Plan Mode) or `resolve <target> <choice>` in Codex
-Default chat; `--resolve` verifies it (or terminal/`forge-slack`).
+Default chat; `--resolve` verifies it (or terminal/`forge-slack` using `resolve <target> <choice>`, or a plain choice reply like `Accept` in a `forge-slack --kind ask --item <KEY>` thread).
 
 `forge board` opens a live page on 127.0.0.1 with a per-run token. The page refreshes by itself.
 `--out <path>` writes JSON to a file. Use `forge board --json` to print the JSON view.
