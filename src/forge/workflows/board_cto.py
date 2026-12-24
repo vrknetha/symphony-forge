@@ -14,9 +14,13 @@ from forge.workflows import (
     board_facts,
     board_reads,
     board_trends,
+    item_usage,
     owner_touches,
     repo_runtime as repo,
+    run_usage,
+    story,
     time_records,
+    usage_rates,
 )
 
 Item = dict[str, Any]
@@ -515,8 +519,246 @@ def _story_metrics(
     return completed_count, median_story_touches, len(story_touches)
 
 
+_BILLABLE_TOKEN_FIELDS: tuple[str, ...] = (
+    "uncached_input_tokens",
+    "cache_read_tokens",
+    "cache_write_5m_tokens",
+    "cache_write_1h_tokens",
+    "cache_write_tokens",
+    "output_tokens",
+)
+
+
 def _is_num(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _billable_tokens(mapping: Item) -> int:
+    """Sum billable token fields without double-counting reasoning_tokens."""
+    total = 0
+    for field in _BILLABLE_TOKEN_FIELDS:
+        value = mapping.get(field)
+        if type(value) is int and value >= 0:
+            total += value
+    return total
+
+
+def _has_measured_billable_tokens(mapping: Item) -> bool:
+    return any(type(mapping.get(field)) is int and mapping[field] >= 0 for field in _BILLABLE_TOKEN_FIELDS)
+
+
+def _item_usage_summary(events: list[Item], published_usage: Item | None) -> Item:
+    raw = item_usage.board_item_usage(events, published_usage)
+    groups = item_usage.all_groups(raw)
+    incomplete = bool((raw or {}).get("incomplete_history"))
+    tokens = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
+    measured = any(
+        _has_measured_billable_tokens(g.get("tokens") or {})
+        for g in groups
+        if isinstance(g.get("tokens"), dict)
+    )
+    estimate = usage_rates.estimate_cost(groups, has_legacy_unknown=incomplete)
+    return {
+        "groups": groups,
+        "incomplete_history": incomplete,
+        "tokens": tokens,
+        "measured": measured,
+        "estimate": estimate,
+    }
+
+
+def _story_read_usage(
+    top: Path,
+    selected_rows: list[Item],
+    stories: dict[str, Item],
+    history: Item,
+    events_by_item: dict[str, list[Item]],
+) -> tuple[list[Item], bool, int]:
+    """Read each unique parent story's own cold-read usage snapshot exactly once."""
+    parent_keys: list[str] = []
+    seen: set[str] = set()
+    for row in selected_rows:
+        if row.get("kind") != "task":
+            continue
+        key = str(row.get("id") or "")
+        parent_key, sep, _ = key.partition("/")
+        if sep and parent_key and parent_key not in seen:
+            seen.add(parent_key)
+            parent_keys.append(parent_key)
+    if not parent_keys:
+        return [], False, 0
+
+    completed_keys = {
+        k for k, st in stories.items()
+        if isinstance(st, dict) and st.get("status") == "done"
+    }
+    landed = history.get("landed")
+    all_groups: list[Item] = []
+    any_incomplete = False
+    for story_key in parent_keys:
+        where = landed if story_key in completed_keys else story.plan_ref(top, story_key, history)
+        notes = board_reads._read(top, where, f"plans/{story_key}.read.md", history)
+        saved = item_usage.parse_read_usage(story._record(notes)[0].get("usage"))
+        snapshot = item_usage.board_item_usage(
+            events_by_item.get(story_key, []),
+            saved,
+            is_read_snapshot=True,
+        )
+        if snapshot:
+            all_groups.extend(item_usage.all_groups(snapshot))
+            if snapshot.get("incomplete_history"):
+                any_incomplete = True
+    merged_groups = item_usage.merge_groups(all_groups) if all_groups else []
+    tokens = sum(
+        _billable_tokens(g.get("tokens") or {})
+        for g in merged_groups
+        if isinstance(g.get("tokens"), dict)
+    )
+    return merged_groups, any_incomplete, tokens
+
+
+def _model_billing(groups: list[Item]) -> str:
+    billings = {str(g.get("billing") or "unknown") for g in groups if (g.get("attempts") or 0) > 0}
+    if not billings:
+        return "unknown"
+    if len(billings) == 1:
+        only = next(iter(billings))
+        return only if only in ("api_key", "plan", "unknown") else "unknown"
+    return "mixed"
+
+
+def _build_ai_cost(
+    item_usages: list[Item],
+    rework_receipts_by_item: list[list[Item]],
+    story_read_groups: list[Item],
+    story_reads_incomplete: bool,
+    story_reads_tokens: int,
+    items_analyzed: int,
+) -> Item:
+    merge_groups_all: list[Item] = []
+    merge_incomplete = False
+    merge_tokens = 0
+    measured_usage_items = 0
+    priced_items = 0
+    plan_only_items = 0
+    merge_priced_usd = 0.0
+
+    for usage in item_usages:
+        merge_groups_all.extend(usage["groups"])
+        if usage["incomplete_history"]:
+            merge_incomplete = True
+        merge_tokens += usage["tokens"]
+        if usage["measured"]:
+            measured_usage_items += 1
+        est = usage["estimate"]
+        if est["usd"] is not None:
+            priced_items += 1
+            merge_priced_usd += float(est["usd"])
+        elif est["status"] == "on_plan":
+            plan_only_items += 1
+
+    story_reads_est = usage_rates.estimate_cost(
+        story_read_groups,
+        has_legacy_unknown=story_reads_incomplete,
+    )
+    team_groups = item_usage.merge_groups(merge_groups_all, story_read_groups)
+    team_incomplete = merge_incomplete or story_reads_incomplete
+    team_est = usage_rates.estimate_cost(team_groups, has_legacy_unknown=team_incomplete)
+    total_tokens = merge_tokens + story_reads_tokens
+
+    act_buckets: dict[str, list[Item]] = {}
+    for group in team_groups:
+        act = group.get("activity")
+        if act in ("build", "review", "read"):
+            act_buckets.setdefault(act, []).append(group)
+    by_activity: list[Item] = []
+    for act in sorted(act_buckets):
+        groups = act_buckets[act]
+        est = usage_rates.estimate_cost(groups, has_legacy_unknown=False)
+        tok = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
+        by_activity.append({
+            "activity": act,
+            "tokens": tok,
+            "cost_usd": est["usd"],
+            "cost_status": est["status"],
+            "attempts": est["attempts"],
+            "plan_attempts": est["plan_attempts"],
+        })
+
+    model_buckets: dict[str, list[Item]] = {}
+    for group in team_groups:
+        raw_model = group.get("model")
+        model = raw_model.strip() if isinstance(raw_model, str) and raw_model.strip() else "unknown"
+        model_buckets.setdefault(model, []).append(group)
+    model_rows: list[Item] = []
+    for model, groups in model_buckets.items():
+        est = usage_rates.estimate_cost(groups, has_legacy_unknown=False)
+        tok = sum(_billable_tokens(g.get("tokens") or {}) for g in groups if isinstance(g.get("tokens"), dict))
+        model_rows.append({
+            "model": model,
+            "tokens": tok,
+            "cost_usd": est["usd"],
+            "cost_status": est["status"],
+            "attempts": est["attempts"],
+            "billing": _model_billing(groups),
+        })
+    model_rows.sort(key=lambda entry: (-entry["tokens"], entry["model"].casefold()))
+    by_model = model_rows[:6]
+
+    first_pass_tokens = 0
+    rework_tokens = 0
+    rework_tax_measured_items = 0
+    for receipts in rework_receipts_by_item:
+        item_has_tagged = False
+        for receipt in receipts:
+            rnd = receipt.get("round")
+            if type(rnd) is not int or rnd < 1:
+                continue
+            if not _has_measured_billable_tokens(receipt):
+                continue
+            tok = _billable_tokens(receipt)
+            item_has_tagged = True
+            if rnd == 1:
+                first_pass_tokens += tok
+            else:
+                rework_tokens += tok
+        if item_has_tagged:
+            rework_tax_measured_items += 1
+
+    round_tagged_tokens = first_pass_tokens + rework_tokens
+    rework_tax_pct = (
+        round(100.0 * rework_tokens / round_tagged_tokens, 1)
+        if round_tagged_tokens > 0
+        else None
+    )
+    rework_tax_coverage_pct = (
+        round(100.0 * round_tagged_tokens / total_tokens, 1)
+        if total_tokens > 0
+        else None
+    )
+
+    return {
+        "status": team_est["status"],
+        "total_cost_usd": team_est["usd"],
+        "cost_per_merge_usd": round(merge_priced_usd / priced_items, 2) if priced_items > 0 else None,
+        "priced_items": priced_items,
+        "plan_only_items": plan_only_items,
+        "measured_usage_items": measured_usage_items,
+        "usage_coverage_pct": round(100.0 * measured_usage_items / items_analyzed, 1) if items_analyzed > 0 else None,
+        "story_reads_tokens": story_reads_tokens,
+        "story_reads_cost_usd": story_reads_est["usd"],
+        "story_reads_cost_status": story_reads_est["status"],
+        "total_tokens": total_tokens,
+        "tokens_per_merge": round(merge_tokens / measured_usage_items) if measured_usage_items > 0 else None,
+        "by_activity": by_activity,
+        "by_model": by_model,
+        "first_pass_tokens": first_pass_tokens,
+        "rework_tokens": rework_tokens,
+        "round_tagged_tokens": round_tagged_tokens,
+        "rework_tax_pct": rework_tax_pct,
+        "rework_tax_coverage_pct": rework_tax_coverage_pct,
+        "rework_tax_measured_items": rework_tax_measured_items,
+    }
 
 
 def summary(top: Path, view: Item, *, last: int = 30) -> Item:
@@ -586,6 +828,8 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
     partial_history = False
     categories = {bucket: 0 for bucket in CATEGORIES}
     rework_candidates: list[tuple[int, int, str, Item]] = []
+    item_usages: list[Item] = []
+    rework_receipts_by_item: list[list[Item]] = []
     people_items: list[Item] = []
 
     for row, key, _, branch in selected_meta:
@@ -684,6 +928,15 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
                 {"title": title, "extra_rounds": extra_rounds, "ci_failures": ci_failures},
             ))
 
+        # time_records.combined() normalizes event "item" to "", which run_usage.attempts() skips.
+        item_events = [
+            {**e, "item": key} if e.get("event") == run_usage.EVENT and not e.get("item") else e
+            for e in events
+        ]
+        item_usage_info = _item_usage_summary(item_events, data.get("usage"))
+        item_usages.append(item_usage_info)
+        rework_receipts_by_item.append(run_usage.attempts(item_events))
+
         people_items.append({
             "row": row,
             "pr": pr_records.get(branch),
@@ -691,6 +944,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
             "reviewed": item_reviewed,
             "first_pass_clean": item_first_pass_clean,
             "touches": touches,
+            "usage": item_usage_info,
         })
 
     rework_candidates.sort(key=lambda item: (item[0], item[1], item[2]))
@@ -705,6 +959,18 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
         if measured_flow_items > 0 and flow_total_sum > 0
         else None
     )
+    story_read_groups, story_reads_incomplete, story_reads_tokens = _story_read_usage(
+        top, selected, stories, history, events_by_item,
+    )
+    ai_cost = _build_ai_cost(
+        item_usages,
+        rework_receipts_by_item,
+        story_read_groups,
+        story_reads_incomplete,
+        story_reads_tokens,
+        len(selected),
+    )
+
     people = board_cto_people.build_people(
         view,
         people_items,
@@ -760,5 +1026,6 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
         "partial_history": partial_history,
         "categories": categories,
         "rework_items": rework_items,
+        "ai_cost": ai_cost,
         "people": people,
     }
