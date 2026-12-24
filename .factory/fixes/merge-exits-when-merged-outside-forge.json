@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T01:33:01.128533+00:00",
+  "base": "5e179599ac08db34505dbc72e0d7b54cc9b1f2de",
+  "branch": "fix/merge-exits-when-merged-outside-forge",
+  "done_when": "When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge, removes the worktree, and exits cleanly",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T01:33:01.113804+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Stop forge merge check wait when the pull request is merged outside Forge"
+}
