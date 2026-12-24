@@ -327,3 +327,44 @@ def test_9_forge_next_names_the_default_branch_s_worker_for_a_task_after_another
     assert repo.forge("task", "start", "SHOP/SAVE").returncode == 0
     started = worktree(repo, "task/SHOP-SAVE")
     assert 'workers = "claude"' not in (started / "forge.toml").read_text("utf-8")
+
+
+def test_11_forge_next_from_older_checkout_handles_other_story_missing_plan(repo):
+    from test_story import worktree
+
+    version = repo.forge("--version").stdout.strip().removeprefix("forge v")
+    repo.write("forge.toml", _toml(version, "codex", {}, "client"))
+    repo.git("add", "forge.toml")
+    repo.git("commit", "-qm", "Add forge.toml")
+    repo.git("push", "-q", "origin", "main")
+
+    # An older checkout branched from main before DEMO's plan existed.
+    older = repo.path.parent / "repo-story-OLDER"
+    repo.git("worktree", "add", "-q", "-b", "story/OLDER", str(older), "main")
+    assert not (older / "plans" / "DEMO.md").exists()
+
+    # Add and approve DEMO on main with a user-facing task, then push a conflicted
+    # task branch and remove its local worktree so DEMO/PAGE has no local checkout.
+    demo_doc = DOC.replace("BOARD", "DEMO")
+    story(repo, doc=demo_doc, approved=demo_doc, key="DEMO")
+    repo.git("merge", "-q", "--no-ff", "-m", "Land DEMO plan", "story/DEMO")
+    repo.git("push", "-q", "origin", "main")
+    started = repo.forge("task", "start", "DEMO/PAGE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    demo_tree = worktree(repo, "task/DEMO-PAGE")
+    state_file = demo_tree / ".factory" / "stories" / "DEMO" / "tasks" / "PAGE.json"
+    state = json.loads(state_file.read_text("utf-8"))
+    state["status"] = "conflict"
+    state_file.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    repo.git("commit", "-qam", "Record conflict on DEMO/PAGE", cwd=demo_tree)
+    repo.git("push", "-q", "origin", "task/DEMO-PAGE", cwd=demo_tree)
+    repo.git("worktree", "remove", "--force", str(demo_tree))
+    repo.git("branch", "-D", "task/DEMO-PAGE")
+
+    # Configure local workers in the repo root so _builder inspects DEMO's plan.
+    (repo.path / "forge.local.toml").write_text('workers = "split"\n', encoding="utf-8")
+
+    result = repo.forge("next", cwd=older)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "DEMO/PAGE has a merge conflict." in result.stdout, result.stdout
+    assert "Next: forge work DEMO/PAGE  # Claude builds it" in result.stdout, result.stdout
