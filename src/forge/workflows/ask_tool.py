@@ -59,6 +59,17 @@ _CODEX_TYPED = re.compile(
 _SLACK_RESOLVE_PREFIX = re.compile(
     r"^\s*(?:<@[UW][A-Za-z0-9]+(?:\|[^>\s]*)?>(?:[ \t]+[^\s:]+:)?[ \t]+)?"
 )
+_PLAIN_SLACK_CHOICE = re.compile(
+    r"^\s*(?:(?P<switch>switch)(?:\s+(?P<tool>claude|codex|antigravity))?|(?P<choice>more|split|accept|same|narrow))\s*[.!]?\s*$",
+    re.I,
+)
+_PLAIN_OPTION_CHOICES: dict[str, tuple[str, str]] = {
+    **{k.lower(): (v, "") for k, v in REVIEW_OPTIONS.items()},
+    **{
+        k.lower(): (v, k[len("Switch to "):].lower() if k.lower().startswith("switch to ") else "")
+        for k, v in STUCK_OPTIONS.items()
+    },
+}
 _SLACK_TS = re.compile(r"^(\d+)(?:\.(\d+))?$")
 _BUILDERS = ("claude", "codex", "antigravity")
 _RESOLVE_OPTION_SETS: frozenset[frozenset[str]] = frozenset({
@@ -171,12 +182,25 @@ def parse_codex_typed_resolve(text: str) -> dict[str, str] | None:
     return {"target": match.group("target"), "choice": choice, "tool": tool}
 
 
-def parse_slack_resolve(text: object) -> dict[str, str] | None:
-    """Parse an owner Slack resolve reply with an optional single @mention prefix."""
+def parse_slack_resolve(text: object, *, thread_item: str = "") -> dict[str, str] | None:
+    """Parse an owner Slack resolve reply, or a plain choice reply in an ask thread for thread_item."""
     if not isinstance(text, str):
         return None
     body = _SLACK_RESOLVE_PREFIX.sub("", text, count=1)
-    return parse_codex_typed_resolve(body)
+    if explicit := parse_codex_typed_resolve(body):
+        return explicit
+    target = _clean_text(thread_item)
+    if not target:
+        return None
+    cleaned = body.strip()
+    if match := _PLAIN_SLACK_CHOICE.match(cleaned):
+        choice = (match.group("switch") or match.group("choice") or "").lower()
+        tool = (match.group("tool") or "").lower()
+        return {"target": target, "choice": choice, "tool": tool}
+    if mapped := _PLAIN_OPTION_CHOICES.get(cleaned.rstrip(".!").strip().lower()):
+        choice, tool = mapped
+        return {"target": target, "choice": choice, "tool": tool}
+    return None
 
 
 def is_resolve_question(question: object) -> bool:
@@ -622,11 +646,11 @@ def _slack_ts_iso(value: object) -> str:
         return ""
 
 
-def record_slack_message(top: Path, receipt: dict[str, Any]) -> Path | None:
+def record_slack_message(top: Path, receipt: dict[str, Any], *, thread_item: str = "") -> Path | None:
     """Record an owner forge-slack resolve reply."""
     if not isinstance(receipt, dict):
         return None
-    parsed = parse_slack_resolve(receipt.get("text"))
+    parsed = parse_slack_resolve(receipt.get("text"), thread_item=thread_item)
     if not parsed:
         return None
     ts_raw = _clean_text(receipt.get("ts"))
@@ -639,19 +663,9 @@ def record_slack_message(top: Path, receipt: dict[str, Any]) -> Path | None:
     if not event_id or not sender:
         return None
     record = {
-        "runtime": "slack",
-        "source": "slack",
-        "session": channel,
-        "item": "",
-        "at": answer_at,
-        "consumed": False,
-        "target": parsed["target"],
-        "choice": parsed["choice"],
-        "tool": parsed["tool"],
-        "channel": channel,
-        "event_id": event_id,
-        "sender": sender,
-        "ts": ts_raw,
+        "runtime": "slack", "source": "slack", "session": channel, "item": "", "at": answer_at,
+        "consumed": False, "target": parsed["target"], "choice": parsed["choice"], "tool": parsed["tool"],
+        "channel": channel, "event_id": event_id, "sender": sender, "ts": ts_raw,
         "thread_ts": _clean_text(receipt.get("thread_ts")),
     }
     return _write_exchange(top, marker("slack", channel or "slack", event_id), record)
@@ -800,15 +814,9 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                     except Exception:
                         stitle = sitem
             key = (sitem, skind)
-            entry = {
-                "target": sitem,
-                "kind": skind,
-                "title": stitle,
-                "identity": "",
-                "can_split": not _split_fix(state),
-                "stop_tool": _clean_text(stop.get("tool")).lower(),
-                "stop_at": stop.get("at"),
-            }
+            entry = {"target": sitem, "kind": skind, "title": stitle, "identity": "",
+                     "can_split": not _split_fix(state), "stop_tool": _clean_text(stop.get("tool")).lower(),
+                     "stop_at": stop.get("at")}
             if key not in seen or (entry["stop_at"] or "") > (seen[key]["stop_at"] or ""):
                 seen[key] = entry
         for notes in read_files:
@@ -822,22 +830,13 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
                 _, body = read_notes._record(doc.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            sitem = doc.stem
-            rel = doc.relative_to(tree).as_posix()
+            sitem, rel = doc.stem, doc.relative_to(tree).as_posix()
             ident = read_identity(rel, record)
             key = ("read", rel, ident)
-            entry = {
-                "target": sitem,
-                "kind": "read",
-                "rel": rel,
-                "identity": ident,
-                "title": _read_title(doc, body, sitem),
-                "can_split": True,
-                "stop_tool": "",
-                "stop_at": record.get("read_at"),
-            }
             if key not in seen:
-                seen[key] = entry
+                seen[key] = {"target": sitem, "kind": "read", "rel": rel, "identity": ident,
+                             "title": _read_title(doc, body, sitem), "can_split": True,
+                             "stop_tool": "", "stop_at": record.get("read_at")}
         signoff_file = tree / ".factory" / "client-signoff.json"
         if signoff_file.is_file():
             try:
@@ -847,18 +846,10 @@ def _pending_stops(top: Path, fallback_stop: dict[str, Any] | None = None) -> li
             if isinstance(saved, dict) and saved.get("stop"):
                 ident = signoff_identity(saved)
                 key = ("signoff", "client-signoff", ident)
-                wait_at = (saved.get("owner_wait") or {}).get("at")
-                entry = {
-                    "target": "client-signoff",
-                    "kind": "signoff",
-                    "identity": ident,
-                    "title": "Client sign-off",
-                    "can_split": True,
-                    "stop_tool": "",
-                    "stop_at": wait_at,
-                }
                 if key not in seen:
-                    seen[key] = entry
+                    seen[key] = {"target": "client-signoff", "kind": "signoff", "identity": ident,
+                                 "title": "Client sign-off", "can_split": True, "stop_tool": "",
+                                 "stop_at": (saved.get("owner_wait") or {}).get("at")}
     if fallback_stop:
         fkind = fallback_stop["kind"]
         fident = fallback_stop.get("identity") or ""
@@ -1029,6 +1020,24 @@ def _answer_to_choice(kind: str, answer: str) -> tuple[str, str]:
     return mapped, ""
 
 
+def _tool_mismatch_reason(rec: dict[str, Any], stop: dict[str, Any], pending: list[dict[str, Any]], matched: list[dict[str, Any]]) -> str:
+    target, rec_id, rec_item = stop["target"], _clean_text(rec.get("id")), _clean_text(rec.get("item"))
+    if rec_id and rec_id.startswith("resolve_") and not _stop_id_matches(rec_id, stop):
+        return f"the recorded answer's id '{rec_id}' does not match '{resolve_id(stop.get('rel') or target)}'."
+    if rec_item and stop["kind"] in ("review", "stuck") and not _target_matches(rec_item, target):
+        return f"the recorded answer was captured for item '{rec_item}', not '{target}'."
+    if len(matched) == 1 and not _same_stop(matched[0], target, stop["kind"], stop.get("identity") or ""):
+        return f"the recorded answer matched a different open stop '{matched[0]['target']}', not '{target}'."
+    rec_question = _clean_text(rec.get("question"))
+    bound = bool(rec_item and _target_matches(rec_item, target)) or _stop_id_matches(rec_id, stop)
+    if not _question_matches_stop(rec_question, stop, pending, bound=bound):
+        if not rec_question:
+            return "the recorded answer has no prompt or item identifier matching this stop."
+        expected = f"How should Forge handle {stop.get('title') or target}?"
+        return f"the recorded prompt '{rec_question}' does not match '{expected}'."
+    return "no fresh, unconsumed owner answer matches this stop."
+
+
 def _refusal_message(target: str, kind: str, reason: str, *, can_split: bool, stop_tool: str = "", title: str = "", tool: str = "") -> tuple[str, str]:
     if kind == "stuck":
         current = (stop_tool or "claude").lower()
@@ -1052,10 +1061,12 @@ def _refusal_message(target: str, kind: str, reason: str, *, can_split: bool, st
             cmd = 'forge decision accept client-signoff --by "<name>" --resolve <accept|more|split> --reason "<human\'s choice>"'
         else:
             cmd = f'forge close {target} --resolve <{codex_choices}> --reason "<human\'s choice>"'
+    slack_fmt = f"resolve {target} <{codex_choices}>"
     return (
         f"Cannot verify owner's resolve choice for {target}: {reason}\n"
         f"{route}\n"
-        "Or have the owner run the command directly in their own interactive terminal or reply via forge-slack.",
+        f"Or have the owner run the command directly in their own interactive terminal, "
+        f"or reply via forge-slack with `resolve <target> <choice>` (for this stop: `{slack_fmt}`).",
         cmd,
     )
 
@@ -1081,21 +1092,14 @@ def verify_resolve(
     is_worker = os.environ.get("FORGE_WORKER") == "1" or os.environ.get("FORGE_RUNNER") == "1"
     session = _active_session(host) if host else ""
     dest = (tool or SWITCH_WORKER.get((stop_tool or "claude").lower(), "claude")).lower() if kind == "stuck" else ""
-    current_stop = {
-        "target": target,
-        "kind": kind,
-        "title": title,
-        "rel": rel,
-        "identity": identity,
-        "can_split": can_split,
-        "stop_tool": (stop_tool or "").lower(),
-        "stop_at": stop_at,
-    }
+    current_stop = {"target": target, "kind": kind, "title": title, "rel": rel, "identity": identity,
+                    "can_split": can_split, "stop_tool": (stop_tool or "").lower(), "stop_at": stop_at}
     pending = _pending_stops(top, fallback_stop=current_stop)
     store = _store_dir(top)
     candidates: list[tuple[float, str, Path, dict[str, Any], bool]] = []
     ambiguous = False
     conflict_note = ""
+    conflict_key: tuple[float, str] = (-1.0, "")
     if store.is_dir():
         for path in sorted(store.glob("*.json")):
             try:
@@ -1129,9 +1133,12 @@ def verify_resolve(
                     ambiguous = True
                 continue
             if len(matched) != 1 or not _same_stop(matched[0], target, kind, identity):
-                if (eligible and source == "tool" and not conflict_note and _is_fresh(rec.get("at"), stop_at)
+                if (eligible and source == "tool" and _is_fresh(rec.get("at"), stop_at)
                         and frozenset(rec.get("options") or ()) in _valid_option_sets(kind, can_split=can_split, stop_tool=stop_tool)):
-                    conflict_note = "a recorded answer had a conflicting identifier for this stop."
+                    key = (_parse_at(rec.get("at"), 0.0), path.name)
+                    if key >= conflict_key:
+                        conflict_key = key
+                        conflict_note = _tool_mismatch_reason(rec, current_stop, pending, matched)
                 continue
             candidates.append((_parse_at(rec.get("at"), 0.0), path.name, path, rec, eligible))
     if not candidates:

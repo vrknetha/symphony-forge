@@ -540,6 +540,7 @@ def _sync_thread_tracking(
     normalized_kind: str,
     clean_thread: str | None,
     thread_ts: str,
+    item: str | None = None,
 ) -> None:
     directory = slack_platform.config_dir()
     if not (directory / "slack").exists():
@@ -554,7 +555,8 @@ def _sync_thread_tracking(
         )
     elif _should_track_outgoing(data, project, chosen_session, address, normalized_kind):
         slack_inbox.notify_thread(
-            inbox_path, "track_thread", project["channel"], thread_ts, session=chosen_session,
+            inbox_path, "track_thread", project["channel"], thread_ts,
+            session=chosen_session, item=item if normalized_kind == "ask" else None,
         )
     elif clean_thread is not None:
         slack_inbox.notify_thread(
@@ -878,6 +880,7 @@ def send(data: dict[str, Any], project: dict[str, Any], text: str, *,
     )
     _sync_thread_tracking(
         data, effective_project, chosen_session, address, normalized_kind, clean_thread, result["thread_ts"],
+        item=clean_item,
     )
     result["kind"] = normalized_kind
     if clean_ack is not None:

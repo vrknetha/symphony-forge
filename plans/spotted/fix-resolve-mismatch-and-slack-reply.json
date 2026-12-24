@@ -1,0 +1,81 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_resolve_mismatch_and_slack_thread_reply.py\tTest: 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification\tfix-resolve-mismatch-and-slack-reply",
+      "kind": "bug",
+      "path": "tests/test_resolve_mismatch_and_slack_thread_reply.py",
+      "line": 127,
+      "text": "Test: 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification",
+      "from": "blocking",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tFollow-up: Refresh thread expiry when posting a new item ask",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 317,
+      "text": "Follow-up: Refresh thread expiry when posting a new item ask",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tPrevent plain Slack replies from approving the wrong item in a shared thread",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 316,
+      "text": "Prevent plain Slack replies from approving the wrong item in a shared thread",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/state/slack_inbox.py\tStandard: Joining lines or removing blank lines never counts as a reduction",
+      "kind": "edge",
+      "path": "src/forge/state/slack_inbox.py",
+      "line": 299,
+      "text": "Standard: Joining lines or removing blank lines never counts as a reduction",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/templates/skill.md\tGate: proof list",
+      "kind": "edge",
+      "path": "src/forge/templates/skill.md",
+      "line": 507,
+      "text": "Gate: proof list",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/ask_tool.py\tBind implicit Slack approvals to the stop that prompted the ask",
+      "kind": "edge",
+      "path": "src/forge/workflows/ask_tool.py",
+      "line": 666,
+      "text": "Bind implicit Slack approvals to the stop that prompted the ask",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/workflows/slack_transport.py\tKeep plain Slack approvals scoped to the receiving session",
+      "kind": "edge",
+      "path": "src/forge/workflows/slack_transport.py",
+      "line": 858,
+      "text": "Keep plain Slack approvals scoped to the receiving session",
+      "from": "review",
+      "item": "fix-resolve-mismatch-and-slack-reply",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
