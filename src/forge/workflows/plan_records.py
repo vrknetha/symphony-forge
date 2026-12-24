@@ -162,7 +162,7 @@ def _expand_braces(entry: str, *, limit: int = 64) -> list[str]:
     return expanded
 
 
-_BOLD_LABEL = re.compile(r"(?<![\w/*])\*\*(?!\s)[^*]+\*\*(?![\w/*])\.?")
+_BOLD_LABEL = re.compile(r"(?<![\w/*])\*\*(?![\s/])[^*]+(?<![\s/])\*\*(?![\w/*])(?:\s*[.:–—-])?")
 
 
 def cell_list(cell: str) -> list[str]:

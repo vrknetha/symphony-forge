@@ -117,3 +117,19 @@ def test_4_bold_label_and_brace_lists_in_scope_extract_only_real_paths(repo):
         blocked = repo.forge("task", "start", part)
         assert blocked.returncode == 1, (part, blocked.stdout + blocked.stderr)
         assert f"Scope overlap: {expected}" in blocked.stderr, (part, blocked.stderr)
+
+    # Colon/dash punctuation after bold labels and backticked **/folder/** globs preserve real paths.
+    zeta_doc = (
+        DOC.replace("`web/help.py`", "**Backend**: `src/api/colon.ts`")
+        .replace("`web/board.py`, `web/templates/`", "**Frontend** - `pkg/a/schema/x.ts`")
+        .replace("`web/templates/board.html`", "`**/migrations/**`")
+    )
+    story(repo, doc=zeta_doc, approved=zeta_doc, key="ZETA")
+    for part, expected in (("ZETA/HELP", "src/api/colon.ts"), ("ZETA/PAGE", "pkg/a/schema/x.ts")):
+        blocked = repo.forge("task", "start", part)
+        assert blocked.returncode == 1, (part, blocked.stdout + blocked.stderr)
+        assert f"Scope overlap: {expected}" in blocked.stderr, (part, blocked.stderr)
+    # `**/migrations/**` must survive cell_list intact (not become empty) and overlap BOARD/API.
+    glob_blocked = repo.forge("task", "start", "ZETA/STYLE")
+    assert glob_blocked.returncode == 1, glob_blocked.stdout + glob_blocked.stderr
+    assert "Scope overlap: **/migrations/**" in glob_blocked.stderr, glob_blocked.stderr
