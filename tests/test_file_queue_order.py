@@ -191,8 +191,16 @@ def test_3_remote_only_branch_overlap_stops_work_and_land_dispatch(repo, gh, mon
     assert outcome[2] == "wait" and outcome[3] == "dependency" and outcome[4] == "ALPHA/A"
 
 
-def test_4_fix_unknown_scope_waits_behind_and_holds_later_work(repo):
-    _configure(repo)
+def test_4_fix_without_known_scope_does_not_block_unrelated_work_until_it_edits_a_shared_file(repo):
+    from test_worker import calls, install_claude
+
+    log = install_claude(repo)
+    _configure(
+        repo,
+        'workers = "claude"\n'
+        'models.build = { model = "sonnet", effort = "medium" }\n'
+        'models.lite = { model = "sonnet", effort = "medium" }\n',
+    )
     doc = _single_task_doc("Task A", "A", "`app.py`")
     story(repo, doc=doc, approved=doc, key="STORA")
     _set_story_approval_time(repo, "STORA", "2026-01-01T09:00:00+00:00")
@@ -200,14 +208,31 @@ def test_4_fix_unknown_scope_waits_behind_and_holds_later_work(repo):
     started_a = repo.forge("task", "start", "STORA/A")
     assert started_a.returncode == 0, started_a.stdout + started_a.stderr
 
-    # Register a fix with unknown scope: it is still recorded and prints the wait message.
+    # A fix with no declared scope or edits yet does not wait on unknown files.
     fix_res = repo.forge("fix", "start", "Check unknown scope", "--done", "Fixed it")
     assert fix_res.returncode == 0, fix_res.stdout + fix_res.stderr
-    assert "waiting for STORA/A on unknown files." in fix_res.stdout
+    assert "unknown files" not in fix_res.stdout + fix_res.stderr
     assert repo.git("branch", "--list", "fix/check-unknown-scope")
+    fix_tree = Path(fix_res.stdout.splitlines()[0].rsplit(" in ", 1)[1])
 
-    # After STORA/A merges, the unknown-scope fix is at the front and holds later work
-    # consistently across admission (task start), reporting (next), and dispatch.
+    # Mark the local fix as stalled in working (no code edits yet) and also add a
+    # remote-only teammate split fix with no code edits yet on origin.
+    fix_state = fix_tree / ".factory/fixes/check-unknown-scope.json"
+    state_data = json.loads(fix_state.read_text(encoding="utf-8"))
+    state_data["status"] = "working"
+    fix_state.write_text(json.dumps(state_data, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", ".factory/fixes/check-unknown-scope.json"], cwd=fix_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Stall local fix without edits"], cwd=fix_tree, check=True)
+
+    remote_fix = repo.forge("fix", "start", "Teammate split fix", "--done", "Split follow-up")
+    assert remote_fix.returncode == 0, remote_fix.stdout + remote_fix.stderr
+    remote_tree = Path(remote_fix.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+    subprocess.run(["git", "push", "-q", "origin", "fix/teammate-split-fix"], cwd=remote_tree, check=True)
+    repo.git("worktree", "remove", "--force", str(remote_tree))
+    repo.git("branch", "-D", "fix/teammate-split-fix")
+
+    # After STORA/A merges, neither the stalled local fix nor the remote-only fix
+    # blocks starting or dispatching an unrelated approved story task with an explicit Scope.
     repo.git("merge", "-q", "--no-ff", "-m", "Merge STORA/A", "task/STORA-A")
     repo.git("push", "-q", "origin", "main")
 
@@ -215,13 +240,31 @@ def test_4_fix_unknown_scope_waits_behind_and_holds_later_work(repo):
     story(repo, doc=doc_b, approved=doc_b, key="STORB")
     _set_story_approval_time(repo, "STORB", "2099-01-01T12:00:00+00:00")
     started_b = repo.forge("task", "start", "STORB/B")
-    assert started_b.returncode == 1, started_b.stdout + started_b.stderr
-    assert "STORB/B is waiting for check-unknown-scope on unknown files." in started_b.stderr
-    assert not repo.git("branch", "--list", "task/STORB-B")
+    assert started_b.returncode == 0, started_b.stdout + started_b.stderr
+    assert "unknown files" not in started_b.stdout + started_b.stderr
+    assert repo.git("branch", "--list", "task/STORB-B")
+    tree_b = Path(started_b.stdout.splitlines()[0].rsplit(" in ", 1)[1])
 
     shown = repo.forge("next")
     assert shown.returncode == 0, shown.stdout + shown.stderr
-    assert "STORB/B is waiting for check-unknown-scope on unknown files." in shown.stdout
+    assert "unknown files" not in shown.stdout
+
+    work_b = repo.forge("work", "STORB/B", cwd=tree_b)
+    assert work_b.returncode == 0, work_b.stdout + work_b.stderr
+    assert "unknown files" not in work_b.stdout + work_b.stderr
+    assert any(Path(call["cwd"]).resolve() == tree_b.resolve() for call in calls(log))
+
+    # Once the local fix actually edits a file, it immediately blocks overlapping later work.
+    (fix_tree / "shared.py").write_text("FIXED = True\n", encoding="utf-8")
+    subprocess.run(["git", "add", "shared.py"], cwd=fix_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Edit shared.py"], cwd=fix_tree, check=True)
+
+    doc_c = _single_task_doc("Task C", "C", "`shared.py`")
+    story(repo, doc=doc_c, approved=doc_c, key="STORC")
+    _set_story_approval_time(repo, "STORC", "2099-01-01T13:00:00+00:00")
+    started_c = repo.forge("task", "start", "STORC/C")
+    assert started_c.returncode == 1, started_c.stdout + started_c.stderr
+    assert "STORC/C is waiting for check-unknown-scope on shared.py." in started_c.stderr
 
 
 def _prepare_story_approval(repo, key: str, doc: str, *, when: str | None = None) -> Path:

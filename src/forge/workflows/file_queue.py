@@ -56,10 +56,6 @@ class QueueItem:
         return bool(self.actual_paths)
 
     @property
-    def unknown_scope(self) -> bool:
-        return self.kind == "fix" and not self.declared_scope and not self.has_changes
-
-    @property
     def effective_scope(self) -> tuple[str, ...]:
         return self.actual_paths if self.has_changes else self.declared_scope
 
@@ -903,14 +899,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
     for other in earlier:
         if other.item == target.item or (stacked_parent and other.item == stacked_parent):
             continue
-        if other.unknown_scope or target.unknown_scope:
-            return QueueWait(
-                item=target.item,
-                blocker=other.item,
-                path="unknown files",
-                unknown=True,
-                message=format_wait(target.item, other.item, "unknown files"),
-            )
         shared = overlap_between(target, other)
         if shared:
             path = shared[0]
