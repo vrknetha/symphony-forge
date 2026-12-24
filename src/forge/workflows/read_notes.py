@@ -1,7 +1,6 @@
 """Read dispositions and carry the checks a plan assigns to its builders."""
 import json
 import re
-import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -353,34 +352,6 @@ def _raw_item_events(top: Path, item: str) -> list[dict[str, Any]]:
         if isinstance(row, dict) and row.get("item") == item:
             rows.append(row)
     return rows
-
-
-def wait_for_claude_read_usage(top: Path, key: str, *, timeout: float = READ_HOOK_WAIT_SECONDS) -> None:
-    """Wait up to timeout seconds if the final Claude Code native read's usage receipt has not arrived."""
-    from forge.workflows import codex_records, native_usage, run_usage
-    native = codex_records.record(top, key, "Grill").get("native")
-    if not isinstance(native, dict):
-        return
-    if not native_usage._is_claude_session(native.get("session")):
-        return
-    attempt_id = native.get("last_attempt_id")
-    if not isinstance(attempt_id, str) or not attempt_id.strip():
-        return
-
-    def _has_usage() -> bool:
-        receipts = run_usage.attempts(_raw_item_events(top, key), item=key)
-        return any(r.get("attempt_id") == attempt_id and run_usage.has_usage(r) for r in receipts)
-
-    if _has_usage():
-        return
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            break
-        time.sleep(min(READ_HOOK_POLL_SECONDS, remaining))
-        if _has_usage():
-            return
 
 
 def refresh_read_usage(top: Path, target: str, record: dict[str, str], *, is_story: bool = True) -> dict[str, str]:

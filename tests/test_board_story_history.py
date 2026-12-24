@@ -7,6 +7,8 @@ import threading
 import time
 import uuid
 
+import pytest
+
 from test_board import DOC
 from test_board_dependency_timelines import _configured, _land_fixture
 from test_story import claude_plan, hook, new_story, worktree
@@ -243,6 +245,7 @@ def test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_
     assert local_row["automation_seconds"] == row["automation_seconds"]
 
 
+@pytest.mark.platform
 def test_16_approval_bounds_wait_when_claude_read_hook_never_reports(
     repo, gh, tmp_path, claude_payload
 ):
