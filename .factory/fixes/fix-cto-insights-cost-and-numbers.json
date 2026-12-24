@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T15:51:15.618034+00:00",
+  "base": "ed968fe0d0b84e26254ba94ca2de4e1018d25586",
+  "branch": "fix/fix-cto-insights-cost-and-numbers",
+  "done_when": "usage_rates includes Gemini 4 Neon and Helium rates and optional API-equivalent pricing across all billing modes; board_cto exposes equivalent_cost_usd/status and reconciles story_reads_tokens strictly to activity=='read'; insights.js formats million/billion token counts cleanly as M/B, renders API-equivalent USD costs when direct API-key pricing is unavailable, and displays unreported instead of 0 for zero-token legacy model rows",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T15:51:15.604353+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Add Gemini API rates, API-equivalent CTO cost estimates, compact M/B token formatting, and reconcile story cold-read totals"
+}
