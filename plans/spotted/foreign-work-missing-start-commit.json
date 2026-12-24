@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/workflows/task.py\tSimpler: merge-only start-commit fallback \u2192 cut",
+      "kind": "simplify",
+      "path": "src/forge/workflows/task.py",
+      "line": 524,
+      "text": "Simpler: merge-only start-commit fallback \u2192 cut",
+      "from": "review",
+      "item": "foreign-work-missing-start-commit",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

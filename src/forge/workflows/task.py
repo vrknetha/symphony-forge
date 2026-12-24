@@ -519,9 +519,12 @@ def check_foreign_work(top: Path, item: str, main: str, base: str) -> None:
         refs = git("for-each-ref", "--format=%(refname)", f"refs/heads/{branch}",
                    f"refs/remotes/origin/{branch}", cwd=top).splitlines()
         for ref in refs:
-            start = git("log", "--reverse", "--format=%H", "--diff-filter=A", ref,
-                        "--", repo.state_path(other), cwd=top).splitlines()[0]
-            shared = ours.keys() & patches(ref, "--not", start, base, main).keys()
+            starts = git("log", "--reverse", "--format=%H", "--diff-filter=A", ref,
+                         "--", repo.state_path(other), cwd=top).splitlines()
+            if not starts:
+                starts = git("log", "-m", "--first-parent", "--reverse", "--format=%H",
+                             "--diff-filter=A", ref, "--", repo.state_path(other), cwd=top).splitlines()
+            shared = ours.keys() & patches(ref, "--not", *starts[:1], base, main).keys()
             if any(any((added or removed) <= net for added, removed in _patch_changes(
                     git("show", "--format=", "--binary", "--full-index", "--no-renames", "-U0",
                         ours[patch], "--", *paths, cwd=top))) for patch in shared):
