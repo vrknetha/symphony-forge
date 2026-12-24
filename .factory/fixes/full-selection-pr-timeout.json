@@ -7,13 +7,30 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "land": {
+    "rounds": 0,
+    "stop": null
+  },
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:52:22.574588+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:54:00.263589+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "69c91cef121e306f05949d12458614310bef94ab",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Allow full-selection client pull request tests to run past the sixty-minute timeout"
+  "why": "Allow full-selection client pull request tests to run past the sixty-minute timeout",
+  "worker": "antigravity"
 }
