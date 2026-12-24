@@ -390,15 +390,11 @@ def _wait(top: Path, item: str, sha: str, names: list[str], branch: str, progres
         retry_at = 0.0
         try:
             try:
-                pr = watch.pull()
-                if stop_on_merged and pr.get("state") == "MERGED":
-                    watch.revalidate()
-                    result["outcome"] = "merged"
-                    return {"merged": True}
                 tests_run = (_tests_workflow(top, item, sha, branch, tests_pr, watch)
                              if tests_pr is not None else None)
                 seen, snapshot, check_runs, statuses = _seen(
                     top, item, sha, names, tests_run=tests_run, watch=watch)
+                pr = watch.pull()
             except github_watch.ReadError as error:
                 if error.retry_at:
                     raise
