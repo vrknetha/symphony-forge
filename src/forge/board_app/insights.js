@@ -282,9 +282,12 @@ function qualityAndRework(Board) {
     });
     const reworkItems = Array.isArray(d.rework_items) ? d.rework_items : [];
     const reworkContent = reworkItems.length
-      ? h('ul', { class: 'cto-rework-list' }, reworkItems.map((item) => h('li', {},
-        h('span', { class: 'cto-rework-title' }, plain(item.title) || 'Merged change'),
-        h('span', { class: 'cto-rework-meta' }, reworkCounts(item)))))
+      ? h('ul', { class: 'cto-rework-list' }, reworkItems.map((item) => {
+        const title = plain(item.title) || 'Merged change';
+        return h('li', {},
+          h('span', { class: 'cto-rework-title', title }, title),
+          h('span', { class: 'cto-rework-meta' }, reworkCounts(item)));
+      }))
       : h('p', { class: 'range-note' }, 'No rework rounds or CI failures in the analyzed merges.');
     body.push(h('div', { class: 'cto-quality-grid' },
       h('div', { class: 'cto-quality-col' },
