@@ -4,7 +4,7 @@
    the fold, and long Most-rework titles on Insights clamp to two lines with the full title kept
    in the tooltip attribute.
 2. The board header and snapshot `repo_name` show the hosted `origin` repository name (HTTPS,
-   SCP/SSH, and subgroup URLs) and fall back to the main worktree folder name for local bare
+   SCP/SSH, single-segment, and subgroup URLs) and fall back to the main worktree folder name for local bare
    paths, `file://` URLs, or a missing `origin` remote while leaving `repo_root` unchanged.
 """
 from __future__ import annotations
@@ -30,6 +30,26 @@ from playwright.sync_api import expect, sync_playwright
 
 url, expected = sys.argv[1], json.loads(sys.argv[2])
 
+def assert_clamped(locator, lines):
+    metrics = locator.evaluate('''el => {
+        const style = getComputedStyle(el);
+        const lh = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
+        const rect = el.getBoundingClientRect();
+        const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+        const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+        return {
+            contentHeight: rect.height - padY - borderY,
+            lineHeight: lh,
+            scrollHeight: el.scrollHeight,
+            clientHeight: el.clientHeight,
+            overflowY: style.overflowY,
+        };
+    }''')
+    assert metrics['overflowY'] in ('hidden', 'clip'), metrics
+    assert metrics['scrollHeight'] > metrics['clientHeight'], metrics
+    assert abs(metrics['contentHeight'] - metrics['lineHeight'] * lines) <= 1.5, metrics
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(
         channel='chrome',
@@ -45,22 +65,7 @@ with sync_playwright() as p:
         needs = page.get_by_role('region', name='Needs you')
         why = needs.locator('.ask-why').first
         expect(why).to_be_visible()
-        ask_metrics = why.evaluate('''el => {
-            const style = getComputedStyle(el);
-            const lh = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
-            const rect = el.getBoundingClientRect();
-            return {
-                height: rect.height,
-                lineHeight: lh,
-                clamp: style.webkitLineClamp,
-                scrollHeight: el.scrollHeight,
-                clientHeight: el.clientHeight,
-                overflow: style.overflow,
-            };
-        }''')
-        assert ask_metrics['scrollHeight'] > ask_metrics['clientHeight'], ask_metrics
-        assert ask_metrics['height'] <= ask_metrics['lineHeight'] * 3 + 1.5, ask_metrics
-        assert ask_metrics['clamp'] == '3', ask_metrics
+        assert_clamped(why, 3)
 
         pipeline = page.get_by_role('region', name='In flight')
         expect(pipeline).to_be_visible()
@@ -77,22 +82,7 @@ with sync_playwright() as p:
         expect(rework).to_be_visible(timeout=30000)
         expect(rework).to_have_text(expected['rework_title'])
         assert rework.get_attribute('title') == expected['rework_title'], rework.get_attribute('title')
-        rework_metrics = rework.evaluate('''el => {
-            const style = getComputedStyle(el);
-            const lh = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4;
-            const rect = el.getBoundingClientRect();
-            return {
-                height: rect.height,
-                lineHeight: lh,
-                clamp: style.webkitLineClamp,
-                scrollHeight: el.scrollHeight,
-                clientHeight: el.clientHeight,
-                overflow: style.overflow,
-            };
-        }''')
-        assert rework_metrics['scrollHeight'] > rework_metrics['clientHeight'], rework_metrics
-        assert rework_metrics['height'] <= rework_metrics['lineHeight'] * 2 + 1.5, rework_metrics
-        assert rework_metrics['clamp'] == '2', rework_metrics
+        assert_clamped(rework, 2)
         page.close()
     finally:
         browser.close()
@@ -219,6 +209,8 @@ def test_2_board_header_shows_hosted_origin_repo_name_or_folder_fallback(client)
     cases = [
         ("https://github.com/acme/symphony-forge.git", "symphony-forge"),
         ("git@github.com:acme/billing-api.git", "billing-api"),
+        ("git@code.example.org:billing-api.git", "billing-api"),
+        ("ssh://git@code.example.org/billing-api.git", "billing-api"),
         ("https://gitlab.example.com/group/sub/portal.git/", "portal"),
         ("ssh://git@github.com:22/acme/storefront", "storefront"),
         ("file:///tmp/local-bare.git", folder),

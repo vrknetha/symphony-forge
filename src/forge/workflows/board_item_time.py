@@ -47,7 +47,7 @@ def _repo_name(root: str) -> str:
     if parsed.scheme not in ("https", "http", "ssh", "git") or not parsed.hostname:
         return fallback
     parts = [part for part in parsed.path.strip("/").removesuffix(".git").split("/") if part]
-    return parts[-1] if len(parts) >= 2 else fallback
+    return parts[-1] if parts else fallback
 
 
 def report(top: Path, query: dict[str, list[str]]) -> Item:
