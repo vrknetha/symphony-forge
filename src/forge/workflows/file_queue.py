@@ -56,10 +56,6 @@ class QueueItem:
         return bool(self.actual_paths)
 
     @property
-    def unknown_scope(self) -> bool:
-        return self.kind == "fix" and not self.declared_scope and not self.has_changes
-
-    @property
     def effective_scope(self) -> tuple[str, ...]:
         return self.actual_paths if self.has_changes else self.declared_scope
 
@@ -69,7 +65,6 @@ class QueueWait:
     item: str
     blocker: str
     path: str
-    unknown: bool
     message: str
 
 
@@ -270,8 +265,13 @@ def _registered_at(state: dict[str, Any], story_record: dict[str, Any] | None, k
 
 def _read_state_from_refs(top: Path, item: str, refs: Sequence[str], tree: Path | None) -> dict[str, Any]:
     if tree is not None and tree.is_dir():
-        if state := repo.read_state(item, tree):
-            return state
+        try:
+            if state := repo.read_state(item, tree):
+                return state
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
     rel = repo.state_path(item)
     for ref in refs:
         if raw := task_records.show(ref, rel, top):
@@ -734,7 +734,13 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
     local_by_name: dict[str, tuple[str, Path, dict[str, Any]]] = {}
     for branch, tree in trees.items():
         if branch.startswith(("task/", "fix/", "forge/")):
-            item = task_records.branch_item(branch, tree)
+            try:
+                item = task_records.branch_item(branch, tree)
+            except repo.Refused as exc:
+                from forge.state import item_records
+                if not item_records.is_conflict_refusal(exc):
+                    raise
+                continue
             if item is not None:
                 name, state = item
                 if "/" not in name and not _FIX_SLUG.fullmatch(name):
@@ -892,14 +898,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
     for other in earlier:
         if other.item == target.item or (stacked_parent and other.item == stacked_parent):
             continue
-        if other.unknown_scope or target.unknown_scope:
-            return QueueWait(
-                item=target.item,
-                blocker=other.item,
-                path="unknown files",
-                unknown=True,
-                message=format_wait(target.item, other.item, "unknown files"),
-            )
         shared = overlap_between(target, other)
         if shared:
             path = shared[0]
@@ -907,7 +905,6 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
                 item=target.item,
                 blocker=other.item,
                 path=path,
-                unknown=False,
                 message=format_wait(target.item, other.item, path),
             )
     return None
@@ -978,7 +975,7 @@ def check_item(
 def record_wait(top: Path, wait: QueueWait) -> str:
     return repo.record_event(
         top, wait.item, "queue wait",
-        blocker=wait.blocker, path=wait.path, unknown=wait.unknown,
+        blocker=wait.blocker, path=wait.path,
     )
 
 

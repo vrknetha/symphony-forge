@@ -15,7 +15,7 @@ MANAGED = re.compile(r"<!-- forge:begin -->.*?<!-- forge:end -->", re.S)
 NUMBER = r"(\d{1,12}|\d{1,3}(?:,\d{3}){1,3})"
 REPORT = re.compile(
     rf"^(Build|Review|Plan read) tokens: input {NUMBER} \(cached {NUMBER}\), output {NUMBER}"
-    rf"(?:; {NUMBER} of {NUMBER} runs reported tokens)?[ \t]*\r?$", re.M)
+    rf"(?:; {NUMBER} of {NUMBER} runs reported tokens)?(?:; on plan)?[ \t]*\r?$", re.M)
 
 
 def _models(events: list[Item]) -> dict[str, set[str | None]]:

@@ -188,6 +188,123 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
   .weeks span, .bars .total { font-size: var(--size-label); color: var(--ink-2); text-align: center; }
   .people .who small { font-size: var(--size-label); color: var(--ink-3); font-weight: 400; }
 
+  /* Executive summary KPI strip and Quality & rework panel at the top of Insights */
+  .cto-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .cto-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line);
+    border-radius: var(--radius-card);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+  }
+  .cto-tone-ready { border-top-color: var(--ready); }
+  .cto-tone-moving { border-top-color: var(--moving); }
+  .cto-tone-needs-you { border-top-color: var(--needs-you); }
+  .panel .cto-label {
+    font-size: var(--size-label);
+    color: var(--ink-2);
+  }
+  .panel .cto-value {
+    font-size: var(--size-title);
+    line-height: 30px;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .panel .cto-sub {
+    font-size: var(--size-label);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .panel .cto-summary {
+    font-size: var(--size-body);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cto-quality-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    padding-top: var(--space-2);
+  }
+  .cto-quality-col {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .cto-subhead {
+    margin: 0;
+    font-size: var(--size-label);
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .cto-categories, .cto-rework-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .cto-categories li {
+    display: grid;
+    grid-template-columns: minmax(0, 180px) minmax(48px, 1fr) 36px;
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .cto-cat-name {
+    font-size: var(--size-body);
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .cto-cat-meter {
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .cto-cat-meter span {
+    background: var(--moving);
+  }
+  .cto-cat-count {
+    text-align: right;
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .cto-rework-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-top: 1px solid var(--line-soft);
+    padding-top: var(--space-2);
+  }
+  .cto-rework-list li:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+  .cto-rework-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    color: var(--ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .cto-rework-meta {
+    font-size: var(--size-label);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+
   /* "Where time went" range panel at the top of Insights */
   .time-range {
     gap: var(--space-4);
@@ -411,5 +528,13 @@ main > div.insights { height: auto; display: flex; flex-direction: column; gap: 
     .range-item-detail { padding-left: var(--space-2); }
   }
 
-  @media (max-width: 1099px) { .known { width: auto; } }
+  @media (max-width: 1099px) {
+    .known { width: auto; }
+    .cto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cto-quality-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  }
+  @media (max-width: 600px) {
+    .cto-grid { grid-template-columns: minmax(0, 1fr); }
+    .cto-categories li { grid-template-columns: minmax(0, 1fr) 64px 32px; gap: var(--space-2); }
+  }
 }

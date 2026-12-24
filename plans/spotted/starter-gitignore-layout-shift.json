@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/checks.py\tCalling watch.pull() before _seen() breaks check-wait clash and lookup-error tests on main, and line 394 is unreachable after 2a7d31588 stopped requesting include_state.",
+      "kind": "bug",
+      "path": "src/forge/workflows/checks.py",
+      "line": 393,
+      "text": "Calling watch.pull() before _seen() breaks check-wait clash and lookup-error tests on main, and line 394 is unreachable after 2a7d31588 stopped requesting include_state.",
+      "from": "worker",
+      "item": "starter-gitignore-layout-shift",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/templates/starter/.gitignore\tSimpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
+      "kind": "simplify",
+      "path": "src/forge/templates/starter/.gitignore",
+      "line": 10,
+      "text": "Simpler: the approach-before-code lines are missing \u2192 record them; the code needs no change",
+      "from": "review",
+      "item": "starter-gitignore-layout-shift",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

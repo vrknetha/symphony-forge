@@ -239,7 +239,7 @@ def test_2_pr_how_it_went_shows_token_totals_coverage_and_shortened_history(env,
     blocked_close = env.close(fix)
     assert blocked_close.returncode == 1, blocked_close.stdout + blocked_close.stderr
     compact_section = _how_it_went(_pr_body(env))
-    assert "Earlier history was shortened; its models and tokens are not shown." in compact_section
+    assert "Earlier history was shortened; its earlier models are not shown." in compact_section
 
     # Case D: an existing story PR gets its own real plan read when close retries the history rebuild.
     with monkeypatch.context() as reader:
@@ -370,3 +370,205 @@ def test_4_pr_how_it_went_shows_cost_unavailable_and_board_unchanged(env, monkey
         env.repo.path = original
     assert old_totals["rounds"]
     assert old_totals == new_totals
+
+
+def _publish_receipts(repo, item, receipts, *, published=""):
+    """Write usage attempt receipts to the local event log and publish via time_records.how_it_went."""
+    import subprocess
+    from pathlib import Path
+    src = str(Path(__file__).resolve().parents[1] / "src")
+    script = f"""
+import json
+from pathlib import Path
+from forge.workflows import run_usage, time_records
+
+top = Path({json.dumps(repo.path.as_posix())})
+events_path = top / ".git/forge/events.jsonl"
+events_path.parent.mkdir(parents=True, exist_ok=True)
+events_path.write_text("", "utf-8")
+for raw in json.loads({json.dumps(json.dumps(receipts))}):
+    receipt = run_usage.build_receipt(
+        {json.dumps(item)}, raw["activity"], attempt_id=raw["attempt_id"],
+        run_id=raw["run_id"], model=raw["model"], billing=raw["billing"],
+        started_at=raw["started_at"], ended_at=raw["ended_at"],
+        duration_seconds=raw["duration_seconds"], status="completed",
+        tokens=raw["tokens"],
+    )
+    run_usage.record_attempt(top, receipt, round_number=1)
+history = time_records.how_it_went(top, {json.dumps(item)}, {{"status": "open", "round": 1}}, {json.dumps(published)})
+body = f"<!-- forge:begin -->\\n{{history}}\\n<!-- forge:end -->"
+print(json.dumps({{"body": body, "parsed": time_records.view_body(body)}}))
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=repo.path,
+        env={**os.environ, "PYTHONPATH": src},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    data = json.loads(done.stdout)
+    return data["body"], data["parsed"]
+
+
+def test_5_pr_how_it_went_prices_cache_writes_mixed_billing_and_unpriced_models(env, monkeypatch):
+    def receipt(aid, *, model="claude-sonnet-5-6", activity="build", billing="api_key",
+                started="2026-10-15T10:00:00+00:00", tokens=None):
+        return {
+            "attempt_id": aid, "run_id": f"run-{aid}", "activity": activity,
+            "model": model, "billing": billing, "started_at": started,
+            "ended_at": started, "duration_seconds": 1.5, "tokens": tokens,
+        }
+
+    # 1. Both cache-write durations (5m and 1h) priced separately for claude-sonnet-5-6.
+    #    1M * ($2.00 + $0.10 + $2.50 + $4.00 + $10.00) = $18.60
+    body_split, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("split-1", tokens={
+            "uncached_input_tokens": 1_000_000,
+            "cache_read_tokens": 1_000_000,
+            "cache_write_5m_tokens": 1_000_000,
+            "cache_write_1h_tokens": 1_000_000,
+            "output_tokens": 1_000_000,
+        }),
+    ])
+    section_split = _how_it_went(body_split)
+    assert "Cost: $18.60 estimated API cost" in section_split
+    assert "5-minute rate" not in section_split
+
+    # 2. Unspecified cache-write duration falls back to the 5-minute rate with explanation.
+    #    1M * $2.50 = $2.50
+    body_fallback, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("fb-1", tokens={"cache_write_tokens": 1_000_000}),
+    ])
+    section_fallback = _how_it_went(body_fallback)
+    assert "Cost: $2.50 estimated API cost (unspecified cache writes priced at 5-minute rate)" in section_fallback
+
+    # 3. Reasoning tokens already inside output_tokens are not charged twice.
+    #    gpt-6.1-sol: 1M output * $10.00 = $10.00 (not $15.00)
+    body_reason, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("reason-1", model="gpt-6.1-sol", tokens={"output_tokens": 1_000_000, "reasoning_tokens": 500_000}),
+    ])
+    assert "Cost: $10.00 estimated API cost" in _how_it_went(body_reason)
+
+    # 4. Mixed billing: api_key priced ($10.00) + plan shown as "on plan" (no dollar charge).
+    body_mixed, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("mix-api", billing="api_key", tokens={"output_tokens": 1_000_000}),
+        receipt("mix-plan", billing="plan", tokens={"output_tokens": 1_000_000}),
+    ])
+    section_mixed = _how_it_went(body_mixed)
+    assert "Cost: $10.00 estimated API cost (plan runs on plan)" in section_mixed
+
+    # 5. Partial data: one priced API-key attempt + one attempt with missing usage.
+    body_partial, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("part-1", billing="api_key", tokens={"output_tokens": 1_000_000}),
+        receipt("part-2", billing="api_key", tokens=None),
+    ])
+    section_partial = _how_it_went(body_partial)
+    assert "Cost: $10.00 partial estimated API cost (some runs have missing tokens)" in section_partial
+
+    # 6. Unpriced model stays unpriced with no dollar amount.
+    body_unpriced, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("up-1", model="unknown-model-x", billing="api_key", tokens={"output_tokens": 1_000_000}),
+    ])
+    section_unpriced = _how_it_went(body_unpriced)
+    assert "Cost: unavailable" in section_unpriced
+    assert not re.search(r"\$\d", section_unpriced)
+
+    # 7. Native Claude Code confirmed plan receipt (Plan read note 2): tokens + "on plan", no dollars.
+    body_plan, parsed_plan = _publish_receipts(env.repo, "price-fix", [
+        receipt("native-plan", model="claude-sonnet-5-6", billing="plan", tokens={
+            "uncached_input_tokens": 200_000,
+            "cache_read_tokens": 100_000,
+            "output_tokens": 50_000,
+        }),
+    ])
+    section_plan = _how_it_went(body_plan)
+    assert "Build tokens: input 300,000 (cached 100,000), output 50,000; on plan" in section_plan
+    assert "Cost: on plan" in section_plan
+    assert not re.search(r"\$\d", section_plan)
+    # Round-trip through PR body reader retains exact group and billing.
+    assert parsed_plan["usage"]["groups"][0]["billing"] == "plan"
+
+    # 8. Uncertain billing stays unpriced with no dollar amount.
+    body_unknown, _ = _publish_receipts(env.repo, "price-fix", [
+        receipt("native-unk", model="claude-sonnet-5-6", billing="unknown", tokens={"output_tokens": 50_000}),
+    ])
+    section_unknown = _how_it_went(body_unknown)
+    assert "Cost: unavailable" in section_unknown
+    assert not re.search(r"\$\d", section_unknown)
+
+    # 9. End-to-end native Claude Code SubagentStop hook + handback + forge close with stubbed
+    #    claude auth status --json -> plan billing reaches the pull request with "; on plan" and no $.
+    import subprocess
+    from test_tools_native_work import Session
+    claude_bin = env.repo.bin / "claude"
+    prev_claude = claude_bin.read_text("utf-8") if claude_bin.exists() else None
+    claude_bin.write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, sys\n"
+        "if sys.argv[1:4] == ['auth', 'status', '--json']:\n"
+        "    print(json.dumps({'loggedIn': True, 'apiProvider': 'firstParty', 'authMethod': 'claude.ai'}))\n"
+        "    sys.exit(0)\n"
+        "sys.exit(1)\n",
+        encoding="utf-8",
+    )
+    claude_bin.chmod(0o755)
+    try:
+        native_fix, native_where = _new_fix(env, "native-plan-pr")
+        assert env.repo.forge("sync", cwd=native_where).returncode == 0
+        env.repo.write("forge.local.toml", 'workers = "claude"\n')
+        child_transcript = env.tmp / "native-plan-child.jsonl"
+        child_transcript.write_text(json.dumps({
+            "type": "assistant",
+            "message": {
+                "id": "resp-native-plan",
+                "model": "claude-sonnet-5-6",
+                "usage": {
+                    "input_tokens": 200_000,
+                    "cache_read_input_tokens": 100_000,
+                    "output_tokens": 50_000,
+                },
+            },
+        }) + "\n", encoding="utf-8")
+        with monkeypatch.context() as native_ctx:
+            native_ctx.delenv("CODEX_THREAD_ID", raising=False)
+            native_ctx.setenv("CLAUDECODE", "1")
+            native_ctx.setenv("CLAUDE_CODE_SESSION_ID", "native-plan-sess")
+            host = Session(env.repo, env.tmp / "claude-host", "claude-session")
+            try:
+                offered = host.forge("work", native_fix)
+                assert offered.returncode == 0, offered.stdout + offered.stderr
+                rnd = int(re.search(r"--round (\d+)", offered.stdout)[1])
+                hook_cmd = json.loads((native_where / ".claude/settings.json").read_text("utf-8"))["hooks"]["SubagentStop"][0]["hooks"][0]["command"]
+                stop_payload = {
+                    "hook_event_name": "SubagentStop",
+                    "session_id": "native-plan-sess",
+                    "agent_id": "native-plan-agent",
+                    "cwd": str(env.repo.path),
+                    "transcript_path": str(env.tmp / "missing-parent.jsonl"),
+                    "agent_transcript_path": str(child_transcript),
+                }
+                hook_run = subprocess.run(["sh", "-c", hook_cmd], input=json.dumps(stop_payload),
+                                          cwd=native_where, capture_output=True, text=True)
+                assert hook_run.returncode == 0, hook_run.stdout + hook_run.stderr
+                env.commit(native_where, "native_plan.py", "ok = True\n",
+                           "Native plan work\n\nProof list:\n- Done when: check: synthetic fixture")
+                hb = host.forge("handback", native_fix, "--round", str(rnd),
+                                "--subagent", "native-plan-agent", "--text", "Report: Done.")
+                assert hb.returncode == 0, hb.stdout + hb.stderr
+            finally:
+                host.close()
+        env.repo.write("forge.local.toml", "")
+        env.reviews(CLEAN)
+        closed = env.close(native_fix)
+        assert closed.returncode == 0, closed.stdout + closed.stderr
+        native_body = _pr_body(env)
+        native_section = _how_it_went(native_body)
+        assert "Build tokens: input 300,000 (cached 100,000), output 50,000; on plan" in native_section
+        assert not re.search(r"Cost: \$", native_section)
+    finally:
+        if prev_claude is not None:
+            claude_bin.write_text(prev_claude, encoding="utf-8")
+            claude_bin.chmod(0o755)
+        elif claude_bin.exists():
+            claude_bin.unlink()

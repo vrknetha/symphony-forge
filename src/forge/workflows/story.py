@@ -42,7 +42,6 @@ from forge.workflows.plan_records import (
     NUMBERED as NUMBERED,
     READ_LOOP_REFUSAL,
     STORY_REFUSALS as REFUSALS,
-    _cell_paths as _cell_paths,
     _numbered as _numbered,
     _plan_ref as _plan_ref,
     _store as _store,

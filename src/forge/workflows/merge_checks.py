@@ -51,27 +51,39 @@ def write(top, args, observed, item, evidence, *, receipt=None):
     return done
 
 
-def timeout_limit(top: Path, sha: str) -> int | None:
-    """The generated test job's limit at the checked commit, when available locally."""
+def timeout_limit(top: Path, sha: str) -> int | tuple[int, ...] | None:
+    """The generated test job's limit(s) at the checked commit, when available locally."""
     if not sha:
         return None
     workflow = repo.run("git", "show", f"{sha}:.github/workflows/forge.yml", cwd=top)
     job = re.search(r"(?ms)^  tests:[ \t]*\n(.*?)(?=^  \S|\Z)", workflow.stdout)
-    cap = re.search(r"(?m)^    timeout-minutes: (\d+)[ \t]*$", job[1]) if job else None
-    return int(cap[1]) if cap else None
+    line = re.search(r"(?m)^    timeout-minutes:[ \t]*(.+?)[ \t]*$", job[1]) if job else None
+    if not line:
+        return None
+    raw = line[1]
+    if raw.isdigit():
+        return int(raw)
+    limits = tuple(int(n) for n in re.findall(r"(?:&&|\|\|)[ \t]*(\d+)\b", raw))
+    return limits[0] if len(limits) == 1 else limits or None
 
 
-def cancelled_at_limit(run: dict[str, Any], limit: int | None) -> bool:
+def matched_timeout_limit(seconds: float | None, limit: int | tuple[int, ...] | None) -> int | None:
+    """Return the configured timeout limit (in minutes) matched by an elapsed runtime."""
+    if limit is None or seconds is None:
+        return None
+    limits = (limit,) if isinstance(limit, int) else limit
+    matches = [cap for cap in limits if abs(seconds - cap * 60) <= 60]
+    return min(matches, key=lambda cap: abs(seconds - cap * 60)) if matches else None
+
+
+def cancelled_at_limit(run: dict[str, Any], limit: int | tuple[int, ...] | None) -> bool:
     """GitHub can cancel a test job rather than mark it timed out at its time limit."""
     name = str(run.get("name", ""))
     if (limit is None or run.get("status") != "completed" or run.get("conclusion") != "cancelled"
             or not (name == "tests" or name.startswith("tests (")
                     or re.fullmatch(r"test group \d+ of \d+", name))):
         return False
-    seconds = _job_runtime_seconds(run)
-    if seconds is None:
-        return False
-    return abs(seconds - limit * 60) <= 60
+    return matched_timeout_limit(_job_runtime_seconds(run), limit) is not None
 
 
 def _job_runtime_seconds(job: dict[str, Any]) -> float | None:

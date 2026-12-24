@@ -39,7 +39,7 @@ def test_1_init_and_sync_ship_setup_migration_and_advisory_pr_size(repo, gh, tmp
         assert "uv tool install symphony-forge==<release>" in setup
         assert setup.index("forge sync") < setup.index("forge doctor --fix")
         for installer in ("install-mac.sh", "install-windows.ps1"):
-            assert f"https://raw.githubusercontent.com/vrknetha/symphony-forge/main/scripts/{installer}" in setup
+            assert f"https://raw.githubusercontent.com/knacklabs/symphonyforge/main/scripts/{installer}" in setup
         # Old contract shipped migrate-skill.md and linked to it from SKILL.md.
         # New contract retires the migration guide and its directions for init and adoption.
         assert "forge migrate" not in skill

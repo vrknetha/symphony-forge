@@ -202,7 +202,7 @@ Client sign-off reviews use Codex or Claude.
 New repos pin Claude reviews to `claude-sonnet-5-6` at high effort. Existing repos keep their
 review entries. Forge uses `claude-sonnet-5-6` at high effort when no Claude review entry applies.
 Open work folders follow that change after Forge sees it on the default branch, unless they set their own review family.
-See [what a read-only turn gets](https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
+See [what a read-only turn gets](https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md#what-a-read-only-turn-gets)
 for Antigravity's shell access and how Forge handles a blocked tool.
 For a local Antigravity build, `forge task start` checks the new work folder and gives its
 sign-in step if needed.
@@ -240,8 +240,10 @@ Close and land retry failed CI test jobs once after confirmed runner loss, cance
 They wait for that attempt. If it also ends in a confirmed interruption, the check stays pending
 until fresh checks arrive for the same revision. Assertion failures get no retry.
 For other test timeouts, rerun the tests job
-or split the suite. Generated pull request test jobs get 60 minutes,
-while the nightly full-suite job has no hardcoded Forge timeout. The nightly
+or split the suite. Generated pull request test jobs get 60 minutes for normal
+pull requests and 360 minutes when a workflow with `docs-check` runs the full
+selection (shared inputs or push), while the nightly full-suite job has no
+hardcoded Forge timeout. The nightly
 run uses the repo's groups and records one combined result for the default
 branch after all groups finish.
 

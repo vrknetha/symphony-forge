@@ -44,7 +44,7 @@ COMMANDS = [{
 
 PYPI = "https://pypi.org/pypi/symphony-forge/json"
 LEGACY_SOURCE = "git+https://github.com/knacklabs/symphony-forge@"
-RECOVERY = ("https://github.com/vrknetha/symphony-forge/blob/main/docs/guide.md"
+RECOVERY = ("https://github.com/knacklabs/symphonyforge/blob/main/docs/guide.md"
             "#recovering-upgrades-from-the-retired-github-repository")
 INSTALL = ("uv tool install --force --reinstall --no-cache --python 3.11 "
            "symphony-forge=={version}")

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_branding_assets.py\tTest: Item 2 does not verify the new GitHub destination in public guides and coordinator commands\tFORGE-REBRAND-1/DOCS",
+      "kind": "bug",
+      "path": "tests/test_branding_assets.py",
+      "line": 180,
+      "text": "Test: Item 2 does not verify the new GitHub destination in public guides and coordinator commands",
+      "from": "blocking",
+      "item": "FORGE-REBRAND-1/DOCS",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

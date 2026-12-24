@@ -292,7 +292,13 @@ def rows(top: Path, history: Item, github: Item | None, checks: list[Item], full
         done = branch in merged or repo.state_path(item) in landed_fixes
         if done and not tree:
             continue
-        state = (repo.read_state(item, tree) if tree else board.remote_state(top, item, branch, pr, history)) or {}
+        try:
+            state = (repo.read_state(item, tree) if tree else board.remote_state(top, item, branch, pr, history)) or {}
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
+            continue
         published = not state and pr and board.remote_state(top, item, branch, history=history)
         if published and published.get("status") not in ("dropped", "merged", "done"):
             fixes.add(item)
@@ -608,10 +614,13 @@ def _start_eligibility(
     ordered = tuple(by_item[item] for item in ordered_ids(top, by_item))
     elsewhere = {item for item in busy.keys() - local_set
                  if not stops.stopped(top, item) and not stops.parked(top, item)}
+    viewer = task.github_login(top, warn=False) if any(entry.assignee for entry in ordered) else None
     waits = {
         entry.item: set(entry.blockers)
         for entry in ordered
         if entry.item not in unavailable_set and entry.hold is None and entry.plan_wait is None
+        and not entry.approver_wait
+        and (not entry.assignee or bool(viewer and entry.assignee.casefold() == viewer.casefold()))
     }
     active = (busy.keys() & (local_set | elsewhere)) - unavailable_set
     while stalled := {item for item, blockers in waits.items() if blockers - active - waits.keys()}:

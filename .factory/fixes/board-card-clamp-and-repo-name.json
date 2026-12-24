@@ -1,0 +1,111 @@
+{
+  "accounting_since": "2026-12-24T08:29:04.879122+00:00",
+  "base": "1a895e32642faf4df3b9125eb2f4553002bff048",
+  "branch": "fix/board-card-clamp-and-repo-name",
+  "done_when": "Long Needs-you card details on Now clamp to three lines so the pipeline stays visible above the fold, long Most-rework titles on Insights clamp to two lines, and the board header shows the hosted origin repository name when available (falling back to the folder name); new and existing client repos get this automatically.",
+  "fix_kind": "ui",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_repo_name() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 49,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: the board header shows the hosted origin repository name when available (falling back to the folder name)",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 3,
+      "harm": 3,
+      "line": 288,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Keep the full clamped Most-rework title accessible from the keyboard",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_card_clamp_and_header_repo.py",
+      "file": "tests/test_board_card_clamp_and_header_repo.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 62,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Long Needs-you details clamp to three lines and Most-rework titles clamp to two lines",
+      "work": 2
+    }
+  ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e6cd99711f339aa88d5d32f77993a56a83a8a2d967f72a220d76687a492c51f4",
+    "changed": "d7c70cbea01c18f91edeb85c111d148f01494ad418077b26269b85fd89250402",
+    "commit": "88b35d03815dad93185fa580b26bb5931377473c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "38ef5585-d555-492b-b60a-bad3827a799c",
+    "last_finding_number": 3,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "bd52953b1c1e20bfac6a7afe786e118b618965357ecc8e5f55595ba1181a11ca",
+      "proof": "2ec615e67961a94b3659a195db76e9747a5d0dbb526f409da21aee8f326d54bb",
+      "requirements": "1eddc7d3a87363536fb9c07486bf46d00d06b21bc45fccfdd12ce81233a2b295",
+      "review_level": "P1",
+      "tests_workflows": "a8b6260ef68982501c9c98d69dc5f542d7868e10c35e214c381998d7b8b58dc7"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T08:29:04.865128+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T08:30:46.081238+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T08:42:50.995877+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T08:43:03.999856+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T08:48:36.564039+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "7065113d-4c89-47f5-91f2-bca012859e7d",
+    "head": "8dbb9ea0207b77e100e9927028cf5a6693f06aa4",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Clamp long board card descriptions and show remote repo name in header",
+  "worker": "antigravity"
+}

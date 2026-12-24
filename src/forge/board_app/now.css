@@ -100,6 +100,14 @@ main:not([hidden]):has(> .now) {
 .signoff-item { font-weight: 600; }
 .signoff-say, .ask-why { font-size: var(--size-label); color: var(--ink-2); }
 
+.ask-why {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .ask {
   width: 300px;
   display: flex;

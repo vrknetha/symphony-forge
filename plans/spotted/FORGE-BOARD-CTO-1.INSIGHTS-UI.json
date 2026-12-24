@@ -1,0 +1,59 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_cto_ui.py\tTest: Exercise keyboard access to the new Insights recovery controls in both themes\tFORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_ui.py",
+      "line": 197,
+      "text": "Test: Exercise keyboard access to the new Insights recovery controls in both themes",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_ui.py\tTest: Verify that live snapshot refreshes update the Quality and rework panel\tFORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_ui.py",
+      "line": 160,
+      "text": "Test: Verify that live snapshot refreshes update the Quality and rework panel",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_board_cto_ui.py\tTest: Verify the measured KPI values and quality breakdown in their own cards and rows\tFORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "kind": "bug",
+      "path": "tests/test_board_cto_ui.py",
+      "line": 102,
+      "text": "Test: Verify the measured KPI values and quality breakdown in their own cards and rows",
+      "from": "blocking",
+      "item": "FORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tFollow-up: Resume a queued summary refresh when returning to Insights",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 184,
+      "text": "Follow-up: Resume a queued summary refresh when returning to Insights",
+      "from": "review",
+      "item": "FORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_board_cto_ui.py\tFollow-up: Check the rendered Insights text for commit hashes",
+      "kind": "edge",
+      "path": "tests/test_board_cto_ui.py",
+      "line": 124,
+      "text": "Follow-up: Check the rendered Insights text for commit hashes",
+      "from": "review",
+      "item": "FORGE-BOARD-CTO-1/INSIGHTS-UI",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
