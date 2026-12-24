@@ -1,0 +1,37 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_merge_uses_ci_tests.py\tTest: When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge\tmerge-exits-when-merged-outside-forge",
+      "kind": "bug",
+      "path": "tests/test_merge_uses_ci_tests.py",
+      "line": 210,
+      "text": "Test: When a pull request becomes MERGED on GitHub while forge merge is waiting on checks, forge merge stops waiting, records the merge",
+      "from": "blocking",
+      "item": "merge-exits-when-merged-outside-forge",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/checks.py\tSimpler: approach-before-code lines are missing",
+      "kind": "simplify",
+      "path": "src/forge/workflows/checks.py",
+      "line": 385,
+      "text": "Simpler: approach-before-code lines are missing",
+      "from": "review",
+      "item": "merge-exits-when-merged-outside-forge",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/workflows/merge.py\tSimpler: `not merged_externally` conditions inside the merge loop \u2192 cut",
+      "kind": "simplify",
+      "path": "src/forge/workflows/merge.py",
+      "line": 353,
+      "text": "Simpler: `not merged_externally` conditions inside the merge loop \u2192 cut",
+      "from": "review",
+      "item": "merge-exits-when-merged-outside-forge",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
