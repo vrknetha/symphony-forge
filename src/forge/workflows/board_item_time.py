@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from forge import __version__
 from forge.workflows import repo_runtime as repo
@@ -26,6 +27,27 @@ from forge.workflows.board_reads import (
 )
 
 Item = dict[str, Any]
+
+
+def _repo_name(root: str) -> str:
+    """Hosted origin repository name when available, otherwise the main worktree folder name."""
+    fallback = Path(root).name
+    done = repo.run("git", "remote", "get-url", "origin", cwd=Path(root))
+    if done.returncode != 0:
+        return fallback
+    origin = done.stdout.strip()
+    if not origin or Path(origin).is_absolute() or re.match(r"^[A-Za-z]:[\\/]", origin):
+        return fallback
+    if "://" not in origin:
+        host, colon, path = origin.partition(":")
+        if not colon or not host or "/" in host or "\\" in host:
+            return fallback
+        origin = f"ssh://{host}/{path}"
+    parsed = urlsplit(origin)
+    if parsed.scheme not in ("https", "http", "ssh", "git") or not parsed.hostname:
+        return fallback
+    parts = [part for part in parsed.path.strip("/").removesuffix(".git").split("/") if part]
+    return parts[-1] if parts else fallback
 
 
 def report(top: Path, query: dict[str, list[str]]) -> Item:
@@ -769,7 +791,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
               for e in recorded if e.get("kind") != "forge"
               and e.get("event") in ("run start", "run end", "review result", "worker question")][-20:]
     time_records.save_body_validation(top)
-    return {"version": __version__, "repo_root": repo_root(top),
+    root = repo_root(top)
+    return {"version": __version__, "repo_root": root, "repo_name": _repo_name(root),
             **({} if summary else {"daily_start_to_merge": time_records.daily_median(list(items.values()), viewer=viewer)}),
             **releases.collect(top, history, maps, items, tag_refs),
             "known_issues": known_issues.collect(top, {

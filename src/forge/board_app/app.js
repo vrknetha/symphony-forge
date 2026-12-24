@@ -219,7 +219,7 @@ async function refresh() {
   // clears one only if its read began after the failure; the stream's "recovered" clears it too.
   if (snapshot.snapshot.updating) show();
   else fresh('now', began);
-  document.querySelector('[data-repo]').textContent = snapshot.repo_root.split(/[\\/]/).pop();
+  document.querySelector('[data-repo]').textContent = snapshot.repo_name || snapshot.repo_root.split(/[\\/]/).pop();
   main.setAttribute('aria-busy', 'false');
   render();
   for (const fn of listeners) fn(snapshot);
