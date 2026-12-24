@@ -17,14 +17,13 @@
   },
   "doc": "plans/FORGE-PROVIDER-1.md",
   "drop": {
-    "at": "2026-12-22T18:17:00.005228+00:00",
-    "because": "Hold AWS provider work until FORGE-REBRAND-1 ships",
-    "by": "vrknetha <vrknetha@gmail.com> 1797963420 +0530",
-    "later": true,
+    "at": "2026-12-24T01:40:35.593277+00:00",
+    "because": "Owner deferred AWS provider stories to focus on core reliability and v1.2.69 bugs",
+    "by": "vrknetha <vrknetha@gmail.com> 1798076435 +0530",
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "approved",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-11-12T15:50:13.481414+00:00",
