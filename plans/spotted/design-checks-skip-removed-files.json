@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "simplify\tsrc/forge/workflows/app_baseline.py\tSimpler: the three approach-before-code lines are missing",
+      "kind": "simplify",
+      "path": "src/forge/workflows/app_baseline.py",
+      "line": 58,
+      "text": "Simpler: the three approach-before-code lines are missing",
+      "from": "review",
+      "item": "design-checks-skip-removed-files",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
