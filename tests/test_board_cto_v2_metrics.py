@@ -18,6 +18,8 @@ from test_board_counts import github
 from test_board_cto_metrics import _record_body, team  # noqa: F401 -- pytest fixture reused from sibling test
 from test_board_server import clone, get, live, pushed
 
+pytestmark = pytest.mark.platform
+
 STORY = "FORGE-BOARD-CTO-2"
 
 
