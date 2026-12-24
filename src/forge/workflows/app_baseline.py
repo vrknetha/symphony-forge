@@ -39,6 +39,7 @@ def check(top: Path, cfg: dict[str, Any], base: str, files: list[str], head: str
     if cfg.get("repo") != "client":
         return
     paths = repo.git("ls-tree", "-r", "--name-only", "-z", head, cwd=top).split("\0")
+    tracked = set(paths) - {""}
     shadcn = any(PurePosixPath(path).name == "components.json" for path in paths)
 
     def libraries(ref: str) -> set[str]:
@@ -54,7 +55,8 @@ def check(top: Path, cfg: dict[str, Any], base: str, files: list[str], head: str
     if problems:
         repo.refuse(REFUSALS["shadcn"], problems="; ".join(problems),
                     item=repo.current_branch(top).partition("/")[2])
-    problems = ui_checks.problems(top, files) + ui_checks.theme(top, files)
+    present = [file for file in files if file in tracked]
+    problems = ui_checks.problems(top, present) + ui_checks.theme(top, present)
     if problems:
         repo.refuse(REFUSALS["design"], problems="\n" + "\n".join(problems),
                     item=repo.current_branch(top).partition("/")[2])
