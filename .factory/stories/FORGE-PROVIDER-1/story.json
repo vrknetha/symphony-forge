@@ -24,7 +24,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-11-12T15:50:13.481414+00:00",
@@ -81,6 +81,10 @@
     {
       "at": "2026-12-01T12:24:56.949898+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:07:36.615116+00:00",
+      "step": "restore"
     }
   ],
   "title": "Builds and tests run on separate cloud machines when the laptop is full",
