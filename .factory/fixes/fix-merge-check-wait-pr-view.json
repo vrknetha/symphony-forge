@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T03:24:33.319219+00:00",
+  "base": "514b0b0926208bbd15c920454b8a9219f82f5b6e",
+  "branch": "fix/fix-merge-check-wait-pr-view",
+  "done_when": "forge merge keeps using branch-keyed watch.pull() while still detecting an external PR merge by PR number when checks are pending or the branch lookup fails, restoring all merge and land tests on main",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T03:24:33.305441+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Keep merge check-wait pull queries compatible with branch-keyed lookups"
+}
