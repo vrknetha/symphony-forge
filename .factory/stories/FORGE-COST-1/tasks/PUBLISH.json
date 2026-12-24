@@ -223,7 +223,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -270,13 +270,21 @@
     {
       "at": "2026-12-24T01:14:07.444313+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T01:14:17.279324+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "f544f2011fb121d194248c0cc5e8e840df980314",
-    "keys": {},
-    "round": null
+    "close": "b18d2f0f-884a-4779-8186-bdf211a9cd43",
+    "head": "dac31bccd7ddbb5f0429f5c1b3c6afa6bdc44aa6",
+    "keys": {
+      "the open P0 folded records re-add already-counted receipts on every refresh, inflating tokens and cost in src/forge/workflows/time_records.py": 1,
+      "the open P0 not done: 3. a fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate in src/forge/workflows/item_usage.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
