@@ -1,21 +1,21 @@
 ---
 reader: codex (gpt-6.3-astra)
-read_at: 2026-12-24T08:38:43.473871+00:00
-seconds: 208.839
-read_hash: 6fe2ffdb00a8f6e6e1542ea38a4f5bc59add1efe
-round: 1
-passed: no
-doc_seen: 6fe2ffdb00a8f6e6e1542ea38a4f5bc59add1efe
+read_at: 2026-12-24T08:43:51.330906+00:00
+seconds: 147.385
+read_hash: 6677453895fcdbacc876e5a19797fa8962469562
+round: 2
+passed: yes
+doc_seen: 6677453895fcdbacc876e5a19797fa8962469562
 spec_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
-notes_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
+notes_seen: 53d47a9b98b3dc1fe5ad87bf39d8b15217c0518d
 answers_seen: e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 conversation: 01a2a736-5622-7c62-bfc0-4c616808be4c
 session:
-loop_choice:
-loop_reason:
+loop_choice: accept
+loop_reason: round limit: builders must prove the open notes
 read_bar: narrow
-run_started_at: 2026-12-24T08:35:14.456813+00:00
-run_ended_at: 2026-12-24T08:38:29.094632+00:00
+run_started_at: 2026-12-24T08:41:23.771827+00:00
+run_ended_at: 2026-12-24T08:43:51.132637+00:00
 ---
 # Cold read notes
 
@@ -117,3 +117,46 @@ Only a genuine trade-off goes to the human, as a question with options.
     Raise: Plan gap
     `plans/FORGE-BOARD-CTO-2.md:48–80,107` bundles independently demonstrable delivery, flow, review, attribution and pricing outcomes behind the cost-story dependency. `src/forge/workflows/board_cto.py:196–334` already supplies the non-cost aggregation path. Pin the shared sample and developer identities in the first part, then add usage and pricing after the cost dependency lands. This lets the independent accuracy work proceed.
     Gain 3, Work 2, Harm 2
+
+## Round 2
+
+13. Disputed keep 4: The revised rule rejects every blocking disposition Forge actually records.
+    Raise: Functional
+    Case: normal use - A review blocks a merge over a P1 finding.
+    `plans/FORGE-BOARD-CTO-2.md:54` accepts `fix` or `blocking`. `src/forge/state/score.py:326–340` writes `blocked`, as confirmed by `tests/test_mixed_review_attempt_history.py:40–55`. Count `blocked` and use the actual recorded value in the endpoint test. Otherwise genuine catches report zero.
+    Gain 5, Work 1, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+14. Disputed keep 6: The revised merge mix has no category for a merged story branch.
+    Raise: Functional
+    Case: normal use - The six-week history includes a merged story pull request.
+    `plans/FORGE-BOARD-CTO-2.md:47,83` requires every shipment to be a part, fix or outside Forge. `src/forge/workflows/board_trends.py:21–44` recognizes story branches separately, and `tests/test_board_trends.py:37–47` counts one through Forge. Include a separate story-PR category in the reconciliation and test it independently of completed stories.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+15. Disputed keep 3: The proposed model-level pricing assertion contradicts the pricing calculator.
+    Raise: Test
+    Case: normal use - A priced model and an unsupported model contribute to the same build stage.
+    `plans/FORGE-BOARD-CTO-2.md:69–78` expects partial status on the model row from this mixture. The dependency branch `task/FORGE-COST-1-PUBLISH` groups distinct models separately in `src/forge/workflows/item_usage.py:78–90`. Its `src/forge/workflows/usage_rates.py:213–228` returns unavailable for an entirely unpriced group. Assert complete and unavailable on the respective model rows, and use a missing-token attempt of the same priced model to prove partial status.
+    Gain 4, Work 2, Harm 3
+   Disposition: keep - must prove all: add a test that proves it
+
+16. Advisory: Parent-story spending has no allocation rule for unit costs.
+    Raise: Plan gap
+    `plans/FORGE-BOARD-CTO-2.md:66–76` includes story reads in total spend but divides by priced merged items and assigns developer costs to authors. `src/forge/workflows/story.py:430–454` records reads against the story itself. A priced cold read followed by two plan-billed parts produces positive spend with no priced merge. Define which costs enter each per-merge numerator and denominator, including when different developers authored the parts. Prove that case without assigning the same read twice.
+    Gain 4, Work 2, Harm 3
+
+17. Advisory: Unproven: item 1: The flow card can conceal incomplete measurement in a mixed sample.
+    Raise: Test
+    `plans/FORGE-BOARD-CTO-2.md:49–50,61,84,93` excludes partially timed items from efficiency and permits displaying flow instead of unmeasured time. `src/forge/workflows/time_records.py:511–516` records those durations independently. One fully active measured merge alongside the ten-hour partially measured merge can still display 100% flow without revealing the excluded merge. Show the measured sample size alongside efficiency and verify both durations and coverage in that mixed case.
+    Gain 3, Work 2, Harm 3
+
+18. Advisory: Historical blocking counts can appear complete when the evidence is missing.
+    Raise: Functional
+    `plans/FORGE-BOARD-CTO-2.md:54,85,88` collects unknown dispositions but displays only the confirmed count. `src/forge/workflows/backfill.py:147–150` restores historical findings without guaranteeing dispositions. The existing warning in `src/forge/board_app/insights.js:271–274` covers category totals alone. Mark blocking counts incomplete when dispositions or findings are missing, and verify that an upgraded repository with unknown findings does not claim zero confirmed problems without qualification.
+    Gain 3, Work 2, Harm 3
+
+19. Advisory: Not fixed 11: Keyboard access to clamped rework titles remains unproven.
+    Raise: Test
+    `plans/FORGE-BOARD-CTO-2.md:88,93` still allows a `title` tooltip and tests keyboard interaction only for the People table. The existing title is a non-focusable span at `src/forge/board_app/insights.js:285–287`. Require keyboard-accessible disclosure and verify that a keyboard user can reveal the full truncated title at phone width.
+    Gain 3, Work 2, Harm 3
