@@ -7,13 +7,26 @@
   "fix_kind_explicit": true,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-24T01:29:25.947213+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-24T01:30:46.742191+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "c5ece98938401ba2a1920bd0e77783cfdfe91fbb",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Extract backticked paths and expand brace lists when parsing plan Scope cells"
+  "why": "Extract backticked paths and expand brace lists when parsing plan Scope cells",
+  "worker": "antigravity"
 }
