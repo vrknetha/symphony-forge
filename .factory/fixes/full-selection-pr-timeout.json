@@ -9,7 +9,7 @@
   "kind": "fix",
   "known": [],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -34,8 +34,8 @@
     "status": "clean"
   },
   "reviewer": "claude",
-  "round": 1,
-  "status": "waiting for checks",
+  "round": 2,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T01:52:22.574588+00:00",
@@ -59,13 +59,18 @@
       "at": "2026-12-24T02:34:32.211965+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-36",
       "step": "default branch release"
+    },
+    {
+      "at": "2026-12-24T02:50:14.760016+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "69c91cef121e306f05949d12458614310bef94ab",
+    "close": "946e8b98-3cda-4ba9-81b0-b0758d2591f1",
+    "head": "566cbffa412e39aae179a07fa8a44ac0704df418",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Allow full-selection client pull request tests to run past the sixty-minute timeout",
