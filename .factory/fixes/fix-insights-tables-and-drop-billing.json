@@ -1,0 +1,76 @@
+{
+  "accounting_since": "2026-12-24T16:59:19.799376+00:00",
+  "base": "2442a212a19658d6bc0af68f0fec010a03655c8f",
+  "branch": "fix/fix-insights-tables-and-drop-billing",
+  "done_when": "Usage by model removes the Billing column (4 columns: Model, Runs, Tokens, Est. cost); People and Heaviest merges tables use aligned fixed column widths across rows and model sections; board Playwright tests and Forge rules tests pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 367,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Preserve the rework percentage\u2019s denominator in the AI cost card",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/pages.css",
+      "file": "src/forge/board_app/pages.css",
+      "gain": 3,
+      "harm": 3,
+      "line": 325,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: People table uses aligned fixed column widths across rows",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9eb4a25492a124015319e40f37c30af34861d196e3a9a133f181a9df97f24731",
+    "changed": "b8a9fa763acd2261f2a4e814bc8a1d787897d503b71c42f2a3fbef45ce99b22a",
+    "commit": "abf57ae3080da81c0e818487fef31921ac3d69bf",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "15c43912-089f-42b3-b2ff-b7857683ea9f",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "de7fde6d092879b3feef003c7eb94ece59b9365b36755764d37eb10d5c1525dc",
+      "proof": "d3b15fc5aea8598b4186d1835ef45fa9d5536670287b788eae38ccc8a6176984",
+      "requirements": "4ace1ffb6837090aba07d9cdd9e41f4973a67043f453dc4bd7c07910b826e200",
+      "review_level": "P1",
+      "tests_workflows": "7a0dcdf899cd283c6355616dc80ba95cdd21546ad6d83339134fd1ba927d4a49"
+    },
+    "status": "clean"
+  },
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T16:59:19.786509+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T17:08:32.761313+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T17:10:07.394427+00:00",
+      "step": "review"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Align People and Heaviest merges tables and remove Billing column from CTO Insights"
+}

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/board_app/pages.css\tTest: People table uses aligned fixed column widths across rows\tfix-insights-tables-and-drop-billing",
+      "kind": "bug",
+      "path": "src/forge/board_app/pages.css",
+      "line": 325,
+      "text": "Test: People table uses aligned fixed column widths across rows",
+      "from": "blocking",
+      "item": "fix-insights-tables-and-drop-billing",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\tsrc/forge/board_app/insights.js\tPreserve the rework percentage\u2019s denominator in the AI cost card",
+      "kind": "edge",
+      "path": "src/forge/board_app/insights.js",
+      "line": 367,
+      "text": "Preserve the rework percentage\u2019s denominator in the AI cost card",
+      "from": "review",
+      "item": "fix-insights-tables-and-drop-billing",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
