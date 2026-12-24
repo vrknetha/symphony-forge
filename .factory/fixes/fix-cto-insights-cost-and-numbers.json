@@ -7,12 +7,136 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 134,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: insights.js formats million/billion token counts cleanly as M/B",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 4,
+      "harm": 3,
+      "line": 352,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Mixed billing can present API-equivalent merge costs as direct spend",
+      "work": 2
+    },
+    {
+      "area": "test_1_cto_equivalent_cost_and_reconciled_story_reads() in tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 216,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: optional API-equivalent pricing across all billing modes",
+      "work": 2
+    },
+    {
+      "area": "test_2_insights_compact_tokens_equivalent_cost_and_legacy_unreported() in tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 397,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Fake only third-party services at their edge",
+      "work": 2
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "507c9b8ce06a332cc32e92aee867e42ae859b7672b37abb4f7bd6da3bf453287",
+    "changed": "7b3b6c2ca58a728d1a21d861546970ee7103bb585d0e0dc851eb91d374568e90",
+    "commit": "66b19f669a9988e1a46542b1b9416359ba340691",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - a team reports 100 million tokens.\nWhen decimals is zero, toFixed returns an integer string and the trailing-zero replacement removes significant digits. Consequently 100,000,000 displays as 1M and 250,000,000 as 25M. Rounded values ending in zero have the same problem. Strip zeros only from fractional digits and include an integer ending in zero in the browser assertions.",
+        "file": "src/forge/board_app/insights.js",
+        "gain": 4,
+        "harm": 3,
+        "line": 134,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: insights.js formats million/billion token counts cleanly as M/B",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - merged tasks use a subscription while shared story reads use an API key.\nThe executive card selects the equivalent per-merge amount independently of the total, but its equivalent label depends on total_cost_usd being null. In this case the card shows an unlabeled equivalent amount per merge beside a direct total covering only reads. In the reverse case, line 367 describes equivalent story-read costs as included in a direct total that excludes them. Label each amount according to its own pricing basis and only describe a subtotal as included when it belongs to the displayed total.",
+        "file": "src/forge/board_app/insights.js",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 352,
+        "priority": "P1",
+        "title": "Mixed billing can present API-equivalent merge costs as direct spend",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a team combines API-key, subscription and unknown-billing runs.\nThe HTTP test's $1.08 equivalent total contains only plan and unknown-billing usage. Its sole API-key group is deliberately excluded as a non-read. The assertions would therefore pass if equivalent pricing omitted all API-key usage, while the reused direct-cost tests protect the separate default pricing path. Include a retained API-key receipt and assert that its cost contributes to both totals while the other billing modes contribute only to the equivalent total.",
+        "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 216,
+        "priority": "P1",
+        "title": "Test: optional API-equivalent pricing across all billing modes",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a manager opens Insights against the running Forge board.\nThe browser test intercepts Forge's own /board.json?page=cto endpoint and supplies a fabricated response. This breaks the rule \u201cFake only third-party services at their edge.\u201d The fixture even supplies $10.69 per merge alongside $42.75 total and $4.25 shared reads, values that cannot reconcile under the backend's per-merge calculation. Seed usage through the existing board fixtures and let the browser consume the real endpoint so the test verifies the displayed fallback against the data Forge actually produces.",
+        "file": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 397,
+        "priority": "P1",
+        "title": "Standard: Fake only third-party services at their edge",
+        "work": 2
+      }
+    ],
+    "id": "cc897958-6ada-4ebb-b683-7b7f1ea8c6fa",
+    "last_finding_number": 4,
+    "review_inputs": {
+      "cited": "87aaf4bb2a47918b6d49c595142eaa7b9959a536099da695984f10496bbd85fe",
+      "product": "af3282fd0a09a48ffe6407fe882fb573d9d7129976017e221bf058d8bc046d52",
+      "proof": "fd1400a9ee099a8f1400492dfaf7cf34b73cfc744bc88eb8b897847b2f262a2b",
+      "requirements": "675a2be1edeee1beec227b4b329b8d53c6c610c67606641d60c4a74b3737008e",
+      "review_level": "P1",
+      "tests_workflows": "491341cf0d40e0c427c172825bd45ac6edfe7e9a04cabb21b67f5400caabdec1"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T15:51:15.604353+00:00",
@@ -22,6 +146,10 @@
       "at": "2026-12-24T15:52:56.459272+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T15:59:53.871425+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
