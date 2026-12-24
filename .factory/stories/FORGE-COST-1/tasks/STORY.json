@@ -70,7 +70,7 @@
     }
   ],
   "land": {
-    "rounds": 0,
+    "rounds": 1,
     "stop": null
   },
   "review": {
@@ -152,7 +152,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -239,13 +239,20 @@
     {
       "at": "2026-12-24T12:08:36.110720+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T12:08:48.634244+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "b2b4461754ad38dba197f1a6642943e2849eb1e3",
-    "keys": {},
-    "round": null
+    "close": "eacbd3b7-0dd2-403c-809c-d79deb013043",
+    "head": "01bccee3d128770f8f235cf23ebc4ccef77e7879",
+    "keys": {
+      "the open P0 not done: a fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026 in src/forge/workflows/item_usage.py": 1
+    },
+    "round": 1
   },
   "touch_tracking": true,
   "worker": "antigravity"
