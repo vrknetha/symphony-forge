@@ -34,11 +34,33 @@
       "closed_by": null
     },
     {
+      "key": "edge\tsrc/forge/workflows/board_merge_usage.py\tGate: Unrelated Insights metric changes in the cost repair",
+      "kind": "edge",
+      "path": "src/forge/workflows/board_merge_usage.py",
+      "line": 38,
+      "text": "Gate: Unrelated Insights metric changes in the cost repair",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
       "key": "edge\ttests/test_gemini_rates_and_equivalent_cto_costs.py\tStandard: Fake only third-party services at their edge",
       "kind": "edge",
       "path": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
       "line": 397,
       "text": "Standard: Fake only third-party services at their edge",
+      "from": "review",
+      "item": "fix-cto-insights-cost-and-numbers",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/test_gemini_rates_and_equivalent_cto_costs.py\tTest: board_cto exposes equivalent_cost_usd/status",
+      "kind": "edge",
+      "path": "tests/test_gemini_rates_and_equivalent_cto_costs.py",
+      "line": 365,
+      "text": "Test: board_cto exposes equivalent_cost_usd/status",
       "from": "review",
       "item": "fix-cto-insights-cost-and-numbers",
       "status": "open",
