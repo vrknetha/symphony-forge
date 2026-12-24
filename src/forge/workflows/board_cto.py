@@ -358,7 +358,12 @@ def _blocking_findings(events: list[Item], rounds: list[Item] = ()) -> tuple[int
     for result in results:
         rid = result.get("id")
         if isinstance(rid, str) and rid in by_id:
-            finalized.append(by_id[rid])
+            merged_event = dict(by_id[rid])
+            if merged_event.get("round") is None and result.get("round") is not None:
+                merged_event["round"] = result["round"]
+            if merged_event.get("review_round") is None and result.get("review_round") is not None:
+                merged_event["review_round"] = result["review_round"]
+            finalized.append(merged_event)
             seen_ids.add(rid)
         else:
             finalized.append(result)
@@ -395,15 +400,45 @@ def _blocking_findings(events: list[Item], rounds: list[Item] = ()) -> tuple[int
         if not isinstance(findings, list):
             continue
         for finding in findings:
-            if isinstance(finding, dict) and finding.get("disposition") == "blocked":
+            if not isinstance(finding, dict):
+                continue
+            disp = finding.get("disposition")
+            if disp is None:
+                unknown += 1
+            elif disp == "blocked":
                 caught += 1
     return caught, unknown
+
+
+def _story_finished_at(parent: Item, story_state: Item, children: list[Item]) -> datetime | None:
+    """Resolve a completed story's recorded finish date before falling back to parent merged_at."""
+    finished = board_reads._when(story_state.get("finished"))
+    if finished is not None:
+        return finished
+    step_dates = [
+        at for step in story_state.get("steps") or []
+        if isinstance(step, dict) and step.get("step") in ("done", "merged")
+        and (at := board_reads._when(step.get("at"))) is not None
+    ]
+    if step_dates:
+        return max(step_dates)
+    merged_map = story_state.get("merged")
+    if isinstance(merged_map, dict) and merged_map:
+        mapped_dates = [at for raw in merged_map.values() if (at := board_reads._when(raw)) is not None]
+        if len(mapped_dates) == len(merged_map):
+            return max(mapped_dates)
+    if children:
+        child_dates = [at for child in children if (at := board_reads._when(child.get("merged_at"))) is not None]
+        if len(child_dates) == len(children):
+            return max(child_dates)
+    return board_reads._when(parent.get("merged_at"))
 
 
 def _story_metrics(
     top: Path,
     view: Item,
     bounds: tuple[datetime, datetime] | None,
+    stories: dict[str, Item],
     states: dict[str, Item],
     best: dict[str, Item],
     events_by_item: dict[str, list[Item]],
@@ -422,20 +457,21 @@ def _story_metrics(
             continue
         if parent.get("stage") not in ("done", "merged") and parent.get("state") != "done":
             continue
-        merged_at = board_reads._when(parent.get("merged_at"))
-        if merged_at is None or not (window_start <= merged_at < window_end):
-            continue
-        completed_count += 1
-
         children = [
             child for child in parent.get("children") or []
             if isinstance(child, dict) and child.get("kind") == "task"
         ]
-        if not children:
-            continue
         story_id = str(parent.get("id") or "")
         story_rel = repo.state_path(story_id)
-        story_state = dict(states.get(story_rel) or best.get(story_rel) or {})
+        raw_story = states.get(story_rel) or best.get(story_rel) or {}
+        story_state = {**raw_story, **(stories.get(story_id) or {})}
+        merged_at = _story_finished_at(parent, story_state, children)
+        if merged_at is None or not (window_start <= merged_at < window_end):
+            continue
+        completed_count += 1
+
+        if not children:
+            continue
         tracked, touches = owner_touches.evidence(
             top, story_id, story_state, events=events_by_item.get(story_id, []),
         )
@@ -492,6 +528,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
     selected = ordered[:last]
 
     history = board_reads._machine_history(top)
+    stories = history.get("stories") or {}
     states = history.get("states") or {}
     best = history.get("best") or {}
     events_by_item = board_reads._event_history(top)[1]
@@ -660,7 +697,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
     rework_items = [item[3] for item in rework_candidates[:5]]
 
     completed_stories_6w, median_story_touches, stories_with_touches = _story_metrics(
-        top, view, pace["window_bounds"], states, best, events_by_item, timings_by_item, cached_prs, selected_data,
+        top, view, pace["window_bounds"], stories, states, best, events_by_item, timings_by_item, cached_prs, selected_data,
     )
     tracked_touch_items = len(touch_counts)
     flow_efficiency_pct = (
