@@ -599,8 +599,15 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         data = time_records.combined(top, item, state, (pr or {}).get("body") or "",
             events=activity, timings=item_timings, ended_at=finished_at if finished else None, snapshot=snapshot,
             dependency_phase=item_time.dependency_phase(item, readiness))
-        raw_usage = None if kind == "story" else item_usage.board_item_usage(activity, data.get("usage"))
-        summarized_usage = item_usage.summarize(raw_usage)
+        usage_fields: Item = {}
+        if not summary:
+            raw_usage = None if kind == "story" else item_usage.board_item_usage(activity, data.get("usage"))
+            summarized_usage = item_usage.summarize(raw_usage)
+            usage_fields = {
+                "_usage_record": raw_usage,
+                "usage": summarized_usage,
+                "automation_seconds": summarized_usage["automation_seconds"],
+            }
         return {"id": item, "kind": kind, "title": title, "stage": stage, "status": status,
                 "started_by": starter["name"], "started_by_login": starter["login"],
                 "approved_by": approver["name"], "approved_by_login": approver["login"],
@@ -634,9 +641,7 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                 **{k: v for k, v in data.items() if k in ("item_time", "accounted", "accounting_start") or
                    ((kind != "story" or data["source"] != "local")
                     and k not in ("events", "timings", "state", "ended_at", "seen", "known", "summary", "usage"))},
-                "_usage_record": raw_usage,
-                "usage": summarized_usage,
-                "automation_seconds": summarized_usage["automation_seconds"],
+                **usage_fields,
                 "stages": stages, "occurrences": events, "next": board_facts.machine_next(lines),
                 "children": []}
 
@@ -706,8 +711,9 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             events=part_events, timings=timings_by_item.get(f"{key}/{tid}", []),
             ended_at=by_branch.get(branch, {}).get("mergedAt") or state.get("finished") or history["dates"].get(rel), snapshot=snapshot)
         older_parts.setdefault(key, []).append(combined)
-        older_part_usages.setdefault(key, []).append(
-            item_usage.board_item_usage(part_events, combined.get("usage")))
+        if not summary:
+            older_part_usages.setdefault(key, []).append(
+                item_usage.board_item_usage(part_events, combined.get("usage")))
     notes_by_story = {key: _read(top, landed if key in completed else story.plan_ref(top, key, history),
                                  f"plans/{key}.read.md", history)
                       for key, current in items.items() if not summary and current["kind"] == "story"}

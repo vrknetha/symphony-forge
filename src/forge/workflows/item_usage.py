@@ -178,10 +178,11 @@ def validate_usage(usage: Any) -> None:
         if not isinstance(attempt, dict):
             raise ValueError("Invalid open attempt")
         validate_event_tokens(attempt)
-    if "settled_runs" in usage:
-        settled_runs = usage["settled_runs"]
-        if not isinstance(settled_runs, list) or not all(isinstance(r, str) and r for r in settled_runs):
-            raise ValueError("Invalid settled_runs")
+    for field in ("settled_runs", "settled_attempts"):
+        if field in usage:
+            values = usage[field]
+            if not isinstance(values, list) or not all(isinstance(r, str) and r for r in values):
+                raise ValueError(f"Invalid {field}")
 
 
 def check_non_token_bounds(value: Any, limit: int, *, _in_tokens: bool = False) -> None:
@@ -495,6 +496,8 @@ def read_usage_snapshot(
     pub_open_rows = [r for r in (prev.get("open_attempts") or []) if isinstance(r, dict)]
     pub_open_ids = {r.get("attempt_id") for r in pub_open_rows if r.get("attempt_id")}
     pub_settled_runs = {r for r in (prev.get("settled_runs") or []) if isinstance(r, str) and r}
+    pub_settled_attempts = {a for a in (prev.get("settled_attempts") or []) if isinstance(a, str) and a}
+    has_settled_attempts = "settled_attempts" in prev
     prev_until = when(prev.get("until"))
     local_by_id = {r["attempt_id"]: r for r in receipts if r.get("attempt_id")}
 
@@ -519,9 +522,11 @@ def read_usage_snapshot(
             continue
         run_id = receipt.get("run_id")
         if aid not in pub_open_ids:
-            if run_id and run_id in pub_settled_runs:
+            if aid and aid in pub_settled_attempts:
                 continue
-            if _is_settled(receipt, None, prev_until):
+            if receipt.get("role") == "legacy" and run_id and run_id in pub_settled_runs:
+                continue
+            if not has_settled_attempts and _is_settled(receipt, None, prev_until):
                 continue
         if _is_terminal(receipt) and run_usage.has_usage(receipt):
             settled_receipts.append(receipt)
@@ -533,11 +538,15 @@ def read_usage_snapshot(
     settled_runs = sorted(
         pub_settled_runs | {r["run_id"] for r in settled_receipts if isinstance(r.get("run_id"), str) and r["run_id"]}
     )
+    settled_attempts = sorted(
+        pub_settled_attempts | {r["attempt_id"] for r in settled_receipts if isinstance(r.get("attempt_id"), str) and r["attempt_id"]}
+    )
     out: dict[str, Any] = {
         "groups": groups,
         "incomplete_history": bool(prev.get("incomplete_history")),
         **({"open_attempts": compact_open} if compact_open else {}),
         **({"settled_runs": settled_runs} if settled_runs else {}),
+        **({"settled_attempts": settled_attempts} if settled_attempts else {}),
     }
     settled_times = [
         at for r in settled_receipts
