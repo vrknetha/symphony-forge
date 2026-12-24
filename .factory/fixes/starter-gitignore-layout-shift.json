@@ -22,6 +22,10 @@
       "work": 1
     }
   ],
+  "land": {
+    "rounds": 1,
+    "stop": null
+  },
   "review": {
     "blocking_level": "P1",
     "branch_diff": "c72dfd83e7950b728251bc5d9014ac408cc7dbe0c5ac4b8999a0b80bca26e180",
@@ -57,7 +61,8 @@
     "status": "clean"
   },
   "reviewer": "claude",
-  "status": "waiting for checks",
+  "round": 1,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T03:40:26.371541+00:00",
@@ -66,8 +71,20 @@
     {
       "at": "2026-12-24T03:42:31.800231+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-24T04:27:07.262913+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": "734de927-2098-486c-ba30-fc7b0c219f21",
+    "head": "e2f3776d0219ba3bd8ea8462607ee760e38290c7",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Add auth.json and **/out/layout-shift/ to starter .gitignore templates"
+  "why": "Add auth.json and **/out/layout-shift/ to starter .gitignore templates",
+  "worker": "antigravity"
 }
