@@ -146,3 +146,68 @@ def test_2_ci_change_tests_include_incoming_tests_on_combined_code(env, tmp_path
 
     assert tested.returncode != 0, tested.stdout + tested.stderr
     assert "tests/test_checkout.py::test_total" in tested.stdout + tested.stderr
+
+
+def test_3_merge_exits_and_cleans_up_when_pr_merged_outside_forge(env, tmp_path, monkeypatch):
+    _client(env, tmp_path, False)
+    env.repo.git("fetch", "-q", "origin", "main")
+    env.checks([run("tests"), run("forge-pr-check")])
+    item, where = env.start_fix({"app.py": "print('hello')\n",
+                                 "README.md": "Branch greeting\n\nKeep this paragraph.\n\nOld closing\n"},
+                                done_when="forge merge notices external merges")
+    env.open_pr("")
+    closed = env.close(item)
+    assert closed.returncode == 0, closed.stdout + closed.stderr
+
+    # Advance main so forge merge combines main into the branch and waits on CI checks.
+    remote = env.repo.git("remote", "get-url", "origin")
+    other = tmp_path / "incoming"
+    env.repo.git("clone", "-q", remote, str(other))
+    env.commit(other, "README.md", "Original greeting\n\nKeep this paragraph.\n\nOther closing\n")
+    env.repo.git("push", "-q", "origin", "main", cwd=other)
+    advanced = env.repo.git("rev-parse", "HEAD", cwd=other)
+    _github_moves_default(env, False, "CLEAN")
+    (env.repo.bin / "default-moved").write_text(advanced, encoding="utf-8")
+
+    # Keep the combined-commit checks running forever, and simulate the owner merging the PR
+    # on GitHub once the wait starts polling the pull request.
+    env.checks([run("tests", None, "in_progress"), run("forge-pr-check")])
+    stub = env.repo.bin / "gh"
+    intercept = '''
+if args[:2] == ["pr", "view"]:
+    merged_flag = here / "externally-merged"
+    checks_seen = here / "saw-running-checks"
+    if "--jq" in args and ".state" in args and merged_flag.exists():
+        print("MERGED")
+        sys.exit(0)
+    if "--json" in args and "mergeable" in args[args.index("--json") + 1]:
+        if checks_seen.exists():
+            merged_flag.touch()
+            head = subprocess.run(["git", "rev-parse", "origin/fix/tidy-readme"],
+                                  capture_output=True, text=True).stdout.strip()
+            print(json.dumps({"number": 7, "state": "MERGED", "mergedAt": "2026-12-24T00:00:00Z",
+                              "headRefName": "fix/tidy-readme", "headRefOid": head,
+                              "baseRefName": "main", "mergeable": "UNKNOWN"}))
+            sys.exit(0)
+        checks_seen.touch()
+if args[:2] == ["pr", "list"] and (here / "externally-merged").exists():
+    head = subprocess.run(["git", "rev-parse", "origin/fix/tidy-readme"],
+                          capture_output=True, text=True).stdout.strip()
+    print(json.dumps([{"number": 7, "title": "Tidy README", "state": "MERGED",
+                       "mergedAt": "2026-12-24T00:00:00Z", "isDraft": False,
+                       "headRefName": "fix/tidy-readme", "headRefOid": head,
+                       "baseRefName": "main", "body": "", "url": "https://github.com/acme/shop/pull/7"}]))
+    sys.exit(0)
+'''
+    stub.write_text(stub.read_text("utf-8").replace(
+        "args = sys.argv[1:]\n", "args = sys.argv[1:]\n" + intercept, 1), encoding="utf-8")
+
+    monkeypatch.setenv("FORGE_CHECKS_WAIT", "2")
+    monkeypatch.setenv("FORGE_CHECKS_POLL", "0.05")
+    merged = env.repo.forge("merge", item)
+
+    assert merged.returncode == 0, merged.stdout + merged.stderr
+    assert f"Merged {item}" in merged.stdout, merged.stdout
+    assert not env.gh_calls("pr", "merge"), "must not call gh pr merge after external merge"
+    assert not where.exists(), "must remove the merged fix worktree"
+    assert not env.repo.git("branch", "--list", "fix/tidy-readme")
