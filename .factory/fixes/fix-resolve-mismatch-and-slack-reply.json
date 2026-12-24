@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-24T12:22:21.722085+00:00",
+  "base": "c4fac22ccbbb4f78553fedacd18055f3940edc30",
+  "branch": "fix/fix-resolve-mismatch-and-slack-reply",
+  "done_when": "1) ask_tool.verify_resolve names the actual prompt or stop mismatch instead of always saying 'conflicting identifier'; 2) the refusal message prints the exact Slack reply format ('resolve <target> <choice>'); 3) plain choice replies in a forge-slack ask thread for that item (e.g. 'Accept') are also recorded for verification; 4) new and existing client repos get this on setup and upgrade",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-24T12:22:21.708920+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Issue #805: resolve refusal says 'conflicting identifier' for prompt mismatches and silently ignores plain Slack thread replies without showing the required Slack resolve format"
+}
