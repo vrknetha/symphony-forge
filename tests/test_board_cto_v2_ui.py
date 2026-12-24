@@ -149,7 +149,7 @@ CTO_V2_PAYLOAD = {
             "cost_status": "complete",
         },
         {
-            "name": "ben Ode",
+            "name": "Ben Ode",
             "login": "ben",
             "open": 0,
             "stories_owned": 0,
@@ -222,7 +222,7 @@ with sync_playwright() as p:
             quality = page.get_by_role('region', name='Quality and rework')
             where = page.get_by_role('region', name='Where time went')
             weekly = page.get_by_role('region', name='Merged per week')
-            people = page.get_by_role('region', name='People')
+            people = page.get_by_role('region', name='People', exact=True)
 
             expect(summary.locator('.cto-card')).to_have_count(4, timeout=30000)
             assert (
@@ -255,7 +255,9 @@ with sync_playwright() as p:
             expect(cards.nth(3).locator('.cto-label')).to_have_text('AI unit cost')
             expect(cards.nth(3).locator('.cto-value')).to_have_text('$1.42 / merge')
             expect(cards.nth(3).locator('.cto-sub').nth(0)).to_have_text(
-                '$12.50 total · 180,000 tokens · incl. $1.10 story reads · 22.5% rework tax · partial API estimate'
+                '$12.50 total · 180,000 tokens · incl. $1.10 story reads · '
+                '22.5% of round-tagged tokens went to rework after round 1 · 64% of total tokens round-tagged · '
+                'partial API estimate'
             )
 
             expect(ai_spend.locator('.cto-summary')).to_contain_text('180,000 reported tokens')
@@ -265,19 +267,22 @@ with sync_playwright() as p:
             )
             stage_items = ai_spend.locator('.cto-stages li')
             expect(stage_items).to_have_count(3)
-            expect(stage_items.nth(0)).to_contain_text('Build')
-            expect(stage_items.nth(0)).to_contain_text('partial API estimate')
-            expect(stage_items.nth(1)).to_contain_text('Review')
-            expect(stage_items.nth(1)).to_contain_text('API estimate')
-            expect(stage_items.nth(2)).to_contain_text('Cold read')
-            expect(stage_items.nth(2)).to_contain_text('$1.10')
+            for idx, (label, meta) in enumerate([
+                ('Build', '110,000 tokens · $8.20 · partial API estimate'),
+                ('Review', '48,000 tokens · $3.20 · API estimate'),
+                ('Cold read', '22,000 tokens · $1.10 · API estimate'),
+            ]):
+                expect(stage_items.nth(idx).locator('.cto-cat-name')).to_have_text(label)
+                expect(stage_items.nth(idx).locator('.cto-stage-meta')).to_have_text(meta)
 
             model_rows = ai_spend.locator('.cto-model-table tbody tr')
             expect(model_rows).to_have_count(2)
-            expect(model_rows.nth(0)).to_contain_text('claude-sonnet-5-6')
-            expect(model_rows.nth(0)).to_contain_text('$12.50 (API estimate)')
-            expect(model_rows.nth(1)).to_contain_text('custom-unpriced-model')
-            expect(model_rows.nth(1)).to_contain_text('unavailable')
+            assert [' '.join(c.split()) for c in model_rows.nth(0).locator('th, td').all_inner_texts()] == [
+                'claude-sonnet-5-6', '8', '140,000', 'API key', '$12.50 (API estimate)',
+            ]
+            assert [' '.join(c.split()) for c in model_rows.nth(1).locator('th, td').all_inner_texts()] == [
+                'custom-unpriced-model', '3', '40,000', 'Unavailable', 'unavailable',
+            ]
 
             expect(quality.locator('.cto-summary')).to_have_text(
                 '75% first-pass clean (3 of 4) · 3+ confirmed blocking issues caught (incomplete) · 2 extra rounds · 1 CI failure'
@@ -294,7 +299,7 @@ with sync_playwright() as p:
             assert row_ana[6] == '100%', row_ana
             assert row_ana[7] == '1', row_ana
             assert row_ana[8] == '$1.12 (API estimate)', row_ana
-            assert row_ben[0] == 'ben Ode @ben', row_ben
+            assert row_ben[0] == 'Ben Ode @ben', row_ben
             assert row_ben[3] == '1 (0.2/wk)', row_ben
             assert row_ben[5] == '1h 0m', row_ben
             assert row_ben[6] == '0%', row_ben
@@ -321,56 +326,179 @@ with sync_playwright() as p:
             expect(rework_details).to_have_attribute('open', '')
             expect(rework_full).to_be_visible()
             expect(rework_full).to_have_text(long_title)
+            clip = rework_full.evaluate('''el => {
+                const style = getComputedStyle(el);
+                const rect = el.getBoundingClientRect();
+                const panelRect = el.closest('.panel').getBoundingClientRect();
+                return {
+                    overflow: style.overflow,
+                    textOverflow: style.textOverflow,
+                    webkitLineClamp: style.webkitLineClamp,
+                    scrollWidth: el.scrollWidth,
+                    clientWidth: el.clientWidth,
+                    scrollHeight: el.scrollHeight,
+                    clientHeight: el.clientHeight,
+                    fitsRight: rect.right <= panelRect.right + 1,
+                };
+            }''')
+            assert clip['overflow'] == 'visible', clip
+            assert clip['textOverflow'] != 'ellipsis', clip
+            assert clip['webkitLineClamp'] in ('none', ''), clip
+            assert clip['scrollWidth'] <= clip['clientWidth'] + 1, clip
+            assert clip['scrollHeight'] <= clip['clientHeight'] + 1, clip
+            assert clip['fitsRight'], clip
             page.keyboard.press('Escape')
             expect(rework_details).not_to_have_attribute('open', '')
             assert rework_summary.evaluate('el => el === document.activeElement')
+            page.keyboard.press('Enter')
+            expect(rework_details).to_have_attribute('open', '')
 
             table_scroll = people.locator('.table-scroll')
             assert table_scroll.evaluate('el => el.scrollWidth > el.clientWidth'), 'expected horizontal scroll on phone'
             before_scroll = table_scroll.evaluate('el => el.scrollLeft')
-            table_scroll.focus()
-            outline = table_scroll.evaluate('el => getComputedStyle(el).outlineStyle')
-            assert outline != 'none', 'expected visible focus ring on .table-scroll'
-            for _ in range(10):
+            tab_to(page, table_scroll, limit=120)
+            max_scroll = table_scroll.evaluate('el => el.scrollWidth - el.clientWidth')
+            for _ in range(40):
                 page.keyboard.press('ArrowRight')
+                page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
+                cur = table_scroll.evaluate('el => el.scrollLeft')
+                if cur >= max_scroll - 1:
+                    break
+            page.wait_for_function(
+                '([el, target]) => el.scrollLeft >= target - 2',
+                arg=[table_scroll.element_handle(), max_scroll],
+                timeout=5000,
+            )
             after_scroll = table_scroll.evaluate('el => el.scrollLeft')
-            assert after_scroll > before_scroll, (before_scroll, after_scroll)
+            assert after_scroll > before_scroll and after_scroll >= max_scroll - 2, (before_scroll, after_scroll, max_scroll)
+            scroller_box = table_scroll.bounding_box()
+            last_header = people.locator('thead th').last.bounding_box()
+            last_cell_ana = people.locator('tbody tr').nth(0).locator('td').last.bounding_box()
+            assert last_header['x'] >= scroller_box['x'] - 1 and last_header['x'] + last_header['width'] <= scroller_box['x'] + scroller_box['width'] + 1, (last_header, scroller_box)
+            assert last_cell_ana['x'] >= scroller_box['x'] - 1 and last_cell_ana['x'] + last_cell_ana['width'] <= scroller_box['x'] + scroller_box['width'] + 1, (last_cell_ana, scroller_box)
 
             assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), scheme
             found = Axe().run(page).response['violations']
             assert not found, (scheme, 'phone', [(v['id'], v['nodes'][0]['target']) for v in found])
 
             if scheme == 'light':
-                # Live snapshot refresh updates CTO v2 figures.
+                # Live snapshot refresh updates Executive summary, AI spend breakdowns, and People efficiency
+                # while keeping the expanded rework disclosure and focused People table intact.
                 refreshed = json.loads(json.dumps(payload))
                 refreshed['shipped_total'] = 15
                 refreshed['merges_per_week'] = 2.5
                 refreshed['ai_cost']['cost_per_merge_usd'] = 1.18
+                refreshed['ai_cost']['total_cost_usd'] = 14.05
+                refreshed['ai_cost']['total_tokens'] = 205000
+                refreshed['ai_cost']['rework_tax_pct'] = 24.0
+                refreshed['ai_cost']['rework_tax_coverage_pct'] = 70.0
+                refreshed['ai_cost']['by_activity'][0]['tokens'] = 135000
+                refreshed['ai_cost']['by_activity'][0]['cost_usd'] = 9.75
+                refreshed['ai_cost']['by_model'][0]['tokens'] = 165000
+                refreshed['ai_cost']['by_model'][0]['cost_usd'] = 14.05
+                refreshed['people'][0]['shipped_6w'] = 8
+                refreshed['people'][0]['merges_per_week'] = 1.3
+                refreshed['people'][0]['cost_per_merge_usd'] = 0.98
                 state['payload'] = refreshed
                 with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
                     probe.write_text('cto-v2-refresh', encoding='utf-8')
                 expect(summary.locator('.cto-card').nth(0).locator('.cto-value')).to_have_text('15 shipped', timeout=15000)
                 expect(summary.locator('.cto-card').nth(3).locator('.cto-value')).to_have_text('$1.18 / merge')
+                expect(summary.locator('.cto-card').nth(3).locator('.cto-sub').nth(0)).to_contain_text(
+                    '24% of round-tagged tokens went to rework after round 1 · 70% of total tokens round-tagged'
+                )
+                expect(ai_spend.locator('.cto-summary')).to_contain_text('205,000 reported tokens')
+                expect(ai_spend.locator('.cto-stages li').nth(0).locator('.cto-stage-meta')).to_have_text(
+                    '135,000 tokens · $9.75 · partial API estimate'
+                )
+                assert [' '.join(c.split()) for c in ai_spend.locator('.cto-model-table tbody tr').nth(0).locator('th, td').all_inner_texts()] == [
+                    'claude-sonnet-5-6', '8', '165,000', 'API key', '$14.05 (API estimate)',
+                ]
+                refreshed_ana = [' '.join(c.split()) for c in people.locator('tbody tr').nth(0).locator('th, td').all_inner_texts()]
+                assert refreshed_ana[3] == '8 (1.3/wk)', refreshed_ana
+                assert refreshed_ana[8] == '$0.98 (API estimate)', refreshed_ana
+                expect(rework_details).to_have_attribute('open', '')
+                expect(rework_full).to_be_visible()
+                assert table_scroll.evaluate('el => el === document.activeElement'), 'expected .table-scroll focus preserved across refresh'
 
             page.unroute('**/board.json?*page=cto*', handle_cto)
             page.close()
 
-        # Initial HTTP 500 on page=cto keeps Where time went, Merged per week, and People intact.
+        # All-unpriced token usage distinguishes unavailable pricing from unavailable token usage.
+        unpriced = json.loads(json.dumps(payload))
+        unpriced['ai_cost'] = {
+            'status': 'unavailable',
+            'total_cost_usd': None,
+            'cost_per_merge_usd': None,
+            'priced_items': 0,
+            'plan_only_items': 0,
+            'measured_usage_items': 2,
+            'usage_coverage_pct': 100.0,
+            'story_reads_tokens': 0,
+            'story_reads_cost_usd': None,
+            'story_reads_cost_status': 'unavailable',
+            'total_tokens': 40000,
+            'tokens_per_merge': 20000,
+            'by_activity': [
+                {'activity': 'build', 'tokens': 40000, 'cost_usd': None, 'cost_status': 'unavailable', 'attempts': 2, 'plan_attempts': 0},
+            ],
+            'by_model': [
+                {'model': 'custom-unpriced-model', 'tokens': 40000, 'cost_usd': None, 'cost_status': 'unavailable', 'attempts': 2, 'billing': 'unknown'},
+            ],
+            'first_pass_tokens': 0,
+            'rework_tokens': 0,
+            'round_tagged_tokens': 0,
+            'rework_tax_pct': None,
+            'rework_tax_coverage_pct': None,
+            'rework_tax_measured_items': 0,
+        }
         page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme='light')
         page.route('**/board.json?*page=cto*', lambda route: route.fulfill(
-            status=500,
+            status=200,
             content_type='application/json',
-            body=json.dumps({'error': 'CTO summary unavailable'}),
+            body=json.dumps(unpriced),
         ))
+        page.goto(url + '#insights')
+        expect(page.locator('main')).to_have_attribute('aria-busy', 'false', timeout=60000)
+        unpriced_card = page.get_by_role('region', name='Executive summary').locator('.cto-card').nth(3)
+        expect(unpriced_card.locator('.cto-value')).to_have_text('20,000 tokens / merge', timeout=15000)
+        expect(unpriced_card.locator('.cto-sub').nth(0)).to_have_text('40,000 tokens · pricing unavailable')
+        expect(unpriced_card).not_to_contain_text('usage unavailable')
+        page.close()
+
+        # Initial HTTP 500 on page=cto keeps Where time went, Merged per week, and People intact, and Try again recovers.
+        fail_state = {'fail': True}
+
+        def handle_recovery(route):
+            if fail_state['fail']:
+                route.fulfill(
+                    status=500,
+                    content_type='application/json',
+                    body=json.dumps({'error': 'CTO summary unavailable'}),
+                )
+            else:
+                route.fulfill(
+                    status=200,
+                    content_type='application/json',
+                    body=json.dumps(payload),
+                )
+
+        page = browser.new_page(viewport={'width': 1440, 'height': 900}, color_scheme='light')
+        page.route('**/board.json?*page=cto*', handle_recovery)
         page.goto(url + '#insights')
         expect(page.locator('main')).to_have_attribute('aria-busy', 'false', timeout=60000)
         expect(page.get_by_role('region', name='Executive summary').get_by_role('alert')).to_contain_text('CTO summary unavailable', timeout=15000)
         expect(page.get_by_role('region', name='AI spend and efficiency').get_by_role('alert')).to_contain_text('CTO summary unavailable')
         expect(page.get_by_role('region', name='Where time went')).to_be_visible()
         expect(page.get_by_role('region', name='Merged per week')).to_be_visible()
-        people = page.get_by_role('region', name='People')
+        people = page.get_by_role('region', name='People', exact=True)
         expect(people).to_be_visible()
         expect(people.locator('tbody tr').first.locator('td').nth(7)).to_have_text('unknown')
+        fail_state['fail'] = False
+        with page.expect_request(lambda r: 'page=cto' in r.url, timeout=15000):
+            page.get_by_role('region', name='Executive summary').get_by_role('button', name='Try again').click()
+        expect(page.get_by_role('region', name='Executive summary').locator('.cto-card')).to_have_count(4, timeout=15000)
+        expect(people.locator('tbody tr').first.locator('td').nth(7)).to_have_text('$1.12 (API estimate)')
         page.close()
     finally:
         browser.close()

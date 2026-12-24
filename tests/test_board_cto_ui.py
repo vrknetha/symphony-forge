@@ -175,7 +175,7 @@ with sync_playwright() as p:
             quality = page.get_by_role('region', name='Quality and rework')
             where = page.get_by_role('region', name='Where time went')
             weekly = page.get_by_role('region', name='Merged per week')
-            people = page.get_by_role('region', name='People')
+            people = page.get_by_role('region', name='People', exact=True)
 
             assert_cards(summary, INITIAL_CARDS)
             assert (
@@ -314,7 +314,7 @@ with sync_playwright() as p:
             expect(quality.get_by_role('alert')).to_contain_text('Summary records are temporarily unavailable.')
             expect(page.get_by_role('region', name='Where time went')).to_be_visible()
             expect(page.get_by_role('region', name='Merged per week')).to_be_visible()
-            expect(page.get_by_role('region', name='People')).to_be_visible()
+            expect(page.get_by_role('region', name='People', exact=True)).to_be_visible()
             assert not COMMANDS.search(summary.inner_text())
             assert not COMMANDS.search(quality.inner_text())
 

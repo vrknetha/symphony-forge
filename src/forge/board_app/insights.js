@@ -139,11 +139,20 @@ function formatDelta(value) {
   return `${value > 0 ? '+' : ''}${formatted}% vs prior 3w`;
 }
 
-function costStatusLabel(status, { card = false } = {}) {
+function costStatusLabel(status, { card = false, hasUsage = false } = {}) {
   if (status === 'complete') return 'API estimate';
   if (status === 'partial') return 'partial API estimate';
   if (status === 'on_plan') return 'on plan';
-  return card ? 'usage unavailable' : 'unavailable';
+  if (card) return hasUsage ? 'pricing unavailable' : 'usage unavailable';
+  return 'unavailable';
+}
+
+function formatReworkTax(ai) {
+  if (ai.rework_tax_pct == null) return null;
+  const coverage = ai.rework_tax_coverage_pct != null
+    ? `${formatPct(ai.rework_tax_coverage_pct)} of total tokens round-tagged`
+    : 'round-tag coverage unknown';
+  return `${formatPct(ai.rework_tax_pct)} of round-tagged tokens went to rework after round 1 · ${coverage}`;
 }
 
 function billingLabel(billing) {
@@ -321,6 +330,7 @@ function executiveSummary(Board) {
     const autonomySub = autonomyParts.join(' · ');
 
     const ai = d.ai_cost || {};
+    const hasUsage = (ai.total_tokens ?? 0) > 0 || ai.tokens_per_merge != null;
     const costValue = ai.cost_per_merge_usd != null
       ? `${formatUsd(ai.cost_per_merge_usd)} / merge`
       : ai.tokens_per_merge != null
@@ -334,8 +344,9 @@ function executiveSummary(Board) {
     } else if (ai.story_reads_tokens > 0) {
       costSubParts.push(`incl. ${formatTokens(ai.story_reads_tokens)} story read tokens`);
     }
-    if (ai.rework_tax_pct != null) costSubParts.push(`${formatPct(ai.rework_tax_pct)} rework tax`);
-    costSubParts.push(costStatusLabel(ai.status, { card: true }));
+    const reworkTax = formatReworkTax(ai);
+    if (reworkTax) costSubParts.push(reworkTax);
+    costSubParts.push(costStatusLabel(ai.status, { card: true, hasUsage }));
     const costTone = ai.status === 'partial' ? 'needs-you' : ai.status === 'unavailable' ? 'waiting' : 'ready';
 
     body.push(ctoRefreshBanner(Board));
@@ -376,9 +387,8 @@ function aiSpendAndEfficiency(Board) {
       body.push(h('p', { class: 'cto-summary' }, 'No AI token usage reported in the analyzed merges.'));
     }
 
-    const reworkTaxText = ai.rework_tax_pct != null
-      ? `${formatPct(ai.rework_tax_pct)} of round-tagged tokens went to rework after round 1 · ${ai.rework_tax_coverage_pct != null ? `${formatPct(ai.rework_tax_coverage_pct)} of total tokens round-tagged` : 'round-tag coverage unknown'}`
-      : 'Rework tax unavailable — no round-tagged token receipts in the analyzed merges.';
+    const reworkTaxText = formatReworkTax(ai)
+      || 'Rework tax unavailable — no round-tagged token receipts in the analyzed merges.';
     body.push(h('p', { class: 'cto-rework-tax' }, reworkTaxText));
 
     const activityMap = new Map((Array.isArray(ai.by_activity) ? ai.by_activity : []).map((row) => [row.activity, row]));

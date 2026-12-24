@@ -79,7 +79,7 @@ with sync_playwright() as p:
             assert [legend.nth(n).inner_text().strip() for n in range(legend.count())] == names
             for week, total in expected['weeks']:
                 expect(weekly.get_by_role('img', name=re.compile(rf'^Week of {week}: {total}\b'))).to_have_count(1)
-            people = page.get_by_role('region', name='People')
+            people = page.get_by_role('region', name='People', exact=True)
             cells = people.locator('tbody tr')
             expect(cells).to_have_count(len(expected['people']))
             shown = [[' '.join(c.split()) for c in cells.nth(n).locator('th, td').all_inner_texts()]
@@ -266,7 +266,7 @@ with sync_playwright() as p:
         page = opened(browser, 'light', 'insights')
         panel = page.get_by_role('region', name='Where time went')
         weekly = page.get_by_role('region', name='Merged per week')
-        people = page.get_by_role('region', name='People')
+        people = page.get_by_role('region', name='People', exact=True)
         expect(panel.locator('.range-summary')).to_contain_text('10 h across 3 items (1 story, 1 part, 1 fix)', timeout=30000)
         assert panel.bounding_box()['y'] < weekly.bounding_box()['y'] < people.bounding_box()['y']
         expect(panel.get_by_role('button', name='Last 7 days')).to_have_attribute('aria-pressed', 'true')
