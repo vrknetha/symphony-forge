@@ -2,12 +2,158 @@
   "accounting_since": "2026-12-24T07:07:44.769301+00:00",
   "branch": "task/FORGE-BOARD-CTO-1-INSIGHTS-UI",
   "human_touches": 0,
+  "known": [
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 102,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify the measured KPI values and quality breakdown in their own cards and rows",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 160,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Verify that live snapshot refreshes update the Quality and rework panel",
+      "work": 2
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 197,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Exercise keyboard access to the new Insights recovery controls in both themes",
+      "work": 2
+    },
+    {
+      "area": "src/forge/board_app/insights.js",
+      "file": "src/forge/board_app/insights.js",
+      "gain": 2,
+      "harm": 2,
+      "line": 184,
+      "outcome": "follow-up",
+      "reason": "Rare case outside normal use",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Resume a queued summary refresh when returning to Insights",
+      "work": 1
+    },
+    {
+      "area": "tests/test_board_cto_ui.py",
+      "file": "tests/test_board_cto_ui.py",
+      "gain": 2,
+      "harm": 2,
+      "line": 124,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Check the rendered Insights text for commit hashes",
+      "work": 1
+    }
+  ],
   "land": {
     "rounds": 0,
     "stop": null
   },
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9a49dd36318ad84c386149451071cbdd009513f56a9a58d477a24ac87efea74f",
+    "changed": "a7d45bedc2878209038bd936f849d27d10dbb6ca40d17b00dd5867c408a71e5a",
+    "commit": "6263492e474e838647723d3a5597d00c494166ed",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - opening Insights with the seeded mixed merge history.\nThe assertions at lines 101\u2013120 never check the displayed median cycle time or human touches. The shipped check for `6` also matches `66.7%`, and the category loop checks names without counts. The rework item's counts can match the aggregate summary instead. Consequently, missing or incorrect measurements can pass this proof. Assert the expected values within each card, category row and rework entry, including the measured `25m` and `1` medians.",
+        "file": "tests/test_board_cto_ui.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 102,
+        "priority": "P1",
+        "title": "Test: Verify the measured KPI values and quality breakdown in their own cards and rows",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - another merge changes the review findings and rework totals while Insights is open.\nLines 160\u2013169 change and assert only executive summary fields. The test would still pass if the quality panel continued displaying its initial snapshot after every refresh. Change representative quality totals, category counts and a rework entry in the refreshed response and verify their visible replacements alongside the KPI updates.",
+        "file": "tests/test_board_cto_ui.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 160,
+        "priority": "P1",
+        "title": "Test: Verify that live snapshot refreshes update the Quality and rework panel",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - a keyboard user retries an unsuccessful summary request.\nThe light and dark axe checks run only with successfully loaded figures. The failure scenarios at lines 172\u2013203 check alert text without reaching or activating either new Try again control. Removing those buttons or breaking their keyboard handlers would leave the new test green. Exercise keyboard focus and activation for initial and background failures and verify that a successful retry restores the figures in both themes.",
+        "file": "tests/test_board_cto_ui.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 197,
+        "priority": "P1",
+        "title": "Test: Exercise keyboard access to the new Insights recovery controls in both themes",
+        "work": 2
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: rare - a user leaves Insights during a slow summary request after a newer snapshot has arrived.\nLines 645\u2013647 record the newer version before its request is queued. If the outstanding request completes on another page, line 184 leaves the refresh pending. Returning to Insights with that same version skips both fetch branches, so the older figures remain until another snapshot arrives. Include an outstanding pending refresh in the decision to fetch when Insights reopens.\nAdds work: honor the existing pending refresh on re-entry; F 1 x H 2 = 2; 2 x C 1 = 2",
+        "file": "src/forge/board_app/insights.js",
+        "follow_up": "Rare case outside normal use",
+        "gain": 2,
+        "harm": 2,
+        "line": 184,
+        "priority": "P2",
+        "title": "Follow-up: Resume a queued summary refresh when returning to Insights",
+        "work": 1
+      },
+      {
+        "body": "Gain 2, Work 1, Harm 2\nCase: normal use - a merged item's title contains an abbreviated commit hash.\nThe text guards at lines 122\u2013124 check command syntax and ranking words. Neither checks commit hashes, and the substring assertion for the rework title permits a hash appended to the expected text. Add an assertion against hash-bearing output using a representative seeded title.\nAdds work: verify the no-hash display rule; F 2 x H 1 = 2; 2 x C 1 = 2",
+        "file": "tests/test_board_cto_ui.py",
+        "gain": 2,
+        "harm": 2,
+        "line": 124,
+        "priority": "P2",
+        "title": "Follow-up: Check the rendered Insights text for commit hashes",
+        "work": 1
+      }
+    ],
+    "id": "9af99ec6-da88-414e-832d-4641c7d96606",
+    "last_finding_number": 5,
+    "review_inputs": {
+      "cited": "d861b07ff001e7d12c85cbcffa4de872d73e9fa5eac8f5eeff17b420c60ec5e8",
+      "product": "c638e088500243b0b3d3a9a9a52f9bf5b28bda4700c35655d2ca5bad8db743d3",
+      "proof": "dfa6ec7f7d2993f04bd1372de2ccaa45b3791be3eb71e541071eaa831e74947b",
+      "requirements": "67d6a471519ee0c018e8076735dc5c0847ab01e5709619282d3ede57640d2b77",
+      "review_level": "P1",
+      "tests_workflows": "6e77de57b85a8d0c9c8641944c4e2d86d57a26c39329a15632c45137db0e733c"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-24T06:41:59.204420+00:00",
@@ -25,6 +171,10 @@
       "at": "2026-12-24T07:08:23.026204+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-24T07:18:43.517420+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
