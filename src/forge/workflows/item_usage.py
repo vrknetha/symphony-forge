@@ -345,15 +345,16 @@ def stage_totals(usage: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _total_input(entry: dict[str, Any]) -> int | None:
+    uncached = entry.get("uncached_input_tokens")
+    if uncached is None:
+        return None
     parts = [
-        entry.get("uncached_input_tokens"),
+        uncached,
         entry.get("cache_read_tokens"),
         entry.get("cache_write_5m_tokens"),
         entry.get("cache_write_1h_tokens"),
         entry.get("cache_write_tokens"),
     ]
-    if all(v is None for v in parts):
-        return None
     return sum(v for v in parts if v is not None)
 
 

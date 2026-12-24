@@ -1,0 +1,58 @@
+{
+  "accounting_since": "2026-12-24T14:54:55.074535+00:00",
+  "base": "727dc1a882d0a3474a51b8fed281d7ac07872118",
+  "branch": "fix/fix-main-usage-and-rework-title",
+  "done_when": "Unknown input_tokens renders as 'input unknown' in PR usage lines (test_model_run_token_counts.py::test_8 passes) and Insights Most-rework summary elements keep the full title attribute alongside keyboard disclosure (test_board_card_clamp_and_header_repo.py::test_1 and test_board_cto_v2_ui.py pass)",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "31fb923df9ee213ddcd53c259ea630d42ca3b929c9e32fb98b648375d7dad112",
+    "changed": "8f963f4845a942ad1234b237397cdfbc61604383e82af90e43b4af6d7949db82",
+    "commit": "a0d19175af5413ba59e04e43688b05598a85e831",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "8f7b3d38-f70a-460b-a1fa-7c1206544d36",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c7b34eee30b04cbce22658ade069f6533063ce1dc4b7c8cfbb47ba0b15f54f77",
+      "proof": "e5fb7a1b77009ad52d149c9825ad346a10b79f89d3e0dfaa75eba3ff6aacf643",
+      "requirements": "d17e0006af6bb67b7bc300294c99cb1ecb6aef9994b5eb1825c0a89df2171303",
+      "review_level": "P1",
+      "tests_workflows": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T14:54:55.060818+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T14:56:14.450524+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T14:57:36.650420+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "a1884619b4e6ae6247b32f839785a844b30fc7cb",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Preserve unknown input tokens in PR summaries and keep tooltip title on Insights rework summaries",
+  "worker": "antigravity"
+}
