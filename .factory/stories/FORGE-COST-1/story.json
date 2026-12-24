@@ -27,7 +27,7 @@
     "pull_requests": [],
     "status": "approved"
   },
-  "status": "dropped",
+  "status": "approved",
   "steps": [
     {
       "at": "2026-12-05T07:30:04.750554+00:00",
@@ -48,6 +48,10 @@
     {
       "at": "2026-12-17T12:52:25.768254+00:00",
       "step": "approved"
+    },
+    {
+      "at": "2026-12-24T01:08:17.515691+00:00",
+      "step": "restore"
     }
   ],
   "title": "Every run keeps its token count, and the board shows cost and time per item",
