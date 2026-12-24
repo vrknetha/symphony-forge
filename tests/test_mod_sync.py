@@ -12,7 +12,7 @@ import sys
 
 import pytest
 
-from claude_plugin_stub import _calls, _claude
+from claude_plugin_stub import NEW, _calls, _claude, _state
 from conftest import ROOT, FORGE_SHIM, _install, patient, source_version
 from test_mod_install import real_claude_sync_installs_from_local_release_tag
 from test_mod_native import run_native_plugin_checks
@@ -48,11 +48,15 @@ def _sync_keeps_the_mod_current_at_user_scope(repo, monkeypatch, marketplace, in
     done = repo.forge('sync')
     assert done.returncode == 0, done.stderr
     writes = [args for args in _calls(repo) if args[:1] == ['plugin'] and 'list' not in args]
-    assert writes == ([['plugin', 'marketplace', 'add', 'vrknetha/symphony-forge']] if not marketplace else []) + [
-        ['plugin', 'marketplace', 'update', 'symphony-forge'],
-        ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user'] if installed else
-        ['plugin', 'install', 'symphony-forge@symphony-forge', '--scope', 'user'],
+    assert writes == ([['plugin', 'marketplace', 'add', 'knacklabs/symphonyforge']] if not marketplace else []) + [
+        ['plugin', 'marketplace', 'update', 'symphonyforge'],
+        ['plugin', 'update', 'symphonyforge@symphonyforge', '--scope', 'user'] if installed else
+        ['plugin', 'install', 'symphonyforge@symphonyforge', '--scope', 'user'],
     ]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert _snapshot(repo.path) == before  # Codex bytes unchanged; no repo-local mod files
 
 
@@ -65,8 +69,8 @@ def _sync_reports_plugin_failure_once_and_still_succeeds(repo):
     assert len(warnings) == 1, done.stdout + done.stderr
     assert 'Network unavailable' in warnings[0]
     assert 'retry later' not in done.stdout + done.stderr
-    assert ['plugin', 'marketplace', 'update', 'symphony-forge'] in _calls(repo)
-    assert ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user'] not in _calls(repo)
+    assert ['plugin', 'marketplace', 'update', 'symphonyforge'] in _calls(repo)
+    assert ['plugin', 'update', 'symphonyforge@symphonyforge', '--scope', 'user'] not in _calls(repo)
 
 
 def _sync_succeeds_without_claude_and_writes_no_mod_files(repo, monkeypatch):
@@ -112,13 +116,13 @@ def _doctor_warns_about_unsupported_claude_without_failing(repo, gh, tmp_path, m
 def _marketplace_tracks_the_package_release():
     version = source_version()
     manifest = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text('utf-8'))
-    assert manifest['name'] == 'symphony-forge'
+    assert manifest['name'] == 'symphonyforge'
     [plugin] = manifest['plugins']
-    assert plugin['name'] == 'symphony-forge'
+    assert plugin['name'] == 'symphonyforge'
     assert plugin['version'] == version
     assert json.loads((ROOT / 'src/forge/mod/.claude-plugin/plugin.json').read_text('utf-8'))['version'] == version
     assert plugin['source'] == {
-        'source': 'git-subdir', 'url': 'https://github.com/vrknetha/symphony-forge.git',
+        'source': 'git-subdir', 'url': 'https://github.com/knacklabs/symphonyforge.git',
         'path': 'src/forge/mod', 'ref': f'v{version}',
     }
 
@@ -148,9 +152,13 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     done = repo.forge('sync')
     assert done.returncode == 0, done.stdout + done.stderr
     writes = [args for args in _calls(repo) if args[:1] == ['plugin'] and 'list' not in args]
-    assert writes == [['plugin', 'marketplace', 'add', 'vrknetha/symphony-forge'],
-                      ['plugin', 'marketplace', 'update', 'symphony-forge'],
-                      ['plugin', 'install', 'symphony-forge@symphony-forge', '--scope', 'user']]
+    assert writes == [['plugin', 'marketplace', 'add', 'knacklabs/symphonyforge'],
+                      ['plugin', 'marketplace', 'update', 'symphonyforge'],
+                      ['plugin', 'install', 'symphonyforge@symphonyforge', '--scope', 'user']]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert not (repo.path / '.claude-plugin').exists()
     assert not (repo.path / '.claude' / 'plugins').exists()
     assert 'hooks = true' in (repo.path / '.codex/config.toml').read_text('utf-8')
@@ -162,12 +170,16 @@ os.execv({json.dumps(sys.executable)}, [{json.dumps(sys.executable)},
     done = repo.forge('sync')
     assert done.returncode == 0, done.stdout + done.stderr
     writes = [args for args in _calls(repo)[before:] if 'list' not in args]
-    assert writes == [['plugin', 'marketplace', 'update', 'symphony-forge'],
-                      ['plugin', 'update', 'symphony-forge@symphony-forge', '--scope', 'user']]
+    assert writes == [['plugin', 'marketplace', 'update', 'symphonyforge'],
+                      ['plugin', 'update', 'symphonyforge@symphonyforge', '--scope', 'user']]
+    state = _state(repo)
+    assert state['markets'] == [NEW], state
+    assert state['plugins'] == [{'id': 'symphonyforge@symphonyforge', 'version': state['release'],
+                                 'scope': 'user', 'enabled': True}], state
     assert cfg.read_bytes() == pinned
 
 
-@pytest.mark.parametrize('case', ['fresh-machine', 'already-current', 'older-install', 'no-network', 'no-claude', 'doctor-missing', 'doctor-old', 'doctor-supported', 'marketplace-version', 'real-local-install', 'native-plugin-checks'])
+@pytest.mark.parametrize('case', ['fresh-machine', 'already-current', 'older-install', 'no-network', 'no-claude', 'doctor-missing', 'doctor-old', 'doctor-supported', 'marketplace-version', 'previously-adopted', 'real-local-install', 'native-plugin-checks'])
 def test_5_sync_turns_on_the_mod(repo, gh, tmp_path, monkeypatch, case, request):
     if case in ('fresh-machine', 'already-current', 'older-install'):
         _sync_keeps_the_mod_current_at_user_scope(repo, monkeypatch, case != 'fresh-machine',

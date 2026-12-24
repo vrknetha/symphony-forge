@@ -95,10 +95,9 @@ def test_1_busy_views_finish_within_five_seconds(repo, gh, monkeypatch, history,
 
     def timed_read():
         with monkeypatch.context() as env:
-            if command == "next":
-                # Measure next without profiler overhead. The release map keeps tests
-                # with missing child traces in every selection.
-                env.delenv("_FORGE_MAP_TRACE", raising=False)
+            # Measure without profiler overhead. The release map keeps tests
+            # with missing child traces in every selection.
+            env.delenv("_FORGE_MAP_TRACE", raising=False)
             start = time.monotonic()
             result = repo.forge(*args, timeout=120)
             return result, time.monotonic() - start

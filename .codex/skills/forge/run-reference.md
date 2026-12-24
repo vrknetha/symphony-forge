@@ -52,9 +52,9 @@ Each person creates their own Slack app once and runs one local listener on thei
    ui = "Pixel"                  # optional per-session custom coordinator name
    ```
 
-   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel (on Windows, path matching handles drive-letter casing and linked worktrees consistently, and TOML keys escape backslashes). `[people]` maps single-word names (without `:` or whitespace) to Slack user IDs (`U...` or `W...`) so `--to sakshi`, `--to @sakshi`, or `--to "sakshi ui:"` resolves without raw IDs and Block Kit signatures display your readable name instead of raw `U...` (the wire-protocol `From <USER_ID> <session>` line stays unchanged). Runtime `forge-slack send` and `forge-slack listen` also auto-discover channel human members via `conversations.members` and `users.info` merged under explicit `[people]` and `[slack.people]` overrides (degrading cleanly on `missing_scope` with a one-line scope tip). Card footer signatures lead with the project's `name` (from `[projects."<path>"]` in `slack.toml` or `[slack]` in `forge.toml`), else its `alias`, else `Symphony Forge`, deduplicate overlapping app/coordinator/person/session names, omit auto-detected noisy hostnames unless `machine` is configured in `slack.toml`, and omit `--item` when the key already appears in the card body. Custom `coordinator_name` and `[projects."<path>".names]` labels appear only in that compact signature; Slack `@Person <session>:` routing keys stay unchanged.
+   Put the main session first in `sessions` and list optional named sessions after it. Use the resolved main checkout path as the project key so linked worktrees share the same project channel (on Windows, path matching handles drive-letter casing and linked worktrees consistently, and TOML keys escape backslashes). `[people]` maps single-word names (without `:` or whitespace) to Slack user IDs (`U...` or `W...`) so `--to sakshi`, `--to @sakshi`, or `--to "sakshi ui:"` resolves without raw IDs and Block Kit signatures display your readable name instead of raw `U...` (the wire-protocol `From <USER_ID> <session>` line stays unchanged). Runtime `forge-slack send` and `forge-slack listen` also auto-discover channel human members via `conversations.members` and `users.info` merged under explicit `[people]` and `[slack.people]` overrides (degrading cleanly on `missing_scope` with a one-line scope tip). Card footer signatures lead with the project's `name` (from `[projects."<path>"]` in `slack.toml` or `[slack]` in `forge.toml`), else its `alias`, else `SymphonyForge`, deduplicate overlapping app/coordinator/person/session names, omit auto-detected noisy hostnames unless `machine` is configured in `slack.toml`, and omit `--item` when the key already appears in the card body. Custom `coordinator_name` and `[projects."<path>".names]` labels appear only in that compact signature; Slack `@Person <session>:` routing keys stay unchanged.
    - **Shared-channel multi-project routing:** related repositories can share one Slack `channel` ID when (1) every project on that channel sets a distinct non-empty single-word `alias` (without `:` or whitespace), (2) every routing token across the channel — all project `alias` values and all `sessions` names on that channel, except a project's own `alias` matching its own first session name — resolves to exactly one `(project, session)`, and (3) at most one project on that channel has `main = true` (set `main = false` / `--secondary` on secondary projects). Single-project channels need no `alias` and keep working unchanged. Adding a second repository to an existing channel with `forge-slack setup` validates distinct `--alias`, distinct `--session`, and `--secondary`, leaving the existing `slack.toml` untouched on any collision.
-   - **Shared repo `[slack]` defaults in `forge.toml`:** teams can commit an optional non-secret `[slack]` section in `forge.toml` with `name` (optional non-empty single-line app display name shown in Slack card footers, falling back to `alias`, then `Symphony Forge`), `channel`, `alias`, `deliver` (optional `"addressed"` default or `"all"`), `[slack.bots]`, and `[slack.people]` so teammates share the app name, channel defaults, and the bot/people roster once instead of copying lines into every laptop's `slack.toml`:
+   - **Shared repo `[slack]` defaults in `forge.toml`:** teams can commit an optional non-secret `[slack]` section in `forge.toml` with `name` (optional non-empty single-line app display name shown in Slack card footers, falling back to `alias`, then `SymphonyForge`), `channel`, `alias`, `deliver` (optional `"addressed"` default or `"all"`), `[slack.bots]`, and `[slack.people]` so teammates share the app name, channel defaults, and the bot/people roster once instead of copying lines into every laptop's `slack.toml`:
 
      ```toml
      [slack]
@@ -466,29 +466,30 @@ says that nothing is running before Forge has answered once.
 
 ## Installing the mod
 
-`forge sync` installs or updates the mod, the Claude Code plugin `symphony-forge`, from
+`forge sync` installs or updates the mod, the Claude Code plugin `symphonyforge`, from
 Forge's latest release at user scope, one per machine, independently of each repo's pinned
-Forge version. It needs Claude Code v2.1.287 or newer on PATH. When the `symphony-forge`
-marketplace is missing, sync runs `claude plugin marketplace add vrknetha/symphony-forge`
-(or `https://github.com/vrknetha/symphony-forge.git` when the old `forge` marketplace already
-uses that shorthand), then always runs `claude plugin marketplace update symphony-forge`. When a
-`symphony-forge` marketplace from another source is already there, sync changes nothing and
+Forge version. It needs Claude Code v2.1.287 or newer on PATH. When the `symphonyforge`
+marketplace is missing, sync runs `claude plugin marketplace add knacklabs/symphonyforge`
+(or `https://github.com/knacklabs/symphonyforge.git` when an earlier Forge marketplace already
+uses that shorthand), then always runs `claude plugin marketplace update symphonyforge`. When a
+`symphonyforge` marketplace from another source is already there, sync changes nothing and
 prints one warning: remove that marketplace in Claude Code, then run `forge sync`. It runs
-`claude plugin install symphony-forge@symphony-forge --scope user` for a new user install, or
-`claude plugin update symphony-forge@symphony-forge --scope user` for an existing one.
+`claude plugin install symphonyforge@symphonyforge --scope user` for a new user install, or
+`claude plugin update symphonyforge@symphonyforge --scope user` for an existing one.
 Sync writes no repo files for the mod; Codex's setup and workflow are unchanged.
 
-Earlier releases called the plugin and its marketplace `forge`. Sync moves Forge's own old
-install only when the `forge` marketplace comes from `vrknetha/symphony-forge` or
-`knacklabs/symphony-forge` (GitHub shorthand or its HTTPS URL), and only after the new plugin
-is installed and listed and its `.claude-plugin/plugin.json` names it `symphony-forge`. Then it
-runs `claude plugin uninstall forge@forge --scope user` and then
-`claude plugin marketplace remove forge --scope user` when no other install uses that
-marketplace. A project's own declaration of that marketplace stays in its settings. Until a
-Forge release whose plugin files carry the new name, sync keeps the old install and prints one
-warning; a later sync finishes the move. Another
-publisher's `forge` plugin and marketplace, and a `forge@forge` whose marketplace is gone, stay
-as they are. The pane setting "When the Forge pane opens" goes back to "typed"; set "always"
+Earlier releases called the plugin and its marketplace `symphony-forge` or `forge`. Sync moves
+Forge's own old installs only when the `symphony-forge` or `forge` marketplace comes from
+`knacklabs/symphonyforge`, `vrknetha/symphony-forge`, or `knacklabs/symphony-forge` (GitHub
+shorthand or its HTTPS URL), and only after the new plugin is installed and listed and its
+`.claude-plugin/plugin.json` names it `symphonyforge`. Then it runs
+`claude plugin uninstall symphony-forge@symphony-forge --scope user` and/or
+`claude plugin uninstall forge@forge --scope user` and removes each marketplace at user scope
+when no other install uses that marketplace. A project's own declaration of that marketplace
+stays in its settings. Until a Forge release whose plugin files carry the new name, sync keeps
+the old install and prints one warning; a later sync finishes the move. Another publisher's
+`symphony-forge` or `forge` plugin and marketplace, and an old plugin whose marketplace is gone,
+stay as they are. The pane setting "When the Forge pane opens" goes back to "typed"; set "always"
 again in `/config`. Type `/reload-plugins` or restart Claude Code once after the move.
 
 Without `claude`, sync skips the mod. A failed install or update (including no

@@ -169,14 +169,14 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         posts[0],
         "<@U2> (ui) · *💬 Heads up*\nCan you review the button spacing?",
-        "⚒️ Symphony Forge · U1 (main)",
+        "⚒️ SymphonyForge · U1 (main)",
     )
 
     assert posts[1]["text"] == "[fyi] Release notes are staged."
     _assert_compact_blocks(
         posts[1],
         "*💬 Heads up*\nRelease notes are staged.",
-        "⚒️ Symphony Forge · U1 (main)",
+        "⚒️ SymphonyForge · U1 (main)",
     )
 
     # Configure git user.name so the signature uses the person's plain human name without pinging them.
@@ -206,7 +206,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
             assert post["text"] == f"{target}\nFrom U1 main\n[{kind}] Body for {kind}."
         else:
             assert post["text"] == f"[{kind}] Body for {kind}."
-        expected_sig = "⚒️ Symphony Forge · Ravi (main)"
+        expected_sig = "⚒️ SymphonyForge · Ravi (main)"
         if kind == "shipped":
             expected_sig = f"{expected_sig} · FORGE-SLACK-UX-1"
         _assert_compact_blocks(post, f"{expected_lead}\nBody for {kind}.", expected_sig)
@@ -229,7 +229,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         nested_post,
         "<@U2> (ui) · *🤝 Handoff*\nPassing the build back to you.",
-        "⚒️ Symphony Forge · Ravi (main)",
+        "⚒️ SymphonyForge · Ravi (main)",
     )
 
     # 4. Custom coordinator names (default, per-session override, --name override) + configured machine.
@@ -242,7 +242,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         _read_posts(posts_log)[-1],
         "*💬 Heads up*\nUsing default name.",
-        "⚒️ Symphony Forge · Atlas (Ravi · main) · ravi-mbp",
+        "⚒️ SymphonyForge · Atlas (Ravi · main) · ravi-mbp",
     )
 
     session_named = run_send("--to", "<@U2> ui:", "--session", "ui", "Using per-session name.")
@@ -252,7 +252,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         post_session,
         "<@U2> (ui) · *💬 Heads up*\nUsing per-session name.",
-        "⚒️ Symphony Forge · Pixel (Ravi · ui) · ravi-mbp",
+        "⚒️ SymphonyForge · Pixel (Ravi · ui) · ravi-mbp",
     )
 
     cli_named = run_send("--session", "ui", "--name", "Spark", "Using CLI override.")
@@ -260,7 +260,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         _read_posts(posts_log)[-1],
         "*💬 Heads up*\nUsing CLI override.",
-        "⚒️ Symphony Forge · Spark (Ravi · ui) · ravi-mbp",
+        "⚒️ SymphonyForge · Spark (Ravi · ui) · ravi-mbp",
     )
 
     # 5. Host detection across T3 Code, Antigravity, Codex, Claude Code, plus --host override.
@@ -279,7 +279,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
         _assert_compact_blocks(
             _read_posts(posts_log)[-1],
             "*💬 Heads up*\nHost check.",
-            f"⚒️ Symphony Forge · Atlas (Ravi · main) · {expected_host} · ravi-mbp",
+            f"⚒️ SymphonyForge · Atlas (Ravi · main) · {expected_host} · ravi-mbp",
         )
 
     override_host = run_send(
@@ -290,7 +290,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         _read_posts(posts_log)[-1],
         "*💬 Heads up*\nHost override.",
-        "⚒️ Symphony Forge · Atlas (Ravi · main) · Custom IDE · ravi-mbp",
+        "⚒️ SymphonyForge · Atlas (Ravi · main) · Custom IDE · ravi-mbp",
     )
 
     # 6. Subprocess refusal coverage for every new CLI flag and slack.toml option.
@@ -371,7 +371,7 @@ def test_1_slack_send_formats_compact_cards_and_signature(env, claude_payload, t
     _assert_compact_blocks(
         claimed[0],
         "*🔨 Claimed*\nRavi claimed UXCL/SAVE.",
-        "⚒️ Symphony Forge · ForgeBot (Ravi · main) · Antigravity · claim-box",
+        "⚒️ SymphonyForge · ForgeBot (Ravi · main) · Antigravity · claim-box",
     )
 
 
@@ -1073,7 +1073,7 @@ def test_3_all_hosts_round_trip_and_new_client_skill_delivery(repo, gh, tmp_path
                 assert post["thread_ts"] == receipt["thread_ts"]
                 _assert_compact_blocks(
                     post, f"{sender_to} · *🤝 Handoff*\nReady from {expected_host}.",
-                    f"⚒️ Symphony Forge · Atlas (Ravi · {session}) · {expected_host} · dev-box",
+                    f"⚒️ SymphonyForge · Atlas (Ravi · {session}) · {expected_host} · dev-box",
                 )
                 assert _active_reactions(reactions_log, receipt["ts"], bot_id="B1") == {"white_check_mark"}
 

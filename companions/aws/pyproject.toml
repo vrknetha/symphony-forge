@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "symphony-forge-aws"
 dynamic = ["version"]
-description = "AWS runner setup for Symphony Forge."
+description = "AWS runner setup for SymphonyForge."
 requires-python = ">=3.11"
 
 [project.entry-points."symphony_forge.companions"]

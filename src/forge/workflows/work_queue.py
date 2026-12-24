@@ -698,11 +698,18 @@ def _resolve_branch_item(top: Path, branch: str, tree: Path | None, local: set[s
                 remote_item, remote_state = candidate, state
                 break
     if tree is not None:
-        entry = _branch_item(branch, tree)
-        if not entry:
+        from forge.state import item_records
+        try:
+            entry = _branch_item(branch, tree)
+        except repo.Refused as exc:
+            if not item_records.is_conflict_refusal(exc):
+                raise
+            entry = None
+        if entry:
+            item, state = entry
+            return item, state, (remote_state if remote_item == item else {})
+        if branch not in local and not remote_item and pr is None:
             return None
-        item, state = entry
-        return item, state, (remote_state if remote_item == item else {})
     if branch in local:
         local_files = ref_states.get(f"refs/heads/{branch}") if ref_states is not None else None
         for candidate in _branch_items(branch):
@@ -782,8 +789,14 @@ def unfinished(top: Path, *, prs: list[Item] | None = None,
             continue
         branch = f"story/{key}"
         ref = story.plan_ref(top, key, history)
-        record = (repo.read_state(key, trees[branch]) or {}
-                  if ref == branch and branch in trees else story.state_of(top, key, ref, history))
+        try:
+            record = (repo.read_state(key, trees[branch]) or {}
+                      if ref == branch and branch in trees else story.state_of(top, key, ref, history))
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
+            record = story.state_of(top, key, ref, history)
         if record.get("status") in ("done", "dropped"):
             continue
         if story.completed(top, key, landed, history).get("status") == "done":
@@ -1002,7 +1015,14 @@ def _stories(top: Path, history: dict[str, Any] | None = None) -> dict[str, tupl
     for key, path in story.stories_here(top).items():
         if history is not None and repo.state_path(key) in history["expired"]:
             continue
-        state, doc = repo.read_state(key, path), path / "plans" / f"{key}.md"
+        try:
+            state = repo.read_state(key, path)
+        except repo.Refused as exc:
+            from forge.state import item_records
+            if not item_records.is_conflict_refusal(exc):
+                raise
+            state = story.state_of(top, key, f"story/{key}", history) or None
+        doc = path / "plans" / f"{key}.md"
         if state is not None and found.get(key, (None, {}, ""))[1].get("status") != "done":
             found[key] = (path, state, read_doc(doc, history, key))
     for branch in [ref.removeprefix("refs/remotes/origin/") for ref in status_facts.branch_tips(top)

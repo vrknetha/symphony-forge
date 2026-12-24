@@ -790,10 +790,12 @@ class AttemptTracker:
                 if raw_status in ("completed", "failed", "stopped", "killed"):
                     self._close_claude_helper(event, raw_status)
         elif kind == "control_response":
-            response = event.get("response") or {}
-            if response.get("request_id") == "forge-live-settings":
-                applied = (response.get("response") or {}).get("applied") or {}
-                self.update(model=applied.get("model"))
+            response = event.get("response")
+            if isinstance(response, dict) and response.get("request_id") == "forge-live-settings":
+                inner = response.get("response")
+                applied = inner.get("applied") if isinstance(inner, dict) else None
+                if isinstance(applied, dict):
+                    self.update(model=applied.get("model"))
         elif kind == "assistant":
             parent_id = _clean_text(event.get("parent_tool_use_id"))
             if not parent_id:
