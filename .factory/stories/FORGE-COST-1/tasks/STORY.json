@@ -9,7 +9,7 @@
       "gain": 4,
       "harm": 4,
       "line": 521,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -88,52 +88,27 @@
   },
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "9cc06d0550ea471e187d8e296dbaaab0d5c210c84bbaa9ef19cd4b609b97a50d",
-    "changed": "e596ef48a5221f7f1e772b2b2852e85f058d51c50599f6e0d4eebdf0f1c9c210",
-    "commit": "f5d1ab158fd168fd44117be5673ecf0f98811cdf",
+    "branch_diff": "c76e255b62b3c3102a5ec6a72ff431cbda754a0c5e444ac44b472a6a2a5e3f5e",
+    "changed": "3b86f8011afa53458cdabfb4d903ad3ef4c12ab3b3c335b09f4d9e5dea6301e6",
+    "commit": "e728629514823728428c33239575c54957e5dfbd",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 6
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 3, Harm 4\nRaise: Not done\nCase: normal use - a story with an earlier snapshot is read again and then approved while its previous events remain locally.\nThe first refresh skips previously counted attempts using the old cutoff, but lines 541\u2013543 populate settled_attempts only from newly settled receipts. Once that list is present, line 529 disables the cutoff for every subsequent refresh. Previously counted non-legacy attempts are then counted again because their IDs never entered the list. Approval can persist inflated totals and costs into the fresh clone. Preserve the earlier deduplication boundary across the transition, or retain the IDs of previously counted receipts before switching to attempt-only deduplication.",
-        "file": "src/forge/workflows/item_usage.py",
-        "gain": 4,
-        "harm": 4,
-        "line": 529,
-        "priority": "P1",
-        "title": "Not done: A fresh clone of merged work shows the same recorded tokens, run counts, share of missing counts and cost estimate\u2026",
-        "work": 3
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - native handback saves the final attempt as unknown before its usage hook finishes.\nThe new assertion requires the attempt ID to be absent from the read notes. Saving that attempt as pending and completing it at approval would satisfy the plan check but fail this test. The shared setup also asserts the private Grill representation at lines 160\u2013164. The test-audit rule requires checks at the owning boundary. Verify the pre-approval usage through the board from the read commit, then retain the existing fresh-clone checks for the completed receipt and its distinct billing.",
-        "file": "tests/test_board_story_history.py",
-        "follow_up": "Named follow-up at the round limit",
-        "gain": 3,
-        "harm": 3,
-        "line": 217,
-        "priority": "P1",
-        "title": "Gate: test_15_approval_captures_late_claude_read_receipt_and_fresh_clone_shows_it_once",
-        "work": 2
-      }
-    ],
-    "id": "9e50297f-16e8-484c-82ca-9358a7b2dbc6",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "e1429352-b79a-45d8-a770-cc332b025ba7",
     "last_finding_number": 6,
     "review_inputs": {
-      "cited": "312a517277d0a68b201526549357c497572c840046fe66c1d3362595d3165f84",
-      "product": "27f0af1aeca1acf5f0bf7f57ff7fdd891533ccdc73ef1f4435754775d575c1f2",
-      "proof": "1c19bc85ec108dd0a2a842e169ada962b185c0ad45070c789f35bb08e0c296dc",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "1697521474ed2321b6285b745eeeaf6a4e4199874b684f6b2c8c43f97da3cd2c",
+      "proof": "6362d7d981130091808fd3a09bdc21c1f03adb779df2b05bf8b5a7d9c9da9663",
       "requirements": "a868d6e4c831f4820057a70078497fff8f552cc48493c80ceca644bd392aa5bd",
       "review_level": "P1",
-      "tests_workflows": "3fa7a8fe6498b973e2b57d969f48589a424387be5b9a9d1d8c36fdabefb6a6cc"
+      "tests_workflows": "aee8967c2266e936174695b5c4381938bbad15165efc2397eac1422392ca6c53"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-17T12:52:25.118911+00:00",
@@ -240,6 +215,10 @@
       "choice": "more",
       "round": 2,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-24T12:41:53.210598+00:00",
+      "step": "review"
     }
   ],
   "stop": {
