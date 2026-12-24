@@ -2,6 +2,12 @@
   "base": "9f73aca70d925fe5e107cb9ed920ff51016e409a",
   "branch": "fix/accepted-notes-to-review",
   "done_when": "The review of a story part is given the story's cold-read notes the owner accepted, narrowed away or left advisory, as known and accepted, and does not raise them again as blocking findings; new and upgraded repos get it",
+  "drop": {
+    "at": "2026-12-24T10:57:37.259243+00:00",
+    "because": "Owner chose to drop this stale pre-layers fix for now to unblock FORGE-COST-1/STORY and CTO Insights; can restart cleanly on main later",
+    "by": "vrknetha <vrknetha@gmail.com> 1798109857 +0530",
+    "status": "hotspot"
+  },
   "kind": "fix",
   "known": [
     {
@@ -53,7 +59,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "dropped",
   "steps": [
     {
       "at": "2026-10-11T15:24:06.219895+00:00",
@@ -88,6 +94,10 @@
       "at": "2026-12-17T16:18:11.131612+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-24T10:57:37.259404+00:00",
+      "step": "drop"
     }
   ],
   "stop": {
