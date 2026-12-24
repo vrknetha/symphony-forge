@@ -1,0 +1,87 @@
+{
+  "accounting_since": "2026-12-24T14:00:01.559286+00:00",
+  "allow_large": "Release v1.2.69 version bump touches 7 release pin and workflow files",
+  "base": "727dc1a882d0a3474a51b8fed281d7ac07872118",
+  "branch": "fix/release-v1-2-69",
+  "done_when": "Version is bumped to 1.2.69, release notes cover all client-visible changes since v1.2.68, release pins and synced repo files are refreshed, README results are updated, and release-notes-check passes for v1.2.69",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "9f9c2c6a5d6ec4e0600d44e657155816738278cfe91ccbda9eb09f2fcbc7abbc",
+    "changed": "28cbf192f360e2e690202c83b79942231cb60b10d2c42b70cbf4703a094b1916",
+    "commit": "5e737a8c4b87b1553fba137ef27074710458d54a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "54d3c3dc-5615-4938-a172-6a1b8aa1e276",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "d403a286baa2ce650b96a5c6baab7aa3f3537eccdb199076ff3913eff1e1f415",
+      "proof": "b8cf6eb8f443363239be4ce75e689530cdf8d014ede60ce8ff4570c720462ee9",
+      "requirements": "00305431b84922b8579471645ea22feeafaba3fbdacccbefb322255c60440c39",
+      "review_level": "P1",
+      "tests_workflows": "4e7752a5bf15b9e4777bc699d03d2cb55b9d23a4bb916724178a6d97deb3639a"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-24T14:00:01.545302+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-24T14:00:47.373130+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T14:07:25.129697+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T14:54:52.623027+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-37",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-24T15:03:09.318844+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T15:03:20.561205+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-37",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-24T15:03:28.072111+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-24T16:45:10.505137+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-24T17:22:39.818091+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "98f6baca-0843-4639-955a-ddd94d15042c",
+    "head": "936604d41a9d3117e4b4f8c034ebfb67607508d8",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Release v1.2.69",
+  "worker": "antigravity"
+}
