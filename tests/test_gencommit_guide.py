@@ -113,8 +113,8 @@ def test_4_an_earlier_python_app_keeps_its_committed_files(unsynced_up):
     # Every old rule stays (the earlier starter's `.env` rule keeps secrets out of git).
     assert old <= new, old - new
     # Upgrade also keeps local wait receipts and layout-shift skill outputs out of git.
-    assert {".forge/wait/", "auth.json", "out/layout-shift/"} <= new
-    assert new - old <= {"forge.local.toml", ".forge/screens/", ".forge/wait/", "auth.json", "out/layout-shift/"}, new - old
+    assert {".forge/wait/", "auth.json", "**/out/layout-shift/"} <= new
+    assert new - old <= {"forge.local.toml", ".forge/screens/", ".forge/wait/", "auth.json", "**/out/layout-shift/"}, new - old
 
 
 @pytest.mark.platform

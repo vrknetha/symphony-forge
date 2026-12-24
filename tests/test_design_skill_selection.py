@@ -59,6 +59,10 @@ def test_2_setup_installs_only_the_companion_skills_for_the_app(repo, gh, tmp_pa
             assert "Permission is hereby granted" in repo.git("show", f"HEAD:{folder}/LICENSE.md", cwd=client)
     ignored = set(repo.git("show", "HEAD:.gitignore", cwd=client).splitlines())
     if "fix-layout-shift" in expected:
-        assert {"auth.json", "out/layout-shift/"} <= ignored
+        assert {"auth.json", "**/out/layout-shift/"} <= ignored
+        assert repo.git("check-ignore", "auth.json", "out/layout-shift/before/report.md",
+                        "apps/web/out/layout-shift/before/report.md", cwd=client).splitlines() == [
+            "auth.json", "out/layout-shift/before/report.md", "apps/web/out/layout-shift/before/report.md"
+        ]
     else:
-        assert not ({"auth.json", "out/layout-shift/"} & ignored)
+        assert not ({"auth.json", "**/out/layout-shift/"} & ignored)
