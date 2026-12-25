@@ -12,9 +12,11 @@ const fs = require('node:fs');
 const runner = path.basename(process.argv[1] || '');
 const runnerPath = (process.argv[1] || '').replace(/\\/g, '/');
 const vitest = /^(vitest)(\.(cjs|mjs|js))?$/.test(runner);
+const jest = /^(jest)(\.(cjs|mjs|js))?$/.test(runner) ||
+  /(?:^|\/)(?:jest|jest-cli)\/bin\/jest\.(?:c?js|mjs)$/i.test(runnerPath);
 const playwright = runner === 'playwright' || /(?:^|\/)(?:playwright|@playwright\/test)\/cli\.(?:c?js|mjs)$/i.test(runnerPath);
 const budget = Number(process.env.FORGE_TEST_CPUS);
-if (/^(vitest|jest)(\.(cjs|mjs|js))?$/.test(runner) && budget > 0) {
+if ((vitest || jest) && budget > 0) {
   const args = process.argv.slice(2);
   if (!args.includes('--runInBand') && !args.includes('-i')) {
     let explicit = false;
@@ -40,8 +42,10 @@ const noteProof = process.env.FORGE_NOTE_PROOF_RESULTS === '1';
 const captureCases = process.env.FORGE_CASE_CAPTURE === '1' || noteProof;
 const runnerArgs = process.argv.slice(2);
 const vitestInfo = new Set(['--version', '-v', '--help', '-h', 'init', 'bench', 'list']);
+const jestInfo = new Set(['--version', '-v', '--help', '-h', '--listTests', '--showConfig', '--clearCache', '--init']);
 const runsTests = vitest && (!runnerArgs[0] || runnerArgs[0] === 'run' || runnerArgs.includes('--run') ||
   !vitestInfo.has(runnerArgs[0])) ||
+  jest && !runnerArgs.some(arg => jestInfo.has(arg.split('=', 1)[0])) ||
   playwright && runnerArgs[0] === 'test';
 let caseFile = '';
 const unsharded = false;
@@ -85,8 +89,9 @@ function legacyProofReporter() {
 if (captureCases && runsTests && process.env.FORGE_CASE_REPORT_DIR) {
   const dir = process.env.FORGE_CASE_REPORT_DIR;
   fs.mkdirSync(dir, { recursive: true });
-  caseFile = path.join(dir, `${vitest ? 'vitest' : 'playwright'}-${process.pid}.json`);
-  writeCaseReport({ runner: vitest ? 'vitest' : 'playwright', attached: false,
+  const runnerName = vitest ? 'vitest' : playwright ? 'playwright' : 'jest';
+  caseFile = path.join(dir, `${runnerName}-${process.pid}.json`);
+  writeCaseReport({ runner: runnerName, attached: false,
     complete: false, unsharded, cases: [] });
   if (playwright) {
     if (!process.env.PW_TEST_REPORTER) process.env.PW_TEST_REPORTER = __filename;
@@ -96,6 +101,14 @@ if (captureCases && runsTests && process.env.FORGE_CASE_REPORT_DIR) {
     if (process.env.NODE_OPTIONS?.includes('node_vitest_reporter.mjs')) {
       process.env.FORGE_VITEST_CASE_REPORT = '1';
     } else legacyProofReporter();
+  }
+  if (jest) {
+    const args = process.argv.slice(2);
+    const hasReporters = args.some(arg => arg === '--reporters' || arg.startsWith('--reporters='));
+    const extra = hasReporters ? [`--reporters=${__filename}`] : ['--reporters=default', `--reporters=${__filename}`];
+    const separator = process.argv.indexOf('--', 2);
+    if (separator === -1) process.argv.push(...extra);
+    else process.argv.splice(separator, 0, ...extra);
   }
 }
 
@@ -164,6 +177,35 @@ class ForgePlaywrightReporter {
       const runComplete = !this.runnerError && ['passed', 'failed'].includes(result.status) &&
         (result.status !== 'failed' || failed);
       writeFinalReport('playwright', cases, runComplete);
+    } catch { }
+  }
+
+  onRunStart() {
+    markAttached();
+  }
+
+  onRunComplete(_testContexts, results) {
+    try {
+      const cases = [];
+      let complete = Boolean(results) && !results.wasInterrupted &&
+        !results.numRuntimeErrorTestSuites && Array.isArray(results.testResults);
+      for (const suite of results?.testResults || []) {
+        if (suite.testExecError) complete = false;
+        const file = relativePath(suite.testFilePath);
+        const project = typeof suite.displayName === 'string' ? suite.displayName : suite.displayName?.name || '';
+        for (const assertion of suite.testResults || []) {
+          const title = [...(assertion.ancestorTitles || []), assertion.title].filter(Boolean).join(' > ');
+          const status = assertion.status;
+          const mapped = status === 'passed' ? 'passed' : status === 'failed' ? 'failed' :
+            ['pending', 'skipped', 'todo', 'disabled'].includes(status) ? 'skipped' : '';
+          if (!file || !title || !mapped) complete = false;
+          if (mapped) cases.push({ project, path: file, title, outcome: mapped });
+        }
+      }
+      if (results && results.success === false && !cases.some(test => test.outcome === 'failed')) {
+        complete = false;
+      }
+      writeFinalReport('jest', cases, complete);
     } catch { }
   }
 }

@@ -85,7 +85,7 @@ def close_tests(base: str) -> int:
         if kind == "python":
             status = pytest_tests(base, part)
         else:
-            if kind == "jest" or (kind == "vitest" and os.environ.get("FORGE_NOTE_PROOF_RESULTS") != "1"):
+            if kind in ("vitest", "jest") and os.environ.get("FORGE_NOTE_PROOF_RESULTS") != "1":
                 words = shlex.split(part)
                 if words[:2] == ["npm", "exec"] and "--" not in words:
                     tokens = list(re.finditer(r'''(?:[^\s"']+|"[^"]*"|'[^']*')+''', part))
