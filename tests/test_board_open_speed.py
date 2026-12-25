@@ -143,13 +143,25 @@ def test_1_board_open_speed_isolation_and_shared_reports(client, tmp_path):
         assert "alpha" not in after_beta["snapshot"]["rows_rebuilt"]
         assert test_named.is_dir() and cache_named.is_dir()
 
-        # A watched file change under .git/forge (such as live-refresh-probe) still bumps the
-        # snapshot version so SSE notifies connected browsers, even when rows are unchanged.
-        probe = client.path / ".git/forge/live-refresh-probe"
-        probe.parent.mkdir(parents=True, exist_ok=True)
-        probe.write_text("refresh-1\n", encoding="utf-8")
-        after_probe = snapshot(url)
-        assert after_probe["snapshot"]["version"] == after_beta["snapshot"]["version"] + 1
+        # A watched file change under .git/forge (such as live-refresh-probe) must push an SSE
+        # `changed` event to an already-connected browser without requiring a /board.json poll first.
+        expected_version = after_beta["snapshot"]["version"] + 1
+        with open_page(url) as stream:
+            assert stream.readline() == b"retry: 10000\n"
+            assert stream.readline() == b"\n"
+            probe = client.path / ".git/forge/live-refresh-probe"
+            probe.parent.mkdir(parents=True, exist_ok=True)
+            probe.write_text("refresh-1\n", encoding="utf-8")
+            seen_event = []
+            while True:
+                line = stream.readline().decode("utf-8")
+                if not line:
+                    break
+                if line == "event: changed\n":
+                    data_line = stream.readline().decode("utf-8")
+                    seen_event.append((line.strip(), data_line.strip()))
+                    break
+            assert seen_event == [("event: changed", f"data: {expected_version}")], seen_event
 
         # Insights, CTO, and item-time refresh cleanly after the version advance.
         assert get(url, "/board.json?page=insights")[0] == 200
