@@ -10,6 +10,17 @@
       "item": "fix-jest-proof-capture",
       "status": "open",
       "closed_by": null
+    },
+    {
+      "key": "simplify\tsrc/forge/node_workers.cjs\tSimpler: Remove the inaccessible Jest dispatcher hook and exercise the existing reporter\tfix-jest-proof-capture",
+      "kind": "simplify",
+      "path": "src/forge/node_workers.cjs",
+      "line": 110,
+      "text": "Simpler: Remove the inaccessible Jest dispatcher hook and exercise the existing reporter",
+      "from": "blocking",
+      "item": "fix-jest-proof-capture",
+      "status": "open",
+      "closed_by": null
     }
   ]
 }

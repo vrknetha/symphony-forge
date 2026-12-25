@@ -14,7 +14,7 @@
       "gain": 5,
       "harm": 3,
       "line": 205,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -46,66 +46,57 @@
       "security": false,
       "title": "Preserve project-configured Jest reporters during case capture",
       "work": 3
+    },
+    {
+      "area": "src/forge/node_workers.cjs",
+      "file": "src/forge/node_workers.cjs",
+      "gain": 4,
+      "harm": 3,
+      "line": 110,
+      "outcome": "open",
+      "reason": "",
+      "round": 2,
+      "security": false,
+      "title": "Simpler: Remove the inaccessible Jest dispatcher hook and exercise the existing reporter",
+      "work": 2
     }
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "ee12bdb2f320df890fbedddf13436529e0c21d5d81dd500a7463eb7804a6aa1e",
-    "changed": "092c41fa2c7ed70afd817a93ce89794dcded94b8fba0d265e13a416dbf1b0efd",
-    "commit": "f2470503ea56859602cd33d80913d3c6a707e537",
+    "branch_diff": "a70fd970b707186c87aaa1f74049e6d4a153e6afeccb5fa18d5d1820fa576708",
+    "changed": "c31045f211eb38e930c83a2d3a81d606a966548b51c557b2ce4f709e189174bb",
+    "commit": "45631e984f8e39c9b3476acd193812b7519b8d6a",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2,
-      "3": 3
+      "1": 4
     },
     "findings": [
       {
-        "body": "Gain 5, Work 2, Harm 3\nRaise: Not done\nCase: normal use - A Jest suite finishes with passing or skipped tests and no failures.\nThe reporter checks results.success before Jest has finalized it. [Jest's scheduler](https://raw.githubusercontent.com/jestjs/jest/v29.7.0/packages/jest-core/src/TestScheduler.ts) initializes success to false at line 402, calls onRunComplete at line 283 and assigns the final success value at line 291. Consequently this condition marks every such run incomplete, even when all assertion results were collected. Derive completeness from the available execution and interruption information instead of the unfinished success flag.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Simplicity\nCase: normal use - Running Forge with Jest 29 or 30.\nThe new dispatcher hook cannot load through the package exports of [Jest 29.7](https://raw.githubusercontent.com/jestjs/jest/v29.7.0/packages/jest-core/package.json) or [Jest 30.2](https://raw.githubusercontent.com/jestjs/jest/v30.2.0/packages/jest-core/package.json). [Node rejects unexported subpaths](https://nodejs.org/api/packages.html#main-entry-point-export), so these installations always take the existing CLI reporter fallback. The fixture at tests/test_jest_proof_capture.py:38 creates an unrestricted module instead and explicitly excludes that fallback at line 160. Consequently the test would pass even if the reporter callback used by real Jest stopped recording cases. Remove the prototype patch and its artificial dispatcher fixture, retain the corrected completeness calculation, and exercise the CLI reporter through both Forge commands. This removes an ineffective integration path and restores coverage of the production callback.",
         "file": "src/forge/node_workers.cjs",
-        "gain": 5,
+        "gain": 4,
         "harm": 3,
-        "line": 205,
+        "line": 110,
         "priority": "P1",
-        "title": "Not done: Passing and skipped Jest tests produce incomplete proof reports",
+        "title": "Simpler: Remove the inaccessible Jest dispatcher hook and exercise the existing reporter",
         "work": 2
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - The regression test passes while real Jest reports passing and skipped runs as incomplete.\nThe fake supplies success=true during onRunComplete for passing, skipped and absent cases. [Jest's actual callback ordering](https://raw.githubusercontent.com/jestjs/jest/v29.7.0/packages/jest-core/src/TestScheduler.ts) leaves that field false until the callback returns. This hides the defect at node_workers.cjs:205. The test also invokes only forge test --change at line 119, leaving the explicitly promised forge close behavior untested. Exercise both command boundaries with a faithful Jest callback and verify the proof outcomes, including the failed-test refusal reason.",
-        "file": "tests/test_jest_proof_capture.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 67,
-        "priority": "P1",
-        "title": "Test: The Jest proof fixture masks the real reporter lifecycle and omits forge close",
-        "work": 3
-      },
-      {
-        "body": "Gain 4, Work 3, Harm 3\nRaise: Functional\nCase: normal use - A repository configures jest-junit or another CI reporter in jest.config.js and runs Jest through Forge.\nThe injection checks only command-line reporters and supplies default plus Forge whenever none appear there. [Jest CLI options override configuration](https://jestjs.io/docs/cli#options), so this replaces the project's existing reporter list, including any [configured reporter options](https://jestjs.io/docs/configuration#reporters-arraymodulename--modulename-options). CI can lose its expected test artifacts or reporter-enforced checks. Preserve the effective project reporters when attaching Forge's capture mechanism.\nAdds work: preserve configured Jest reporters during capture; F 2 x H 2 = 4; 2 x C 2 = 4",
-        "file": "src/forge/node_workers.cjs",
-        "gain": 4,
-        "harm": 3,
-        "line": 108,
-        "priority": "P1",
-        "title": "Preserve project-configured Jest reporters during case capture",
-        "work": 3
       }
     ],
-    "id": "866273a0-c8da-4842-b40c-41db40544fed",
-    "last_finding_number": 3,
+    "id": "7df05147-b72f-4ca4-94ae-e49ffe97464d",
+    "last_finding_number": 4,
     "review_inputs": {
-      "cited": "43a6087f2fb5536898c5744dfecdbdffdc808c4b32936be03d2c3548d0ce2b06",
-      "product": "099e379e5df8dd96bacc0d06adafd8607f83625eccc62b405e75e1c1545e9906",
-      "proof": "b117134f2a1eb13957a8ab5e7919c3db6dad936baf84f5fc1955295e5b34d846",
+      "cited": "4362850eb4be1d04087dcd8630315447f6de3261fffdb3fdadc8a5fd2b3bb824",
+      "product": "c6484f2bb186f448cc5ad3f2f5b1fbf1f08757c87f1a6402f5ec8c4d824e2db1",
+      "proof": "e500afacc983a1dca77683e96d8c9fa6e6e5ee6248f118f90feeab3ebd9681dc",
       "requirements": "07ee5f768e8d12a8b75c831da5396a78993e1367468a147573e81a3f4f0492e1",
       "review_level": "P1",
-      "tests_workflows": "4714b959dff4a80122256d0212852e8310b66a53605e48acae00173e19e0dd97"
+      "tests_workflows": "b90b6c9d641143fa106b149fdb1491bdf3995ba8097b96399bb6fdc10fa5a5be"
     },
     "status": "blocked"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-25T05:16:57.258349+00:00",
@@ -119,8 +110,22 @@
     {
       "at": "2026-12-25T05:29:07.213046+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:34:16.193660+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:34:16.207020+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-25T05:34:16.207020+00:00",
+    "file": "src/forge/node_workers.cjs",
+    "wait_id": "2d74e5ad-b7ac-40e8-af4d-222e763038cb"
+  },
   "stuck": {
     "close": null,
     "head": "da0bdc1298d8ba7868a6d470f5959566b5f369fc",
