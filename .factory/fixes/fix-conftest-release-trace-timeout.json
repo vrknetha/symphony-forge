@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T05:21:03.999984+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-conftest-release-trace-timeout",
+  "done_when": "Default Repo.forge timeout in tests/conftest.py allows 180s on Linux/macOS when _FORGE_MAP_TRACE is set so full-suite release map runs do not flake on 60s.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T05:21:03.984487+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Give release-trace subprocesses timeout headroom in conftest"
+}
