@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T05:13:21.024026+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-subshell-test-parts-split",
+  "done_when": "quicktest._steps and _operators ignore && inside parenthesized subshells like (cd mobile && npm test) so forge close runs bracketed test commands without syntax errors",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T05:13:21.008910+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Keep parenthesized subshells intact when splitting test commands at && (#799)"
+}
