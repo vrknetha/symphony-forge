@@ -7,26 +7,66 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "round": 1,
-  "status": "working",
+  "known": [
+    {
+      "area": "test_1_default_forge_timeout_allows_headroom_under_release_map_trace() in tests/test_conftest_trace_timeout.py",
+      "file": "tests/test_conftest_trace_timeout.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 26,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Repo.forge can still use a 60s timeout under release tracing while the regression test passes",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "03368297bd6c968376482298abceee19add4eb7ed7e2f688334f51a096f2a101",
+    "changed": "1ca89f56047d6a9dca7c53f878f30e0cd642baa63167d3409464701d099f8819",
+    "commit": "be191ccbad7e0adfaec75594f36242d029e7a48c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - full-suite release map runs on Linux/macOS.\nThe traced case asserts only the return value of default_forge_timeout(). The sole repo.forge() call runs with tracing disabled. Restoring the old subprocess timeout at tests/conftest.py:591 while retaining the helper would leave this test passing and reproduce the original flake. Exercise repo.forge() with tracing enabled and verify that the subprocess receives the 180-second timeout.",
+        "file": "tests/test_conftest_trace_timeout.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 26,
+        "priority": "P1",
+        "title": "Test: Repo.forge can still use a 60s timeout under release tracing while the regression test passes",
+        "work": 2
+      }
+    ],
+    "id": "19294d5a-e270-4603-aa0b-dfab9502c906",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "7b662109afb5abf40524564d08f35e8b46be536559a25acd7e10ec0cf0e6198d",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "1de08ff8ad558752b753db01629e6ffd343cc1b234a0c0bc915d9898ef5bd9d6",
+      "requirements": "ad268e7e95a051eaebf123e892104659317b6de0c3805ccb7433d7cd7c46a118",
+      "review_level": "P1",
+      "tests_workflows": "b51ddda51742ab786bcf5c97701758117eb6811857a9f47df8cf5a8bce89d6c5"
+    },
+    "status": "blocked"
+  },
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T05:21:03.984487+00:00",
       "step": "start"
     },
     {
-      "at": "2026-12-25T05:27:50.787576+00:00",
-      "round": 1,
-      "step": "resume"
+      "at": "2026-12-25T05:28:10.117543+00:00",
+      "step": "review"
     }
   ],
-  "stuck": {
-    "close": "99b0bdf3-9b12-4402-a8ef-12c97d5a029c",
-    "head": "be191ccbad7e0adfaec75594f36242d029e7a48c",
-    "keys": {},
-    "round": null
-  },
   "touch_tracking": true,
-  "why": "Give release-trace subprocesses timeout headroom in conftest",
-  "worker": "antigravity"
+  "why": "Give release-trace subprocesses timeout headroom in conftest"
 }
