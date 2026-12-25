@@ -714,7 +714,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         if done.returncode:
             report = results.read_text("utf-8") if results.is_file() else ""
             if command_exit == 0 and any(line.startswith("Done-when proof:") for line in lines):
-                lines.append(f"Full test log: {log.as_posix()}")
+                lines += ["Failed tests:", f"Full test log: {log.as_posix()}"]
             else:
                 lines += failure_report(report, out, log, command, done.returncode,
                                         template, case_reports)
