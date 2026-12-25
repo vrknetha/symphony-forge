@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T09:22:38.017147+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T09:23:21.212690+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "9946cde2eb33d33c2993872d067e1c1ee4c3dc99",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Add Light and Dark live board and CTO Insights screenshots to README"
+  "why": "Add Light and Dark live board and CTO Insights screenshots to README",
+  "worker": "antigravity"
 }
