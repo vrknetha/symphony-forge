@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/node_workers.cjs\tNot done: Passing and skipped Jest tests produce incomplete proof reports\tfix-jest-proof-capture",
+      "kind": "bug",
+      "path": "src/forge/node_workers.cjs",
+      "line": 205,
+      "text": "Not done: Passing and skipped Jest tests produce incomplete proof reports",
+      "from": "blocking",
+      "item": "fix-jest-proof-capture",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
