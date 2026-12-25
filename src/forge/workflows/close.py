@@ -594,7 +594,14 @@ def _close(args: argparse.Namespace, top: Path, finish: Callable[..., None]) -> 
                   f"({finding['file']}:{finding['line']})\n"
                   f"Does not block: {reason.rstrip('.')}.\n{finding['body']}\n")
     if failed:
-        print("Failed tests:\n" + tested.rsplit("Failed tests:\n", 1)[-1], flush=True)
+        important = [line for line in tested.splitlines()
+                     if any(mark in line for mark in review.RENDERED)]
+        if important:
+            print("\n".join(important), flush=True)
+        if "Failed tests:\n" in tested:
+            print("Failed tests:\n" + tested.rsplit("Failed tests:\n", 1)[-1], flush=True)
+        elif not important:
+            print("Failed tests:\n" + tested, flush=True)
     if failed and not stopped:
         repo.refuse(REFUSALS["tests_failed"], command=command, item=item)
     if serious:

@@ -155,8 +155,10 @@ def test(args) -> int:
             kinds = {"python", "vitest", "jest", "browser"}
             parts = quicktest.test_parts(top, command)
             # Leave bundled suites and compound shell steps intact in CI.
-            if not any(kind in kinds for kind, _, _ in parts) or any(
-                    match["operator"] != "&&" for match in quicktest._operators(command)):
+            if (not any(kind in kinds for kind, _, _ in parts)
+                    or any(match["operator"] != "&&" for match in quicktest._operators(command))
+                    or any(next(quicktest._operators(part, include_nested=True), None) or part.startswith("(")
+                           for _, part, _ in parts)):
                 return 0
             checks = " && ".join(part for kind, part, _ in parts if kind not in kinds)
             if not checks:
