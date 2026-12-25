@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_board_open_speed.py\tTest: Watched .git/forge file changes trigger SSE live refresh for connected browsers\tfix-board-watched-file-live-refresh",
+      "kind": "bug",
+      "path": "tests/test_board_open_speed.py",
+      "line": 151,
+      "text": "Test: Watched .git/forge file changes trigger SSE live refresh for connected browsers",
+      "from": "blocking",
+      "item": "fix-board-watched-file-live-refresh",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

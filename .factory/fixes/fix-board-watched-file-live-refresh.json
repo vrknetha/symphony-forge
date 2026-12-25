@@ -7,8 +7,57 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_board_open_speed_isolation_and_shared_reports() in tests/test_board_open_speed.py",
+      "file": "tests/test_board_open_speed.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 151,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Watched .git/forge file changes trigger SSE live refresh for connected browsers",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "de2b85ab73ad5c3f1d9b3c9613c6930d5b9741ecd7a93689fc4ac57b60a185d7",
+    "changed": "d86a0c0cc96fab6532b0a1995fda10d1515ce61e8f0ea305436bba95963c4aa3",
+    "commit": "e3059f35f5544de93da9eec255c08e8f2095ec17",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A developer leaves the board open while a watched file changes.\nThe regression test writes the probe and then requests another snapshot. Its version assertion can pass even if connected browsers receive no SSE notification and remain stale. Establish an SSE subscription before writing the probe and assert that the existing subscription receives the refresh event without requesting another snapshot first.",
+        "file": "tests/test_board_open_speed.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 151,
+        "priority": "P1",
+        "title": "Test: Watched .git/forge file changes trigger SSE live refresh for connected browsers",
+        "work": 2
+      }
+    ],
+    "id": "25261ea3-2773-49a8-9ca1-5299ffe925a1",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "72c65624f50356a4e294ff6867327030e1b98372e71a05aab8759ba2a4a85a05",
+      "product": "77c524f4cf7487984714c46ada97f3efa23f2c8c3539ce7fdb6dc1729662362a",
+      "proof": "edc9bd0c35bc35b0b1a12a82e406136fcdc4c59ccac662fb8e86e60c16f7dd41",
+      "requirements": "12cc7946402ed9a4d75f7486051eb014727a26bc4737168bfbe4dbb3546a35e4",
+      "review_level": "P1",
+      "tests_workflows": "bfe99297b944333479e2cf28b6df0387e3fad79049607b7676a1e6a100d54cb4"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T07:10:21.006904+00:00",
@@ -18,6 +67,10 @@
       "at": "2026-12-25T07:11:50.400989+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-25T07:15:49.901939+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
