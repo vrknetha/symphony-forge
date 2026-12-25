@@ -49,8 +49,10 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' 
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 # Files under Forge's folder the board never reads: the derivation's own writes, which would rebuild
 # forever, and test runs' per-test results, which the test lane rewrites all the time.
-WRITTEN = re.compile(r"(-cache\.json|^test-results-.*\.txt|prs-week-[\d-]+\.json|viewer-login\.json|known-issues\.json|board-snapshot\.json|"
-                     r"\.guard|\.tmp|\.new)$")
+WRITTEN = re.compile(r"(-cache\.json|-cache\.lock|^test-results-.*\.txt|^known-issues-pr-\d+\.json|"
+                     r"^check-wait-.*\.(?:json|guard)|^github-check-wait-.*\.lock|"
+                     r"^(?:work-intake|land|test)-.*\.log|prs-week-[\d-]+\.json|viewer-login\.json|"
+                     r"known-issues\.json|board-snapshot\.json|\.guard|\.tmp|\.new)$")
 UNREADABLE = "The board could not read the work. The terminal that runs it shows why."
 SAY_LIMIT = 5  # lines of errors on the terminal in all; see Snapshots.say
 # ponytail: the tests' seams, like FORGE_CHECKS_WAIT
@@ -98,12 +100,39 @@ def assign(top: Path, key: str, login: str) -> dict[str, Any]:
     return {"ok": True, "message": reason(done.stdout)}
 
 
+def _meta_digest(view: dict[str, Any]) -> str:
+    """Digest of board summaries outside per-item rows, ignoring live wall-clock/load counters."""
+    team = view.get("team") or {}
+    stable_team = {k: v for k, v in team.items() if k not in ("in_progress", "blocked")}
+    if isinstance(stable_team.get("needs_you"), list):
+        stable_team["needs_you"] = [
+            {k: v for k, v in row.items() if k not in ("idle_seconds", "waiting_seconds")}
+            if isinstance(row, dict) else row
+            for row in stable_team["needs_you"]
+        ]
+    stable = {
+        "releases": view.get("releases"),
+        "known_issues": view.get("known_issues"),
+        "queue": view.get("queue"),
+        "dependency_maps": view.get("dependency_maps"),
+        "events": view.get("events"),
+        "signoff": view.get("signoff"),
+        "review_repeats": view.get("review_repeats"),
+        "escapes": view.get("escapes"),
+        "daily_start_to_merge": view.get("daily_start_to_merge"),
+        "team": stable_team,
+        "item_ids": [row["id"] for parent in view.get("items") or [] for row in (parent, *(parent.get("children") or []))],
+    }
+    return hashlib.sha1(json.dumps(stable, sort_keys=True).encode("utf-8")).hexdigest()
+
+
 class Snapshots:
     """The last Now snapshot and the untrimmed views, rebuilt only when their inputs change."""
 
     def __init__(self, top: Path):
         self.top = top
         self.common = Path(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=top))
+        self.repo_root = repo_root(top)
         self.saved = self.common / "forge" / "board-snapshot.json"
         self.lock = threading.Lock()  # one derivation at a time: they share the row cache
         self.done = threading.Condition()
@@ -114,7 +143,10 @@ class Snapshots:
         # When the newest finished rebuild began, and what stopped it, if anything.
         self.finished, self.failed, self.said = 0.0, None, 0
         self.version, self.body, self.updating = 0, b"", b""  # updating: the same snapshot, marked so
-        self.pages: dict[bool, tuple[str, dict[str, Any]]] = {}  # summary and item views by refs fingerprint
+        self.view_digest = ""
+        self.history_cache: tuple[tuple[str, str], dict[str, Any]] | None = None
+        self.pages: dict[bool, tuple[tuple[str, str, int], dict[str, Any], dict[str, Any] | None]] = {}
+        self.cto_cache: dict[tuple[tuple[str, str, int], int], dict[str, Any]] = {}
         try:  # the last run's snapshot and rows, so a restart shows the board at once and rebuilds warm
             saved = json.loads(self.saved.read_text(encoding="utf-8"))
             if saved["forge"] == __version__:
@@ -123,14 +155,38 @@ class Snapshots:
         except (OSError, ValueError, KeyError, TypeError):
             pass  # no saved board, or one from another Forge: the first request waits for a build
 
+    def _watched_lanes(self) -> bytes:
+        lanes = machine._repos_file().parent / "agent-runs.json"  # rewritten on every read, so by content
+        if not lanes.is_file():
+            return b"[]"
+        raw = lanes.read_bytes()
+        try:
+            entries = json.loads(raw)
+        except ValueError:
+            return raw
+        if not isinstance(entries, list):
+            return raw
+        own = [entry for entry in entries
+               if not isinstance(entry, dict) or not entry.get("repo_root") or entry.get("repo_root") == self.repo_root]
+        return json.dumps(own, sort_keys=True).encode("utf-8")
+
     def watched(self) -> tuple[str, str]:
         """Two digests: git's refs and worktree HEADs, then everything else the board reads."""
         refs, rest = hashlib.sha1(), hashlib.sha1()
         files = [(refs, self.common / "packed-refs"), (refs, self.common / "HEAD"), (refs, self.common / "config")]
         files += [(refs, head) for head in (self.common / "worktrees").glob("*/HEAD")]
-        for digest, base in ((refs, self.common / "refs"), (rest, self.common / "forge")):
-            for folder, _, names in os.walk(base):
-                files += [(digest, Path(folder, name)) for name in names if not WRITTEN.search(name)]
+        forge_base = self.common / "forge"
+        for digest, base in ((refs, self.common / "refs"), (rest, forge_base)):
+            for folder, dirs, names in os.walk(base):
+                in_threads = False
+                if base == forge_base:
+                    rel_dir = Path(folder).relative_to(forge_base).as_posix()
+                    in_threads = rel_dir == "threads" or rel_dir.startswith("threads/")
+                    if rel_dir == "threads":
+                        dirs[:] = [d for d in dirs if d != "ask"]
+                files += [(digest, Path(folder, name)) for name in names
+                          if not WRITTEN.search(name)
+                          and (not in_threads or name.endswith((".lock", ".log")))]
         for digest, path in sorted(files, key=lambda pair: str(pair[1])):
             try:
                 found = path.stat()
@@ -138,8 +194,7 @@ class Snapshots:
                 continue
             digest.update(f"{path}\0{found.st_mtime_ns}\0{found.st_size}\n".encode())
         rest.update(json.dumps(self.local_files()).encode())
-        lanes = machine._repos_file().parent / "agent-runs.json"  # rewritten on every read, so by content
-        rest.update(lanes.read_bytes() if lanes.is_file() else b"[]")  # the first read writes "[]"
+        rest.update(self._watched_lanes())  # scoped to this repo so other repos' ticks skip rebuilds
         return refs.hexdigest(), rest.hexdigest()
 
     def local_files(self) -> list[tuple[str, str, int, int]]:
@@ -196,8 +251,15 @@ class Snapshots:
 
     def publish(self, view: dict[str, Any]) -> None:
         self.version = view["snapshot"]["version"]
+        self.view_digest = _meta_digest(view)
         self.body = json.dumps(view).encode("utf-8")
         self.updating = json.dumps({**view, "snapshot": {**view["snapshot"], "updating": True}}).encode("utf-8")
+
+    def _history(self, refs_digest: str, local_files: list[tuple[str, str, int, int]]) -> dict[str, Any]:
+        key = (refs_digest, hashlib.sha1(json.dumps(local_files).encode("utf-8")).hexdigest())
+        if self.history_cache is None or self.history_cache[0] != key:
+            self.history_cache = (key, _machine_history(self.top))
+        return self.history_cache[1]
 
     def keep_building(self) -> None:
         """Rebuilds whenever a request saw changed inputs or the minute's fetch asked for one."""
@@ -229,8 +291,15 @@ class Snapshots:
     def build(self, seen: tuple[str, str]) -> None:
         with self.lock:
             with repo.command_cache():
-                self.cache.update(rebuilt=[], local=self.local_files())
-                view = machine_board(self.top, cache=self.cache)
+                local = self.local_files()
+                history = self._history(seen[0], local)
+                self.cache.update(rebuilt=[], local=local)
+                view = machine_board(self.top, history, cache=self.cache)
+            digest = _meta_digest(view)
+            if self.body and not self.cache["rebuilt"] and digest == self.view_digest:
+                with self.done:
+                    self.inputs = seen
+                return
             view["snapshot"] = {"version": self.version + 1, "rows_rebuilt": self.cache["rebuilt"]}
             rows = json.dumps({"forge": __version__, "inputs": seen, "rows": self.cache["rows"], "view": view})
         with self.done:
@@ -241,17 +310,50 @@ class Snapshots:
             spare.write_text(rows, encoding="utf-8")
             os.replace(spare, self.saved)
 
-    def untrimmed(self, *, summary: bool = False) -> dict[str, Any]:
-        """Every item, finished ones included, cached until a ref or snapshot changes."""
-        key = self.watched()[0], self.version
+    def _untrimmed_entry(self, *, summary: bool = False) -> tuple[tuple[str, str, int], dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+        refs_digest = self.watched()[0]
         with self.lock:
+            local = self.local_files()
+            local_digest = hashlib.sha1(json.dumps(local).encode("utf-8")).hexdigest()
+            key = (refs_digest, local_digest, self.version)
             current = self.pages.get(summary)
             if current is None or current[0] != key:
                 with repo.command_cache():
-                    current = key, machine_board(self.top, trim=False, summary=summary,
-                                                 cache=None if summary else self.cache)
+                    history = self._history(refs_digest, local)
+                    sources: dict[str, Any] | None = {} if summary else None
+                    view = machine_board(self.top, history, trim=False, summary=summary,
+                                         cache=None if summary else self.cache, time_sources=sources)
+                    current = (key, view, sources)
                     self.pages[summary] = current
-            return current[1]
+            else:
+                history = self._history(refs_digest, local)
+            return current[0], current[1], current[2], history
+
+    def untrimmed(self, *, summary: bool = False) -> dict[str, Any]:
+        """Every item, finished ones included, cached until a ref or snapshot changes."""
+        return self._untrimmed_entry(summary=summary)[1]
+
+    def item_time_report(self, query: dict[str, list[str]]) -> dict[str, Any]:
+        def load_summary() -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+            _, view, sources, history = self._untrimmed_entry(summary=True)
+            return view, sources, history
+
+        with repo.command_cache():
+            return board_item_time.report(self.top, query, load_summary=load_summary)
+
+    def cto_report(self, last: int) -> dict[str, Any]:
+        key, view, _, _ = self._untrimmed_entry(summary=False)
+        cache_key = (key, last)
+        with self.lock:
+            cached = self.cto_cache.get(cache_key)
+            if cached is not None:
+                return cached
+            with repo.command_cache():
+                report = board_cto.summary(self.top, view, last=last)
+            if any(k[0] != key for k in self.cto_cache):
+                self.cto_cache.clear()
+            self.cto_cache[cache_key] = report
+            return report
 
     def plan(self, key: str) -> str:
         with self.lock, repo.command_cache():
@@ -354,8 +456,7 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
             if page == "now":
                 self.send(200, "application/json", snapshots.now()[1])
             elif page == "item-time":
-                with snapshots.lock, repo.command_cache():
-                    report = board_item_time.report(snapshots.top, query)
+                report = snapshots.item_time_report(query)
                 self.send(400 if "error" in report else 200, "application/json", json.dumps(report).encode("utf-8"))
             elif page == "cto":
                 raw_last = query.get("last", ["30"])[0]
@@ -366,9 +467,7 @@ def handler(snapshots: Snapshots, token: str) -> type[BaseHTTPRequestHandler]:
                 if not 1 <= last <= 200:
                     self.say(400, "Choose a sample size between 1 and 200.")
                     return
-                view = snapshots.untrimmed()
-                with snapshots.lock, repo.command_cache():
-                    report = board_cto.summary(snapshots.top, view, last=last)
+                report = snapshots.cto_report(last)
                 self.send(200, "application/json", json.dumps(report).encode("utf-8"))
             elif page in ("releases", "insights"):
                 self.send(200, "application/json", json.dumps(snapshots.untrimmed(summary=True)).encode("utf-8"))

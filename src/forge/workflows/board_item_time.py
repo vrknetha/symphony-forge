@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import functools
 import json
+import os
 import re
 import statistics
 import subprocess
@@ -27,6 +28,56 @@ from forge.workflows.board_reads import (
 )
 
 Item = dict[str, Any]
+_IGNORED_FORGE_FILES = re.compile(
+    r"(-cache\.json|-cache\.lock|^test-results-.*\.txt|^known-issues-pr-\d+\.json|"
+    r"^check-wait-.*\.(?:json|guard)|^github-check-wait-.*\.lock|"
+    r"^(?:work-intake|land|test)-.*\.log|prs-week-[\d-]+\.json|viewer-login\.json|"
+    r"known-issues\.json|board-snapshot\.json|\.guard|\.tmp|\.new)$"
+)
+_TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
+
+
+def _branch_owner(ref: str, story_keys: set[str], fix_slugs: set[str],
+                  custom: dict[str, str]) -> str | None:
+    if owner := custom.get(ref):
+        return owner
+    short = ref.removeprefix("refs/heads/").removeprefix("refs/remotes/origin/").removeprefix("origin/")
+    if owner := custom.get(short):
+        return owner
+    if short.startswith("fix/"):
+        slug = short[4:]
+        return slug if slug in fix_slugs else None
+    if short.startswith("story/"):
+        key = short[6:]
+        return key if key in story_keys else None
+    if short.startswith("task/"):
+        parts = short[5:].split("-")
+        for end in range(len(parts) - 1, 0, -1):
+            candidate = "-".join(parts[:end])
+            if candidate in story_keys:
+                return candidate
+    return None
+
+
+def _forge_file_owners(rel: str, all_owns: set[str]) -> list[str]:
+    parts = rel.split("/")
+    if parts[0] == "threads" and len(parts) >= 3:
+        kind = parts[1]
+        if kind == "task" and parts[2] in all_owns:
+            return [parts[2]]
+        if kind in ("fix", "read", "story"):
+            stem = Path(parts[2]).stem
+            if stem in all_owns:
+                return [stem]
+    if parts[0] in ("approvals", "ready") and len(parts) >= 2:
+        stem = Path(parts[1]).stem
+        if stem in all_owns:
+            return [stem]
+    if rel.startswith("approval-offered-") and rel.endswith(".txt"):
+        key = rel.removeprefix("approval-offered-").removesuffix(".txt")
+        if key in all_owns:
+            return [key]
+    return [token for token in dict.fromkeys(_TOKEN_RE.findall(rel)) if token in all_owns]
 
 
 def _repo_name(root: str) -> str:
@@ -50,7 +101,8 @@ def _repo_name(root: str) -> str:
     return parts[-1] if parts else fallback
 
 
-def report(top: Path, query: dict[str, list[str]]) -> Item:
+def report(top: Path, query: dict[str, list[str]], *,
+           load_summary: Any | None = None) -> Item:
     preset = query.get("preset", [""])[0]
     end = board_reads._when(repo.now()).date()
     start = None
@@ -67,9 +119,12 @@ def report(top: Path, query: dict[str, list[str]]) -> Item:
     elif preset != "this-release":
         return {"error": "Choose a date range."}
 
-    history = board_reads._machine_history(top)
-    sources = {}
-    view = machine_board(top, history, trim=False, summary=True, time_sources=sources)
+    if load_summary is not None:
+        view, sources, history = load_summary()
+    else:
+        history = board_reads._machine_history(top)
+        sources = {}
+        view = machine_board(top, history, trim=False, summary=True, time_sources=sources)
     incomplete = False
     if not start and view["releases"]:
         tagged = board_reads._when(releases.latest_date(top, view["releases"]))
@@ -88,13 +143,14 @@ def report(top: Path, query: dict[str, list[str]]) -> Item:
     prs = lookup("--search", f"merged:{start or '*'}..{end}")
     parents = view["items"]
     completed = {}
+    merged_at_by_key: dict[str, Any] = {}
     for parent in parents:
         for row in [parent, *parent["children"]]:
             key = row["id"]
             _, branch, _ = sources[key]
-            if row["kind"] != "story" and (merged := prs.get(branch, {}).get("mergedAt")):
-                row["merged_at"] = merged
-            if at := board_reads._when(row.get("merged_at")):
+            merged_at = (prs.get(branch, {}).get("mergedAt") if row["kind"] != "story" else None) or row.get("merged_at")
+            merged_at_by_key[key] = merged_at
+            if at := board_reads._when(merged_at):
                 completed[key] = at
     if start is None:
         start = min((at.date() for at in completed.values()), default=end)
@@ -118,7 +174,7 @@ def report(top: Path, query: dict[str, list[str]]) -> Item:
         pr = prs.get(branch, {})
         return time_records.combined(top, key, state, pr.get("body") or body,
             events=events.get(key, []), timings=timings.get(key, []),
-            ended_at=pr.get("mergedAt") or row.get("merged_at"))
+            ended_at=pr.get("mergedAt") or merged_at_by_key.get(key))
 
     items = []
     counts = dict.fromkeys(("story", "task", "fix"), 0)
@@ -141,8 +197,8 @@ def report(top: Path, query: dict[str, list[str]]) -> Item:
             else:
                 for cause, value in elapsed["seconds"].items():
                     seconds[cause] += value
-            items.append({**{field: row[field] for field in ("id", "kind", "title", "merged_at")},
-                          "item_time": elapsed})
+            items.append({**{field: row[field] for field in ("id", "kind", "title")},
+                          "merged_at": merged_at_by_key.get(row["id"]), "item_time": elapsed})
     items.sort(key=lambda row: row["id"])
     items.sort(key=lambda row: completed[row["id"]], reverse=True)
     return {"from": str(start), "to": str(end), "seconds": seconds, "total_seconds": sum(seconds.values()),
@@ -304,36 +360,127 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
 
     forge_files = repo.forge_dir(top)
     people = "" if cache is None else repo.blob_hash(json.dumps(sorted(map(str, names.items()))))  # in every row
-    files = [] if cache is None else [  # Forge's per-item records: locks, turn logs, approvals
-        (path.relative_to(forge_files).as_posix(), path.stat().st_mtime_ns)
-        for path in forge_files.rglob("*") if path.is_file()]
-    docs = {} if cache is None else {name: repo.blob_hash(text) for name, text in history.get("docs", {}).items()}
-    local = [] if cache is None else [entry for entry in cache.get("local", [])  # records and plans on disk
-                                      if entry[1] not in ("forge.toml", "plans/roadmap.json")]
     starters = {} if cache is None else _starters(top)
+    local_by_own: dict[str, list[Any]] = {}
+    docs_by_own: dict[str, list[tuple[str, str]]] = {}
+    people_by_own: dict[str, list[tuple[str, Any]]] = {}
+    tips_by_own: dict[str, list[tuple[str, str]]] = {}
+    by_branch_own: dict[str, list[tuple[str, Any]]] = {}
+    merged_by_own: dict[str, list[str]] = {}
+    dates_by_own: dict[str, list[tuple[str, Any]]] = {}
+    best_by_own: dict[str, list[tuple[str, Item]]] = {}
+    by_item_own: dict[str, list[tuple[Any, Any]]] = {}
+    timings_by_own: dict[str, list[tuple[Any, Any]]] = {}
+    files_by_own: dict[str, list[tuple[str, int]]] = {}
+    lanes_by_own: dict[str, list[Item]] = {}
+    if cache is not None:
+        story_keys = set(roadmap) | set(history["stories"]) | {
+            match["key"] for rel in best if (match := STATE.fullmatch(rel)) and match["key"]}
+        fix_slugs = {match["fix"] for rel in best if (match := STATE.fullmatch(rel)) and match["fix"]}
+        all_owns = story_keys | fix_slugs
+        custom_branches: dict[str, str] = {}
+        for rel, (part, _) in best.items():
+            if match := STATE.fullmatch(rel):
+                owner = match["key"] or match["fix"]
+                best_by_own.setdefault(owner, []).append((rel, part))
+                if branch := part.get("branch"):
+                    custom_branches[str(branch)] = owner
+        for entry in cache.get("local", []):
+            if entry[1] in ("forge.toml", "plans/roadmap.json"):
+                continue
+            matched: list[str] = []
+            if owner := _branch_owner(entry[0], story_keys, fix_slugs, custom_branches):
+                matched.append(owner)
+            if match := STATE.fullmatch(entry[1]):
+                owner = match["key"] or match["fix"]
+                if owner not in matched:
+                    matched.append(owner)
+            elif entry[1].startswith("plans/") and entry[1].endswith(".md"):
+                key = entry[1][6:].removesuffix(".read.md").removesuffix(".md")
+                if key in story_keys and key not in matched:
+                    matched.append(key)
+            for owner in matched:
+                local_by_own.setdefault(owner, []).append(entry)
+        text_hashes: dict[str, str] = {}
+        for name, text in history.get("docs", {}).items():
+            ref, sep, rel = name.partition(":")
+            if not sep:
+                continue
+            owner = _branch_owner(ref, story_keys, fix_slugs, custom_branches)
+            if rel.startswith("plans/") and rel.endswith(".md"):
+                key = rel[6:].removesuffix(".read.md").removesuffix(".md")
+                if key in story_keys and (ref == landed or owner == key):
+                    digest = text_hashes.get(text)
+                    if digest is None:
+                        digest = text_hashes[text] = repo.blob_hash(text)
+                    docs_by_own.setdefault(key, []).append((name, digest))
+            elif owner is not None:
+                digest = text_hashes.get(text)
+                if digest is None:
+                    digest = text_hashes[text] = repo.blob_hash(text)
+                docs_by_own.setdefault(owner, []).append((name, digest))
+        for branch, pr in people_branches.items():
+            if owner := _branch_owner(str(branch), story_keys, fix_slugs, custom_branches):
+                people_by_own.setdefault(owner, []).append((branch, pr))
+        for ref, tip in tips.items():
+            if owner := _branch_owner(ref, story_keys, fix_slugs, custom_branches):
+                tips_by_own.setdefault(owner, []).append((ref, tip))
+        for branch, pr in by_branch.items():
+            if owner := _branch_owner(str(branch), story_keys, fix_slugs, custom_branches):
+                by_branch_own.setdefault(owner, []).append((branch, pr))
+        for rel in sorted(merged):
+            if match := STATE.fullmatch(rel):
+                merged_by_own.setdefault(match["key"] or match["fix"], []).append(rel)
+        for rel, at in history["dates"].items():
+            if match := STATE.fullmatch(rel):
+                dates_by_own.setdefault(match["key"] or match["fix"], []).append((rel, at))
+        for name, evs in by_item.items():
+            by_item_own.setdefault(str(name).split("/")[0], []).append((name, evs))
+        for name, ts in timings_by_item.items():
+            timings_by_own.setdefault(str(name).split("/")[0], []).append((name, ts))
+        for lane in lanes.values():
+            if lane_item := lane.get("item"):
+                lanes_by_own.setdefault(str(lane_item).split("/")[0], []).append(lane)
+        for folder, dirs, names_in_dir in os.walk(forge_files):
+            rel_dir = Path(folder).relative_to(forge_files).as_posix()
+            in_threads = rel_dir == "threads" or rel_dir.startswith("threads/")
+            if rel_dir == "threads":
+                dirs[:] = [d for d in dirs if d != "ask"]
+            for fname in names_in_dir:
+                if _IGNORED_FORGE_FILES.search(fname):
+                    continue
+                if in_threads and not fname.endswith((".lock", ".log")):
+                    continue
+                path = Path(folder, fname)
+                rel_path = fname if rel_dir == "." else f"{rel_dir}/{fname}"
+                try:
+                    mtime_ns = path.stat().st_mtime_ns
+                except OSError:
+                    continue
+                for owner in _forge_file_owners(rel_path, all_owns):
+                    files_by_own.setdefault(owner, []).append((rel_path, mtime_ns))
 
     def row(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
         own = item.split("/")[0]
         observed = readiness.get(own, {}).get("dependency_events", {}).get(item)
         if cache is None:
             return derive(item, kind, title, state, where, observed)
-        # ponytail: substring matches can rebuild extra rows (SHOP-1 in SHOP-10).
         # Include readiness observations because a different story can release this part.
         inputs = json.dumps([
             observed,
             # A story's next step reads the default branch, so a story row also rebuilds when it moves.
             item, kind, title, state, str(where), tips.get(str(where)) if where != landed else None,
-            tips.get(landed) if kind == "story" else None, [entry for entry in local if own in entry[0] + entry[1]],
-            [(name, blob) for name, blob in docs.items() if own in name],
+            tips.get(landed) if kind == "story" else None, local_by_own.get(own, ()),
+            docs_by_own.get(own, ()),
             completed.get(own), starters.get(repo.state_path(item)), people,
-            [(branch, pr) for branch, pr in people_branches.items() if own in branch],
-            [(ref, tip) for ref, tip in tips.items() if own in ref],
-            [(branch, pr) for branch, pr in by_branch.items() if own in str(branch)],
-            sorted(rel for rel in merged if own in rel), [(rel, at) for rel, at in history["dates"].items() if own in rel],
-            [(rel, part) for rel, (part, _) in best.items() if own in rel],
-            [(name, e) for name, e in by_item.items() if own in str(name)],
-            [(name, t) for name, t in timings_by_item.items() if own in str(name)],
-            [f for f in files if own in f[0]], [lane for lane in lanes.values() if own in str(lane.get("item"))]], sort_keys=True, default=str)
+            people_by_own.get(own, ()),
+            tips_by_own.get(own, ()),
+            by_branch_own.get(own, ()),
+            merged_by_own.get(own, ()), dates_by_own.get(own, ()),
+            best_by_own.get(own, ()),
+            by_item_own.get(own, ()),
+            timings_by_own.get(own, ()),
+            files_by_own.get(own, ()), lanes_by_own.get(own, ())], sort_keys=True, default=str)
         kept, inputs = cache["rows"].get(item), repo.blob_hash(inputs)
         if kept and kept[0] == inputs:
             made, ready, waits, owner = copy.deepcopy(kept[1])
