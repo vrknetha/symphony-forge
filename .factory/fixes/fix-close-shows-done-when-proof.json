@@ -18,13 +18,13 @@
       "reason": "",
       "round": 1,
       "security": false,
-      "title": "Not done: Local forge close prints Done-when proof or rendered-check lines before Failed tests",
+      "title": "Not done: Local forge close omits the Failed tests section and log path on proof-only failures",
       "work": 2
     },
     {
       "area": "test_1_local_close_shows_done_when_proof_reason_without_misleading_no_test_names() in tests/test_close_shows_done_when_proof.py",
       "file": "tests/test_close_shows_done_when_proof.py",
-      "gain": 3,
+      "gain": 4,
       "harm": 3,
       "line": 39,
       "outcome": "open",
@@ -48,20 +48,20 @@
     },
     "findings": [
       {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - The local test command succeeds but a named proof test did not run.\nAt src/forge/workflows/fullrun.py:716\u2013717, this case skips failure_report and appends only the full test log path. At close.py:603, the presence of proof lines then suppresses the fallback that prints Failed tests. The result loses both the required Failed tests section and the log path. Print the proof explanation first, then retain the Failed tests section with the log path while omitting the misleading test-name diagnostic.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - The local test command succeeds but a named proof test did not run.\nThe requirement says \u201cWhen local forge close fails tests because of Done-when proof or rendered-check lines, close prints those lines before Failed tests so workers and owners see the actual cause\u201d. In fullrun.py:716\u2013717 this case replaces the failure report with a full-log path. Because there is no embedded `Failed tests:` heading and `important` is nonempty, close skips this fallback and prints only the selected lines. The final failure block loses both the requested heading and the log path. Print the heading and log path after the proof reasons while keeping the misleading test-name message suppressed.",
         "file": "src/forge/workflows/close.py",
         "gain": 4,
         "harm": 3,
         "line": 603,
         "priority": "P1",
         "required_done_when": true,
-        "title": "Not done: Local forge close prints Done-when proof or rendered-check lines before Failed tests",
+        "title": "Not done: Local forge close omits the Failed tests section and log path on proof-only failures",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A proof-only failure omits Failed tests entirely, or a rendered-check failure hides its explanation.\nThe named test checks for proof text after an optional review marker but never asserts that Failed tests exists or follows the explanation. It therefore passes with the missing section in this patch. It also never produces a rendered-check failure, leaving that explicitly promised case unproved. Exercise both failure types through local close and assert that each explanation appears before the Failed tests heading.",
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A local close encounters a rendered-check failure or prints the failure summary before its explanation.\nThe sole proof test exercises only a missing pytest result. It never produces a rendered-check failure or asserts that `Failed tests:` exists and follows the reasons. Its final split also returns the entire output when `Review: clean.` is absent. The assertions therefore pass with the missing failure section in this patch, reversed output order, or rendered-check diagnostics omitted entirely. Extend the command-level proof to cover both diagnostic types and assert their positions relative to the failure heading.",
         "file": "tests/test_close_shows_done_when_proof.py",
-        "gain": 3,
+        "gain": 4,
         "harm": 3,
         "line": 39,
         "priority": "P1",
@@ -69,7 +69,7 @@
         "work": 2
       }
     ],
-    "id": "e637ce22-7b65-4f79-813f-e5f914d433a6",
+    "id": "b9fc55a5-0b58-4a19-99ec-3af06dd2d483",
     "last_finding_number": 2,
     "review_inputs": {
       "cited": "3e80029645387161765644dcfc12ebe49d0f38ab1af7f09aa5ccf21204f18cbe",
@@ -81,7 +81,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -94,15 +94,20 @@
       "step": "resume"
     },
     {
-      "at": "2026-12-25T05:17:44.397962+00:00",
+      "at": "2026-12-25T05:17:44.726242+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:20:01.009182+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "db21057c93ae874e8e7fd81867d694b1cfec57f2",
+    "close": "f42f71c7-eff3-407c-93b9-073691ad26fc",
+    "head": "7109826dfb6d91d0fa3fc7d051ca424f2d7650d2",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Show Done-when proof failure lines in local forge close output instead of hiding them behind Failed tests",
