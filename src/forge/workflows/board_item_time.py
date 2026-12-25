@@ -208,7 +208,8 @@ def report(top: Path, query: dict[str, list[str]], *,
 @repo.command_cache(snapshot=True)
 def machine_board(top: Path, history: Item | None = None, trim: bool = True, cache: Item | None = None,
                   reads: tuple[Any, Any] | None = None, *, summary: bool = False,
-                  time_sources: dict[str, tuple[Item, str, str]] | None = None) -> Item:
+                  time_sources: dict[str, tuple[Item, str, str]] | None = None,
+                  row_authors: dict[str, tuple[str | None, str | None]] | None = None) -> Item:
     """Stories and fixes, with tasks one level down. No invented run times or occurrence ids.
     `trim` leaves out work finished more than seven days ago; the page keeps it. With the live page's
     `cache`, only rows whose inputs changed are derived again, listed in `cache["rebuilt"]`."""
@@ -447,9 +448,10 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             if rel_dir == "threads":
                 dirs[:] = [d for d in dirs if d != "ask"]
             for fname in names_in_dir:
-                if _IGNORED_FORGE_FILES.search(fname):
-                    continue
-                if in_threads and not fname.endswith((".lock", ".log")):
+                if in_threads:
+                    if not fname.endswith((".lock", ".log")):
+                        continue
+                elif _IGNORED_FORGE_FILES.search(fname):
                     continue
                 path = Path(folder, fname)
                 rel_path = fname if rel_dir == "." else f"{rel_dir}/{fname}"
@@ -459,6 +461,25 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
                     continue
                 for owner in _forge_file_owners(rel_path, all_owns):
                     files_by_own.setdefault(owner, []).append((rel_path, mtime_ns))
+
+    @functools.cache
+    def owner_digest(own: str) -> str:
+        """Hash an owner's shared collections once so multi-task stories stay O(N)."""
+        return repo.blob_hash(json.dumps([
+            local_by_own.get(own, ()),
+            docs_by_own.get(own, ()),
+            completed.get(own),
+            people_by_own.get(own, ()),
+            tips_by_own.get(own, ()),
+            by_branch_own.get(own, ()),
+            merged_by_own.get(own, ()),
+            dates_by_own.get(own, ()),
+            best_by_own.get(own, ()),
+            by_item_own.get(own, ()),
+            timings_by_own.get(own, ()),
+            files_by_own.get(own, ()),
+            lanes_by_own.get(own, ()),
+        ], sort_keys=True, default=str))
 
     def row(item: str, kind: str, title: str, state: Item, where: Path | str) -> Item:
         own = item.split("/")[0]
@@ -470,17 +491,8 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
             observed,
             # A story's next step reads the default branch, so a story row also rebuilds when it moves.
             item, kind, title, state, str(where), tips.get(str(where)) if where != landed else None,
-            tips.get(landed) if kind == "story" else None, local_by_own.get(own, ()),
-            docs_by_own.get(own, ()),
-            completed.get(own), starters.get(repo.state_path(item)), people,
-            people_by_own.get(own, ()),
-            tips_by_own.get(own, ()),
-            by_branch_own.get(own, ()),
-            merged_by_own.get(own, ()), dates_by_own.get(own, ()),
-            best_by_own.get(own, ()),
-            by_item_own.get(own, ()),
-            timings_by_own.get(own, ()),
-            files_by_own.get(own, ()), lanes_by_own.get(own, ())], sort_keys=True, default=str)
+            tips.get(landed) if kind == "story" else None,
+            starters.get(repo.state_path(item)), people, owner_digest(own)], sort_keys=True, default=str)
         kept, inputs = cache["rows"].get(item), repo.blob_hash(inputs)
         if kept and kept[0] == inputs:
             made, ready, waits, owner = copy.deepcopy(kept[1])
@@ -529,6 +541,20 @@ def machine_board(top: Path, history: Item | None = None, trim: bool = True, cac
         plan_read, assignments = story_read(read_key) if read_key else ("none", {})
         owner = (task.developer(assignments.get(item.split("/")[-1], {})) if kind == "task" else None) or owners.get(read_key)
         if summary and finished:
+            if row_authors is not None:
+                people_pr = people_branches.get(branch) or pr or {}
+                recorded_people = time_records.view_body(people_pr.get("body") or "")
+                author = people_pr.get("author") or {}
+                starter_name = None
+                if author.get("login") and not author.get("name"):
+                    starter_name = (board_facts.person(recorded_people, field="started_by")["name"]
+                                    or _starters(top).get(repo.state_path(item)))
+                starter = board_facts.person(author, starter_name, names=names)
+                if not starter["name"]:
+                    starter = board_facts.person(recorded_people, field="started_by", names=names)
+                    if not starter["name"]:
+                        starter = board_facts.person(name=_starters(top).get(repo.state_path(item)))
+                row_authors[item] = (starter["name"], starter["login"])
             blocked = nextstep.review.blocking(state.get("review") or {})
             return {"id": item, "kind": kind, "title": title, "stage": state["status"], "children": [],
                     "owner": owner, "developer_login": board_facts.person(owner, names=names)["login"],

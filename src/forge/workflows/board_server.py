@@ -144,13 +144,15 @@ class Snapshots:
         self.finished, self.failed, self.said = 0.0, None, 0
         self.version, self.body, self.updating = 0, b"", b""  # updating: the same snapshot, marked so
         self.view_digest = ""
+        self.published_rows: dict[str, str | None] = {}
         self.history_cache: tuple[tuple[str, str], dict[str, Any]] | None = None
-        self.pages: dict[bool, tuple[tuple[str, str, int], dict[str, Any], dict[str, Any] | None]] = {}
+        self.pages: dict[bool, tuple[tuple[str, str, int], dict[str, Any], dict[str, Any] | None, dict[str, tuple[str | None, str | None]] | None]] = {}
         self.cto_cache: dict[tuple[tuple[str, str, int], int], dict[str, Any]] = {}
         try:  # the last run's snapshot and rows, so a restart shows the board at once and rebuilds warm
             saved = json.loads(self.saved.read_text(encoding="utf-8"))
             if saved["forge"] == __version__:
                 self.cache["rows"], self.inputs = saved["rows"], tuple(saved["inputs"])
+                self.published_rows = self._row_fingerprints(saved["view"])
                 self.publish(saved["view"])
         except (OSError, ValueError, KeyError, TypeError):
             pass  # no saved board, or one from another Forge: the first request waits for a build
@@ -185,8 +187,7 @@ class Snapshots:
                     if rel_dir == "threads":
                         dirs[:] = [d for d in dirs if d != "ask"]
                 files += [(digest, Path(folder, name)) for name in names
-                          if not WRITTEN.search(name)
-                          and (not in_threads or name.endswith((".lock", ".log")))]
+                          if (name.endswith((".lock", ".log")) if in_threads else not WRITTEN.search(name))]
         for digest, path in sorted(files, key=lambda pair: str(pair[1])):
             try:
                 found = path.stat()
@@ -255,6 +256,16 @@ class Snapshots:
         self.body = json.dumps(view).encode("utf-8")
         self.updating = json.dumps({**view, "snapshot": {**view["snapshot"], "updating": True}}).encode("utf-8")
 
+    def _row_fingerprints(self, view: dict[str, Any]) -> dict[str, str | None]:
+        """Map each visible row id to its cached input digest (None if live/uncached)."""
+        rows = self.cache["rows"]
+        return {
+            row["id"]: (entry[0] if isinstance(entry, (list, tuple)) and entry else None)
+            for parent in view.get("items") or []
+            for row in (parent, *(parent.get("children") or []))
+            for entry in (rows.get(row["id"]),)
+        }
+
     def _history(self, refs_digest: str, local_files: list[tuple[str, str, int, int]]) -> dict[str, Any]:
         key = (refs_digest, hashlib.sha1(json.dumps(local_files).encode("utf-8")).hexdigest())
         if self.history_cache is None or self.history_cache[0] != key:
@@ -296,13 +307,16 @@ class Snapshots:
                 self.cache.update(rebuilt=[], local=local)
                 view = machine_board(self.top, history, cache=self.cache)
             digest = _meta_digest(view)
-            if self.body and not self.cache["rebuilt"] and digest == self.view_digest:
+            row_hashes = self._row_fingerprints(view)
+            all_cached = all(value is not None for value in row_hashes.values())
+            if self.body and all_cached and row_hashes == self.published_rows and digest == self.view_digest:
                 with self.done:
                     self.inputs = seen
                 return
             view["snapshot"] = {"version": self.version + 1, "rows_rebuilt": self.cache["rebuilt"]}
             rows = json.dumps({"forge": __version__, "inputs": seen, "rows": self.cache["rows"], "view": view})
         with self.done:
+            self.published_rows = row_hashes
             self.publish(view)
             self.inputs = seen
         with contextlib.suppress(OSError):  # a failed write only costs the next start its head start
@@ -310,7 +324,10 @@ class Snapshots:
             spare.write_text(rows, encoding="utf-8")
             os.replace(spare, self.saved)
 
-    def _untrimmed_entry(self, *, summary: bool = False) -> tuple[tuple[str, str, int], dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
+    def _untrimmed_entry(self, *, summary: bool = False) -> tuple[
+        tuple[str, str, int], dict[str, Any], dict[str, Any] | None,
+        dict[str, tuple[str | None, str | None]] | None, dict[str, Any]
+    ]:
         refs_digest = self.watched()[0]
         with self.lock:
             local = self.local_files()
@@ -321,13 +338,15 @@ class Snapshots:
                 with repo.command_cache():
                     history = self._history(refs_digest, local)
                     sources: dict[str, Any] | None = {} if summary else None
+                    authors: dict[str, tuple[str | None, str | None]] | None = {} if summary else None
                     view = machine_board(self.top, history, trim=False, summary=summary,
-                                         cache=None if summary else self.cache, time_sources=sources)
-                    current = (key, view, sources)
+                                         cache=None if summary else self.cache,
+                                         time_sources=sources, row_authors=authors)
+                    current = (key, view, sources, authors)
                     self.pages[summary] = current
             else:
                 history = self._history(refs_digest, local)
-            return current[0], current[1], current[2], history
+            return current[0], current[1], current[2], current[3], history
 
     def untrimmed(self, *, summary: bool = False) -> dict[str, Any]:
         """Every item, finished ones included, cached until a ref or snapshot changes."""
@@ -335,21 +354,21 @@ class Snapshots:
 
     def item_time_report(self, query: dict[str, list[str]]) -> dict[str, Any]:
         def load_summary() -> tuple[dict[str, Any], dict[str, Any] | None, dict[str, Any]]:
-            _, view, sources, history = self._untrimmed_entry(summary=True)
+            _, view, sources, _, history = self._untrimmed_entry(summary=True)
             return view, sources, history
 
         with repo.command_cache():
             return board_item_time.report(self.top, query, load_summary=load_summary)
 
     def cto_report(self, last: int) -> dict[str, Any]:
-        key, view, _, _ = self._untrimmed_entry(summary=False)
+        key, view, _, authors, history = self._untrimmed_entry(summary=True)
         cache_key = (key, last)
         with self.lock:
             cached = self.cto_cache.get(cache_key)
             if cached is not None:
                 return cached
             with repo.command_cache():
-                report = board_cto.summary(self.top, view, last=last)
+                report = board_cto.summary(self.top, view, last=last, history=history, row_authors=authors)
             if any(k[0] != key for k in self.cto_cache):
                 self.cto_cache.clear()
             self.cto_cache[cache_key] = report
