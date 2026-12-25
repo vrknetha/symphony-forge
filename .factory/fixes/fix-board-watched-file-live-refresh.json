@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T07:10:21.020720+00:00",
+  "base": "c3808d324ce8dc1f5811f9440474c2df57d07ff2",
+  "branch": "fix/fix-board-watched-file-live-refresh",
+  "done_when": "board_server.Snapshots.build only suppresses snapshot version bumps on no-op periodic fetches (when seen == self.inputs), so watched .git/forge file changes always trigger SSE live refresh for connected browsers.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T07:10:21.006904+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Publish live board refresh when watched repo files change"
+}
