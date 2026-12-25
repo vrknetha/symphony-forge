@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T05:21:03.984487+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:27:50.787576+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": "99b0bdf3-9b12-4402-a8ef-12c97d5a029c",
+    "head": "be191ccbad7e0adfaec75594f36242d029e7a48c",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Give release-trace subprocesses timeout headroom in conftest"
+  "why": "Give release-trace subprocesses timeout headroom in conftest",
+  "worker": "antigravity"
 }
