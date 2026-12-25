@@ -352,7 +352,7 @@ def failure_report(report, out, log, command, returncode, template, case_reports
     failures.update(vitest_failures(out))
 
     runners = [entry for entry in (case_reports or []) if isinstance(entry, dict) and
-               entry.get("runner") in ("vitest", "playwright")]
+               entry.get("runner") in ("vitest", "playwright", "jest")]
     failed_cases = list(pytest_cases)
     complete = bool(runners) and pytest_complete
     for entry in runners:
