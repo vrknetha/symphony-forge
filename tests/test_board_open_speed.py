@@ -143,6 +143,14 @@ def test_1_board_open_speed_isolation_and_shared_reports(client, tmp_path):
         assert "alpha" not in after_beta["snapshot"]["rows_rebuilt"]
         assert test_named.is_dir() and cache_named.is_dir()
 
+        # A watched file change under .git/forge (such as live-refresh-probe) still bumps the
+        # snapshot version so SSE notifies connected browsers, even when rows are unchanged.
+        probe = client.path / ".git/forge/live-refresh-probe"
+        probe.parent.mkdir(parents=True, exist_ok=True)
+        probe.write_text("refresh-1\n", encoding="utf-8")
+        after_probe = snapshot(url)
+        assert after_probe["snapshot"]["version"] == after_beta["snapshot"]["version"] + 1
+
         # Insights, CTO, and item-time refresh cleanly after the version advance.
         assert get(url, "/board.json?page=insights")[0] == 200
         assert get(url, "/board.json?page=cto&last=10")[0] == 200
