@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T05:05:13.249231+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-close-shows-done-when-proof",
+  "done_when": "When local forge close fails tests because of Done-when proof or rendered-check lines, close prints those lines before Failed tests so workers and owners see the actual cause",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T05:05:13.213478+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Show Done-when proof failure lines in local forge close output instead of hiding them behind Failed tests"
+}
