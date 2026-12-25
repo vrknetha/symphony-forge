@@ -7,8 +7,82 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "_close() in src/forge/workflows/close.py",
+      "file": "src/forge/workflows/close.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 603,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Local forge close prints Done-when proof or rendered-check lines before Failed tests",
+      "work": 2
+    },
+    {
+      "area": "test_1_local_close_shows_done_when_proof_reason_without_misleading_no_test_names() in tests/test_close_shows_done_when_proof.py",
+      "file": "tests/test_close_shows_done_when_proof.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 39,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Local close prints Done-when proof and rendered-check lines before Failed tests",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "f294bfcc74b3b13e21291f40a7bfdf87087a0f7da59de8bd88621727895217be",
+    "changed": "b89efb24cb7e0d94a08687899bc760f0137bf7905bf5813404ec7b40f3322b96",
+    "commit": "896c7d570346fb0e028b422350d9dc108f1c3748",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2
+    },
+    "findings": [
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - The local test command succeeds but a named proof test did not run.\nAt src/forge/workflows/fullrun.py:716\u2013717, this case skips failure_report and appends only the full test log path. At close.py:603, the presence of proof lines then suppresses the fallback that prints Failed tests. The result loses both the required Failed tests section and the log path. Print the proof explanation first, then retain the Failed tests section with the log path while omitting the misleading test-name diagnostic.",
+        "file": "src/forge/workflows/close.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 603,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Local forge close prints Done-when proof or rendered-check lines before Failed tests",
+        "work": 2
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A proof-only failure omits Failed tests entirely, or a rendered-check failure hides its explanation.\nThe named test checks for proof text after an optional review marker but never asserts that Failed tests exists or follows the explanation. It therefore passes with the missing section in this patch. It also never produces a rendered-check failure, leaving that explicitly promised case unproved. Exercise both failure types through local close and assert that each explanation appears before the Failed tests heading.",
+        "file": "tests/test_close_shows_done_when_proof.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 39,
+        "priority": "P1",
+        "title": "Test: Local close prints Done-when proof and rendered-check lines before Failed tests",
+        "work": 2
+      }
+    ],
+    "id": "e637ce22-7b65-4f79-813f-e5f914d433a6",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "3e80029645387161765644dcfc12ebe49d0f38ab1af7f09aa5ccf21204f18cbe",
+      "product": "13095af04c2be9b722c839c94c2e23245f1096978f7564c99e0c8f51a3d470ee",
+      "proof": "77740cadba1cbf22d5b2cd33c22288b2af403e76ce68b3d9834b5668f77314aa",
+      "requirements": "ba246a422c10d410ffa963445579bb772dcd84760426b4acbe980fd4aa3859e1",
+      "review_level": "P1",
+      "tests_workflows": "d95dd0e2e2d2e5cda910e039c92a549d4185138bacf9431a109158b090966cea"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T05:05:13.213478+00:00",
@@ -18,6 +92,10 @@
       "at": "2026-12-25T05:08:16.754435+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:17:44.397962+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
