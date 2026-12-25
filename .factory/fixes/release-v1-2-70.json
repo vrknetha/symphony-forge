@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T09:53:33.129583+00:00",
+  "base": "38ea1372f999a87bbefd670f9b6e9212fe4f7cc0",
+  "branch": "fix/release-v1-2-70",
+  "done_when": "Bump version to 1.2.70, refresh release pins, sync generated files, refresh README results, and add src/forge/release-notes/v1.2.70.md covering all changes since v1.2.69.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T09:53:33.114493+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Release v1.2.70"
+}
