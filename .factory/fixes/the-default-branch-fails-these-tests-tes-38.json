@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T07:09:28.355936+00:00",
+  "base": "c3808d324ce8dc1f5811f9440474c2df57d07ff2",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-38",
+  "done_when": "These tests pass on the default branch: tests/test_board_card_clamp_and_header_repo.py::test_2_board_header_shows_hosted_origin_repo_name_or_folder_fallback[new], tests/test_board_cto_ui.py::test_2_insights_renders_cto_kpis_and_quality_panel_accessible_in_light_and_dark, tests/test_board_cto_v2_ui.py::test_3_insights_renders_cto_v2_panels_and_per_dev_efficiency_in_light_and_dark",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T07:09:28.339838+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_board_card_clamp_and_header_repo.py::test_2_board_header_shows_hosted_origin_repo_name_or_folder_fallback[new], tests/test_board_cto_ui.py::test_2_insights_renders_cto_kpis_and_quality_panel_accessible_in_light_and_dark, tests/test_board_cto_v2_ui.py::test_3_insights_renders_cto_v2_panels_and_per_dev_efficiency_in_light_and_dark"
+}
