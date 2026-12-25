@@ -7,8 +7,181 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
+  "known": [
+    {
+      "area": "machine_board.row() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 480,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Board warm builds index per-item cache inputs in O(N)",
+      "work": 3
+    },
+    {
+      "area": "Snapshots.cto_report() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 345,
+      "outcome": "open",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Insights/CTO/item-time share cached history and summary snapshots",
+      "work": 3
+    },
+    {
+      "area": "Snapshots.build() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 299,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A CTO refresh can cause Now to discard a real item change",
+      "work": 2
+    },
+    {
+      "area": "Snapshots.watched() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 188,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The new ignore patterns suppress legitimate item thread logs and locks",
+      "work": 2
+    },
+    {
+      "area": "test_1_board_ignores_other_repo_lanes_and_noop_fetches_and_keeps_unrelated_stories_cached() in tests/test_board_open_speed.py",
+      "file": "tests/test_board_open_speed.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 48,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Board warm-build complexity, watcher isolation and shared report snapshots",
+      "work": 3
+    },
+    {
+      "area": "test_1_board_ignores_other_repo_lanes_and_noop_fetches_and_keeps_unrelated_stories_cached() in tests/test_board_open_speed.py",
+      "file": "tests/test_board_open_speed.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 51,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Wait for an observed periodic fetch instead of sleeping",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8bd11e312947a1bcf48860f96b1bc0d06dcd793793ac736b580e376f391e3b77",
+    "changed": "2bc1ea06cf307a97bf344253009558ddf2aeacd3b877585559ab7ff9d437f7f4",
+    "commit": "5859dc5befd2a76ea02f7c0da24396b546e3f88a",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 5,
+      "6": 6
+    },
+    "findings": [
+      {
+        "body": "Gain 5, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a story has many tasks with their own state and timing records.\nAt board_item_time.py:480, every task serializes the entire `best_by_own` collection for its story again. The same happens for that story's events, timings, branches, files and lanes. With 50 tasks, the state collection alone contributes at least 2,500 serialized task records per warm build, even when every row is cached. The new indexes remove the global scans but retain quadratic work within a story. Compute a shared fingerprint once per owner and reuse it in each row's cache key.",
+        "file": "src/forge/workflows/board_item_time.py",
+        "gain": 5,
+        "harm": 3,
+        "line": 480,
+        "priority": "P1",
+        "title": "Not done: Board warm builds index per-item cache inputs in O(N)",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Not done\nCase: normal use - a manager opens Insights, CTO and item-time in succession.\nAt board_server.py:345, CTO requests `summary=False`, while Insights and item-time request `summary=True`. These select separate entries in `self.pages` and each invokes `machine_board` on a cold cache. The history is shared, but opening CTO after Insights still builds a second untrimmed board. Reuse the shared summary for CTO's common inputs and derive any additional detail CTO needs separately.",
+        "file": "src/forge/workflows/board_server.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 345,
+        "priority": "P1",
+        "required_done_when": true,
+        "title": "Not done: Insights/CTO/item-time share cached history and summary snapshots",
+        "work": 3
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - CTO is queried after a branch changes and before Now rebuilds.\nAt board_server.py:325, the untrimmed CTO build updates the same row cache used by Now. The next `build` resets `rebuilt`, finds those rows already cached and can take the early return at line 299. `_meta_digest` includes only item IDs for the item tree, so an existing item's changed title or other row-only detail can leave the digest unchanged. The server then records the new inputs while continuing to serve the old Now body. Base the no-op decision on the last published row fingerprints or stable row contents, independently of which request populated the cache.\nAdds work: compare published row fingerprints; F 2 x H 2 = 4; 2 x C 2 = 4",
+        "file": "src/forge/workflows/board_server.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 299,
+        "priority": "P1",
+        "title": "A CTO refresh can cause Now to discard a real item change",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 2, Harm 3\nRaise: Functional\nCase: normal use - a fix is named `test-checkout` or `refresh-cache`.\nThe filename-only exclusions at board_server.py:52\u201354 also run inside `threads`. Consequently `threads/fix/test-checkout.log` matches the test-run log exclusion and `threads/fix/refresh-cache.lock` matches the cache-lock exclusion. Both are valid item-owned paths under the new `_forge_file_owners` logic. The duplicate filter in board_item_time.py:31\u201335 also removes them from row fingerprints, so changes to these records cannot refresh the relevant item. Scope the exclusions for generated files to their actual directories.\nAdds work: scope generated-file exclusions; F 2 x H 2 = 4; 2 x C 1 = 2",
+        "file": "src/forge/workflows/board_server.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 4,
+        "harm": 3,
+        "line": 188,
+        "priority": "P1",
+        "title": "The new ignore patterns suppress legitimate item thread logs and locks",
+        "work": 2
+      },
+      {
+        "body": "Gain 4, Work 3, Harm 3\nRaise: Test\nCase: normal use - the implementation still performs redundant work while returning successful responses.\nThe sole proof at test_board_open_speed.py:45\u201348 checks only HTTP status for the three reports, then repeats those checks after the version changes. Rebuilding every report on every request would pass. The single story and two fixes cannot expose repeated serialization across tasks. The test never changes `.git/forge/threads`, and the other-repo assertion checks only the version, which the new no-op path can preserve even after an unnecessary rebuild. Extend the live-server proof to distinguish actual rebuilds from version changes, exercise thread isolation, verify reuse of report inputs and cover increasing task counts within a story.",
+        "file": "tests/test_board_open_speed.py",
+        "gain": 4,
+        "harm": 3,
+        "line": 48,
+        "priority": "P1",
+        "title": "Test: Board warm-build complexity, watcher isolation and shared report snapshots",
+        "work": 3
+      },
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Gate\nCase: normal use - a slow test runner has not completed a periodic fetch after 1.2 seconds.\nThe test standard says \u201cnever sleep\u201d. At test_board_open_speed.py:51 the fixed delay is the only evidence that a periodic fetch occurred. The version assertion also passes if periodic fetching never runs, leaving the promised no-op behavior unproved. Wait for observable completion of a fetch at the external Git boundary before checking the snapshot version.",
+        "file": "tests/test_board_open_speed.py",
+        "follow_up": "Named follow-up at the round limit",
+        "gain": 3,
+        "harm": 3,
+        "line": 51,
+        "priority": "P1",
+        "title": "Standard: Wait for an observed periodic fetch instead of sleeping",
+        "work": 2
+      }
+    ],
+    "id": "5dfbc2b9-406c-4681-a3ee-bf87bc823ba1",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "18e5eeab756eab4e4474ea9940aedf354e9ee6c6cf9a884c5a5ec7dda5286e8b",
+      "product": "7615324b818408bd8a8f3335d2a0cc126c0143c4cd5f6da524938aeb2b331513",
+      "proof": "564fcbc98e614945bb0185c5a76b4d021ff50b07d58dded6407d519d3f9bd6bf",
+      "requirements": "7cb4ee9c87559ec2a8987ecafb4311752048e3e0416f5253b87352b7aa8ce408",
+      "review_level": "P1",
+      "tests_workflows": "f63fd7e4e3b7a35cc46fbf0de26a450c5c2c35775400e362750d9814f7c0e919"
+    },
+    "status": "blocked"
+  },
   "round": 1,
-  "status": "working",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T04:48:34.954803+00:00",
@@ -18,6 +191,10 @@
       "at": "2026-12-25T04:50:17.676585+00:00",
       "round": 1,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:05:44.577398+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
