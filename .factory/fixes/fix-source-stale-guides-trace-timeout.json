@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T01:36:53.954880+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T01:37:34.710880+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "be229c0f04f047cc47fbb51d5fc92c4acb1f4414",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Allow release-trace headroom in stale-guides close test"
+  "why": "Allow release-trace headroom in stale-guides close test",
+  "worker": "antigravity"
 }
