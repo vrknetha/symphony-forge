@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T15:08:56.294933+00:00",
+  "base": "e00fea0451fc128250efb1fb00a161226a1ad1ed",
+  "branch": "fix/windows-worktree-cleanup-and-pending-retry",
+  "done_when": "1. blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree so merge cleanup does not hold a directory handle on Windows. 2. worktree_recovery._init_with_alternates writes LF-only alternates files so Git accepts them on Windows. 3. Exhausted pending-cleanup retries do not reset and ping-pong forever when multiple pending cleanups exist.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T15:08:56.281092+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Fix Windows worktree cleanup, alternates line endings, and pending-cleanup retry loop in forge-next"
+}
