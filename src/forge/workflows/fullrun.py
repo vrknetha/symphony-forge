@@ -680,6 +680,7 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
                     flaky = failed
                 if flaky and done.returncode == 0:
                     done.stdout += "Flaky test files: " + ", ".join(flaky) + ". They passed on the one retry.\n"
+                command_exit = done.returncode
                 if closing:
                     valid, lines = proof.check(top, item, proof_base,
                                               results.read_text("utf-8") if results.is_file() else "",
@@ -712,8 +713,11 @@ def test_run(top: Path, command: str, base: str, *, always: bool = False,
         lines = [*(out[i] for i in sorted(shown)), *lines]
         if done.returncode:
             report = results.read_text("utf-8") if results.is_file() else ""
-            lines += failure_report(report, out, log, command, done.returncode,
-                                             template, case_reports)
+            if command_exit == 0 and any(line.startswith("Done-when proof:") for line in lines):
+                lines += ["Failed tests:", f"Full test log: {log.as_posix()}"]
+            else:
+                lines += failure_report(report, out, log, command, done.returncode,
+                                        template, case_reports)
         return done.returncode, "\n".join([f"`{command}` exited with status {done.returncode} on this machine.", *lines])
     except BaseException:
         outcome = "interrupted"
