@@ -111,7 +111,19 @@ Every Forge repository pins its exact version in `forge.toml`, and Forge prints 
 
 Close the chat whenever you want. When you return, run `forge next` (or ask your agent "what's next?"). It answers "What needs me?" in plain English: free builder and test slots, ready pull requests, any item waiting for your decision, and the exact next command.
 
-Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress.
+Run `forge board` to open a local status page in your browser showing every story, task, and fix in progress, along with an **Insights** view for delivery pace, cycle time, review catches, and AI token spend.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/board-now-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/board-now-light.png">
+  <img alt="SymphonyForge live board showing items needing human attention, stage columns from Planned through Merged, and active stories with progress bars" src="docs/assets/board-now-light.png" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/board-insights-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/board-insights-light.png">
+  <img alt="SymphonyForge Insights view showing executive summary metrics, AI spend and token usage by stage and model, and quality and rework breakdown" src="docs/assets/board-insights-light.png" width="100%">
+</picture>
 
 Run `forge ask "<question>" [--model <model>] [--effort <level>]` for a read-only answer from Codex, Claude or Gemini. Use `--effort` to set the thinking level for that question only. Gemini asks default to high.
 
