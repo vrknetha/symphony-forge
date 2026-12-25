@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/quicktest.py\tNot done: quicktest._steps and _operators ignore && inside parenthesized subshells like (cd mobile && npm test)\tfix-subshell-test-parts-split",
+      "kind": "bug",
+      "path": "src/forge/workflows/quicktest.py",
+      "line": 100,
+      "text": "Not done: quicktest._steps and _operators ignore && inside parenthesized subshells like (cd mobile && npm test)",
+      "from": "blocking",
+      "item": "fix-subshell-test-parts-split",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}
