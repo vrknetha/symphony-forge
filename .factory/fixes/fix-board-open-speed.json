@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T04:48:34.982640+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-board-open-speed",
+  "done_when": "Board warm builds index per-item cache inputs in O(N), watched() ignores unrelated repos in agent-runs.json and .git/forge/threads, and Insights/CTO/item-time share cached history and summary snapshots without bumping snapshot version on no-op periodic fetches",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T04:48:34.954803+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Eliminate O(N^2) board cache scans, cross-repo agent-runs invalidation, and redundant Insights/CTO/item-time rebuilds"
+}
