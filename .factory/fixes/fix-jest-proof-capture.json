@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T05:16:57.258349+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:20:01.410923+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "da0bdc1298d8ba7868a6d470f5959566b5f369fc",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Capture Jest test cases for plan read-note proof (#800)"
+  "why": "Capture Jest test cases for plan read-note proof (#800)",
+  "worker": "antigravity"
 }
