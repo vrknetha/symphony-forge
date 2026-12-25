@@ -184,8 +184,11 @@ def blob_bytes(top: Path, specs: list[str]) -> dict[str, bytes]:
             return blob_bytes(top, specs)
 
     def start():
+        # Run from the main checkout (or bare gitdir) so a linked worktree is never pinned on Windows.
+        common = _common_path(top)
+        reader_cwd = common.parent if common.name == ".git" and common.parent.is_dir() else common
         process = _command_cache[("resources",)].enter_context(subprocess.Popen(
-            [shutil.which("git") or "git", "cat-file", "--batch"], cwd=top,
+            [shutil.which("git") or "git", "cat-file", "--batch"], cwd=reader_cwd,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
         _command_cache[("resources",)].callback(process.communicate)
         return process

@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_merge_leaves_worktree_cwd.py\tTest: blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree\twindows-worktree-cleanup-and-pending-retry",
+      "kind": "bug",
+      "path": "tests/test_merge_leaves_worktree_cwd.py",
+      "line": 37,
+      "text": "Test: blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree",
+      "from": "blocking",
+      "item": "windows-worktree-cleanup-and-pending-retry",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

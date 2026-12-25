@@ -1,0 +1,81 @@
+{
+  "accounting_since": "2026-12-25T15:08:56.294933+00:00",
+  "base": "e00fea0451fc128250efb1fb00a161226a1ad1ed",
+  "branch": "fix/windows-worktree-cleanup-and-pending-retry",
+  "done_when": "1. blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree so merge cleanup does not hold a directory handle on Windows. 2. worktree_recovery._init_with_alternates writes LF-only alternates files so Git accepts them on Windows. 3. Exhausted pending-cleanup retries do not reset and ping-pong forever when multiple pending cleanups exist.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "tests/test_merge_leaves_worktree_cwd.py",
+      "file": "tests/test_merge_leaves_worktree_cwd.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 37,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "10de0f40292aa34ef1dcae3b6717b6da8090c1639866488c04a5837a0539b01f",
+    "changed": "870d43c30903f487732dc8da66ca494121a415713a855fa47cde98b60207bd9b",
+    "commit": "ed8b8d626ab3e056d19509e12eac928822eb448b",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d90b30b2-f501-48ca-8e2a-86a9d04a1c34",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "8fd41ad78e9f77c458be3b9c682411949c71329f0379624de5510c79b218356a",
+      "proof": "d2ecbec604b59d885a52a1220fa0afce59aaab74310c502f9a86d550222e2c56",
+      "requirements": "f078ab681f54a305c53aac9b68a77c98c2a9850dcec390dd70737e47eb39846e",
+      "review_level": "P1",
+      "tests_workflows": "2ece717f40507ade4025b5dd631ce72dadd92c70e1e974fd77d41ca50f88fefb"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-25T15:08:56.281092+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T15:10:01.540843+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T15:21:32.204889+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T15:21:41.947711+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T15:28:47.456533+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "b22763e2-9ecf-4552-840f-b81621354d0f",
+    "head": "1dbd0966ca7a932fd13784eeff0477a93fac5c2d",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Fix Windows worktree cleanup, alternates line endings, and pending-cleanup retry loop in forge-next",
+  "worker": "antigravity"
+}
