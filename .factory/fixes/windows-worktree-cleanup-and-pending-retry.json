@@ -56,7 +56,7 @@
     },
     "status": "blocked"
   },
-  "round": 1,
+  "round": 2,
   "status": "fixing",
   "steps": [
     {
@@ -71,13 +71,18 @@
     {
       "at": "2026-12-25T15:21:32.204889+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-25T15:21:41.947711+00:00",
+      "round": 2,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": null,
-    "head": "f73df9098389e43fa961ce8cf284d9fce3afb2e5",
+    "close": "b22763e2-9ecf-4552-840f-b81621354d0f",
+    "head": "1dbd0966ca7a932fd13784eeff0477a93fac5c2d",
     "keys": {},
-    "round": null
+    "round": 1
   },
   "touch_tracking": true,
   "why": "Fix Windows worktree cleanup, alternates line endings, and pending-cleanup retry loop in forge-next",
