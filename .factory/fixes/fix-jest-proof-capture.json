@@ -5,7 +5,7 @@
   "done_when": "A passing Jest test named in the Proof list counts as run in forge close and forge test --change, and a skipped or failed Jest test fails proof with the clear reason.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -96,7 +96,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T05:16:57.258349+00:00",
@@ -119,12 +119,23 @@
       "at": "2026-12-25T05:34:16.207020+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-25T06:16:37.051849+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-25T05:34:16.207020+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "src/forge/node_workers.cjs",
-    "wait_id": "2d74e5ad-b7ac-40e8-af4d-222e763038cb"
+    "reason": "One more round: remove inaccessible Jest dispatcher hook and test CLI reporter",
+    "wait_id": "2d74e5ad-b7ac-40e8-af4d-222e763038cb",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -132,7 +143,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "153a17b96215ece33ad024c4"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Capture Jest test cases for plan read-note proof (#800)",
   "worker": "antigravity"
 }
