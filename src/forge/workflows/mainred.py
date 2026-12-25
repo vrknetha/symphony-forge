@@ -98,7 +98,7 @@ def _case_report(text: str) -> dict | None:
             if (not isinstance(case, list) or len(case) != 4
                     or not all(isinstance(case[index], str) and case[index] for index in (0, 2, 3))
                     or not isinstance(case[1], str)
-                    or case[0] not in {"pytest", "vitest", "playwright"}):
+                    or case[0] not in {"pytest", "vitest", "playwright", "jest"}):
                 return None
         found = report
     return found
@@ -270,7 +270,7 @@ def hold(top: Path, item: str, failing: list[tuple[str, str]]) -> bool:
     if not evidence:
         return False
     cases, reports, jobs = evidence
-    javascript = any(case[0] in {"vitest", "playwright"} for case in cases)
+    javascript = any(case[0] in {"vitest", "playwright", "jest"} for case in cases)
     ids = sorted(_case_name(case) for case in cases) if javascript else _pytest_ids(cases)
     try:
         main = machine.main_checkout(top)
