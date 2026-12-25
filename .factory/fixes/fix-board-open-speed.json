@@ -108,8 +108,8 @@
     },
     "status": "clean"
   },
-  "round": 2,
-  "status": "waiting for checks",
+  "round": 3,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T04:48:34.954803+00:00",
@@ -132,15 +132,18 @@
     {
       "at": "2026-12-25T05:13:57.946620+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:20:30.593804+00:00",
+      "round": 3,
+      "step": "resume"
     }
   ],
   "stuck": {
-    "close": "09c093de-4f51-40b5-84f1-c5cea4572d0f",
-    "head": "0ec6164a4b1a718afd1ef6b2593baa058234cf09",
-    "keys": {
-      "the open P0 not done: board warm builds index per-item cache inputs in o(n) in src/forge/workflows/board_item_time.py": 1
-    },
-    "round": 1
+    "close": "76738413-ccdb-442b-967f-521280263a0c",
+    "head": "9a17661380d7453b2be2b54bd130d2c8d2fe05de",
+    "keys": {},
+    "round": 2
   },
   "touch_tracking": true,
   "why": "Eliminate O(N^2) board cache scans, cross-repo agent-runs invalidation, and redundant Insights/CTO/item-time rebuilds",
