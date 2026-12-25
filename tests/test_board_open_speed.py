@@ -6,10 +6,13 @@ import os
 import time
 from pathlib import Path
 
+import pytest
+
 from test_board import DOC
 from test_board_server import client, commit, fix, get, live, open_page, snapshot  # noqa: F401 -- pytest fixture
 
 STORY = "FIX-BOARD-OPEN-SPEED"
+pytestmark = pytest.mark.platform
 
 
 def _wait_for_fetch(repo_path: Path, before_ns: int, timeout: float = 15.0) -> int:
