@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T05:13:21.008910+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:16:56.075871+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "7903f09d93445f6c2e07eae779f7126d6beaf3ff",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Keep parenthesized subshells intact when splitting test commands at && (#799)"
+  "why": "Keep parenthesized subshells intact when splitting test commands at && (#799)",
+  "worker": "antigravity"
 }
