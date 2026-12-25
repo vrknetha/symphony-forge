@@ -53,7 +53,7 @@
       "gain": 4,
       "harm": 3,
       "line": 110,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 2,
       "security": false,
@@ -63,40 +63,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a70fd970b707186c87aaa1f74049e6d4a153e6afeccb5fa18d5d1820fa576708",
-    "changed": "c31045f211eb38e930c83a2d3a81d606a966548b51c557b2ce4f709e189174bb",
-    "commit": "45631e984f8e39c9b3476acd193812b7519b8d6a",
+    "branch_diff": "46b04891130d6e94ceb15ce62914741c9a2e4c209d05bcba2581ced6ca3a7548",
+    "changed": "d914b54d42b0437f9e653bcbcb57e6462296af0a4e8ed9c03ed8718ab7fd7cc5",
+    "commit": "b035054f350750d26e2e53ea48ff6d8a8ef79f05",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 4
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Simplicity\nCase: normal use - Running Forge with Jest 29 or 30.\nThe new dispatcher hook cannot load through the package exports of [Jest 29.7](https://raw.githubusercontent.com/jestjs/jest/v29.7.0/packages/jest-core/package.json) or [Jest 30.2](https://raw.githubusercontent.com/jestjs/jest/v30.2.0/packages/jest-core/package.json). [Node rejects unexported subpaths](https://nodejs.org/api/packages.html#main-entry-point-export), so these installations always take the existing CLI reporter fallback. The fixture at tests/test_jest_proof_capture.py:38 creates an unrestricted module instead and explicitly excludes that fallback at line 160. Consequently the test would pass even if the reporter callback used by real Jest stopped recording cases. Remove the prototype patch and its artificial dispatcher fixture, retain the corrected completeness calculation, and exercise the CLI reporter through both Forge commands. This removes an ineffective integration path and restores coverage of the production callback.",
-        "file": "src/forge/node_workers.cjs",
-        "gain": 4,
-        "harm": 3,
-        "line": 110,
-        "priority": "P1",
-        "title": "Simpler: Remove the inaccessible Jest dispatcher hook and exercise the existing reporter",
-        "work": 2
-      }
-    ],
-    "id": "7df05147-b72f-4ca4-94ae-e49ffe97464d",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "5bc48b80-5a81-4d2d-921e-2065749cb926",
     "last_finding_number": 4,
     "review_inputs": {
-      "cited": "4362850eb4be1d04087dcd8630315447f6de3261fffdb3fdadc8a5fd2b3bb824",
-      "product": "c6484f2bb186f448cc5ad3f2f5b1fbf1f08757c87f1a6402f5ec8c4d824e2db1",
-      "proof": "e500afacc983a1dca77683e96d8c9fa6e6e5ee6248f118f90feeab3ebd9681dc",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "c4b13e5a973a8855a9333dfcd279375e115cc9599af9071b5499dde0d6fe0977",
+      "proof": "9fc03fb3e9ca6fddb92697a2d88e63ecd48e81ef33ce3a47ae461fc218f2236a",
       "requirements": "07ee5f768e8d12a8b75c831da5396a78993e1367468a147573e81a3f4f0492e1",
       "review_level": "P1",
-      "tests_workflows": "b90b6c9d641143fa106b149fdb1491bdf3995ba8097b96399bb6fdc10fa5a5be"
+      "tests_workflows": "73923c3b9df1b0b3abedcc08eb132e454e45e697e4867b7bac2efb714bd1d974"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-25T05:16:57.258349+00:00",
@@ -126,6 +113,10 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-25T06:17:29.785468+00:00",
+      "step": "review"
     }
   ],
   "stop": {
