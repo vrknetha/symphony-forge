@@ -279,9 +279,10 @@ class Snapshots:
             self.wanted.clear()
             started, seen, failed = time.monotonic(), self.watched(), None
             try:
-                if self.forced or seen != self.inputs:
+                forced = self.forced
+                if forced or seen != self.inputs:
                     self.forced = False
-                    self.build(seen)
+                    self.build(seen, forced_only=forced and seen == self.inputs)
             except Exception as error:  # the waiting request shows it; this thread keeps building
                 if repr(error) != repr(self.failed):  # once for a failure that lasts
                     self.say(error)
@@ -299,7 +300,7 @@ class Snapshots:
             line = " ".join(f"{type(error).__name__}: {error}".split())[:200]
             print(f"The board could not read the work. {line}", file=sys.stderr, flush=True)
 
-    def build(self, seen: tuple[str, str]) -> None:
+    def build(self, seen: tuple[str, str], *, forced_only: bool = False) -> None:
         with self.lock:
             with repo.command_cache():
                 local = self.local_files()
@@ -309,7 +310,8 @@ class Snapshots:
             digest = _meta_digest(view)
             row_hashes = self._row_fingerprints(view)
             all_cached = all(value is not None for value in row_hashes.values())
-            if self.body and all_cached and row_hashes == self.published_rows and digest == self.view_digest:
+            if (forced_only and self.body and all_cached
+                    and row_hashes == self.published_rows and digest == self.view_digest):
                 with self.done:
                     self.inputs = seen
                 return
