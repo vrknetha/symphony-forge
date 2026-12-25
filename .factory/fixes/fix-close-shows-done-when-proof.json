@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 603,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -27,7 +27,7 @@
       "gain": 4,
       "harm": 3,
       "line": 39,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,52 +37,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "f294bfcc74b3b13e21291f40a7bfdf87087a0f7da59de8bd88621727895217be",
-    "changed": "b89efb24cb7e0d94a08687899bc760f0137bf7905bf5813404ec7b40f3322b96",
-    "commit": "896c7d570346fb0e028b422350d9dc108f1c3748",
+    "branch_diff": "2b54e4dabb863059853b4a05f062fd7cd8eb068b23a13d9b9f83dd2ef942857a",
+    "changed": "7424b7be5dfc03ecaacfd1d55c975dd25a9b79d05fd4ba15170f62295d8d8c33",
+    "commit": "35eaded995a0edbfbd18b1d1fff0904495cc42aa",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1,
-      "2": 2
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Not done\nCase: normal use - The local test command succeeds but a named proof test did not run.\nThe requirement says \u201cWhen local forge close fails tests because of Done-when proof or rendered-check lines, close prints those lines before Failed tests so workers and owners see the actual cause\u201d. In fullrun.py:716\u2013717 this case replaces the failure report with a full-log path. Because there is no embedded `Failed tests:` heading and `important` is nonempty, close skips this fallback and prints only the selected lines. The final failure block loses both the requested heading and the log path. Print the heading and log path after the proof reasons while keeping the misleading test-name message suppressed.",
-        "file": "src/forge/workflows/close.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 603,
-        "priority": "P1",
-        "required_done_when": true,
-        "title": "Not done: Local forge close omits the Failed tests section and log path on proof-only failures",
-        "work": 2
-      },
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - A local close encounters a rendered-check failure or prints the failure summary before its explanation.\nThe sole proof test exercises only a missing pytest result. It never produces a rendered-check failure or asserts that `Failed tests:` exists and follows the reasons. Its final split also returns the entire output when `Review: clean.` is absent. The assertions therefore pass with the missing failure section in this patch, reversed output order, or rendered-check diagnostics omitted entirely. Extend the command-level proof to cover both diagnostic types and assert their positions relative to the failure heading.",
-        "file": "tests/test_close_shows_done_when_proof.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 39,
-        "priority": "P1",
-        "title": "Test: Local close prints Done-when proof and rendered-check lines before Failed tests",
-        "work": 2
-      }
-    ],
-    "id": "b9fc55a5-0b58-4a19-99ec-3af06dd2d483",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f11be164-0f51-4e50-90b2-87f7ca78fb16",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "3e80029645387161765644dcfc12ebe49d0f38ab1af7f09aa5ccf21204f18cbe",
-      "product": "13095af04c2be9b722c839c94c2e23245f1096978f7564c99e0c8f51a3d470ee",
-      "proof": "77740cadba1cbf22d5b2cd33c22288b2af403e76ce68b3d9834b5668f77314aa",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "fb6cbf2bbc30bea382bf481557e82dac821d05a90ddb55ddf75d90668f386e86",
+      "proof": "327d99b44578748ae1915fde103cc6dd2a69e440f2aa47d5bcdd8df63830d1a0",
       "requirements": "ba246a422c10d410ffa963445579bb772dcd84760426b4acbe980fd4aa3859e1",
       "review_level": "P1",
-      "tests_workflows": "d95dd0e2e2d2e5cda910e039c92a549d4185138bacf9431a109158b090966cea"
+      "tests_workflows": "a3c991282ec5d7f2048c368780e44386182f28ea89e11fac86c9e8677681ddc2"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-25T05:05:13.213478+00:00",
@@ -101,6 +76,10 @@
       "at": "2026-12-25T05:20:01.009182+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:28:05.659597+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
