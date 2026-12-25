@@ -862,7 +862,14 @@ def _build_ai_cost(
     }
 
 
-def summary(top: Path, view: Item, *, last: int = 30) -> Item:
+def summary(
+    top: Path,
+    view: Item,
+    *,
+    last: int = 30,
+    history: Item | None = None,
+    row_authors: dict[str, tuple[str | None, str | None]] | None = None,
+) -> Item:
     """Build the CTO executive summary and deterministic quality retrospective."""
     inventory = board_facts.prs(top, people=True)
     pace = _throughput(view, inventory)
@@ -870,7 +877,8 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
     ordered = _merged_rows(view)
     selected = ordered[:last]
 
-    history = board_reads._machine_history(top)
+    if history is None:
+        history = board_reads._machine_history(top)
     stories = history.get("stories") or {}
     states = history.get("states") or {}
     best = history.get("best") or {}
@@ -1081,6 +1089,7 @@ def summary(top: Path, view: Item, *, last: int = 30) -> Item:
         trends_incomplete=pace["trends_incomplete"],
         weeks_counted=pace["weeks_counted"],
         shipped_total=pace["shipped_total"],
+        row_authors=row_authors,
     )
 
     return {
