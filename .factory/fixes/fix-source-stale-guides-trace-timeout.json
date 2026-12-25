@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T01:36:53.968582+00:00",
+  "base": "bd29cdf4158147b1b1e852f9c5c1449f1b19acaa",
+  "branch": "fix/fix-source-stale-guides-trace-timeout",
+  "done_when": "test_1_source_stale_guides_suggests_uv_run_sync passes timeout headroom on its forge close calls so full-suite tracing does not hit the 60s default subprocess timeout",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T01:36:53.954880+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Allow release-trace headroom in stale-guides close test"
+}
