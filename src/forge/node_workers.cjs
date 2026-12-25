@@ -103,12 +103,41 @@ if (captureCases && runsTests && process.env.FORGE_CASE_REPORT_DIR) {
     } else legacyProofReporter();
   }
   if (jest) {
-    const args = process.argv.slice(2);
-    const hasReporters = args.some(arg => arg === '--reporters' || arg.startsWith('--reporters='));
-    const extra = hasReporters ? [`--reporters=${__filename}`] : ['--reporters=default', `--reporters=${__filename}`];
-    const separator = process.argv.indexOf('--', 2);
-    if (separator === -1) process.argv.push(...extra);
-    else process.argv.splice(separator, 0, ...extra);
+    let hooked = false;
+    try {
+      const { createRequire } = require('node:module');
+      const jestRequire = createRequire(fs.realpathSync(process.argv[1]));
+      const dispatcherModule = jestRequire('@jest/core/build/ReporterDispatcher');
+      const Dispatcher = dispatcherModule?.default || dispatcherModule;
+      if (typeof Dispatcher?.prototype?.onRunStart === 'function' &&
+          typeof Dispatcher?.prototype?.onRunComplete === 'function') {
+        if (!Dispatcher.prototype.onRunStart.__forgeCaseCapture) {
+          const origStart = Dispatcher.prototype.onRunStart;
+          const origComplete = Dispatcher.prototype.onRunComplete;
+          const wrappedStart = function (...args) {
+            markAttached();
+            return origStart.apply(this, args);
+          };
+          const wrappedComplete = function (testContexts, results, ...rest) {
+            recordJestRunComplete(results);
+            return origComplete.call(this, testContexts, results, ...rest);
+          };
+          wrappedStart.__forgeCaseCapture = true;
+          wrappedComplete.__forgeCaseCapture = true;
+          Dispatcher.prototype.onRunStart = wrappedStart;
+          Dispatcher.prototype.onRunComplete = wrappedComplete;
+        }
+        hooked = true;
+      }
+    } catch { }
+    if (!hooked) {
+      const args = process.argv.slice(2);
+      const hasReporters = args.some(arg => arg === '--reporters' || arg.startsWith('--reporters='));
+      const extra = hasReporters ? [`--reporters=${__filename}`] : ['--reporters=default', `--reporters=${__filename}`];
+      const separator = process.argv.indexOf('--', 2);
+      if (separator === -1) process.argv.push(...extra);
+      else process.argv.splice(separator, 0, ...extra);
+    }
   }
 }
 
@@ -138,6 +167,34 @@ function writeFinalReport(runnerName, cases, complete) {
   if (!caseFile) return;
   writeCaseReport({ runner: runnerName, attached: true, complete: Boolean(complete),
     unsharded, cases });
+}
+
+function recordJestRunComplete(results) {
+  try {
+    const cases = [];
+    // Jest's TestScheduler calls onRunComplete before finalizing results.success, so derive
+    // completeness from interruption, runtime-error suites, suite errors, and failure counts.
+    let complete = Boolean(results) && !results.wasInterrupted &&
+      !results.numRuntimeErrorTestSuites && Array.isArray(results.testResults);
+    for (const suite of results?.testResults || []) {
+      if (suite.testExecError) complete = false;
+      const file = relativePath(suite.testFilePath);
+      const project = typeof suite.displayName === 'string' ? suite.displayName : suite.displayName?.name || '';
+      for (const assertion of suite.testResults || []) {
+        const title = [...(assertion.ancestorTitles || []), assertion.title].filter(Boolean).join(' > ');
+        const status = assertion.status;
+        const mapped = status === 'passed' ? 'passed' : status === 'failed' ? 'failed' :
+          ['pending', 'skipped', 'todo', 'disabled'].includes(status) ? 'skipped' : '';
+        if (!file || !title || !mapped) complete = false;
+        if (mapped) cases.push({ project, path: file, title, outcome: mapped });
+      }
+    }
+    const failedCount = (results?.numFailedTests || 0) + (results?.numFailedTestSuites || 0);
+    if (failedCount > 0 && !cases.some(test => test.outcome === 'failed')) {
+      complete = false;
+    }
+    writeFinalReport('jest', cases, complete);
+  } catch { }
 }
 
 class ForgePlaywrightReporter {
@@ -185,28 +242,7 @@ class ForgePlaywrightReporter {
   }
 
   onRunComplete(_testContexts, results) {
-    try {
-      const cases = [];
-      let complete = Boolean(results) && !results.wasInterrupted &&
-        !results.numRuntimeErrorTestSuites && Array.isArray(results.testResults);
-      for (const suite of results?.testResults || []) {
-        if (suite.testExecError) complete = false;
-        const file = relativePath(suite.testFilePath);
-        const project = typeof suite.displayName === 'string' ? suite.displayName : suite.displayName?.name || '';
-        for (const assertion of suite.testResults || []) {
-          const title = [...(assertion.ancestorTitles || []), assertion.title].filter(Boolean).join(' > ');
-          const status = assertion.status;
-          const mapped = status === 'passed' ? 'passed' : status === 'failed' ? 'failed' :
-            ['pending', 'skipped', 'todo', 'disabled'].includes(status) ? 'skipped' : '';
-          if (!file || !title || !mapped) complete = false;
-          if (mapped) cases.push({ project, path: file, title, outcome: mapped });
-        }
-      }
-      if (results && results.success === false && !cases.some(test => test.outcome === 'failed')) {
-        complete = false;
-      }
-      writeFinalReport('jest', cases, complete);
-    } catch { }
+    recordJestRunComplete(results);
   }
 }
 
