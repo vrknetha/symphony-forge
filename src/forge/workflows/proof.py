@@ -557,6 +557,7 @@ def check(top: Path, item: str, base: str, results: str, *, ran: bool = True,
                 messages.append(f"Done-when proof: {name} did not run in this test run.")
     if messages:
         messages.append("Done-when proof: Put each test name in backticks. "
+                        "Forge reads only the newest commit's Proof list; repeat the full list there. "
                         "Forge skips Proof lists on merge commits.")
     return not messages, messages
 
