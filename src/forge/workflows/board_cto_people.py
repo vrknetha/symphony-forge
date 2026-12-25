@@ -114,6 +114,7 @@ def build_people(
     trends_incomplete: bool,
     weeks_counted: int | None,
     shipped_total: int | None,
+    row_authors: dict[str, tuple[str | None, str | None]] | None = None,
 ) -> list[Item]:
     """Build alphabetical, unranked per-developer rows with author-first efficiency attribution.
 
@@ -145,7 +146,11 @@ def build_people(
                     person["shipped_6w"] = None
 
     all_rows = [
-        row
+        (
+            {**row, "started_by": row_authors[row["id"]][0], "started_by_login": row_authors[row["id"]][1]}
+            if row_authors and row.get("id") in row_authors and not row.get("started_by") and not row.get("started_by_login")
+            else row
+        )
         for parent in view.get("items") or []
         if isinstance(parent, dict)
         for row in (parent, *(child for child in parent.get("children") or [] if isinstance(child, dict)))
