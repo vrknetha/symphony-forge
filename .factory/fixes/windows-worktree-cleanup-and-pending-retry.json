@@ -14,7 +14,7 @@
       "gain": 3,
       "harm": 3,
       "line": 37,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,40 +24,27 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "a54028343071f4c55c7b4263d59434a22d6c0bf5b0ec8ee01706538490bde744",
+    "branch_diff": "10de0f40292aa34ef1dcae3b6717b6da8090c1639866488c04a5837a0539b01f",
     "changed": "870d43c30903f487732dc8da66ca494121a415713a855fa47cde98b60207bd9b",
-    "commit": "3c74436b13811b0a9e50aa68bcacb9c76dbbfa40",
+    "commit": "ed8b8d626ab3e056d19509e12eac928822eb448b",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - merging a fix from a linked worktree.\nThe new guard only rejects children that are still alive inside the worktree being moved. It passes if the batch reader starts in another linked worktree, starts in the source worktree and exits before the move, or never starts. None proves the explicitly required main-checkout launch. Record the working directories of actual `git cat-file --batch` launches in the existing subprocess guard and assert that at least one occurred and each used the main checkout.",
-        "file": "tests/test_merge_leaves_worktree_cwd.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 37,
-        "priority": "P1",
-        "title": "Test: blob_bytes spawns git cat-file --batch from the repo main checkout instead of a linked worktree",
-        "work": 2
-      }
-    ],
-    "id": "89d2095a-ea8d-415e-9796-90252cc5a58b",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "d90b30b2-f501-48ca-8e2a-86a9d04a1c34",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "29cfb901a95a4355124367fb1af366d3ae26f15c90e16ad672560dd7f63e572a",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "8fd41ad78e9f77c458be3b9c682411949c71329f0379624de5510c79b218356a",
-      "proof": "6e414f5226f7218874c9e1e1f2c86cc2b07082b0339263201df490b9c8c58f93",
+      "proof": "d2ecbec604b59d885a52a1220fa0afce59aaab74310c502f9a86d550222e2c56",
       "requirements": "f078ab681f54a305c53aac9b68a77c98c2a9850dcec390dd70737e47eb39846e",
       "review_level": "P1",
       "tests_workflows": "2ece717f40507ade4025b5dd631ce72dadd92c70e1e974fd77d41ca50f88fefb"
     },
-    "status": "blocked"
+    "status": "clean"
   },
   "round": 2,
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-25T15:08:56.281092+00:00",
@@ -76,6 +63,10 @@
       "at": "2026-12-25T15:21:41.947711+00:00",
       "round": 2,
       "step": "resume"
+    },
+    {
+      "at": "2026-12-25T15:28:47.456533+00:00",
+      "step": "review"
     }
   ],
   "stuck": {
