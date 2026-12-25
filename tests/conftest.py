@@ -522,6 +522,13 @@ def _skip_locked(func: Any, path: Any, excinfo: Any, **kwargs: Any) -> Any:
 
 _pytest.pathlib.on_rm_rf_error = _skip_locked
 
+def default_forge_timeout() -> int:
+    """Default Repo.forge subprocess timeout, with headroom for release-map tracing."""
+    if os.name == "nt":
+        return 240
+    return 180 if os.environ.get("_FORGE_MAP_TRACE") else 60
+
+
 class Repo:
     """A git repo on main whose origin is a bare remote, with forge and a stub gh on PATH."""
 
@@ -581,7 +588,7 @@ class Repo:
             python = _ForegroundExecutable(python)
         return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
-                              encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
+                              encoding="utf-8", timeout=timeout or default_forge_timeout())
 
     def write(self, rel: str, text: str) -> Path:
         path = self.path / rel
