@@ -1,0 +1,151 @@
+{
+  "accounting_since": "2026-12-25T04:48:34.982640+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-board-open-speed",
+  "done_when": "Board warm builds index per-item cache inputs in O(N), watched() ignores unrelated repos in agent-runs.json and .git/forge/threads, and Insights/CTO/item-time share cached history and summary snapshots without bumping snapshot version on no-op periodic fetches",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "machine_board.row() in src/forge/workflows/board_item_time.py",
+      "file": "src/forge/workflows/board_item_time.py",
+      "gain": 5,
+      "harm": 3,
+      "line": 480,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Board warm builds index per-item cache inputs in O(N)",
+      "work": 3
+    },
+    {
+      "area": "Snapshots.cto_report() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 345,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Insights/CTO/item-time share cached history and summary snapshots",
+      "work": 3
+    },
+    {
+      "area": "Snapshots.build() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 299,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "A CTO refresh can cause Now to discard a real item change",
+      "work": 2
+    },
+    {
+      "area": "Snapshots.watched() in src/forge/workflows/board_server.py",
+      "file": "src/forge/workflows/board_server.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 188,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "The new ignore patterns suppress legitimate item thread logs and locks",
+      "work": 2
+    },
+    {
+      "area": "test_1_board_ignores_other_repo_lanes_and_noop_fetches_and_keeps_unrelated_stories_cached() in tests/test_board_open_speed.py",
+      "file": "tests/test_board_open_speed.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 48,
+      "outcome": "follow-up",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Board warm-build complexity, watcher isolation and shared report snapshots",
+      "work": 3
+    },
+    {
+      "area": "test_1_board_ignores_other_repo_lanes_and_noop_fetches_and_keeps_unrelated_stories_cached() in tests/test_board_open_speed.py",
+      "file": "tests/test_board_open_speed.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 51,
+      "outcome": "follow-up",
+      "reason": "Named follow-up at the round limit",
+      "round": 1,
+      "security": false,
+      "title": "Standard: Wait for an observed periodic fetch instead of sleeping",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "a07fb1ee277098efa33485084ffe3b87c22ec3b4100fe6894eb866d4e7a141c9",
+    "changed": "44b57f80eb0e9b329435b0c3212dd72984fe79ca56d97156d3d204a2139acddb",
+    "commit": "fc6ce67a8e3fab026175f47a0051cea5142dcc48",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "0604806f-0876-4341-b7a1-fb74c99ce151",
+    "last_finding_number": 6,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "2b9bd540ca77a2fccc18eb4729dc7b34e828422dc15600a0d284d3e1bd51a5c3",
+      "proof": "df12b1a85a7b58e723f55b445f1fb1e8f680d3d87951067b2c463cd77fcda915",
+      "requirements": "7cb4ee9c87559ec2a8987ecafb4311752048e3e0416f5253b87352b7aa8ce408",
+      "review_level": "P1",
+      "tests_workflows": "15777c737627c3574169075bf622f0310bf6b6aff837ac771a6678d59d4fc9f8"
+    },
+    "status": "clean"
+  },
+  "round": 3,
+  "status": "working",
+  "steps": [
+    {
+      "at": "2026-12-25T04:48:34.954803+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T04:50:17.676585+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:05:44.577398+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:08:14.618444+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:13:57.946620+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:20:30.593804+00:00",
+      "round": 3,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "76738413-ccdb-442b-967f-521280263a0c",
+    "head": "9a17661380d7453b2be2b54bd130d2c8d2fe05de",
+    "keys": {},
+    "round": 2
+  },
+  "touch_tracking": true,
+  "why": "Eliminate O(N^2) board cache scans, cross-repo agent-runs invalidation, and redundant Insights/CTO/item-time rebuilds",
+  "worker": "antigravity"
+}

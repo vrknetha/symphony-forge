@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\tsrc/forge/workflows/close.py\tNot done: Local forge close prints Done-when proof or rendered-check lines before Failed tests\tfix-close-shows-done-when-proof",
+      "kind": "bug",
+      "path": "src/forge/workflows/close.py",
+      "line": 603,
+      "text": "Not done: Local forge close prints Done-when proof or rendered-check lines before Failed tests",
+      "from": "blocking",
+      "item": "fix-close-shows-done-when-proof",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_close_shows_done_when_proof.py\tTest: Local close prints Done-when proof and rendered-check lines before Failed tests\tfix-close-shows-done-when-proof",
+      "kind": "bug",
+      "path": "tests/test_close_shows_done_when_proof.py",
+      "line": 39,
+      "text": "Test: Local close prints Done-when proof and rendered-check lines before Failed tests",
+      "from": "blocking",
+      "item": "fix-close-shows-done-when-proof",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

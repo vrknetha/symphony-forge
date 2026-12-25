@@ -1,0 +1,76 @@
+{
+  "accounting_since": "2026-12-25T05:13:21.024026+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-subshell-test-parts-split",
+  "done_when": "quicktest._steps and _operators ignore && inside parenthesized subshells like (cd mobile && npm test) so forge close runs bracketed test commands without syntax errors",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_operators() in src/forge/workflows/quicktest.py",
+      "file": "src/forge/workflows/quicktest.py",
+      "gain": 3,
+      "harm": 2,
+      "line": 100,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: quicktest._steps and _operators ignore && inside parenthesized subshells like (cd mobile && npm test)",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "6aaafec50ebd159725d3a147ba57ef4715170ceafc9c9a746599bb8b1fa29f3a",
+    "changed": "073e95f8216858d5ecf116d921585e2e9d07b3bc84a0fd048fdec70a8d5237b0",
+    "commit": "04c061d44a7278fefb1d3d15b36b93d28697e4eb",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f4c10f46-4a76-4bcd-8fd8-806d89cb6ef1",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "70c298e3944d02ff14ba763fc80275ba165da14ba74fd91ccfcf83a8a4eebfc9",
+      "proof": "89c86243ad48a8b6c2a581aa598a303a09a4351133e3f8b9f13d27e6814a5612",
+      "requirements": "81c9454919ea7af15180f655b6631c6b883c2450d2d0d0be0ab53495d47b18e3",
+      "review_level": "P1",
+      "tests_workflows": "165d7c3aaaeff6cf3f526a180e70c17e8dcb62d0fd1705030f787fc92c7c870d"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-25T05:13:21.008910+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:16:56.075871+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:21:42.171457+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:28:07.838317+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "7903f09d93445f6c2e07eae779f7126d6beaf3ff",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Keep parenthesized subshells intact when splitting test commands at && (#799)",
+  "worker": "antigravity"
+}

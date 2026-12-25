@@ -1,0 +1,94 @@
+{
+  "accounting_since": "2026-12-25T05:05:13.249231+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-close-shows-done-when-proof",
+  "done_when": "When local forge close fails tests because of Done-when proof or rendered-check lines, close prints those lines before Failed tests so workers and owners see the actual cause",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "_close() in src/forge/workflows/close.py",
+      "file": "src/forge/workflows/close.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 603,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Not done: Local forge close omits the Failed tests section and log path on proof-only failures",
+      "work": 2
+    },
+    {
+      "area": "test_1_local_close_shows_done_when_proof_reason_without_misleading_no_test_names() in tests/test_close_shows_done_when_proof.py",
+      "file": "tests/test_close_shows_done_when_proof.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 39,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Local close prints Done-when proof and rendered-check lines before Failed tests",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "2b54e4dabb863059853b4a05f062fd7cd8eb068b23a13d9b9f83dd2ef942857a",
+    "changed": "7424b7be5dfc03ecaacfd1d55c975dd25a9b79d05fd4ba15170f62295d8d8c33",
+    "commit": "35eaded995a0edbfbd18b1d1fff0904495cc42aa",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "f11be164-0f51-4e50-90b2-87f7ca78fb16",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "fb6cbf2bbc30bea382bf481557e82dac821d05a90ddb55ddf75d90668f386e86",
+      "proof": "327d99b44578748ae1915fde103cc6dd2a69e440f2aa47d5bcdd8df63830d1a0",
+      "requirements": "ba246a422c10d410ffa963445579bb772dcd84760426b4acbe980fd4aa3859e1",
+      "review_level": "P1",
+      "tests_workflows": "a3c991282ec5d7f2048c368780e44386182f28ea89e11fac86c9e8677681ddc2"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-25T05:05:13.213478+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:08:16.754435+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:17:44.726242+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:20:01.009182+00:00",
+      "round": 2,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T05:28:05.659597+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": "f42f71c7-eff3-407c-93b9-073691ad26fc",
+    "head": "7109826dfb6d91d0fa3fc7d051ca424f2d7650d2",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Show Done-when proof failure lines in local forge close output instead of hiding them behind Failed tests",
+  "worker": "antigravity"
+}
