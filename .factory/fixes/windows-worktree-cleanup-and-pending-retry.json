@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-25T15:08:56.281092+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-25T15:10:01.540843+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "f73df9098389e43fa961ce8cf284d9fce3afb2e5",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Fix Windows worktree cleanup, alternates line endings, and pending-cleanup retry loop in forge-next"
+  "why": "Fix Windows worktree cleanup, alternates line endings, and pending-cleanup retry loop in forge-next",
+  "worker": "antigravity"
 }
