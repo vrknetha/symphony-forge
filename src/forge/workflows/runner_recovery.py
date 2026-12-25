@@ -281,6 +281,8 @@ def _schedule_pending_retry(
     retries: dict[tuple[Path, str], float],
     now: float,
     retry_wait: Callable[[int], float],
+    *,
+    quiet: set[tuple[Path, str]] | None = None,
 ) -> bool:
     from forge.workflows import plan_records
 
@@ -293,6 +295,8 @@ def _schedule_pending_retry(
             attempts[key] = count + 1
             retries[key] = now + retry_wait(count)
             return True
+        if quiet is not None:
+            quiet.add(key)
     attempts.pop(key, None)
     retries.pop(key, None)
     return False
@@ -307,6 +311,7 @@ def retry_pending_cleanups(
     log: Callable[[Path, str], None],
     *,
     schedule_only: bool = False,
+    quiet: set[tuple[Path, str]] | None = None,
 ) -> tuple[set[str], list[str]]:
     """Retry pending merged-worktree cleanups, bounding retries to still-registered checkouts."""
     from forge.workflows import event_log, recovery, stop_records as stops, worktree_recovery
@@ -316,11 +321,13 @@ def retry_pending_cleanups(
     completed: list[str] = []
     for item, record in pending.items():
         key = (top, item)
+        if quiet is not None and key in quiet:
+            continue
         if key in retries and now < retries[key]:
             active.add(item)
             continue
         if schedule_only:
-            if _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait):
+            if _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait, quiet=quiet):
                 active.add(item)
             continue
         try:
@@ -341,7 +348,7 @@ def retry_pending_cleanups(
                 from forge.workflows import doctor
                 doctor.clean_finished_item(top, item)
             completed.append(item)
-        elif _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait):
+        elif _schedule_pending_retry(top, item, record, attempts, retries, now, retry_wait, quiet=quiet):
             active.add(item)
     return active, completed
 
@@ -379,7 +386,7 @@ def scan_repo(
                  and not stops.parked(top, key, tree)
                  and planrun.eligible(key, tree, forge_dir / f"plan-{key}.lock")}
         return work_queue.runner_local_started(top), plans, set(), set(), set(), False, False
-    pending_active, pending_done = retry_pending_cleanups(top, attempts, retries, now, retry_wait, log)
+    pending_active, pending_done = retry_pending_cleanups(top, attempts, retries, now, retry_wait, log, quiet=quiet)
     with repo.command_cache(snapshot=True):
         local_items, plans, approved, needs_tidy, keys = partition(
             top, inventory(top, remote=remote_scan), quiet, forge_dir)
@@ -482,7 +489,7 @@ def refresh_after_tidy(
     if not use_recovery:
         return work_queue.runner_local_started(top), None, set()
     pending_active, _ = retry_pending_cleanups(
-        top, attempts, retries, now, retry_wait, log, schedule_only=True)
+        top, attempts, retries, now, retry_wait, log, schedule_only=True, quiet=quiet)
     local_items, plans, *_ = partition(top, inventory(top, remote=False), quiet, forge_dir)
     return local_items, plans, pending_active
 

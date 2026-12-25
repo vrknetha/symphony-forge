@@ -93,6 +93,13 @@ if idx >= 0:
         br = subprocess.run([real_git, "-C", target, "branch", "--show-current"],
                             capture_output=True, text=True)
         branch = br.stdout.strip()
+    fail_always = here / f"git-fail-always-{{branch.removeprefix('fix/')}}"
+    if branch.startswith("fix/") and fail_always.exists():
+        counts = here / f"git-remove-attempts-{{branch.removeprefix('fix/')}}"
+        with counts.open("a", encoding="utf-8") as log:
+            log.write("1\\n")
+        sys.stderr.write("fatal: failed to remove worktree: Permission denied\\n")
+        sys.exit(1)
     fail_reg = here / "git-fail-remove-reg"
     if branch == "fix/cleanup-reg" and fail_reg.exists():
         remaining = int(fail_reg.read_text("utf-8").strip() or "0")
@@ -208,6 +215,7 @@ def _wake_runner(land, monkeypatch) -> None:
     "human_merge_polls_without_merging",
     "recovered_task_and_local_owner_stop",
     "merged_cleanup_retry_and_unregistered_leftover",
+    "staggered_failed_cleanups_exit_without_looping",
     "recovered_plan_reaches_owner_approval",
 ])
 def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, claude_payload, runner_cleanup):
@@ -417,6 +425,63 @@ def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, clau
         assert queue_after.returncode == 0, queue_after.stdout + queue_after.stderr
         assert "[cleanup-reg]" not in queue_after.stdout
         assert queue_after.stdout.count("[cleanup-unreg]") == 1, queue_after.stdout
+
+    elif case == "staggered_failed_cleanups_exit_without_looping":
+        _agent(land, 'merge = "agent"\n')
+        for slug in ("cleanup-a", "cleanup-b"):
+            started = land.repo.forge(
+                "fix", "start", f"Cleanup {slug}",
+                "--done", f"{slug} cleanup finishes",
+                "--slug", slug,
+            )
+            assert started.returncode == 0, started.stdout + started.stderr
+        _finish_merged_dirty_worktree(land, tmp_path, "cleanup-a", number=61)
+        _finish_merged_dirty_worktree(land, tmp_path, "cleanup-b", number=62)
+        _install_git_remove_edge(land)
+        (land.repo.bin / "git-fail-always-cleanup-a").write_text("1", encoding="utf-8")
+        (land.repo.bin / "git-fail-always-cleanup-b").write_text("1", encoding="utf-8")
+        attempts_a = land.repo.bin / "git-remove-attempts-cleanup-a"
+        attempts_b = land.repo.bin / "git-remove-attempts-cleanup-b"
+        pending_a = land.repo.path / ".git" / "forge" / "recovery" / "cleanup-a" / "pending.json"
+        pending_b = land.repo.path / ".git" / "forge" / "recovery" / "cleanup-b" / "pending.json"
+
+        # Seed only cleanup-a's pending record first so its retry window starts ahead of cleanup-b.
+        # Keep cleanup-b out of the first forge next by holding its merged PR file until after.
+        pr_b = land.repo.bin / "pr-fix-cleanup-b.json"
+        saved_pr_b = pr_b.read_text("utf-8")
+        pr_b.unlink()
+        seeded_a = land.repo.forge("next")
+        assert seeded_a.returncode == 0, seeded_a.stdout + seeded_a.stderr
+        assert pending_a.is_file() and not pending_b.exists()
+        attempts_a.unlink(missing_ok=True)
+
+        # Wake the runner with cleanup-a pending, wait for its first retry pass, then create
+        # cleanup-b's pending record so cleanup-a and cleanup-b have staggered retry deadlines.
+        with monkeypatch.context() as live:
+            live.delenv("FORGE_NO_RUNNER", raising=False)
+            live.setenv("FORGE_RUNNER_TICK", "0.05")
+            live.setenv("FORGE_RUNNER_PASS", "0.2")
+            live.setenv("FORGE_NETWORK_RETRY_WAIT", "0.5")
+            assert land.repo.forge("lanes").returncode == 0
+        _wait_for(lambda: attempts_a.exists() and len(attempts_a.read_text("utf-8").splitlines()) >= 1,
+                  timeout=15, detail=lambda: _runner_log(land))
+        pr_b.write_text(saved_pr_b, encoding="utf-8")
+        seeded_b = land.repo.forge("next")
+        assert seeded_b.returncode == 0, seeded_b.stdout + seeded_b.stderr
+        assert pending_b.is_file()
+        attempts_a.unlink(missing_ok=True)
+        attempts_b.unlink(missing_ok=True)
+
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=15, detail=lambda: _runner_log(land))
+        count_a = len(attempts_a.read_text("utf-8").splitlines()) if attempts_a.exists() else 0
+        count_b = len(attempts_b.read_text("utf-8").splitlines()) if attempts_b.exists() else 0
+        assert 1 <= count_a <= 3, f"cleanup-a retried too many times: {count_a}"
+        assert 1 <= count_b <= 3, f"cleanup-b retried too many times: {count_b}"
+        assert pending_a.is_file() and pending_b.is_file()
+        queue_after = land.repo.forge("next", "--queue")
+        assert queue_after.returncode == 0, queue_after.stdout + queue_after.stderr
+        assert queue_after.stdout.count("[cleanup-a]") == 1, queue_after.stdout
+        assert queue_after.stdout.count("[cleanup-b]") == 1, queue_after.stdout
 
     elif case == "recovered_plan_reaches_owner_approval":
         _agent(land, 'merge = "agent"\n')

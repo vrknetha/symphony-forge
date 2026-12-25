@@ -20,17 +20,29 @@ STORY = "fix/windows-worktree-cleanup-cwd"
 _GUARD_MOVE = '''\
 import os as _os, pathlib as _pathlib, subprocess as _subprocess
 _real_run = _subprocess.run
+_real_popen = _subprocess.Popen
+_live_children = []
+class _GuardedPopen(_real_popen):
+    def __init__(self, args, *a, **kw):
+        _cwd = kw.get("cwd")
+        self._guard_cwd = _pathlib.Path(_os.path.normcase(_os.path.realpath(_cwd if _cwd is not None else _os.getcwd())))
+        super().__init__(args, *a, **kw)
+        _live_children.append(self)
 def _guarded_run(cmd, *a, **kw):
     if (isinstance(cmd, (list, tuple)) and len(cmd) >= 4
             and _pathlib.Path(str(cmd[0])).stem.lower() == "git"
             and list(cmd[1:3]) == ["worktree", "move"]):
         src = _pathlib.Path(_os.path.normcase(_os.path.realpath(cmd[3])))
         cur = _pathlib.Path(_os.path.normcase(_os.path.realpath(_os.getcwd())))
-        if cur.is_relative_to(src):
+        child_holds = any(proc.poll() is None and proc._guard_cwd.is_relative_to(src) for proc in _live_children)
+        if cur.is_relative_to(src) or child_holds:
+            msg = f"fatal: failed to move '{cmd[3]}' to '{cmd[4]}': Permission denied\\n"
+            text_mode = bool(kw.get("text") or kw.get("encoding") or kw.get("universal_newlines"))
             return _subprocess.CompletedProcess(
-                cmd, 128, "", f"fatal: failed to move '{cmd[3]}' to '{cmd[4]}': Permission denied\\n",
+                cmd, 128, "" if text_mode else b"", msg if text_mode else msg.encode("utf-8"),
             )
     return _real_run(cmd, *a, **kw)
+_subprocess.Popen = _GuardedPopen
 _subprocess.run = _guarded_run
 '''
 

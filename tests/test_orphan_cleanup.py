@@ -496,6 +496,23 @@ sys.exit(subprocess.call([{real_git!r}, *args]))
             assert active_dir.exists() and pending_file.is_file()
             assert precious_retry.read_text(encoding="utf-8") == "outside retry data\n"
             subprocess.run(["cmd", "/c", "rmdir", str(active_dir / "ext_junc")], check=True, capture_output=True)
+        # Simulate Windows default text-mode CRLF on .git/objects/info/alternates: Git rejects
+        # trailing CR in alternates, so pending-cleanup retry must write LF-only bytes.
+        launcher = repo.bin / "forge"
+        crlf_guard = (
+            "import io as _io, pathlib as _pathlib\n"
+            "_real_io_open = _io.open\n"
+            "def _win_alt_open(file, mode='r', buffering=-1, encoding=None, errors=None, newline=None, *a, **kw):\n"
+            "    if ('w' in mode or 'a' in mode) and 'b' not in mode and newline is None:\n"
+            "        if _pathlib.Path(file).parts[-3:] == ('objects', 'info', 'alternates'):\n"
+            "            newline = '\\r\\n'\n"
+            "    return _real_io_open(file, mode, buffering, encoding, errors, newline, *a, **kw)\n"
+            "_io.open = _win_alt_open\n"
+        )
+        launcher.write_text(
+            launcher.read_text("utf-8").replace("from forge.cli import main", crlf_guard + "from forge.cli import main", 1),
+            encoding="utf-8",
+        )
         retried = repo.forge("next")
         assert retried.returncode == 0, retried.stdout + retried.stderr
         assert _gone(repo, folder, "fix/recover-me") and not active_dir.exists(), retried.stdout + retried.stderr

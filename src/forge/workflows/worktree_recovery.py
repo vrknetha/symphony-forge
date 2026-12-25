@@ -481,7 +481,8 @@ def _init_with_alternates(target: Path, common_objects: Path, *, bare: bool = Fa
         return False
     alt = (target if bare else target / ".git") / "objects" / "info" / "alternates"
     alt.parent.mkdir(parents=True, exist_ok=True)
-    alt.write_text(common_objects.as_posix() + "\n", encoding="utf-8")
+    # Git splits alternates only on LF; CRLF on Windows makes Git append CR to the object path.
+    alt.write_bytes((common_objects.as_posix() + "\n").encode("utf-8"))
     return True
 
 
