@@ -44,7 +44,8 @@
     },
     "status": "clean"
   },
-  "status": "waiting for checks",
+  "round": 1,
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-25T05:21:03.984487+00:00",
@@ -67,8 +68,20 @@
       "at": "2026-12-25T07:12:33.936004+00:00",
       "repair": "the-default-branch-fails-these-tests-tes-38",
       "step": "default branch release"
+    },
+    {
+      "at": "2026-12-25T07:12:48.344409+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": "56e182f3-0ae7-4b52-9637-2c78a35bed54",
+    "head": "9973301ff9424bb4d2a749c35afa1dbd662d934e",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Give release-trace subprocesses timeout headroom in conftest"
+  "why": "Give release-trace subprocesses timeout headroom in conftest",
+  "worker": "antigravity"
 }
