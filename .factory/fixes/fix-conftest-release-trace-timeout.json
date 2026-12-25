@@ -1,0 +1,87 @@
+{
+  "accounting_since": "2026-12-25T05:21:03.999984+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-conftest-release-trace-timeout",
+  "done_when": "Default Repo.forge timeout in tests/conftest.py allows 180s on Linux/macOS when _FORGE_MAP_TRACE is set so full-suite release map runs do not flake on 60s.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_1_default_forge_timeout_allows_headroom_under_release_map_trace() in tests/test_conftest_trace_timeout.py",
+      "file": "tests/test_conftest_trace_timeout.py",
+      "gain": 4,
+      "harm": 3,
+      "line": 26,
+      "outcome": "fixed in round 2",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Repo.forge can still use a 60s timeout under release tracing while the regression test passes",
+      "work": 2
+    }
+  ],
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "8f01a3841ec0bd0f6e4ed06e5950867c730bd946fd9540df793170bb8f58628a",
+    "changed": "ca3b08cd6535641a7476f1816e6d099755358142d74dbef2bc908394db37dad2",
+    "commit": "0c92397a0bebe30fe0b8f795576422aaa57f23f0",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "22289f00-70eb-4df3-9bb5-4c66448bacf5",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "ca59d298d875380fe37b97902f9e63e6fb205f6538bf4573343ddb5822c45a55",
+      "requirements": "ad268e7e95a051eaebf123e892104659317b6de0c3805ccb7433d7cd7c46a118",
+      "review_level": "P1",
+      "tests_workflows": "91f0a080cd32f5917718cdc8467d78695355843b3b2500c8052e347e0758b860"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "fixing",
+  "steps": [
+    {
+      "at": "2026-12-25T05:21:03.984487+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T05:28:10.117543+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:32:48.370130+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T07:09:37.577642+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-38",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-25T07:12:33.936004+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-38",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-25T07:12:48.344409+00:00",
+      "round": 1,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "56e182f3-0ae7-4b52-9637-2c78a35bed54",
+    "head": "9973301ff9424bb4d2a749c35afa1dbd662d934e",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Give release-trace subprocesses timeout headroom in conftest",
+  "worker": "antigravity"
+}

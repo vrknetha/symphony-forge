@@ -581,7 +581,8 @@ class Repo:
             python = _ForegroundExecutable(python)
         return subprocess.run([python, str(launcher), *args],
                               cwd=cwd or self.path, input=input, capture_output=True, text=True,
-                              encoding="utf-8", timeout=timeout or (240 if os.name == "nt" else 60))
+                              encoding="utf-8",
+                              timeout=timeout or (240 if os.name == "nt" else (180 if os.environ.get("_FORGE_MAP_TRACE") else 60)))
 
     def write(self, rel: str, text: str) -> Path:
         path = self.path / rel

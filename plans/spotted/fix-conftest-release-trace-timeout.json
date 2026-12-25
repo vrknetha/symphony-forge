@@ -1,0 +1,158 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/conftest.py\tDynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 760,
+      "text": "Dynamic doctor_sdks callers miss claude_agent_sdk stub and corrupt shared sdk_data cache",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tGate: CI wait tests still assume 15-second sleeps\tci-poll-60s",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 526,
+      "text": "Gate: CI wait tests still assume 15-second sleeps",
+      "from": "blocking",
+      "item": "ci-poll-60s",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tGate: Exercise Claude turns with the pinned SDK\tcodex-0-169-0-and-later-add-environmenti",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 205,
+      "text": "Gate: Exercise Claude turns with the pinned SDK",
+      "from": "blocking",
+      "item": "codex-0-169-0-and-later-add-environmenti",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tGate: Keep the existing doctor test's fake tools on PATH\tafter-a-forge-upgrade-claude-code-and-th",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 574,
+      "text": "Gate: Keep the existing doctor test's fake tools on PATH",
+      "from": "blocking",
+      "item": "after-a-forge-upgrade-claude-code-and-th",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tNot done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target\tFORGE-TESTSETUP-1/CLEANUP",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 597,
+      "text": "Not done: Compare full-suite CPU time before and after on the same machine and report measured savings against the 50-70 CPU-minute target",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/CLEANUP",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tNot done: The full local suite passes with networking disabled and an empty test cache.\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 759,
+      "text": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tProcess cleanup can put secret environment values in a test failure message.",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 385,
+      "text": "Process cleanup can put secret environment values in a test failure message.",
+      "from": "worker",
+      "item": "rerun-failed-group",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tProcess leak diagnostics can print inherited credentials.",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 512,
+      "text": "Process leak diagnostics can print inherited credentials.",
+      "from": "worker",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tRepo clones without request and subprocess sync callers bypass lazy SDK setup\tFORGE-TESTSETUP-1/LAZY-SDK",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 432,
+      "text": "Repo clones without request and subprocess sync callers bypass lazy SDK setup",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/conftest.py\tWindows prepared npm environment is overridden by uppercase NPM_CONFIG_CACHE\tFORGE-TESTSETUP-1/TOOLS",
+      "kind": "bug",
+      "path": "tests/conftest.py",
+      "line": 67,
+      "text": "Windows prepared npm environment is overridden by uppercase NPM_CONFIG_CACHE",
+      "from": "blocking",
+      "item": "FORGE-TESTSETUP-1/TOOLS",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "bug\ttests/test_conftest_trace_timeout.py\tTest: Repo.forge can still use a 60s timeout under release tracing while the regression test passes\tfix-conftest-release-trace-timeout",
+      "kind": "bug",
+      "path": "tests/test_conftest_trace_timeout.py",
+      "line": 26,
+      "text": "Test: Repo.forge can still use a 60s timeout under release tracing while the regression test passes",
+      "from": "blocking",
+      "item": "fix-conftest-release-trace-timeout",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "edge\ttests/conftest.py\tNot done: The full local suite passes with networking disabled and an empty test cache.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 762,
+      "text": "Not done: The full local suite passes with networking disabled and an empty test cache.",
+      "from": "review",
+      "item": "FORGE-TESTSETUP-1/LAZY-SDK",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "edge\ttests/conftest.py\tTest cleanup can fail while reading an empty process marker.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can fail while reading an empty process marker.",
+      "from": "worker",
+      "item": "FORGE-RUNNER-2/STAY",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    },
+    {
+      "key": "edge\ttests/conftest.py\tTest cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "kind": "edge",
+      "path": "tests/conftest.py",
+      "line": 411,
+      "text": "Test cleanup can read an empty process marker. Main now writes runner markers atomically.",
+      "from": "worker",
+      "item": "FORGE-THINREVIEW-1/LIMITS",
+      "status": "done",
+      "closed_by": "fix-conftest-release-trace-timeout"
+    }
+  ]
+}
