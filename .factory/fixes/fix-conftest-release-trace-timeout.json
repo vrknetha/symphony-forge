@@ -14,7 +14,7 @@
       "gain": 4,
       "harm": 3,
       "line": 26,
-      "outcome": "open",
+      "outcome": "fixed in round 2",
       "reason": "",
       "round": 1,
       "security": false,
@@ -24,39 +24,26 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "03368297bd6c968376482298abceee19add4eb7ed7e2f688334f51a096f2a101",
-    "changed": "1ca89f56047d6a9dca7c53f878f30e0cd642baa63167d3409464701d099f8819",
-    "commit": "be191ccbad7e0adfaec75594f36242d029e7a48c",
+    "branch_diff": "8f01a3841ec0bd0f6e4ed06e5950867c730bd946fd9540df793170bb8f58628a",
+    "changed": "ca3b08cd6535641a7476f1816e6d099755358142d74dbef2bc908394db37dad2",
+    "commit": "0c92397a0bebe30fe0b8f795576422aaa57f23f0",
     "dismissals": [],
     "family": "codex",
-    "finding_numbers": {
-      "1": 1
-    },
-    "findings": [
-      {
-        "body": "Gain 4, Work 2, Harm 3\nRaise: Test\nCase: normal use - full-suite release map runs on Linux/macOS.\nThe traced case asserts only the return value of default_forge_timeout(). The sole repo.forge() call runs with tracing disabled. Restoring the old subprocess timeout at tests/conftest.py:591 while retaining the helper would leave this test passing and reproduce the original flake. Exercise repo.forge() with tracing enabled and verify that the subprocess receives the 180-second timeout.",
-        "file": "tests/test_conftest_trace_timeout.py",
-        "gain": 4,
-        "harm": 3,
-        "line": 26,
-        "priority": "P1",
-        "title": "Test: Repo.forge can still use a 60s timeout under release tracing while the regression test passes",
-        "work": 2
-      }
-    ],
-    "id": "19294d5a-e270-4603-aa0b-dfab9502c906",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "22289f00-70eb-4df3-9bb5-4c66448bacf5",
     "last_finding_number": 1,
     "review_inputs": {
-      "cited": "7b662109afb5abf40524564d08f35e8b46be536559a25acd7e10ec0cf0e6198d",
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "proof": "1de08ff8ad558752b753db01629e6ffd343cc1b234a0c0bc915d9898ef5bd9d6",
+      "proof": "ca59d298d875380fe37b97902f9e63e6fb205f6538bf4573343ddb5822c45a55",
       "requirements": "ad268e7e95a051eaebf123e892104659317b6de0c3805ccb7433d7cd7c46a118",
       "review_level": "P1",
-      "tests_workflows": "b51ddda51742ab786bcf5c97701758117eb6811857a9f47df8cf5a8bce89d6c5"
+      "tests_workflows": "91f0a080cd32f5917718cdc8467d78695355843b3b2500c8052e347e0758b860"
     },
-    "status": "blocked"
+    "status": "clean"
   },
-  "status": "fixing",
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-25T05:21:03.984487+00:00",
@@ -64,6 +51,10 @@
     },
     {
       "at": "2026-12-25T05:28:10.117543+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-25T05:32:48.370130+00:00",
       "step": "review"
     }
   ],
