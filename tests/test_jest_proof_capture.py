@@ -17,39 +17,38 @@ pytestmark = pytest.mark.platform
 
 def test_1_jest_reporter_captures_plan_note_proof_and_failures(env, monkeypatch):
     # Test audit:
-    # 1. Contract: node_workers.cjs captures Jest cases for subfolder suites (e.g.
-    #    mobile/__tests__/next-screen.test.ts) across both @jest/core ReporterDispatcher
-    #    (preserving project-configured reporters without CLI override) and CLI --reporters
-    #    fallback, skips --changedSince when FORGE_NOTE_PROOF_RESULTS=1, handles Jest's real
-    #    TestScheduler lifecycle (where results.success is still false during onRunComplete),
-    #    and feeds passed/skipped/failed/absent outcomes into both `forge test --change` and
-    #    `forge close` proof checks and Failed tests.
+    # 1. Contract: node_workers.cjs injects Forge's Jest custom reporter via --reporters on real
+    #    Jest invocations (including subfolder suites like mobile/__tests__/next-screen.test.ts),
+    #    skips --changedSince when FORGE_NOTE_PROOF_RESULTS=1, handles Jest's real TestScheduler
+    #    lifecycle (where results.success is still false during onRunComplete), and feeds
+    #    passed/skipped/failed/absent outcomes into both `forge test --change` and `forge close`
+    #    proof checks and Failed tests.
     # 2. Regression: checking unfinished results.success during onRunComplete marks every
     #    passing/skipped run incomplete; omitting Jest from node_workers.cjs/fullrun.py leaves
-    #    passing Jest read-note proof tests reported as "did not run" (#800); passing
-    #    --reporters when ReporterDispatcher is available overrides jest.config.js reporters.
+    #    passing Jest read-note proof tests reported as "did not run" (#800); keeping
+    #    --changedSince during note-proof runs skips unchanged proof files.
     # 3. Choice: new; closest tests/test_sharded_js_plan_proof.py covers only Vitest and Playwright,
-    #    never Jest's ReporterDispatcher / --reporters protocol or fasttest.close_tests's Jest branch.
+    #    never Jest's --reporters protocol, unfinished results.success lifecycle, or forge close.
     # 4. No production seam: runs real `forge test --change` and `forge close` with the real
     #    node_workers.cjs preload and a third-party-edge Node `jest` CLI script.
     assert shutil.which("node"), "This test requires Node.js"
     repo = env.repo
-    repo.write("mobile/node_modules/@jest/core/build/ReporterDispatcher.js", """class ReporterDispatcher {
-  constructor() { this._reporters = []; }
-  register(reporter) { this._reporters.push(reporter); }
-  onRunStart(results, options) {
-    for (const r of this._reporters) if (typeof r.onRunStart === "function") r.onRunStart(results, options);
-  }
-  onRunComplete(contexts, results) {
-    for (const r of this._reporters) if (typeof r.onRunComplete === "function") r.onRunComplete(contexts, results);
-  }
-}
-module.exports = { default: ReporterDispatcher };
-""")
     repo.write("mobile/node_modules/jest/bin/jest.js", """const fs = require("node:fs");
 const path = require("node:path");
 const args = process.argv.slice(2);
 const mode = process.env.JEST_PROOF_MODE || "passed";
+const reporters = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--reporters" && args[i + 1]) reporters.push(args[++i]);
+  else if (args[i].startsWith("--reporters=")) reporters.push(args[i].slice("--reporters=".length));
+}
+if (process.env.JEST_ARGS_LOG) {
+  fs.writeFileSync(process.env.JEST_ARGS_LOG, JSON.stringify({
+    args,
+    reporters,
+    proof: process.env.FORGE_NOTE_PROOF_RESULTS || "",
+  }));
+}
 const assertions = mode === "absent" ? [] : [{
   ancestorTitles: ["NextScreen"],
   title: "renders next screen",
@@ -69,32 +68,11 @@ const aggregated = {
   success: false,
   testResults,
 };
-let projectReporterRan = false;
-const hasCliReporters = args.some(a => a === "--reporters" || a.startsWith("--reporters="));
-const Dispatcher = require("@jest/core/build/ReporterDispatcher").default;
-const dispatcher = new Dispatcher();
-if (!hasCliReporters) {
-  dispatcher.register({
-    onRunComplete() { projectReporterRan = true; },
-  });
-} else {
-  for (let i = 0; i < args.length; i++) {
-    const value = args[i] === "--reporters" ? args[++i]
-      : args[i].startsWith("--reporters=") ? args[i].slice("--reporters=".length) : "";
-    if (value && value !== "default") {
-      const Reporter = require(value);
-      dispatcher.register(new Reporter({}, {}));
-    }
-  }
-}
-dispatcher.onRunStart(aggregated, {});
-dispatcher.onRunComplete(new Set(), aggregated);
-if (process.env.JEST_ARGS_LOG) {
-  fs.writeFileSync(process.env.JEST_ARGS_LOG, JSON.stringify({
-    args,
-    proof: process.env.FORGE_NOTE_PROOF_RESULTS || "",
-    projectReporterRan,
-  }));
+for (const entry of reporters.filter(r => r !== "default")) {
+  const Reporter = require(entry);
+  const reporter = new Reporter({}, {});
+  if (typeof reporter.onRunStart === "function") reporter.onRunStart(aggregated, {});
+  if (typeof reporter.onRunComplete === "function") reporter.onRunComplete(new Set(), aggregated);
 }
 process.exit(mode === "failed" ? 1 : 0);
 """)
@@ -150,14 +128,14 @@ process.exit(mode === "failed" ? 1 : 0);
         info = json.loads(args_log.read_text("utf-8")) if args_log.is_file() else {}
         return res, info
 
-    # 1. Passing Jest test proves the plan read note via ReporterDispatcher without overriding
-    #    project-configured reporters or passing --changedSince, even with success=false in onRunComplete.
+    # 1. Passing Jest test proves the plan read note via the CLI reporter without passing
+    #    --changedSince, even with success=false during onRunComplete.
     passed, info = run_cmd("passed", "test", "--change")
     assert passed.returncode == 0, passed.stdout + passed.stderr
     assert info.get("proof") == "1", info
-    assert info.get("projectReporterRan") is True, info
     assert "--changedSince" not in info.get("args", []), info
-    assert not any(arg.startswith("--reporters") for arg in info.get("args", [])), info
+    assert "default" in info.get("reporters", []), info
+    assert any(entry.endswith("node_workers.cjs") for entry in info.get("reporters", [])), info
 
     # 2. Skipped Jest test fails proof with the skip reason.
     skipped, _ = run_cmd("skipped", "test", "--change")

@@ -103,41 +103,12 @@ if (captureCases && runsTests && process.env.FORGE_CASE_REPORT_DIR) {
     } else legacyProofReporter();
   }
   if (jest) {
-    let hooked = false;
-    try {
-      const { createRequire } = require('node:module');
-      const jestRequire = createRequire(fs.realpathSync(process.argv[1]));
-      const dispatcherModule = jestRequire('@jest/core/build/ReporterDispatcher');
-      const Dispatcher = dispatcherModule?.default || dispatcherModule;
-      if (typeof Dispatcher?.prototype?.onRunStart === 'function' &&
-          typeof Dispatcher?.prototype?.onRunComplete === 'function') {
-        if (!Dispatcher.prototype.onRunStart.__forgeCaseCapture) {
-          const origStart = Dispatcher.prototype.onRunStart;
-          const origComplete = Dispatcher.prototype.onRunComplete;
-          const wrappedStart = function (...args) {
-            markAttached();
-            return origStart.apply(this, args);
-          };
-          const wrappedComplete = function (testContexts, results, ...rest) {
-            recordJestRunComplete(results);
-            return origComplete.call(this, testContexts, results, ...rest);
-          };
-          wrappedStart.__forgeCaseCapture = true;
-          wrappedComplete.__forgeCaseCapture = true;
-          Dispatcher.prototype.onRunStart = wrappedStart;
-          Dispatcher.prototype.onRunComplete = wrappedComplete;
-        }
-        hooked = true;
-      }
-    } catch { }
-    if (!hooked) {
-      const args = process.argv.slice(2);
-      const hasReporters = args.some(arg => arg === '--reporters' || arg.startsWith('--reporters='));
-      const extra = hasReporters ? [`--reporters=${__filename}`] : ['--reporters=default', `--reporters=${__filename}`];
-      const separator = process.argv.indexOf('--', 2);
-      if (separator === -1) process.argv.push(...extra);
-      else process.argv.splice(separator, 0, ...extra);
-    }
+    const args = process.argv.slice(2);
+    const hasReporters = args.some(arg => arg === '--reporters' || arg.startsWith('--reporters='));
+    const extra = hasReporters ? [`--reporters=${__filename}`] : ['--reporters=default', `--reporters=${__filename}`];
+    const separator = process.argv.indexOf('--', 2);
+    if (separator === -1) process.argv.push(...extra);
+    else process.argv.splice(separator, 0, ...extra);
   }
 }
 
