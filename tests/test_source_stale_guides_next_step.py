@@ -55,7 +55,8 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
         changes["forge.toml"] = base_toml
     item, where = env.start_fix(changes)
 
-    closed = repo.forge("close", item, cwd=where if version_change else repo.path)
+    # Release function-map tracing slows copied-source close past the 60s default on busy Linux CI.
+    closed = repo.forge("close", item, cwd=where if version_change else repo.path, timeout=180)
 
     assert closed.returncode == 1, closed.stdout + closed.stderr
     expected_next = (
@@ -83,6 +84,6 @@ def test_1_source_stale_guides_suggests_uv_run_sync(env, version_change):
     repo.git("commit", "-q", "-m",
              "Sync guides\n\nProof list:\n- Done when: check: The readme opens with a greeting",
              cwd=where)
-    done = repo.forge("close", item, cwd=where if version_change else repo.path)
+    done = repo.forge("close", item, cwd=where if version_change else repo.path, timeout=180)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "Ready:" in done.stdout

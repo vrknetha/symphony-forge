@@ -1,0 +1,58 @@
+{
+  "accounting_since": "2026-12-25T01:36:53.968582+00:00",
+  "base": "bd29cdf4158147b1b1e852f9c5c1449f1b19acaa",
+  "branch": "fix/fix-source-stale-guides-trace-timeout",
+  "done_when": "test_1_source_stale_guides_suggests_uv_run_sync passes timeout headroom on its forge close calls so full-suite tracing does not hit the 60s default subprocess timeout",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "bcb2b56c53ab3f06779b4e99b4bfeb5a7a730c374e60170812f818f0b61e9b9f",
+    "changed": "44c5ad164c7b5f11d896ed33624a93748e84d00edf05c98957058fd10c9fe117",
+    "commit": "088bcf0a71474cc7dd9786d041a705ac3790e058",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "7b4c12e3-5357-4e8a-9e74-3e58ec5c5948",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "proof": "9c52326281cbb1829311d87e3b0e814862513eeacb18845f82147e19e403ec9e",
+      "requirements": "7e211dc7e7f796bae20f9b72202fd6b71757bf771f738d74a9edde16ce1e436a",
+      "review_level": "P1",
+      "tests_workflows": "ab682cf4eb4ab8f442a44338766af18899c471aa3ceb5dc5c8bcd5fba69f78a8"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-25T01:36:53.954880+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-25T01:37:34.710880+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-25T01:38:37.235759+00:00",
+      "step": "review"
+    }
+  ],
+  "stuck": {
+    "close": null,
+    "head": "be229c0f04f047cc47fbb51d5fc92c4acb1f4414",
+    "keys": {},
+    "round": null
+  },
+  "touch_tracking": true,
+  "why": "Allow release-trace headroom in stale-guides close test",
+  "worker": "antigravity"
+}
