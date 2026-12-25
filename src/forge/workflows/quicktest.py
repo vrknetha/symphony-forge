@@ -92,17 +92,26 @@ def faster_checks(top: Path) -> None:
 # Programs that only start another program, and the one word after Playwright or Cypress that runs tests.
 LAUNCHERS = {"npx", "npm", "pnpm", "yarn", "bun", "bunx", "corepack", "exec", "dlx", "cross-env"}
 BROWSER_RUNNERS = {"playwright": "test", "cypress": "run"}
-SHELL_OPERATORS = re.compile(r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|[<>]&(?:\d+|-)|(?P<operator>[&;|]+)""")
+SHELL_OPERATORS = re.compile(
+    r"""\\.|'[^']*'|"(?:\\.|[^"\\])*"|[<>]&(?:\d+|-)|(?P<group>[()])|(?P<operator>[&;|]+)"""
+)
 
 
-def _operators(command: str):
-    return (match for match in SHELL_OPERATORS.finditer(command) if match["operator"])
+def _operators(command: str, *, top_level: bool = False):
+    depth = 0
+    for match in SHELL_OPERATORS.finditer(command):
+        if match["group"] == "(":
+            depth += 1
+        elif match["group"] == ")":
+            depth = max(0, depth - 1)
+        elif match["operator"] and (not top_level or depth == 0):
+            yield match
 
 
 def _steps(command: str, operators: set[str]) -> list[str]:
     parts = []
     start = 0
-    for match in _operators(command):
+    for match in _operators(command, top_level=True):
         if match["operator"] in operators:
             parts.append(command[start:match.start()])
             start = match.end()
@@ -205,6 +214,9 @@ def test_parts(top: Path, command: str, *, classify_browser: bool = True,
     # ponytail: recognize straight && pipelines and Forge's Node wrapper; adapt other shell flows in the agent.
     for part in _steps(command, {"&&"}):
         part = part.strip()
+        if next(_operators(part), None) or part.startswith("("):
+            parts.append(("", part, ""))
+            continue
         try:
             words = shlex.split(part)
         except ValueError:
