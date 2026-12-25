@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T09:22:38.030722+00:00",
+  "base": "f9afe86fb7e2ee3ded28045cfedc5805ac5e4b71",
+  "branch": "fix/fix-readme-board-screenshots",
+  "done_when": "README.md embeds Light and Dark screenshots of the SymphonyForge live board (Now) and CTO Insights under docs/assets/ using prefers-color-scheme picture elements.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T09:22:38.017147+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Add Light and Dark live board and CTO Insights screenshots to README"
+}
