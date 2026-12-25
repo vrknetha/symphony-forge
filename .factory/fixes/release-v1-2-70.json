@@ -1,5 +1,6 @@
 {
   "accounting_since": "2026-12-25T09:53:33.129583+00:00",
+  "allow_large": "release-v1-2-70",
   "amendments": [
     {
       "at": "2026-12-25T09:58:35.150665+00:00",
@@ -14,26 +15,13 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "round": 1,
-  "status": "working",
+  "status": "started",
   "steps": [
     {
       "at": "2026-12-25T09:53:33.114493+00:00",
       "step": "start"
-    },
-    {
-      "at": "2026-12-25T09:59:46.734761+00:00",
-      "round": 1,
-      "step": "resume"
     }
   ],
-  "stuck": {
-    "close": null,
-    "head": "a4120595cd299716ca9e606fe121b48bf3895c4b",
-    "keys": {},
-    "round": null
-  },
   "touch_tracking": true,
-  "why": "Release v1.2.70",
-  "worker": "antigravity"
+  "why": "Release v1.2.70"
 }
