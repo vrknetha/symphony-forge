@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-25T05:16:57.277452+00:00",
+  "base": "197d6437001933d14fdd94313883b55285cd0adf",
+  "branch": "fix/fix-jest-proof-capture",
+  "done_when": "A passing Jest test named in the Proof list counts as run in forge close and forge test --change, and a skipped or failed Jest test fails proof with the clear reason.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-25T05:16:57.258349+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Capture Jest test cases for plan read-note proof (#800)"
+}
