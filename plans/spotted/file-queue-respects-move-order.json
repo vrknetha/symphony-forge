@@ -19,8 +19,8 @@
       "text": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
       "from": "blocking",
       "item": "file-queue-respects-move-order",
-      "status": "open",
-      "closed_by": null
+      "status": "done",
+      "closed_by": "dismissed"
     }
   ]
 }
