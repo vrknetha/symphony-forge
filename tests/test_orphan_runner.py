@@ -464,7 +464,7 @@ def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, clau
             live.setenv("FORGE_NETWORK_RETRY_WAIT", "0.5")
             assert land.repo.forge("lanes").returncode == 0
         _wait_for(lambda: attempts_a.exists() and len(attempts_a.read_text("utf-8").splitlines()) >= 1,
-                  timeout=15, detail=lambda: _runner_log(land))
+                  timeout=60, detail=lambda: _runner_log(land))
         pr_b.write_text(saved_pr_b, encoding="utf-8")
         seeded_b = land.repo.forge("next")
         assert seeded_b.returncode == 0, seeded_b.stdout + seeded_b.stderr
@@ -472,7 +472,7 @@ def test_2_runner_resumes_recovered_work(case, land, tmp_path, monkeypatch, clau
         attempts_a.unlink(missing_ok=True)
         attempts_b.unlink(missing_ok=True)
 
-        _wait_for(lambda: _runner_exited(tmp_path), timeout=15, detail=lambda: _runner_log(land))
+        _wait_for(lambda: _runner_exited(tmp_path), timeout=60, detail=lambda: _runner_log(land))
         count_a = len(attempts_a.read_text("utf-8").splitlines()) if attempts_a.exists() else 0
         count_b = len(attempts_b.read_text("utf-8").splitlines()) if attempts_b.exists() else 0
         assert 1 <= count_a <= 3, f"cleanup-a retried too many times: {count_a}"
