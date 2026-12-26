@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T12:07:25.975502+00:00",
+  "base": "333b903fa3e7f6c5558a9eddc16dd6b2bc186bf2",
+  "branch": "fix/file-queue-respects-move-order",
+  "done_when": "1. Moving an unstarted item ahead of an overlapping unstarted item with forge next --move unblocks it in forge next, forge task start, and forge work (while items already building or with changes stay ahead). 2. When an item waits behind an unstarted blocker on a shared file, the refusal suggests forge task start <blocker> (or forge next for an unstarted fix) instead of forge close <blocker>.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T12:07:25.956771+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Respect forge next --move order in file_queue and show accurate next step for unstarted blockers"
+}
