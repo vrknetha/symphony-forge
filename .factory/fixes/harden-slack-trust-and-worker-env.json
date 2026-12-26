@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T15:04:17.608681+00:00",
+  "base": "5d82918f63599b3e5ee44e4d4462d5c03cfde7c6",
+  "branch": "fix/harden-slack-trust-and-worker-env",
+  "done_when": "Slack listener trusts only explicitly configured user_id, bots, and people (excluding discovered members and Slack guests from auto-trust), and worker_env passes only allowlisted safe env vars so cloud and publish tokens are never inherited by workers",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T15:04:17.587829+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Require explicit Slack trust and allowlist worker env vars"
+}
