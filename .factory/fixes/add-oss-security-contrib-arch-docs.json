@@ -7,11 +7,64 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "known": [
+    {
+      "area": "ARCHITECTURE.md",
+      "file": "ARCHITECTURE.md",
+      "gain": 2,
+      "harm": 2,
+      "line": 30,
+      "outcome": "lived with",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Follow-up: Limit the git revert recovery claim to committed state",
+      "work": 1
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "e52bf968ec96a0f9def0b794208d64e79a5c41ee6343360ae7c8527c13edbe3b",
+    "changed": "c6b5dbf7d112811af51a5c5afd6f85817a5aa23cce346eb4fcfbd6eccd2168af",
+    "commit": "248b19331afa2f974f5af29b54a6b22f72cff38c",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 2, Work 1, Harm 2\nThe architecture guide says every state transition is reversible with `git revert`, but it also identifies Git refs and tags as coordination metadata and describes leases stored in refs. Reverting a commit does not restore those refs or tags. A contributor following this recovery guidance could undo file changes while leaving ownership or coordination state intact. Narrow the claim to committed file changes and distinguish recovery of Git metadata.",
+        "file": "ARCHITECTURE.md",
+        "gain": 2,
+        "harm": 2,
+        "line": 30,
+        "priority": "P2",
+        "title": "Follow-up: Limit the git revert recovery claim to committed state",
+        "work": 1
+      }
+    ],
+    "id": "4ab68a4b-edd0-4286-a3dc-c496dd24b061",
+    "last_finding_number": 1,
+    "review_inputs": {
+      "cited": "2d7bee70e4d1159c4f14a098c2a5d6886dc7cd7a244b97af2947b417c0ad42a9",
+      "product": "db5a214deb08a806f183a6c10610457967cb90b90ccec2639c0d5c675796e4f3",
+      "proof": "05a3d2db132b3ff16eb11ac57312198a5405c2960db6ee1dc23ba2c1134bcaf2",
+      "requirements": "807b4647a9892cbf8a82785476e8cd84de0c1da14d1d3b5de538990d8c091d2c",
+      "review_level": "P1",
+      "tests_workflows": "a52c38d419da041372695da7bda4ff776512c70278a694b53a92fe5c2ac617fe"
+    },
+    "status": "clean"
+  },
+  "status": "waiting for checks",
   "steps": [
     {
       "at": "2026-12-26T15:25:22.517800+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-26T15:28:02.270257+00:00",
+      "step": "review"
     }
   ],
   "touch_tracking": true,
