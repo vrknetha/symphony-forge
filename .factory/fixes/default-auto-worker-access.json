@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T16:27:21.232672+00:00",
+  "base": "8692b595ba52a679c153803da8a22f2616c1f4d2",
+  "branch": "fix/default-auto-worker-access",
+  "done_when": "Forge defaults workers to access = auto (Claude permission_mode auto, Codex workspace-write with auto_review and shared .git writable root, Antigravity auto without --dangerously-skip-permissions) with explicit access = full opt-in, stops writing danger-full-access/approval_policy=never to .codex/config.toml, updates templates and SECURITY.md, and passes all access and sync tests",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T16:27:21.205468+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Default workers to auto mode and stop writing danger-full-access to .codex/config.toml"
+}
