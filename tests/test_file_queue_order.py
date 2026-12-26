@@ -454,13 +454,23 @@ def test_7_unstarted_approved_stories_and_siblings_order_at_approval(repo, monke
     assert "Next: forge task start FIRST/ONE" in work_blocked.stderr
     assert "forge close FIRST/ONE" not in work_blocked.stderr
 
-    # While SECOND/ONE is actively building (status = working) with zero code changes, moving unstarted
-    # FIRST/ONE ahead must NOT unblock FIRST/ONE.
+    # Move SECOND/ONE ahead, mark it actively building (status = working) with zero code changes,
+    # then move unstarted FIRST/ONE ahead of it: both forge next --move and forge task start must
+    # keep FIRST/ONE blocked behind the building item.
+    moved_ahead = repo.forge("next", "--move", "SECOND/ONE", "--before", "FIRST/ONE")
+    assert moved_ahead.returncode == 0, moved_ahead.stdout + moved_ahead.stderr
     second_state_path = second_tree / ".factory/stories/SECOND/tasks/ONE.json"
     orig_state = json.loads(second_state_path.read_text(encoding="utf-8"))
     second_state_path.write_text(json.dumps({**orig_state, "status": "working"}, indent=2) + "\n", encoding="utf-8")
     subprocess.run(["git", "add", ".factory/stories/SECOND/tasks/ONE.json"], cwd=second_tree, check=True)
     subprocess.run(["git", "commit", "-qm", "Mark SECOND/ONE building without edits"], cwd=second_tree, check=True)
+    moved_while_building = repo.forge("next", "--move", "FIRST/ONE", "--before", "SECOND/ONE")
+    assert moved_while_building.returncode == 0, moved_while_building.stdout + moved_while_building.stderr
+    assert "Waiting." in moved_while_building.stdout, moved_while_building.stdout
+    queue_building = repo.forge("next", "--queue")
+    assert queue_building.returncode == 0, queue_building.stdout + queue_building.stderr
+    first_building_line = next(line for line in queue_building.stdout.splitlines() if "[FIRST/ONE]" in line)
+    assert "Waiting" in first_building_line, queue_building.stdout
     blocked_by_building = repo.forge("task", "start", "FIRST/ONE")
     assert blocked_by_building.returncode == 1, blocked_by_building.stdout + blocked_by_building.stderr
     assert "FIRST/ONE is waiting for SECOND/ONE on shared.py." in blocked_by_building.stderr
