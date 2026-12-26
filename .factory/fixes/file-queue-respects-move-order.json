@@ -47,7 +47,7 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe fix-blocker proof at line 419 remains unchanged. It constructs QueueWait with blocker_started=False and calls next_step() directly, bypassing blocker classification and command refusal formatting. The repair adds assertions only for the building scenario. Exercise the fix refusal through Forge and assert that it recommends forge next, or establish why collect_items excludes unstarted fixes as requested by the owner.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe repair leaves the fix-blocker proof at line 419 unchanged. It constructs QueueWait with blocker_started=False and calls next_step() directly, so it cannot detect incorrect blocker classification or refusal formatting by Forge. The owner requested an explanation of why collect_items cannot produce this state, but the supplied evidence does not establish that invariant. Exercise the refusal through the command and assert forge next, or establish from the collection logic why this command-level scenario is unreachable.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
@@ -57,7 +57,7 @@
         "work": 2
       }
     ],
-    "id": "3b3e7654-dbca-47c3-962b-1b137893a278",
+    "id": "0b9ad5c0-b4b1-4015-845f-22a15a52c4d5",
     "last_finding_number": 2,
     "review_inputs": {
       "cited": "9d521cf18e3fd4a8884cb90ecfba648c1f12b647430165b24673eac26a4c2232",
@@ -102,19 +102,19 @@
       "step": "owner decision"
     },
     {
-      "at": "2026-12-26T12:26:05.348337+00:00",
+      "at": "2026-12-26T12:26:26.794526+00:00",
       "step": "review"
     },
     {
-      "at": "2026-12-26T12:26:05.379042+00:00",
+      "at": "2026-12-26T12:26:26.813491+00:00",
       "round": 1,
       "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-26T12:26:05.379042+00:00",
+    "at": "2026-12-26T12:26:26.813491+00:00",
     "file": "tests/test_file_queue_order.py",
-    "wait_id": "bb73bec6-7003-480b-a0e0-9308db01ce4d"
+    "wait_id": "33355e01-e129-4c18-b425-19aa3b62e7c0"
   },
   "stuck": {
     "close": null,
