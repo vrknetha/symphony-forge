@@ -1,0 +1,75 @@
+{
+  "accounting_since": "2026-12-26T12:41:28.110907+00:00",
+  "allow_large": "Version bump v1.2.71 touches standard release pins and synced files",
+  "base": "ebc726e80cdb98aed58ea0766ac9b506042f8e57",
+  "branch": "fix/release-v1-2-71",
+  "done_when": "Version bumped to v1.2.71 across repo files, release notes added at src/forge/release-notes/v1.2.71.md, synced files updated, and release-notes-check passes.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "known": [],
+  "main_red_fix": "released",
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "36deaae427729c652cfcae4a4d5cf707c68396d2c079dd70541820f378807d47",
+    "changed": "54e0a8e1fbd80d48ec54dc31d571aa0cf4f90f20e4c449f729b7697a6d020157",
+    "commit": "c0f31de3f058e243dba0ab4b73dad042c2893fe2",
+    "dismissals": [],
+    "family": "codex",
+    "finding_numbers": {},
+    "findings": [],
+    "id": "320cf99d-9ca6-4a1a-a8a4-ea6dda7f787a",
+    "last_finding_number": 0,
+    "review_inputs": {
+      "cited": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "product": "f241dfda7da94027c72c46cb4503bdd5d767b704b944c195f8c228dce5c9f914",
+      "proof": "09b539de78b1882d04010e70da3e616c095b3cc9e7844dd75b53435ac81244a9",
+      "requirements": "11231348dd4cbd96773953d890206d51fe59cfafd877c7936938698aa0a1176f",
+      "review_level": "P1",
+      "tests_workflows": "6177d9187870610c784c20e00b3683bbb4fe2098682437573b076bf3a6879449"
+    },
+    "status": "clean"
+  },
+  "round": 2,
+  "status": "working",
+  "steps": [
+    {
+      "at": "2026-12-26T12:41:28.092519+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-26T12:42:17.447801+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-26T12:49:19.573912+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T13:39:19.050025+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-39",
+      "step": "default branch hold"
+    },
+    {
+      "at": "2026-12-26T13:42:17.670248+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-39",
+      "step": "default branch release"
+    },
+    {
+      "at": "2026-12-26T13:42:28.069302+00:00",
+      "round": 2,
+      "step": "resume"
+    }
+  ],
+  "stuck": {
+    "close": "c9b5ec30-c485-4e9b-924a-4b182cc094db",
+    "head": "5ee3c185fde6c41eecbdc9ccd886e11675be6eb7",
+    "keys": {},
+    "round": 1
+  },
+  "touch_tracking": true,
+  "why": "Release v1.2.71",
+  "worker": "antigravity"
+}
