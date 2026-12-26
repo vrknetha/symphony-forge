@@ -9,6 +9,7 @@
   "human_touches": 0,
   "kind": "fix",
   "known": [],
+  "main_red_fix": "the-default-branch-fails-these-tests-tes-39",
   "review": {
     "blocking_level": "P1",
     "branch_diff": "36deaae427729c652cfcae4a4d5cf707c68396d2c079dd70541820f378807d47",
@@ -45,6 +46,11 @@
     {
       "at": "2026-12-26T12:49:19.573912+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-26T13:39:19.050025+00:00",
+      "repair": "the-default-branch-fails-these-tests-tes-39",
+      "step": "default branch hold"
     }
   ],
   "stuck": {
