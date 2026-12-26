@@ -5,7 +5,7 @@
   "done_when": "1. Moving an unstarted item ahead of an overlapping unstarted item with forge next --move unblocks it in forge next, forge task start, and forge work (while items already building or with changes stay ahead). 2. When an item waits behind an unstarted blocker on a shared file, the refusal suggests forge task start <blocker> (or forge next for an unstarted fix) instead of forge close <blocker>.",
   "fix_kind": "mechanical",
   "fix_kind_explicit": false,
-  "human_touches": 0,
+  "human_touches": 1,
   "kind": "fix",
   "known": [
     {
@@ -81,7 +81,7 @@
     "status": "blocked"
   },
   "round": 1,
-  "status": "hotspot",
+  "status": "fixing",
   "steps": [
     {
       "at": "2026-12-26T12:07:25.956771+00:00",
@@ -104,12 +104,23 @@
       "at": "2026-12-26T12:17:52.198675+00:00",
       "round": 1,
       "step": "hold"
+    },
+    {
+      "at": "2026-12-26T12:24:32.443266+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
     }
   ],
   "stop": {
     "at": "2026-12-26T12:17:52.198675+00:00",
+    "by": "owner",
+    "choice": "more",
     "file": "tests/test_file_queue_order.py",
-    "wait_id": "126124a6-3ed0-4404-ba29-cbe06607ba39"
+    "reason": "One more round: fix the building-move sequence in test_7 and explain why unstarted fix blockers cannot occur in collect_items",
+    "wait_id": "126124a6-3ed0-4404-ba29-cbe06607ba39",
+    "worker_round": 1
   },
   "stuck": {
     "close": null,
@@ -117,7 +128,11 @@
     "keys": {},
     "round": null
   },
+  "touch_ids": [
+    "fcf831533883dc9cce6a9e19"
+  ],
   "touch_tracking": true,
+  "touches": 1,
   "why": "Respect forge next --move order in file_queue and show accurate next step for unstarted blockers",
   "worker": "antigravity"
 }
