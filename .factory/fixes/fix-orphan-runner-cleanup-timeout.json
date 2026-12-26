@@ -7,13 +7,26 @@
   "fix_kind_explicit": false,
   "human_touches": 0,
   "kind": "fix",
-  "status": "started",
+  "round": 1,
+  "status": "working",
   "steps": [
     {
       "at": "2026-12-26T14:57:02.885185+00:00",
       "step": "start"
+    },
+    {
+      "at": "2026-12-26T14:58:23.321512+00:00",
+      "round": 1,
+      "step": "resume"
     }
   ],
+  "stuck": {
+    "close": null,
+    "head": "d436117fb96c18b7ac8a5b5a7431296b86a7ddd4",
+    "keys": {},
+    "round": null
+  },
   "touch_tracking": true,
-  "why": "Raise staggered cleanup runner exit wait to 60s in test_orphan_runner"
+  "why": "Raise staggered cleanup runner exit wait to 60s in test_orphan_runner",
+  "worker": "antigravity"
 }
