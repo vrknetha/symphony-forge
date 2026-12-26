@@ -37,9 +37,9 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5a633ce327e36a14efaa00dbbfbd580aad328dc73a487dd33bb4852523b4297a",
-    "changed": "f58e03d8aa5ac9345f1af294e878f3bf7e1a552b49932d2e04f2c2a10b49cbd5",
-    "commit": "5950c1817f054a036a40a961caa30c3aaa870172",
+    "branch_diff": "5fbb2ba27fdfa0006b72c965a0ae1f6520cce9eb9bc62349121a7f729a76cbc4",
+    "changed": "ce40f858cea9482b6623665f4f3a03c1d859bd3461a83c994e3fc1e066a52ee5",
+    "commit": "77458e57550c5679ce2d80e3a1718e42abc4f650",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
@@ -48,40 +48,40 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix, or a worker encounters an unstarted task blocking dispatch.\nThe proof checks refusal guidance only for task blockers through `forge task start`. The `forge work` invocation at line 437 exercises successful dispatch only. The test would pass if `file_queue.next_step()` incorrectly suggested `forge task start` for an unstarted fix or if `worker.py:238` retained the old `forge close` suggestion. Extend the command-level proof to exercise both missing refusal cases and assert the promised next actions.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe new `forge work` refusal assertions cover the task blocker, but line 419 calls `file_queue.next_step()` directly with a manually constructed `QueueWait`. This bypasses blocker discovery and the command that displays the refusal. The test would pass if the real queue classified an unstarted fix as started and suggested `forge close`. Exercise an overlapping unstarted fix through a Forge command and assert that its refusal recommends `forge next`.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
-        "line": 411,
+        "line": 419,
         "priority": "P1",
         "title": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator moves an overlapping task ahead of a running build before that build has made any changes.\nThe proof moves FIRST/ONE back ahead only after committing a change to SECOND/ONE. Consequently, removing the building priority from `_priority_key()` while retaining the changes priority would still satisfy this test. Exercise the move while the blocker is building without changes and verify that the moved item remains blocked. This covers the distinct building condition explicitly promised by the first Done-when item.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator moves an overlapping task ahead of an active build before it has made code changes.\nThe move at line 449 occurs before SECOND/ONE becomes working at line 461. The test then checks only `forge task start` against the manually changed state. It would still pass if `forge next --move` incorrectly reported FIRST/ONE as ready when SECOND/ONE was already building, provided task start subsequently refused it. Establish the building state with SECOND/ONE ahead, then move FIRST/ONE ahead and verify the queue still shows it blocked alongside the existing start refusal.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
-        "line": 443,
+        "line": 449,
         "priority": "P1",
         "title": "Test: Moving an unstarted item ahead of an item already building must leave it blocked",
         "work": 2
       }
     ],
-    "id": "4b5e0229-81f8-4570-8208-f2a0d182a817",
+    "id": "3c646840-65e9-43ac-83a7-3e60de7afcde",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "c56ab9f70390349e35eba7e5cac08ee424aca60012aebb2e705c8d473fa8ba9d",
+      "cited": "f78a78d5f83d10b31ca33d2ce7fc85398c2ff5ea959b80524769e27f9d8cffb3",
       "product": "d4b5512a50e21cfd0f6bfb30be78912b11def9348244e7ce15278dc264cacb6c",
-      "proof": "b460177140d8d27ef0a7c895c3fd5e35b558cab6a25f6ca27961ec440257c3b7",
+      "proof": "f6446a3388fd5df1b4a23d01b646754d0f64fd9b3f58515edc773fd1ca4c3c6e",
       "requirements": "b7065972e7d11823f95a6f89ad47252fc7aa58c0be2cdc83ec22056f20cf6768",
       "review_level": "P1",
-      "tests_workflows": "cf27699fcc113a1903dbae62538fbf95297e16839cfc750ebea1a23b3e752355"
+      "tests_workflows": "73946464083fd9b4a6d24dd36b78eb32bb38cfd88a7b81793c01db811dde9c25"
     },
     "status": "blocked"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-26T12:07:25.956771+00:00",
@@ -95,8 +95,22 @@
     {
       "at": "2026-12-26T12:15:12.010791+00:00",
       "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:17:38.657794+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:17:38.673661+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
+  "stop": {
+    "at": "2026-12-26T12:17:38.673661+00:00",
+    "file": "tests/test_file_queue_order.py",
+    "wait_id": "a9fefe8e-a35a-4f43-8c54-6ab29a056db5"
+  },
   "stuck": {
     "close": null,
     "head": "b5f97a3281b1f7a7cf652766d6e2ab4c39f5bdf4",
