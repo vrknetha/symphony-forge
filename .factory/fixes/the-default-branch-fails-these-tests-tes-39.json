@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T13:39:09.262647+00:00",
+  "base": "ebc726e80cdb98aed58ea0766ac9b506042f8e57",
+  "branch": "fix/the-default-branch-fails-these-tests-tes-39",
+  "done_when": "These tests pass on the default branch: tests/test_orphan_runner.py::test_2_runner_resumes_recovered_work[staggered_failed_cleanups_exit_without_looping]",
+  "fix_kind": "backend",
+  "fix_kind_explicit": true,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T13:39:09.244484+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "The default branch fails these tests: tests/test_orphan_runner.py::test_2_runner_resumes_recovered_work[staggered_failed_cleanups_exit_without_looping]"
+}
