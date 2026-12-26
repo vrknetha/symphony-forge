@@ -131,7 +131,7 @@ Use `forge note <item> "<text>"` to reach a local Codex builder, fixer or plan r
 
 Forge tracks ideas recorded through `forge start` from Git history and the local ideas file, so an idea stays visible until it ships in a release or you drop it — including the gap between a merged pull request and the release tag (see the [v1.2.54 release notes](src/forge/release-notes/v1.2.54.md)).
 
-See the [v1.2.70 release notes](src/forge/release-notes/v1.2.70.md) for the latest changes.
+See the [v1.2.71 release notes](src/forge/release-notes/v1.2.71.md) for the latest changes.
 
 ## Security and trust model
 

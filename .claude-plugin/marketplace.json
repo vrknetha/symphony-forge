@@ -5,13 +5,13 @@
   "plugins": [
     {
       "name": "symphonyforge",
-      "version": "1.2.70",
+      "version": "1.2.71",
       "description": "Forge's board and machine views inside Claude Code.",
       "source": {
         "source": "git-subdir",
         "url": "https://github.com/knacklabs/symphonyforge.git",
         "path": "src/forge/mod",
-        "ref": "v1.2.70"
+        "ref": "v1.2.71"
       }
     }
   ]
