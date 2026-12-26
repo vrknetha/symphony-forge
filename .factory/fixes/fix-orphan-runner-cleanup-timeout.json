@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T14:57:02.906412+00:00",
+  "base": "ebc726e80cdb98aed58ea0766ac9b506042f8e57",
+  "branch": "fix/fix-orphan-runner-cleanup-timeout",
+  "done_when": "staggered_failed_cleanups_exit_without_looping waits up to 60s like the other runner exit waits in tests/test_orphan_runner.py and passes locally and in CI",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T14:57:02.885185+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Raise staggered cleanup runner exit wait to 60s in test_orphan_runner"
+}
