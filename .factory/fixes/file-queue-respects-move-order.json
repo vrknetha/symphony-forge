@@ -48,7 +48,7 @@
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe new `forge work` refusal assertions cover the task blocker, but line 419 calls `file_queue.next_step()` directly with a manually constructed `QueueWait`. This bypasses blocker discovery and the command that displays the refusal. The test would pass if the real queue classified an unstarted fix as started and suggested `forge close`. Exercise an overlapping unstarted fix through a Forge command and assert that its refusal recommends `forge next`.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe new `forge work` refusal assertions cover the task blocker, but the fix case directly constructs `QueueWait` with `blocker_started=False` and calls `next_step()` in a Python subprocess. This bypasses the command's blocker classification and refusal formatting. The test would pass if the actual command classified an unstarted fix as started and suggested `forge close`. Exercise an unstarted fix through the Forge command and assert that the refusal suggests `forge next`.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
@@ -58,17 +58,17 @@
         "work": 2
       },
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator moves an overlapping task ahead of an active build before it has made code changes.\nThe move at line 449 occurs before SECOND/ONE becomes working at line 461. The test then checks only `forge task start` against the manually changed state. It would still pass if `forge next --move` incorrectly reported FIRST/ONE as ready when SECOND/ONE was already building, provided task start subsequently refused it. Establish the building state with SECOND/ONE ahead, then move FIRST/ONE ahead and verify the queue still shows it blocked alongside the existing start refusal.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator moves an overlapping task ahead of a build that has started but has no code changes.\nThe move at line 449 occurs before SECOND/ONE is marked working at line 461. Once the build is active, the test checks only `forge task start`. It would pass if `forge next --move` incorrectly displayed FIRST/ONE as ready when moving it ahead of an active build while `task start` subsequently recomputed the correct refusal. Perform the move while SECOND/ONE is already working without code changes and verify that the resulting queue still shows FIRST/ONE blocked.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
-        "line": 449,
+        "line": 464,
         "priority": "P1",
         "title": "Test: Moving an unstarted item ahead of an item already building must leave it blocked",
         "work": 2
       }
     ],
-    "id": "3c646840-65e9-43ac-83a7-3e60de7afcde",
+    "id": "810f189e-3a75-4d7e-88d2-1e612936055b",
     "last_finding_number": 2,
     "review_inputs": {
       "cited": "f78a78d5f83d10b31ca33d2ce7fc85398c2ff5ea959b80524769e27f9d8cffb3",
@@ -97,19 +97,19 @@
       "step": "review"
     },
     {
-      "at": "2026-12-26T12:17:38.657794+00:00",
+      "at": "2026-12-26T12:17:52.170004+00:00",
       "step": "review"
     },
     {
-      "at": "2026-12-26T12:17:38.673661+00:00",
+      "at": "2026-12-26T12:17:52.198675+00:00",
       "round": 1,
       "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-26T12:17:38.673661+00:00",
+    "at": "2026-12-26T12:17:52.198675+00:00",
     "file": "tests/test_file_queue_order.py",
-    "wait_id": "a9fefe8e-a35a-4f43-8c54-6ab29a056db5"
+    "wait_id": "126124a6-3ed0-4404-ba29-cbe06607ba39"
   },
   "stuck": {
     "close": null,
