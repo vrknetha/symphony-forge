@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "key": "edge\tARCHITECTURE.md\tFollow-up: Limit the git revert recovery claim to committed state",
+      "kind": "edge",
+      "path": "ARCHITECTURE.md",
+      "line": 30,
+      "text": "Follow-up: Limit the git revert recovery claim to committed state",
+      "from": "review",
+      "item": "add-oss-security-contrib-arch-docs",
+      "status": "open",
+      "closed_by": null
+    }
+  ]
+}

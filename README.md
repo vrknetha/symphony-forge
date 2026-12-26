@@ -133,17 +133,30 @@ Forge tracks ideas recorded through `forge start` from Git history and the local
 
 See the [v1.2.71 release notes](src/forge/release-notes/v1.2.71.md) for the latest changes.
 
+## Security and trust model
+
+SymphonyForge runs coding agents locally in isolated Git worktrees with broad file and command access so they can build and test changes unattended. Human approval gates every story plan, scope question, and (by default) every merge (`merge = "human"`).
+
+- **Worker environment isolation:** Workers receive an allowlisted shell environment — host cloud credentials, PyPI/publish tokens, GitHub tokens, and Slack tokens are stripped, and provider API keys are scoped to their own worker family.
+- **Explicit Slack trust:** `forge-slack listen` accepts wakes only from explicitly configured users and bots; unlisted channel members and Slack guests are ignored.
+- **Loopback-only board:** `forge board` listens only on `127.0.0.1` with a per-run random token and strict Content Security Policy.
+- **Command guard scope:** Forge's hook guard blocks common accidental destructive commands (`rm -rf`, `--no-verify`, force-push to default branch); it is a guardrail against mistakes, not a security sandbox.
+
+Read [SECURITY.md](SECURITY.md) for the full trust model and vulnerability reporting instructions.
+
 ## Inspect a real change
 
 Forge builds itself with this same process. To see a real pull request with its proof list, automatic code review, and CI checks alongside its plan, inspect [PR #105](https://github.com/knacklabs/symphonyforge/pull/105) and its [story plan](plans/FORGE-IDEATRACK-1.md) (*Track every idea until it ships or the owner drops it*).
 
 ### Learn more
 
+- [Architecture](ARCHITECTURE.md): package layers, Git-backed state, runner recovery, and intentional tradeoffs.
+- [Security](SECURITY.md): trust boundaries, worker environment isolation, and reporting vulnerabilities.
+- [Contributing](CONTRIBUTING.md): local setup, fast targeted test commands, and fork PR workflow.
 - [Forge guide](docs/guide.md): commands, scoring tables, review round rules, upgrading, and releasing.
 - [Start a prototype](docs/start-a-prototype.md): checklist from an empty repo to a live demo.
 - [Release notes](src/forge/release-notes/): what changed in each Forge release.
 - [Standards](src/forge/standards.md): engineering rules every worker follows.
-- **Contributing:** Clone this repo, run `uv sync` and `uv run pytest`, and start fixes with `forge fix start "<why>" --done "<done when>"`.
 
 ### Run the contributor tests offline
 
