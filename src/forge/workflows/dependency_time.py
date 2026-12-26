@@ -55,7 +55,7 @@ def can_start(item: str, waiting: list[str], scope: list[str], started: dict[str
                     "forge next",
                 )
             detail = f"{wait.message}\nScope overlap: {wait.path}."
-            raise repo.Refused(detail, f"forge close {wait.blocker}", entry=file_queue.WAIT_REFUSAL)
+            raise repo.Refused(detail, file_queue.next_step(wait), entry=file_queue.WAIT_REFUSAL)
         return stacked, None
     except repo.Refused as error:
         if error.entry is file_queue.WAIT_REFUSAL:

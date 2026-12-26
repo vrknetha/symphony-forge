@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "key": "bug\ttests/test_file_queue_order.py\tTest: Moving an unstarted item ahead of an item already building must leave it blocked\tfile-queue-respects-move-order",
+      "kind": "bug",
+      "path": "tests/test_file_queue_order.py",
+      "line": 443,
+      "text": "Test: Moving an unstarted item ahead of an item already building must leave it blocked",
+      "from": "blocking",
+      "item": "file-queue-respects-move-order",
+      "status": "open",
+      "closed_by": null
+    },
+    {
+      "key": "bug\ttests/test_file_queue_order.py\tTest: Unstarted fix blockers and forge work refusals need the correct next step\tfile-queue-respects-move-order",
+      "kind": "bug",
+      "path": "tests/test_file_queue_order.py",
+      "line": 411,
+      "text": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
+      "from": "blocking",
+      "item": "file-queue-respects-move-order",
+      "status": "done",
+      "closed_by": "dismissed"
+    }
+  ]
+}

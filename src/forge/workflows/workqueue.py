@@ -107,7 +107,15 @@ def ordered_ids(top: Path, ids: Iterable[str]) -> list[str]:
     return _ordered(_saved(top), ids)
 
 
-def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> int:
+def move(
+    top: Path,
+    queue: list[Item],
+    item: str,
+    target: str,
+    after: bool,
+    *,
+    refresh: Callable[[], list[Item]] | None = None,
+) -> int:
     visible = {row["key"]: row for row in queue}
     for key in (item, target):
         if key not in visible:
@@ -122,15 +130,21 @@ def move(top: Path, queue: list[Item], item: str, target: str, after: bool) -> i
     value = " ".join(("*" if saved.get(key) else "") + key for key in order)
     repo.git("config", "--local", "forge.queueOrder", value, cwd=top)
     if transport._command_cache is not None:
-        transport._command_cache.pop(("queue order", repo._common_path(top)), None)
-    keys = [key for key in order if key in visible]
-    row = visible[item]
-    print(f'Moved "{row["title"]}" from {row["place"]} to {keys.index(item) + 1}.')
+        common = repo._common_path(top)
+        transport._command_cache.pop(("queue order", common), None)
+        for cache_key in [k for k in transport._command_cache
+                          if len(k) == 2 and k[1] == common and isinstance(k[0], tuple) and k[0][:1] == ("can start",)]:
+            transport._command_cache.pop(cache_key, None)
+    updated = {row["key"]: row for row in refresh()} if refresh is not None else visible
+    keys = [key for key in order if key in updated]
+    old_row = visible[item]
+    row = updated.get(item, old_row)
+    print(f'Moved "{row["title"]}" from {old_row["place"]} to {keys.index(item) + 1}.')
     if row["state"] != "Can start now":
         print(row["state"] + ". " + row["action"])
     for place, key in enumerate(keys, 1):
-        if visible[key]["state"] == "Can start now":
-            print(f'Item {place} is next: "{visible[key]["title"]}".')
+        if updated[key]["state"] == "Can start now":
+            print(f'Item {place} is next: "{updated[key]["title"]}".')
             break
     else:
         print("No item can start now.")

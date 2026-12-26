@@ -404,10 +404,97 @@ def test_7_unstarted_approved_stories_and_siblings_order_at_approval(repo, monke
     assert "SECOND/ONE is waiting for FIRST/ONE on shared.py." in res_second.stdout
     assert "SECOND/THREE is waiting for SECOND/TWO on sibling.py." in res_second.stdout
 
-    # Starting SECOND/ONE before unstarted approved FIRST/ONE must wait.
+    # Starting SECOND/ONE before unstarted approved FIRST/ONE must wait and name forge task start (not close).
     blocked = repo.forge("task", "start", "SECOND/ONE")
     assert blocked.returncode == 1, blocked.stdout + blocked.stderr
     assert "SECOND/ONE is waiting for FIRST/ONE on shared.py." in blocked.stderr
+    assert "Next: forge task start FIRST/ONE" in blocked.stderr
+    assert "forge close FIRST/ONE" not in blocked.stderr
+
+    # Unstarted fix blocker (no story slash) falls back to forge next rather than forge task start or close.
+    source = Path(__file__).resolve().parents[1] / "src"
+    probe = subprocess.run(
+        [sys.executable, "-c",
+         "from forge import file_queue; "
+         "assert file_queue.next_step(file_queue.QueueWait('SECOND/ONE', 'unstarted-fix', 'shared.py', 'waiting', blocker_started=False)) == 'forge next'"],
+        env={**__import__("os").environ, "PYTHONPATH": str(source)}, capture_output=True, text=True, timeout=15,
+    )
+    assert probe.returncode == 0, probe.stderr
+
+    # Moving SECOND/ONE ahead of unstarted FIRST/ONE via forge next --move unblocks it across next, start, and work.
+    moved = repo.forge("next", "--move", "SECOND/ONE", "--before", "FIRST/ONE")
+    assert moved.returncode == 0, moved.stdout + moved.stderr
+    assert "Waiting." not in moved.stdout, moved.stdout
+    queue = repo.forge("next", "--queue")
+    assert queue.returncode == 0, queue.stdout + queue.stderr
+    second_line = next(line for line in queue.stdout.splitlines() if "[SECOND/ONE]" in line)
+    first_line = next(line for line in queue.stdout.splitlines() if "[FIRST/ONE]" in line)
+    assert "Can start now" in second_line, queue.stdout
+    assert "Waiting" in first_line, queue.stdout
+
+    started = repo.forge("task", "start", "SECOND/ONE")
+    assert started.returncode == 0, started.stdout + started.stderr
+    second_tree = Path(started.stdout.splitlines()[0].rsplit(" in ", 1)[1])
+
+    from test_worker import calls, install_claude
+    log = install_claude(repo)
+    _configure(
+        repo,
+        'workers = "claude"\n'
+        'models.build = { model = "sonnet", effort = "medium" }\n'
+        'models.lite = { model = "sonnet", effort = "medium" }\n',
+    )
+
+    # Moving unstarted FIRST/ONE back ahead while SECOND/ONE has no changes refuses forge work with forge task start.
+    moved_first = repo.forge("next", "--move", "FIRST/ONE", "--before", "SECOND/ONE")
+    assert moved_first.returncode == 0, moved_first.stdout + moved_first.stderr
+    work_blocked = repo.forge("work", "SECOND/ONE", cwd=second_tree)
+    assert work_blocked.returncode == 1, work_blocked.stdout + work_blocked.stderr
+    assert "SECOND/ONE is waiting for FIRST/ONE on shared.py." in work_blocked.stderr
+    assert "Next: forge task start FIRST/ONE" in work_blocked.stderr
+    assert "forge close FIRST/ONE" not in work_blocked.stderr
+
+    # Move SECOND/ONE ahead, mark it actively building (status = working) with zero code changes,
+    # then move unstarted FIRST/ONE ahead of it: both forge next --move and forge task start must
+    # keep FIRST/ONE blocked behind the building item.
+    moved_ahead = repo.forge("next", "--move", "SECOND/ONE", "--before", "FIRST/ONE")
+    assert moved_ahead.returncode == 0, moved_ahead.stdout + moved_ahead.stderr
+    second_state_path = second_tree / ".factory/stories/SECOND/tasks/ONE.json"
+    orig_state = json.loads(second_state_path.read_text(encoding="utf-8"))
+    second_state_path.write_text(json.dumps({**orig_state, "status": "working"}, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", ".factory/stories/SECOND/tasks/ONE.json"], cwd=second_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Mark SECOND/ONE building without edits"], cwd=second_tree, check=True)
+    moved_while_building = repo.forge("next", "--move", "FIRST/ONE", "--before", "SECOND/ONE")
+    assert moved_while_building.returncode == 0, moved_while_building.stdout + moved_while_building.stderr
+    assert "Waiting." in moved_while_building.stdout, moved_while_building.stdout
+    queue_building = repo.forge("next", "--queue")
+    assert queue_building.returncode == 0, queue_building.stdout + queue_building.stderr
+    first_building_line = next(line for line in queue_building.stdout.splitlines() if "[FIRST/ONE]" in line)
+    assert "Waiting" in first_building_line, queue_building.stdout
+    blocked_by_building = repo.forge("task", "start", "FIRST/ONE")
+    assert blocked_by_building.returncode == 1, blocked_by_building.stdout + blocked_by_building.stderr
+    assert "FIRST/ONE is waiting for SECOND/ONE on shared.py." in blocked_by_building.stderr
+    assert "Next: forge close SECOND/ONE" in blocked_by_building.stderr
+
+    # Restore SECOND/ONE to started, move it back ahead of FIRST/ONE, and verify forge work dispatches.
+    second_state_path.write_text(json.dumps(orig_state, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["git", "add", ".factory/stories/SECOND/tasks/ONE.json"], cwd=second_tree, check=True)
+    subprocess.run(["git", "commit", "-qm", "Restore SECOND/ONE to started"], cwd=second_tree, check=True)
+    moved_again = repo.forge("next", "--move", "SECOND/ONE", "--before", "FIRST/ONE")
+    assert moved_again.returncode == 0, moved_again.stdout + moved_again.stderr
+    work_second = repo.forge("work", "SECOND/ONE", cwd=second_tree)
+    assert work_second.returncode == 0, work_second.stdout + work_second.stderr
+    assert any(Path(call["cwd"]).resolve() == second_tree.resolve() for call in calls(log))
+
+    # Once SECOND/ONE has real code changes, moving unstarted FIRST/ONE ahead cannot cut in front,
+    # and the refusal suggests forge close SECOND/ONE because SECOND/ONE is now started.
+    _commit_file(second_tree, "shared.py", "SECOND = 1\n", "Edit shared.py in SECOND/ONE")
+    moved_back = repo.forge("next", "--move", "FIRST/ONE", "--before", "SECOND/ONE")
+    assert moved_back.returncode == 0, moved_back.stdout + moved_back.stderr
+    still_blocked = repo.forge("task", "start", "FIRST/ONE")
+    assert still_blocked.returncode == 1, still_blocked.stdout + still_blocked.stderr
+    assert "FIRST/ONE is waiting for SECOND/ONE on shared.py." in still_blocked.stderr
+    assert "Next: forge close SECOND/ONE" in still_blocked.stderr
 
 
 def test_8_stacked_child_dispatch_allows_parent_and_blocks_unrelated(env):

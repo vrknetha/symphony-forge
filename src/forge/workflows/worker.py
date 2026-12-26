@@ -235,7 +235,7 @@ def _work(args: argparse.Namespace) -> bool:
     from forge import file_queue
     if wait := file_queue.check_dispatch(top, item, refresh=True):
         file_queue.record_wait(top, wait)
-        raise repo.Refused(wait.message, f"forge close {wait.blocker}", entry=file_queue.WAIT_REFUSAL)
+        raise repo.Refused(wait.message, file_queue.next_step(wait), entry=file_queue.WAIT_REFUSAL)
     claude_frontend = design and tool == "claude"
     started_before = bool(codex.record(top, item).get("start") or state.get("status", "started") != "started")
     native_kind = "Build" if claude_frontend or match["task"] or state.get("fix_kind") == "backend" else "Lite"

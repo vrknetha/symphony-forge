@@ -1,0 +1,150 @@
+{
+  "accounting_since": "2026-12-26T12:07:25.975502+00:00",
+  "base": "333b903fa3e7f6c5558a9eddc16dd6b2bc186bf2",
+  "branch": "fix/file-queue-respects-move-order",
+  "done_when": "1. Moving an unstarted item ahead of an overlapping unstarted item with forge next --move unblocks it in forge next, forge task start, and forge work (while items already building or with changes stay ahead). 2. When an item waits behind an unstarted blocker on a shared file, the refusal suggests forge task start <blocker> (or forge next for an unstarted fix) instead of forge close <blocker>.",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 2,
+  "kind": "fix",
+  "known": [
+    {
+      "area": "test_7_unstarted_approved_stories_and_siblings_order_at_approval() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 411,
+      "outcome": "follow-up",
+      "reason": "Human accepted the remaining finding: Fixes only enter file_queue.collect_items once started via a fix/* branch with state; _approved_unstarted_items collects story tasks only, so unstarted fix blockers cannot occur through CLI commands and the defensive forge next fallback is covered by the subprocess probe",
+      "round": 1,
+      "security": false,
+      "title": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
+      "work": 2
+    },
+    {
+      "area": "test_7_unstarted_approved_stories_and_siblings_order_at_approval() in tests/test_file_queue_order.py",
+      "file": "tests/test_file_queue_order.py",
+      "gain": 3,
+      "harm": 3,
+      "line": 443,
+      "outcome": "fixed in round 3",
+      "reason": "",
+      "round": 1,
+      "security": false,
+      "title": "Test: Moving an unstarted item ahead of an item already building must leave it blocked",
+      "work": 2
+    }
+  ],
+  "review": {
+    "blocking_level": "P1",
+    "branch_diff": "65153aec5bf246aab88fd4b31efc282f0608f9deee71c5aa3ee55487c1080af8",
+    "changed": "b65da86884a0c69e16fedb4348448e32510aaf9faae056aaba22482639706917",
+    "commit": "403ce4c8f76208d57c7260f4b520449cc92f0774",
+    "dismissals": [
+      {
+        "accepted": true,
+        "because": "Human accepted the remaining finding: Fixes only enter file_queue.collect_items once started via a fix/* branch with state; _approved_unstarted_items collects story tasks only, so unstarted fix blockers cannot occur through CLI commands and the defensive forge next fallback is covered by the subprocess probe",
+        "finding": 1
+      }
+    ],
+    "family": "codex",
+    "finding_numbers": {
+      "1": 1
+    },
+    "findings": [
+      {
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe repair leaves the fix-blocker proof at line 419 unchanged. It constructs QueueWait with blocker_started=False and calls next_step() directly, so it cannot detect incorrect blocker classification or refusal formatting by Forge. The owner requested an explanation of why collect_items cannot produce this state, but the supplied evidence does not establish that invariant. Exercise the refusal through the command and assert forge next, or establish from the collection logic why this command-level scenario is unreachable.",
+        "file": "tests/test_file_queue_order.py",
+        "gain": 3,
+        "harm": 3,
+        "line": 419,
+        "priority": "P1",
+        "title": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
+        "work": 2
+      }
+    ],
+    "id": "0b9ad5c0-b4b1-4015-845f-22a15a52c4d5",
+    "last_finding_number": 2,
+    "review_inputs": {
+      "cited": "9d521cf18e3fd4a8884cb90ecfba648c1f12b647430165b24673eac26a4c2232",
+      "product": "d4b5512a50e21cfd0f6bfb30be78912b11def9348244e7ce15278dc264cacb6c",
+      "proof": "8ed6e9a0e9ec934b3fd47f64da36e8258a295300631f2421e8cbd27f44d1b946",
+      "requirements": "b7065972e7d11823f95a6f89ad47252fc7aa58c0be2cdc83ec22056f20cf6768",
+      "review_level": "P1",
+      "tests_workflows": "45149e0ee7f1116fa664438ca18bc8977362921dad0b19c18210139c79d13294"
+    },
+    "status": "clean"
+  },
+  "round": 1,
+  "status": "waiting for checks",
+  "steps": [
+    {
+      "at": "2026-12-26T12:07:25.956771+00:00",
+      "step": "start"
+    },
+    {
+      "at": "2026-12-26T12:08:35.970236+00:00",
+      "round": 1,
+      "step": "resume"
+    },
+    {
+      "at": "2026-12-26T12:15:12.010791+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:17:52.170004+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:17:52.198675+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-26T12:24:32.443266+00:00",
+      "by": "owner",
+      "choice": "more",
+      "round": 1,
+      "step": "owner decision"
+    },
+    {
+      "at": "2026-12-26T12:26:26.794526+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:26:26.813491+00:00",
+      "round": 1,
+      "step": "hold"
+    },
+    {
+      "at": "2026-12-26T12:32:40.635783+00:00",
+      "by": "owner",
+      "choice": "accept",
+      "round": 1,
+      "step": "owner decision"
+    }
+  ],
+  "stop": {
+    "at": "2026-12-26T12:26:26.813491+00:00",
+    "by": "owner",
+    "choice": "accept",
+    "file": "tests/test_file_queue_order.py",
+    "reason": "Fixes only enter file_queue.collect_items once started via a fix/* branch with state; _approved_unstarted_items collects story tasks only, so unstarted fix blockers cannot occur through CLI commands and the defensive forge next fallback is covered by the subprocess probe",
+    "wait_id": "33355e01-e129-4c18-b425-19aa3b62e7c0",
+    "worker_round": 1
+  },
+  "stuck": {
+    "close": null,
+    "head": "b5f97a3281b1f7a7cf652766d6e2ab4c39f5bdf4",
+    "keys": {},
+    "round": null
+  },
+  "touch_ids": [
+    "96ee6effec0874263dd50fa8",
+    "fcf831533883dc9cce6a9e19"
+  ],
+  "touch_tracking": true,
+  "touches": 2,
+  "why": "Respect forge next --move order in file_queue and show accurate next step for unstarted blockers",
+  "worker": "antigravity"
+}

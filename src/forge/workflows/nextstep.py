@@ -152,7 +152,11 @@ def next_step(args: Any) -> int:
     facts["queue"] = workqueue.rows(top, history, facts["github"], facts["checks"],
                                    any(run["full_run"] and not run.get("outdated") for run in facts["failed"]), facts["recovery"])
     if args.move:
-        return workqueue.move(top, facts["queue"], args.move[0], (args.before or args.after)[0], bool(args.after))
+        full_run_failed = any(run["full_run"] and not run.get("outdated") for run in facts["failed"])
+        return workqueue.move(
+            top, facts["queue"], args.move[0], (args.before or args.after)[0], bool(args.after),
+            refresh=lambda: workqueue.rows(top, history, facts["github"], facts["checks"], full_run_failed, facts["recovery"]),
+        )
     if args.queue:
         print("\n".join(workqueue.lines(facts["queue"])))
         return 0
