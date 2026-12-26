@@ -66,6 +66,15 @@ class QueueWait:
     blocker: str
     path: str
     message: str
+    blocker_started: bool = True
+
+
+def next_step(wait: QueueWait) -> str:
+    if wait.blocker_started:
+        return f"forge close {wait.blocker}"
+    if "/" in wait.blocker:
+        return f"forge task start {wait.blocker}"
+    return "forge next"
 
 
 def format_wait(item: str, blocker: str, path: str) -> str:
@@ -815,15 +824,29 @@ def collect_items(top: Path, main: str, *, include_refs: bool = True) -> list[Qu
     return items
 
 
-def _priority_key(entry: QueueItem) -> tuple[int, tuple[int, float], str]:
+def _saved_rank(top: Path) -> dict[str, int]:
+    from forge.workflows import lane_state
+
+    return {key: index for index, key in enumerate(lane_state._saved(top))}
+
+
+def _priority_key(
+    entry: QueueItem,
+    saved_rank: dict[str, int] | None = None,
+) -> tuple[int, tuple[int, int], tuple[int, float], str]:
     group = 0 if entry.building else 1 if entry.has_changes else 2
+    rank = (0, saved_rank[entry.item]) if saved_rank and entry.item in saved_rank else (1, 0)
     parsed = event_log.when(entry.registered_at)
     ts = (0, parsed.timestamp()) if parsed is not None else (1, 0.0)
-    return (group, ts, entry.item)
+    return (group, rank, ts, entry.item)
 
 
-def order_items(items: Sequence[QueueItem]) -> list[QueueItem]:
-    """Order by building, then has changes, then registered time and key, respecting After."""
+def order_items(
+    items: Sequence[QueueItem],
+    *,
+    saved_rank: dict[str, int] | None = None,
+) -> list[QueueItem]:
+    """Order by building, has changes, saved queue move order, then registered time and key, respecting After."""
     by_name = {entry.item: entry for entry in items}
     indegree = {entry.item: 0 for entry in items}
     dependents: dict[str, list[str]] = {entry.item: [] for entry in items}
@@ -833,8 +856,8 @@ def order_items(items: Sequence[QueueItem]) -> list[QueueItem]:
                 indegree[entry.item] += 1
                 dependents[dep].append(entry.item)
 
-    heap: list[tuple[tuple[int, tuple[int, float], str], str]] = [
-        (_priority_key(entry), entry.item) for entry in items if indegree[entry.item] == 0
+    heap: list[tuple[tuple[int, tuple[int, int], tuple[int, float], str], str]] = [
+        (_priority_key(entry, saved_rank), entry.item) for entry in items if indegree[entry.item] == 0
     ]
     heapq.heapify(heap)
     ordered: list[QueueItem] = []
@@ -848,9 +871,10 @@ def order_items(items: Sequence[QueueItem]) -> list[QueueItem]:
         for child in dependents[name]:
             indegree[child] -= 1
             if indegree[child] == 0:
-                heapq.heappush(heap, (_priority_key(by_name[child]), child))
+                heapq.heappush(heap, (_priority_key(by_name[child], saved_rank), child))
     if len(ordered) < len(items):
-        rest = sorted((entry for entry in items if entry.item not in seen), key=_priority_key)
+        rest = sorted((entry for entry in items if entry.item not in seen),
+                      key=lambda entry: _priority_key(entry, saved_rank))
         ordered.extend(rest)
     return ordered
 
@@ -906,6 +930,7 @@ def _wait_against(target: QueueItem, earlier: Sequence[QueueItem], *,
                 blocker=other.item,
                 path=path,
                 message=format_wait(target.item, other.item, path),
+                blocker_started=bool(other.tree or other.refs or other.state),
             )
     return None
 
@@ -964,7 +989,7 @@ def check_item(
         target = existing
     if _is_main_red_repair(target):
         return None
-    ordered = order_items(all_items)
+    ordered = order_items(all_items, saved_rank=_saved_rank(top))
     idx = next((i for i, entry in enumerate(ordered) if entry.item == target.item), len(ordered))
     earlier = ordered[:idx]
     allowed_parent = (stacked_parent if stacked_parent is not None
