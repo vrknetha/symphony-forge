@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T15:14:00.845002+00:00",
+  "base": "5d82918f63599b3e5ee44e4d4462d5c03cfde7c6",
+  "branch": "fix/scrub-client-and-internal-traces",
+  "done_when": "All client names, personal paths, internal pilot docs, and unconditional Mainline advice are removed or generalized across tracked files, LICENSE year and README reviewer caption are accurate, and all related tests pass",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T15:14:00.813465+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Remove client and personal traces and make Mainline optional"
+}
