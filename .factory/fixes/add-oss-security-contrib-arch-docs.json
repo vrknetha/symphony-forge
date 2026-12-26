@@ -1,0 +1,19 @@
+{
+  "accounting_since": "2026-12-26T15:25:22.538348+00:00",
+  "base": "5d82918f63599b3e5ee44e4d4462d5c03cfde7c6",
+  "branch": "fix/add-oss-security-contrib-arch-docs",
+  "done_when": "SECURITY.md, CONTRIBUTING.md (with fast test commands), ARCHITECTURE.md (explaining intentional design tradeoffs), and a README Security section disclosing agent permissions, worker env allowlisting, and command-guard boundaries exist and pass doc checks",
+  "fix_kind": "mechanical",
+  "fix_kind_explicit": false,
+  "human_touches": 0,
+  "kind": "fix",
+  "status": "started",
+  "steps": [
+    {
+      "at": "2026-12-26T15:25:22.517800+00:00",
+      "step": "start"
+    }
+  ],
+  "touch_tracking": true,
+  "why": "Add SECURITY.md, CONTRIBUTING.md, ARCHITECTURE.md, and README security section"
+}
