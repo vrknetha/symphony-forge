@@ -27,7 +27,7 @@
       "gain": 3,
       "harm": 3,
       "line": 443,
-      "outcome": "open",
+      "outcome": "fixed in round 3",
       "reason": "",
       "round": 1,
       "security": false,
@@ -37,18 +37,17 @@
   ],
   "review": {
     "blocking_level": "P1",
-    "branch_diff": "5fbb2ba27fdfa0006b72c965a0ae1f6520cce9eb9bc62349121a7f729a76cbc4",
-    "changed": "ce40f858cea9482b6623665f4f3a03c1d859bd3461a83c994e3fc1e066a52ee5",
-    "commit": "77458e57550c5679ce2d80e3a1718e42abc4f650",
+    "branch_diff": "65153aec5bf246aab88fd4b31efc282f0608f9deee71c5aa3ee55487c1080af8",
+    "changed": "b65da86884a0c69e16fedb4348448e32510aaf9faae056aaba22482639706917",
+    "commit": "403ce4c8f76208d57c7260f4b520449cc92f0774",
     "dismissals": [],
     "family": "codex",
     "finding_numbers": {
-      "1": 1,
-      "2": 2
+      "1": 1
     },
     "findings": [
       {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe new `forge work` refusal assertions cover the task blocker, but the fix case directly constructs `QueueWait` with `blocker_started=False` and calls `next_step()` in a Python subprocess. This bypasses the command's blocker classification and refusal formatting. The test would pass if the actual command classified an unstarted fix as started and suggested `forge close`. Exercise an unstarted fix through the Forge command and assert that the refusal suggests `forge next`.",
+        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - An item waits behind an unstarted fix on a shared file.\nThe fix-blocker proof at line 419 remains unchanged. It constructs QueueWait with blocker_started=False and calls next_step() directly, bypassing blocker classification and command refusal formatting. The repair adds assertions only for the building scenario. Exercise the fix refusal through Forge and assert that it recommends forge next, or establish why collect_items excludes unstarted fixes as requested by the owner.",
         "file": "tests/test_file_queue_order.py",
         "gain": 3,
         "harm": 3,
@@ -56,32 +55,22 @@
         "priority": "P1",
         "title": "Test: Unstarted fix blockers and forge work refusals need the correct next step",
         "work": 2
-      },
-      {
-        "body": "Gain 3, Work 2, Harm 3\nRaise: Test\nCase: normal use - A coordinator moves an overlapping task ahead of a build that has started but has no code changes.\nThe move at line 449 occurs before SECOND/ONE is marked working at line 461. Once the build is active, the test checks only `forge task start`. It would pass if `forge next --move` incorrectly displayed FIRST/ONE as ready when moving it ahead of an active build while `task start` subsequently recomputed the correct refusal. Perform the move while SECOND/ONE is already working without code changes and verify that the resulting queue still shows FIRST/ONE blocked.",
-        "file": "tests/test_file_queue_order.py",
-        "gain": 3,
-        "harm": 3,
-        "line": 464,
-        "priority": "P1",
-        "title": "Test: Moving an unstarted item ahead of an item already building must leave it blocked",
-        "work": 2
       }
     ],
-    "id": "810f189e-3a75-4d7e-88d2-1e612936055b",
+    "id": "3b3e7654-dbca-47c3-962b-1b137893a278",
     "last_finding_number": 2,
     "review_inputs": {
-      "cited": "f78a78d5f83d10b31ca33d2ce7fc85398c2ff5ea959b80524769e27f9d8cffb3",
+      "cited": "9d521cf18e3fd4a8884cb90ecfba648c1f12b647430165b24673eac26a4c2232",
       "product": "d4b5512a50e21cfd0f6bfb30be78912b11def9348244e7ce15278dc264cacb6c",
-      "proof": "f6446a3388fd5df1b4a23d01b646754d0f64fd9b3f58515edc773fd1ca4c3c6e",
+      "proof": "8ed6e9a0e9ec934b3fd47f64da36e8258a295300631f2421e8cbd27f44d1b946",
       "requirements": "b7065972e7d11823f95a6f89ad47252fc7aa58c0be2cdc83ec22056f20cf6768",
       "review_level": "P1",
-      "tests_workflows": "73946464083fd9b4a6d24dd36b78eb32bb38cfd88a7b81793c01db811dde9c25"
+      "tests_workflows": "45149e0ee7f1116fa664438ca18bc8977362921dad0b19c18210139c79d13294"
     },
     "status": "blocked"
   },
   "round": 1,
-  "status": "fixing",
+  "status": "hotspot",
   "steps": [
     {
       "at": "2026-12-26T12:07:25.956771+00:00",
@@ -111,16 +100,21 @@
       "choice": "more",
       "round": 1,
       "step": "owner decision"
+    },
+    {
+      "at": "2026-12-26T12:26:05.348337+00:00",
+      "step": "review"
+    },
+    {
+      "at": "2026-12-26T12:26:05.379042+00:00",
+      "round": 1,
+      "step": "hold"
     }
   ],
   "stop": {
-    "at": "2026-12-26T12:17:52.198675+00:00",
-    "by": "owner",
-    "choice": "more",
+    "at": "2026-12-26T12:26:05.379042+00:00",
     "file": "tests/test_file_queue_order.py",
-    "reason": "One more round: fix the building-move sequence in test_7 and explain why unstarted fix blockers cannot occur in collect_items",
-    "wait_id": "126124a6-3ed0-4404-ba29-cbe06607ba39",
-    "worker_round": 1
+    "wait_id": "bb73bec6-7003-480b-a0e0-9308db01ce4d"
   },
   "stuck": {
     "close": null,
